@@ -138,6 +138,8 @@ import {
   ORDER_ALLOCATION_TRIGGER,
   applyOrderLinkAllocationsTx,
   summarizeAllocation,
+  summarizeAllocations,
+  type AllocationSummary,
 } from "./helpers/order-link-allocation.helper";
 import {
   buildHiddenStatusWhere,
@@ -1912,7 +1914,7 @@ export class WorkOrderService {
       ]);
 
       const hasMore = items.length > limit;
-      const data = await this.withProductionMeters(hasMore ? items.slice(0, limit) : items);
+      const data = await this.withProductionMeters(hasMore ? items.slice(0, limit) : items, { allocation: true });
       const last = data[data.length - 1] as Record<string, unknown> | undefined;
       const nextCursor = hasMore ? buildNextDynamicCursor(last, sortBy) : null;
 
@@ -1936,7 +1938,7 @@ export class WorkOrderService {
       prisma.workOrder.findMany({ where, orderBy, skip, take, select }),
       prisma.workOrder.count({ where }),
     ]);
-    const data = await this.withProductionMeters(rawData);
+    const data = await this.withProductionMeters(rawData, { allocation: true });
 
     return {
       success: true,
@@ -1968,9 +1970,15 @@ export class WorkOrderService {
       orderLinks?: { orderLineId: string; orderLine?: { order?: { customer?: { id: string; name: string } | null } | null } | null }[];
     },
   >(
-    wos: T[]
+    wos: T[],
+    /**
+     * `allocation`: liste "Paylaştırılan" sütunu — detay `allocation` ile AYNI tanım
+     * (`summarizeAllocations`, sayfa başına sabit sorgu). Bulut eşitlemesi istemez.
+     */
+    opts: { allocation?: boolean } = {},
   ): Promise<
     (T & {
+      allocation?: AllocationSummary;
       producedMeters: number;
       inputMeters: number;
       orderedMeters: number;
@@ -2029,8 +2037,10 @@ export class WorkOrderService {
 
     const stepIds = wos.flatMap((w) => w.steps.map((s) => s.id));
     if (stepIds.length === 0) {
+      const allocByWo = opts.allocation ? await summarizeAllocations(prisma, woIds) : null;
       return wos.map((w) => ({
         ...w,
+        ...(allocByWo ? { allocation: allocByWo.get(w.id) } : {}),
         producedMeters: 0,
         inputMeters: 0,
         orderedMeters: orderedByWo.get(w.id) ?? 0,
@@ -2170,9 +2180,12 @@ export class WorkOrderService {
       prisma,
       wos.map((w) => w.id),
     );
+    // Paylaştırma özeti aynı `computeWoInput` sonucunu tavan olarak kullanır (ikinci tur yok).
+    const allocByWo = opts.allocation ? await summarizeAllocations(prisma, woIds, { input: inputByWo }) : null;
 
     return wos.map((w) => ({
       ...w,
+      ...(allocByWo ? { allocation: allocByWo.get(w.id) } : {}),
       producedMeters: w.steps.reduce((sum, st) => sum + (producedByStep.get(st.id) ?? 0), 0),
       inputMeters: Number(inputByWo.get(w.id)?.meters ?? 0),
       orderedMeters: orderedByWo.get(w.id) ?? 0,

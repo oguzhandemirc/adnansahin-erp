@@ -5,6 +5,8 @@
 // Top↔sipariş bağı YARATMAZ; `SackAllocation`, `OrderLine.shippedQty`, iş emri
 // `orderedMeters` ve patron bulutu `siparisMetre` bundan OKUNMAZ. Bulut yalnız
 // gösterim için `siparisPaylari`/`isEmriPaylari` taşır (2.13.2, `plannedQtyOf`).
+// Liste sütunları (2026-11-28): iş emri `allocation` = `summarizeAllocations`, sipariş
+// `allocatedMeters`/`measuredMeters` = `summarizeOrderAllocations` — gösterim, where'e girmez.
 //
 // Kurallar (kullanıcı kararı 2026-11-16):
 //   • Tavan = iş emrine giren ham metre (`computeWoInput`); top yoksa `targetQuantity`;
@@ -20,9 +22,9 @@
 import { Prisma, WorkOrderStatus } from "@prisma/client";
 import prisma from "../../lib/prisma";
 import { AppError } from "../../utils/app-error";
-import { computeWoInput } from "./coverage.helper";
+import { computeWoInput, type WoInput } from "./coverage.helper";
 import { ACTIVE_ORDER_LINK } from "./order-link.helper";
-import { isMeasuredLine } from "./order-line-scope.helper";
+import { ACTIVE_LINE, isMeasuredLine, MEASURED_LINE } from "./order-line-scope.helper";
 import { recordWorkOrderFieldChangesTx, type WorkOrderEventCtx } from "./workorder-event.helper";
 
 type Tx = Prisma.TransactionClient;
@@ -78,33 +80,56 @@ export function orderLineDisplayQty(line: { orderedQty: number; plannedQty: numb
   return { qty: Math.max(0, line.orderedQty || 0), planned: false };
 }
 
-/** Paylaştırma tavanı — tek tanım. */
-export async function readAllocationBasis(
+type AllocationBasis = { basis: Prisma.Decimal | null; basisKind: AllocationBasisKind };
+
+/**
+ * Paylaştırma tavanı — tek tanım, iş emri kümesi için (liste sayfası tek turda).
+ * `input` verilirse (`computeWoInput` sonucu, aynı küme) yeniden hesaplanmaz.
+ */
+async function readAllocationBases(
   db: Db,
-  workOrderId: string,
-): Promise<{ basis: Prisma.Decimal | null; basisKind: AllocationBasisKind }> {
-  const input = (await computeWoInput(db, [workOrderId])).get(workOrderId);
-  if (input && input.count > 0) return { basis: D(input.meters), basisKind: "INPUT" };
-  const wo = await db.workOrder.findUnique({ where: { id: workOrderId }, select: { targetQuantity: true } });
-  if (wo?.targetQuantity != null && D(wo.targetQuantity).gt(0)) return { basis: D(wo.targetQuantity), basisKind: "TARGET" };
-  return { basis: null, basisKind: "NONE" };
+  workOrderIds: string[],
+  input?: Map<string, WoInput>,
+): Promise<Map<string, AllocationBasis>> {
+  const out = new Map<string, AllocationBasis>();
+  const ids = [...new Set(workOrderIds)];
+  if (ids.length === 0) return out;
+  const inputByWo = input ?? (await computeWoInput(db, ids));
+  const needTarget = ids.filter((id) => !((inputByWo.get(id)?.count ?? 0) > 0));
+  const targets = needTarget.length
+    ? await db.workOrder.findMany({ where: { id: { in: needTarget } }, select: { id: true, targetQuantity: true } })
+    : [];
+  const targetById = new Map(targets.map((w) => [w.id, w.targetQuantity]));
+  for (const id of ids) {
+    const inp = inputByWo.get(id);
+    if (inp && inp.count > 0) { out.set(id, { basis: D(inp.meters), basisKind: "INPUT" }); continue; }
+    const t = targetById.get(id);
+    if (t != null && D(t).gt(0)) { out.set(id, { basis: D(t), basisKind: "TARGET" }); continue; }
+    out.set(id, { basis: null, basisKind: "NONE" });
+  }
+  return out;
 }
 
-async function sumAllocated(db: Db, workOrderId: string): Promise<Prisma.Decimal> {
-  const agg = await db.workOrderToOrderLine.aggregate({
-    where: { workOrderId, ...ACTIVE_ORDER_LINK },
+/** Paylaştırma tavanı — tek iş emri (yazım yolu). */
+export async function readAllocationBasis(db: Db, workOrderId: string): Promise<AllocationBasis> {
+  return (await readAllocationBases(db, [workOrderId])).get(workOrderId)!;
+}
+
+/** Σ açık bağ `allocatedQty`, iş emri başına (tek groupBy). */
+async function sumAllocatedByWorkOrder(db: Db, workOrderIds: string[]): Promise<Map<string, Prisma.Decimal>> {
+  const out = new Map<string, Prisma.Decimal>();
+  const ids = [...new Set(workOrderIds)];
+  if (ids.length === 0) return out;
+  const rows = await db.workOrderToOrderLine.groupBy({
+    by: ["workOrderId"],
+    where: { workOrderId: { in: ids }, ...ACTIVE_ORDER_LINK },
     _sum: { allocatedQty: true },
   });
-  return D(agg._sum.allocatedQty ?? 0);
+  for (const r of rows) out.set(r.workOrderId, D(r._sum.allocatedQty ?? 0));
+  return out;
 }
 
-/** Okuma yüzü (detay) — sunucu hesaplar, istemci hesaplamaz. */
-export async function summarizeAllocation(
-  db: Db,
-  workOrderId: string,
-): Promise<AllocationSummary> {
-  const { basis, basisKind } = await readAllocationBasis(db, workOrderId);
-  const allocated = await sumAllocated(db, workOrderId);
+function toSummary({ basis, basisKind }: AllocationBasis, allocated: Prisma.Decimal): AllocationSummary {
   return {
     basis: basis ? Number(basis) : null,
     basisKind,
@@ -113,10 +138,84 @@ export async function summarizeAllocation(
   };
 }
 
+/**
+ * Okuma yüzü, iş emri KÜMESİ için (liste: sayfa başına sabit sorgu) — detay
+ * `summarizeAllocation` bunun tek elemanlı hâlidir; iki yüzey aynı sayıyı söyler.
+ * `opts.input` = çağıranın zaten hesapladığı `computeWoInput` (aynı küme).
+ */
+export async function summarizeAllocations(
+  db: Db,
+  workOrderIds: string[],
+  opts: { input?: Map<string, WoInput> } = {},
+): Promise<Map<string, AllocationSummary>> {
+  const bases = await readAllocationBases(db, workOrderIds, opts.input);
+  const sums = await sumAllocatedByWorkOrder(db, workOrderIds);
+  const out = new Map<string, AllocationSummary>();
+  for (const [id, b] of bases) out.set(id, toSummary(b, sums.get(id) ?? D(0)));
+  return out;
+}
+
+/** Okuma yüzü (detay) — sunucu hesaplar, istemci hesaplamaz. */
+export async function summarizeAllocation(
+  db: Db,
+  workOrderId: string,
+): Promise<AllocationSummary> {
+  return (await summarizeAllocations(db, [workOrderId])).get(workOrderId)!;
+}
+
+/**
+ * Sipariş tarafında SAYILAN bağ: açık bağ (`ACTIVE_ORDER_LINK`) VE iş emri paylaştırmaya
+ * kapalı değil (`ALLOCATION_FROZEN` dışı). İptal edilen iş emri bağını koparmaz ve
+ * `allocatedQty`si donar; o metre artık üretilmeyeceği için siparişe "bağlanan" sayılmaz.
+ * İş emri yüzü (`summarizeAllocations`) kendi iş emrini statüsünden bağımsız özetler.
+ */
+export const COUNTED_ORDER_ALLOCATION_LINK = {
+  ...ACTIVE_ORDER_LINK,
+  workOrder: { status: { notIn: ALLOCATION_FROZEN } },
+} satisfies Prisma.WorkOrderToOrderLineWhereInput;
+
+export interface OrderAllocationTotals {
+  /** Σ sayılan bağ `allocatedQty`, yalnız aktif + metre birimli kalemlerde. */
+  allocatedMeters: number;
+  /** Σ aktif + metre birimli kalem miktarı; metre birimli aktif kalem yoksa null. */
+  measuredMeters: number | null;
+}
+
+/**
+ * Sipariş başına "iş emirlerine bağlanan / metre toplamı" — tek kaynak (liste sütunu).
+ * Tek sorgu: aktif (`ACTIVE_LINE`) ve ölçülen (`MEASURED_LINE`) kalemler + sayılan bağları.
+ */
+export async function summarizeOrderAllocations(
+  db: Db,
+  orderIds: string[],
+): Promise<Map<string, OrderAllocationTotals>> {
+  const out = new Map<string, OrderAllocationTotals>();
+  const ids = [...new Set(orderIds)];
+  if (ids.length === 0) return out;
+  for (const id of ids) out.set(id, { allocatedMeters: 0, measuredMeters: null });
+  const lines = await db.orderLine.findMany({
+    where: { orderId: { in: ids }, ...ACTIVE_LINE, ...MEASURED_LINE },
+    select: {
+      orderId: true,
+      quantity: true,
+      workOrderLinks: { where: COUNTED_ORDER_ALLOCATION_LINK, select: { allocatedQty: true } },
+    },
+  });
+  const acc = new Map<string, { allocated: Prisma.Decimal; measured: Prisma.Decimal }>();
+  for (const l of lines) {
+    const a = acc.get(l.orderId) ?? { allocated: D(0), measured: D(0) };
+    a.measured = a.measured.plus(l.quantity);
+    for (const k of l.workOrderLinks) a.allocated = a.allocated.plus(k.allocatedQty);
+    acc.set(l.orderId, a);
+  }
+  for (const [id, a] of acc) out.set(id, { allocatedMeters: Number(a.allocated), measuredMeters: Number(a.measured) });
+  return out;
+}
+
 /** Tavan aşımı → 400 (tx içinde çağrılır; fırlatınca yazım geri alınır). */
 export async function assertAllocationWithinBasisTx(tx: Tx, workOrderId: string): Promise<AllocationSummary> {
   const { basis, basisKind } = await readAllocationBasis(tx, workOrderId);
-  const allocated = await sumAllocated(tx, workOrderId);
+  const allocated = (await sumAllocatedByWorkOrder(tx, [workOrderId])).get(workOrderId) ?? D(0);
   if (basis && allocated.gt(basis)) {
     const label = basisKind === "INPUT" ? "iş emrine giren" : "iş emrinin hedef";
     throw AppError.badRequest(
@@ -131,12 +230,7 @@ export async function assertAllocationWithinBasisTx(tx: Tx, workOrderId: string)
       },
     );
   }
-  return {
-    basis: basis ? Number(basis) : null,
-    basisKind,
-    allocated: Number(allocated),
-    remaining: basis ? Number(basis.minus(allocated)) : null,
-  };
+  return toSummary({ basis, basisKind }, allocated);
 }
 
 export interface AllocationChange {
