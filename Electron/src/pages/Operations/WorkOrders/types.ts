@@ -161,7 +161,7 @@ export interface WorkOrder {
   targetColor?: WorkOrderTargetColor | null;
   /** Tambur'da finalize edilen rulolarda olacak özellikler. */
   targetProperties?: WorkOrderTargetPropertyLink[];
-  /** Sadece findById — paylaştırma özeti, SUNUCU hesaplar (istemci toplamaz). */
+  /** findById + liste (2026-11-28, aynı tanım) — paylaştırma özeti, SUNUCU hesaplar (istemci toplamaz). */
   allocation?: OrderAllocationSummary;
   orderLinks?: {
     orderLineId: string;

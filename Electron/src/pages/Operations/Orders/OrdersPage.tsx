@@ -20,7 +20,7 @@ import { ORDER_FILTERS, orderPersistConfig } from "./orders-filter-defs";
 import { DataTableTools } from "@/components/data-table/DataTableTools";
 import { SavedViewsMenu } from "@/components/data-table/SavedViewsMenu";
 import { StockLineExportDialog } from "./stock-line-export/StockLineExportDialog";
-import { buildOrderColumns } from "./columns";
+import { buildOrderColumns, ORDER_DEFAULT_VISIBILITY } from "./columns";
 import { resolveOrderFilters, canBulkCreateWorkOrder } from "./orders-regime";
 import { orderService } from "./service";
 import { OrderDetailSheet } from "./OrderDetailSheet";
@@ -240,6 +240,7 @@ export function OrdersPage() {
     defaultPageSize: 50,
     forceFilters,
     persistFilters,
+    initialVisibility: ORDER_DEFAULT_VISIBILITY,
   });
 
   // ── Özet şeridi ── (kayıtlı süzgeç geri yüklenene dek beklenir: çift istek yok)

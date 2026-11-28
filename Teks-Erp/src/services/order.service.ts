@@ -82,6 +82,7 @@ import { assertTargetablePropertyIds } from "./helpers/targetable-property.helpe
 import { buildHideCancelledWhere } from "./helpers/hidden-status.helper";
 import { buildNeredeWhere } from "./helpers/order-nerede.helper";
 import { attachNerede } from "./helpers/order-nerede-load.helper";
+import { summarizeOrderAllocations } from "./helpers/order-link-allocation.helper";
 import { loadOrderNeredeDetail } from "./helpers/order-nerede-detail.helper";
 import { CustomerAliasService } from "./customer-alias.service";
 import { colorScopeOf, loadCustomerColorIndex, resolveName } from "./helpers/customer-name.helper";
@@ -385,10 +386,17 @@ export class OrderService extends BaseService {
     return withActiveOrderLinks(super.buildListWhere(params, req));
   }
 
-  /** Liste satırına "Nerede?" + "Sevk" cümlesi eklenir (offset + cursor; sayfa başına sabit sorgu). */
+  /**
+   * Liste satırına "Nerede?" + "Sevk" cümlesi ve "Bağlanan" sütununun iki sayısı
+   * (`allocatedMeters` / `measuredMeters`, `summarizeOrderAllocations`) eklenir —
+   * offset + cursor; sayfa başına sabit sorgu. Where/cursor/özet bundan etkilenmez.
+   */
   override async findAll(req: Request): Promise<PaginatedResponse<unknown> | CursorPaginatedResponse<unknown>> {
     const res = await super.findAll(req);
-    return { ...res, data: await attachNerede(res.data as unknown[]) } as typeof res;
+    const rows = await attachNerede(res.data as { id: string }[]);
+    const totals = await summarizeOrderAllocations(prisma, rows.map((r) => r.id));
+    const data = rows.map((r) => ({ ...r, ...(totals.get(r.id) ?? { allocatedMeters: 0, measuredMeters: null }) }));
+    return { ...res, data } as typeof res;
   }
 
   /** Yan panel: bağlı her iş emrinin aşama/fason/hazır dağılımı. */

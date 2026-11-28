@@ -13517,3 +13517,13 @@ Negatif sondalar (tetik md5(prosrc) ve dosya md5 ile geri alındı):
 **Neyi çevirdi.** 2026-09-13 hükmü ② (a) "keşif terminal, ebeveyne taşınır" (`docs/design/TAMBUR-GERI-ALMA-HUKUM-2026-09-13.md`); o dosyada (b) "damga" şıkkı olarak ölçülmüştü. Bekçi çevrimleri: `test_tambur_undo` §5/§7/§11 (+ yeni §12 canlı olay, §13 arşiv dalları), `test_stock_ledger_tambur_undo` §16/§17 (120 → 100), `test_receipt_qty_readers` §Dz (bump'lı hâl artık elle kurulur).
 
 **Bilinen sınır.** `restoreBumpTx` eski veri için yerinde kalır (`sourceRollId`siz keşif, eski geri almalarla şişmiş `initialQty`). Kod geçmişi düzeltmez: canlıda bu olayın topu (ve 2026-09-13 ile bugün arasında aşımlı kesimi geri alınmış her top) şişmiş `initialQty` + canlı keşif taşır; onarım ayrı, dry-run varsayılanlı iş.
+
+## 2026-11-28 — Liste "Bağlanan" (sipariş) ve "Paylaştırılan" (iş emri) sütunları (backend + panel, migration yok) [İŞ-EMRİ]
+
+**Neden.** Planlamacı sipariş listesinde "bu siparişin ne kadarı iş emirlerine paylaştırıldı", iş emri listesinde "iş emri metresinin ne kadarı siparişlere dağıtıldı" sorusunu detaya girmeden görmek istedi.
+
+**Karar.** Sayılar sunucuda, `order-link-allocation.helper`dan: sipariş satırına `allocatedMeters` + `measuredMeters` (`summarizeOrderAllocations`, tek sorgu), iş emri satırına detayla aynı şekilde `allocation` (`summarizeAllocations`; detay `summarizeAllocation` artık bunun tek elemanlı hâli, tavan için listenin zaten hesapladığı `computeWoInput` yeniden kullanılır). Liste where/cursor/özet şeridi değişmedi; bulut eşitlemesi `withProductionMeters`ı seçeneksiz çağırdığı için yükü ve sözleşmesi aynı.
+
+**Ölçülen kural ve seçim.** Mevcut helper iş emri yüzünde yalnız `ACTIVE_ORDER_LINK`e bakıyor, iş emri statüsüne bakmıyor; iş emri iptali bağı koparmıyor ve `allocatedQty`yi donduruyor (`ALLOCATION_FROZEN`). Sipariş yüzünde iptal/devredilmiş iş emrinin donmuş metresi "bağlanan" sayılsaydı üretilmeyecek metre siparişi dolu gösterirdi; bu yüzden sipariş yüzü aynı `ALLOCATION_FROZEN` listesini süzgeç yapar (`COUNTED_ORDER_ALLOCATION_LINK`). Payda yalnız aktif MT kalem (`ACTIVE_LINE` + `MEASURED_LINE`); MT kalemsiz siparişte null → panel "—". Bulut `isEmriPaylari` iptal iş emri bağını hâlâ listeler (dokunulmadı, kapsam dışı).
+
+**Panel.** "Bağlanan" (Metre'nin yanında, `orderQtyNumber`) ve "Paylaştırılan" (Sipariş'in yanında, paylaştırma `fmtM`) varsayılan kapalı, sıralama/süzme yok; tamamı yeşil, aşım amber, sıfır soluk (`lib/allocation-fill.ts`).

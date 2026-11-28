@@ -127,7 +127,7 @@ async function main(): Promise<void> {
     const [L1, L2] = await yeniSiparis([{ quantity: 900 }, { quantity: 150 }]);
     await link.linkOrderLines(wo, [L1, L2], ADMIN);
 
-    // ── §11 önce ölçümü (paylaştırmadan ÖNCE; yazıldı 2026-11-16) ──
+    // ── §11 önce-sonra karşılaştırmasının ilk görüntüsü (paylaştırmadan ÖNCE) ──
     const isEmriP = findRecordProjection("is-emri")!;
     const siparisP = findRecordProjection("siparis")!;
     const NOW = Date.now();

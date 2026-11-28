@@ -113,6 +113,11 @@ export interface Order {
   nerede?: OrderNerede;
   /** "Sevk" cümlesi — sunucu türetir (backend 2.11.4+); eski sunucuda YOK → panel "—". */
   sevk?: OrderSevk;
+  /** Liste yanıtında — iş emirlerine paylaştırılan metre (açık bağ, iptal/devredilmiş İE hariç,
+   *  aktif MT kalemler); SUNUCU hesaplar (2026-11-28). Eski sunucuda YOK → "—". */
+  allocatedMeters?: number;
+  /** Liste yanıtında — aktif MT kalemlerin metre toplamı; MT kalem yoksa null. */
+  measuredMeters?: number | null;
   createdAt: string;
   updatedAt: string;
 }

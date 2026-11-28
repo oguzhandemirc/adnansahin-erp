@@ -7,6 +7,12 @@ import { workOrderStatusLabels, workOrderTypeLabels } from "@/types/enums";
 import { safeFormat } from "@/lib/format";
 import type { WorkOrder } from "./types";
 import { customerCellView } from "./customer-cell";
+import { WO_ALLOCATION_TITLE, woAllocationParts } from "./order-allocation";
+import { ALLOCATION_FILL_CLASS } from "@/lib/allocation-fill";
+import { cn } from "@/lib/utils";
+
+/** "Paylaştırılan" sütunu kimliği — sütun seçicide varsayılan KAPALI doğar. */
+export const ALLOCATION_COLUMN_ID = "allocation";
 
 // İlerleme = üretimden ÇIKAN ÷ üretime GİREN (detay sağlık şeridiyle birebir aynı).
 // Hedef metraj %99 girilmediğinden hedef-bazlı oran kullanılmaz. Tamamlanan-adım
@@ -176,6 +182,23 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
         <span className="tabular-nums text-xs">{fmtM(m)} m</span>
       ) : (
         <span className="text-muted-foreground">—</span>
+      );
+    },
+  },
+  {
+    // Siparişlere paylaştırılan / iş emri metresi (tavan) — detaydaki özetle aynı, sunucudan.
+    // VARSAYILAN KAPALI (WorkOrdersPage `initialVisibility`), sıralama/süzme yok.
+    id: ALLOCATION_COLUMN_ID,
+    header: () => <span title={WO_ALLOCATION_TITLE}>Paylaştırılan</span>,
+    enableSorting: false,
+    meta: { label: "Paylaştırılan", exportValue: (wo: WorkOrder) => woAllocationParts(wo)?.text ?? "—" },
+    cell: ({ row }) => {
+      const p = woAllocationParts(row.original);
+      if (!p) return <span className="text-muted-foreground">—</span>;
+      return (
+        <span className={cn("whitespace-nowrap tabular-nums text-xs", ALLOCATION_FILL_CLASS[p.fill])} title={WO_ALLOCATION_TITLE}>
+          {p.text}
+        </span>
       );
     },
   },
