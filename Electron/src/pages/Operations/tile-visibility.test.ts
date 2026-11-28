@@ -182,6 +182,8 @@ describe("karo bağlantıları", () => {
     expect(conditional.sort()).toEqual([
       "goods-receipts",
       "kursun-dagitim",
+      // 2026-11-29: Makine Hataları — üretim modülü + Makine Karnesi rapor kapısı.
+      "machine-defects",
       "machine-stops",
       "product-balance",
       "purchase-orders",
@@ -215,6 +217,21 @@ describe("karo bağlantıları", () => {
       "sack-content-edit",
       "shipments",
     ]);
+  });
+});
+
+/** Makine Hataları (2026-11-29): Makine Karnesi'nin ucunu paylaşır — üretim modülü VE karne raporu açıkken çizilir. */
+describe("Makine Hataları karosu", () => {
+  const t = operationsTiles.find((x) => x.key === "machine-defects");
+
+  it("izin report:quality; üretim KAPALIYSA ya da Makine Karnesi kapatıldıysa çizilmez", () => {
+    expect(t?.permission).toBe("report:quality");
+    expect(t?.to).toBe("/operations/machine-defects");
+    expect(t?.group).toBe("production");
+    expect(t?.visibleWhen?.(ctx())).toBe(true);
+    expect(t?.visibleWhen?.(ctx({ productionEnabled: false }))).toBe(false);
+    expect(t?.visibleWhen?.(ctx({ isReportOpen: (k) => k !== "quality/source-machine" }))).toBe(false);
+    expect(t?.visibleWhen?.(ctx({ isReportOpen: (k) => k === "quality/source-machine" }))).toBe(true);
   });
 });
 

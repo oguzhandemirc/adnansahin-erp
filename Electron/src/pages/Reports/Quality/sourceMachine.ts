@@ -30,6 +30,10 @@ export interface SourceMachineRow {
   kk1SorunAdedi: number | null;
   kk1SorunOrani: number | null;
   kk1SorunKirilimi: SourceMachineDefectCount[];
+  /** Son sorun anları (ISO, 2026-11-29 eki — Operasyon "Makine Hataları"); 2.14.0 sunucusu göndermez. */
+  sonKk1SorunAt?: string | null;
+  sonHataAt?: string | null;
+  sonSorunAt?: string | null;
 }
 
 export interface SourceMachineSummary {

@@ -81,6 +81,6 @@ Raporlar (karneler, sevk/sipariş/stok/kalite/fire/fason/WIP raporları) ve list
 
 Backend: `test_rapor_katalogu` · `test_rapor_kapisi` · `test_rapor_strict` · `test_rapor_satis_ekseni` · `test_rapor_yon_ekseni` · `test_report_day_boundary` · `test_shipped_status_filter` · `test_quality_scorecard` · `test_batch_trace` · `test_return_scorecard` · `test_subcontract_scorecard` · `test_shipment_scorecard` · `test_wip_scorecard` · `test_stock_scorecard` · `test_stok_kalem_raporu` · `test_scrap_scorecard` · `test_produced_buckets` · `test_shipment_list_gross` · `test_filter_multi_select` · `test_bare_filter_param` · `test_tambur_recent_output_filter` · `test_order_stats` · `test_item_allowed_filter` · `test_wo_place_filter` · `test_order_line_scope_single_source` · `test_tambur_cut_idempotency` · `test_top_kaynak_makine` · `test_makine_hatalari`
 
-Panel: `report-gate.test.ts` · `ham-tarih-girdisi.test.ts` · `reportAxisFilters.test.ts` · `reportSummaryCoverage.test.ts` · `reportExportCoverage.test.ts` · `reportNumFmt.guard.test.ts` · `service.test.ts` (Rolls) · `ItemPickerModal.test.tsx`
+Panel: `report-gate.test.ts` · `ham-tarih-girdisi.test.ts` · `reportAxisFilters.test.ts` · `reportSummaryCoverage.test.ts` · `reportExportCoverage.test.ts` · `reportNumFmt.guard.test.ts` · `service.test.ts` (Rolls) · `ItemPickerModal.test.tsx` · `machineDefects.test.ts` · `MachineEventsSheet.test.tsx`
 
 Gerekçe ve ölçüm hikâyesi: eski sürüm history dizininde.

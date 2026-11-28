@@ -5,8 +5,8 @@
 // `null`de `true` döndürüldü → §2 ❌; bilinmeyen anahtar kontrolü kaldırıldı → §3 ❌.
 // =============================================================================
 import { describe, expect, it } from "vitest";
-import { REPORT_CATALOG } from "@/lib/report-catalog";
-import { categoryHasOpenReport, isReportOpenWith, reportKeyOfPath } from "./report-gate";
+import { REPORT_BY_KEY, REPORT_CATALOG } from "@/lib/report-catalog";
+import { categoryHasOpenReport, isReportOpenWith, REPORT_PATH_ALIASES, reportKeyOfPath } from "./report-gate";
 
 const AKEY = REPORT_CATALOG.find((r) => r.panelYolu !== "")!.key;
 
@@ -18,6 +18,13 @@ describe("report-gate", () => {
     expect(reportKeyOfPath("/reports/sales")).toBeNull();
     expect(reportKeyOfPath("/reports")).toBeNull();
     expect(reportKeyOfPath("/operations/work-orders/abc")).toBeNull();
+  });
+
+  it("§1b rapor ucunu paylaşan rapor-dışı ekran takma adla aynı anahtara çözülür; anahtar katalogda", () => {
+    expect(reportKeyOfPath("/operations/machine-defects")).toBe("quality/source-machine");
+    expect(reportKeyOfPath("operations/machine-defects")).toBe("quality/source-machine");
+    for (const key of Object.values(REPORT_PATH_ALIASES)) expect(REPORT_BY_KEY.has(key)).toBe(true);
+    expect(isReportOpenWith(["quality/source-machine"], reportKeyOfPath("/operations/machine-defects")!)).toBe(false);
   });
 
   it("§2 liste OKUNAMADI (null) ⇒ her rapor KAPALI — boş liste ile aynı şey değil", () => {

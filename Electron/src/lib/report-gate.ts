@@ -11,9 +11,19 @@
 // =============================================================================
 import { REPORT_BY_KEY } from "@/lib/report-catalog";
 
+/**
+ * Rapor ucunu paylaşan rapor-DIŞI ekranlar (ilk iki segment → rapor anahtarı): rapor kapatılınca bu
+ * ekran da kapanır (karo `visibleWhen` + route aynı anahtarı okur; backend zaten 403 REPORT_DISABLED).
+ */
+export const REPORT_PATH_ALIASES: Readonly<Record<string, string>> = {
+  "operations/machine-defects": "quality/source-machine",
+};
+
 /** `/reports/<kategori>/<rapor>[/...]` → `"<kategori>/<rapor>"`; kategori hub'ı ve rapor-dışı yol → `null`. */
 export function reportKeyOfPath(pathname: string): string | null {
   const segs = pathname.split("/").filter((s) => s && !s.startsWith(":"));
+  const alias = REPORT_PATH_ALIASES[`${segs[0]}/${segs[1]}`];
+  if (alias) return alias;
   if (segs[0] !== "reports" || segs.length < 3) return null;
   return `${segs[1]}/${segs[2]}`;
 }
