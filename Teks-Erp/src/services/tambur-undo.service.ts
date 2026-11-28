@@ -568,9 +568,14 @@ export class TamburUndoService {
   private async computeRestoredQty(
     client: Prisma.TransactionClient,
     parentId: string,
-    children: Array<{ initialQty: Prisma.Decimal }>,
+    children: Array<{ id: string; initialQty: Prisma.Decimal }>,
   ): Promise<Prisma.Decimal> {
     const childSum = children.reduce((acc, c) => acc.plus(c.initialQty), new Prisma.Decimal(0));
+    // AŞIM PAYI DÜŞÜLÜR (2026-11-28 canlı olayı): iptal edilecek çocukların kesim
+    // anında yazdığı `TAMBUR_OVERCUT` keşfi geri alınan kesimle birlikte geçersizdir;
+    // çocuk uzunluğunun o kısmı ebeveynden hiç çıkmamıştı. SENKRON: `applyFull`
+    // aynı kümeyi `reverseOvercutTx` ile damgalar.
+    const overcut = await this.readOvercutTx(client, parentId, children.map((c) => c.id));
     const discardedAgg = await client.rollVariance.aggregate({
       where: {
         rollId: parentId,
@@ -602,8 +607,80 @@ export class TamburUndoService {
       _sum: { qty: true },
     });
     return childSum
+      .minus(overcut.sum)
       .plus(discardedAgg._sum.qty ?? new Prisma.Decimal(0))
       .plus(singleUndoAgg._sum.qty ?? new Prisma.Decimal(0));
+  }
+
+  /**
+   * Geri alınan çocukların ebeveynde yazdırdığı CANLI aşım keşfi (`TAMBUR_OVERCUT`,
+   * `sourceRollId` = çocuk) — ÖNİZLEME VE UYGULAMA İÇİN TEK KAYNAK.
+   *
+   * Aşımlı kesimde ebeveyn yalnız kesim öncesi kalanını kaybeder (`currentQty` 0'a
+   * tıkanır); çocuk uzunluğunun fazlası kesim anında keşif olarak yazılır. Geri alma
+   * kesimin TAM tersidir (2026-11-28 canlı olayı: virgül atlanmış 1834 m kesim geri
+   * alınınca 1834 m ebeveyne konuyordu, gerçek kalan 143,7 m idi): ebeveyne
+   * `uzunluk − keşif` döner ve keşif damgalanır. Gerçek fazla kumaş varsa yeniden
+   * kesimde yeniden keşfedilir. `sourceRollId`siz eski keşif buraya girmez.
+   */
+  private async readOvercutTx(
+    client: Prisma.TransactionClient,
+    parentId: string,
+    childIds: string[],
+  ): Promise<{ ids: string[]; sum: Prisma.Decimal }> {
+    if (childIds.length === 0) return { ids: [], sum: new Prisma.Decimal(0) };
+    const rows = await client.rollVariance.findMany({
+      where: {
+        rollId: parentId,
+        kind: RollVarianceKind.OVERAGE,
+        source: VARIANCE_SOURCES.TAMBUR_OVERCUT,
+        reversedAt: null,
+        sourceRollId: { in: childIds },
+      },
+      select: { id: true, qty: true },
+    });
+    return {
+      ids: rows.map((r) => r.id),
+      sum: rows.reduce((acc, r) => acc.plus(r.qty), new Prisma.Decimal(0)),
+    };
+  }
+
+  /** Tek çocuğun ebeveyne dönecek NET metrajı: uzunluk − canlı aşım keşfi (≥ 0). */
+  private async netRestoreOf(
+    client: Prisma.TransactionClient,
+    parentId: string,
+    child: { id: string; initialQty: Prisma.Decimal },
+  ): Promise<{ net: Prisma.Decimal; overcut: { ids: string[]; sum: Prisma.Decimal } }> {
+    const overcut = await this.readOvercutTx(client, parentId, [child.id]);
+    const net = Prisma.Decimal.max(child.initialQty.minus(overcut.sum), new Prisma.Decimal(0));
+    return { net, overcut };
+  }
+
+  /**
+   * Aşım keşfini TERS KAYITLA kapatır: satır silinmez, `reversedAt` damgalanır;
+   * keşfe bağlı terslenmemiş stok satırı (çocuğun `OVERAGE` girişi) bağ üzerinden
+   * tersine çevrilir. Damga sayısı tutmazsa (eşzamanlı damga) 409.
+   */
+  private async reverseOvercutTx(
+    tx: Prisma.TransactionClient,
+    ids: string[],
+    userId: string | undefined,
+  ): Promise<void> {
+    if (ids.length === 0) return;
+    const stamped = await tx.rollVariance.updateMany({
+      where: { id: { in: ids }, reversedAt: null },
+      data: { reversedAt: new Date(), reversedById: userId ?? null },
+    });
+    if (stamped.count !== ids.length) {
+      throw AppError.conflict("Aşım kaydı bu sırada değişti — geri alma iptal edildi, yenileyin");
+    }
+    await this.reverseVarianceBoundStockMovesTx(tx, ids, userId);
+  }
+
+  /** Terslenen keşfe bağlı çocuk aşım satırı ebeveyne TAŞINMAZ (kumaş hiç yoktu). */
+  private dropReversedOverage<T extends { rollVarianceId: string | null }>(rows: T[], reversedIds: string[]): T[] {
+    if (reversedIds.length === 0) return rows;
+    return rows.filter((r) => r.rollVarianceId === null || !reversedIds.includes(r.rollVarianceId));
   }
 
   // ───────────────────────────────────────────────────────────────────────────
@@ -791,11 +868,13 @@ export class TamburUndoService {
    */
   private async previewSingle(
     childId: string,
-    parent: { status: RollStatus; currentStepId: string | null; sackId: string | null; shipmentId: string | null },
+    parent: { id: string; status: RollStatus; currentStepId: string | null; sackId: string | null; shipmentId: string | null },
     parentArchived: boolean,
   ): Promise<{ option: UndoOption; ctx: Omit<UndoContext, "mode" | "options" | "defaultMode" | "parentArchived" | "parentId" | "parent"> }> {
     const warnings: string[] = [];
     const child = await this.loadChild(childId);
+    // NET metraj uygulamayla AYNI fonksiyondan (aşım keşfi düşülür).
+    const { net, overcut } = await this.netRestoreOf(prisma, parent.id, child);
     const alreadyCancelled =
       child.status === RollStatus.CANCELLED ? "Bu parça zaten iptal edilmiş" : null;
     const grandchildren = await prisma.roll.count({ where: { parentRollId: child.id } });
@@ -816,7 +895,10 @@ export class TamburUndoService {
     }
 
     const finalBlock = childBlock ?? parentBlock;
-    const qty = Number(child.initialQty);
+    const qty = Number(net);
+    const overcutNote = overcut.sum.greaterThan(0)
+      ? ` Kesimin ${Number(overcut.sum)} m aşım kaydı da geri alınır.`
+      : "";
     if (child.barcode) warnings.push(`Basılmış ${child.barcode} etiketi varsa imha edilmeli`);
     // ⚠️ ARŞİV UYARISI BURAYA GERİ EKLENMEZ: aynı bilgi `description`'da kelimesi
     // kelimesine var ("kaynağa geri dönmez … kayıt düzeltmesi olarak yazılır") ve
@@ -832,8 +914,8 @@ export class TamburUndoService {
         // "Geri Al" adı operatörü metrajın döneceğine inandırıyordu.
         label: parentArchived ? "Topu iptal et (kayıt yanlıştı)" : "Kesimi geri al",
         description: parentArchived
-          ? `${child.barcode ?? "bu parça"} iptal edilir. ${qty} m kaynağa geri dönmez (kaynak arşivde) — kayıt düzeltmesi olarak yazılır. İş emri KAPALI kalır.`
-          : `${child.barcode ?? "bu parça"} iptal edilir, ${qty} m kaynak topa geri döner.`,
+          ? `${child.barcode ?? "bu parça"} iptal edilir. ${qty} m kaynağa geri dönmez (kaynak arşivde) — kayıt düzeltmesi olarak yazılır. İş emri KAPALI kalır.${overcutNote}`
+          : `${child.barcode ?? "bu parça"} iptal edilir, ${qty} m kaynak topa geri döner.${overcutNote}`,
         canApply: finalBlock == null,
         blockReason: finalBlock,
         affectedCount: 1,
@@ -849,7 +931,7 @@ export class TamburUndoService {
             id: child.id,
             barcode: child.barcode,
             status: child.status,
-            qty,
+            qty: Number(child.initialQty),
             blockReason: childBlock,
           },
         ],
@@ -915,7 +997,12 @@ export class TamburUndoService {
     }
 
     const finalBlock = childBlock ?? woBlock;
-    const qty = Number(child.initialQty);
+    // NET metraj uygulamayla AYNI fonksiyondan (aşım keşfi düşülür).
+    const { net, overcut } = await this.netRestoreOf(prisma, parentId, child);
+    const qty = Number(net);
+    const overcutNote = overcut.sum.greaterThan(0)
+      ? ` Kesimin ${Number(overcut.sum)} m aşım kaydı da geri alınır.`
+      : "";
     if (child.barcode) warnings.push(`Basılmış ${child.barcode} etiketi varsa imha edilmeli`);
     if (wo?.willRevive) {
       warnings.push("Tamamlanmış iş emri yeniden AÇILACAK (refakat kartı tekrar aktif olur)");
@@ -926,8 +1013,8 @@ export class TamburUndoService {
         mode: "SINGLE_RESTORE",
         label: "İş emrine geri al (kumaş elimde)",
         description: op
-          ? `${child.barcode ?? "bu parça"} iptal edilir, ${qty} m kaynak topa geri konur ve top Tambur adımına döner — yeniden kesilebilir. Diğer toplara dokunulmaz.`
-          : `${child.barcode ?? "bu parça"} iptal edilir, ${qty} m kaynak topa geri konur ve top depoya döner. Diğer toplara dokunulmaz.`,
+          ? `${child.barcode ?? "bu parça"} iptal edilir, ${qty} m kaynak topa geri konur ve top Tambur adımına döner — yeniden kesilebilir. Diğer toplara dokunulmaz.${overcutNote}`
+          : `${child.barcode ?? "bu parça"} iptal edilir, ${qty} m kaynak topa geri konur ve top depoya döner. Diğer toplara dokunulmaz.${overcutNote}`,
         canApply: finalBlock == null,
         blockReason: finalBlock,
         affectedCount: 1,
@@ -943,7 +1030,7 @@ export class TamburUndoService {
             id: child.id,
             barcode: child.barcode,
             status: child.status,
-            qty,
+            qty: Number(child.initialQty),
             blockReason: childBlock,
           },
         ],
@@ -1444,7 +1531,13 @@ export class TamburUndoService {
         userId,
       });
 
-      const len = child.initialQty;
+      // AŞIM TERSLEMESİ (2026-11-28 canlı olayı) — kesimin TAM tersi: ebeveyne
+      // yalnız kesim ÖNCESİ kalan döner (`uzunluk − keşif`), keşif damgalanır.
+      // Önizleme aynı `netRestoreOf`'u çağırır (tek kaynak). Damga restoreBumpTx'ten
+      // ÖNCE: terslenen keşif artık hiçbir bump'ı karşılamaz.
+      const { net: len, overcut } = await this.netRestoreOf(tx, parentId, child);
+      await this.reverseOvercutTx(tx, overcut.ids, userId);
+      const parentOverageRows = this.dropReversedOverage(childOverageRows, overcut.ids);
       let restoredTo: string;
       if (parentArchived) {
         // ── KAYNAK ARŞİVDE (2026-08-09, YENİ YOL) ────────────────────────────
@@ -1457,17 +1550,21 @@ export class TamburUndoService {
         //
         // ⚠️ Kaynak arşivde KALIR ve iş emri KAPALI kalır. Tek top için iş emrini
         // diriltmek, tam da düzeltmeye çalıştığımız aşırı-kapsam davranışı olurdu.
-        await recordVarianceTx(tx, {
-          rollId: childId,
-          workOrderStepId: child.producedInStepId,
-          kind: RollVarianceKind.RECORD_CORRECTION,
-          qty: len,
-          source: VARIANCE_SOURCES.TAMBUR_UNDO_SINGLE,
-          // Sebep operatörden İSTENMEZ: "geri al" butonuna basmanın kendisi
-          // beyandır ve kaynak zaten `source` ile ayırt edilebiliyor.
-          reasonCode: "YANLIS_TOP",
-          userId,
-        });
+        // Düzeltme NET metrajdır (aşım payı keşifle birlikte terslendi); 0'a inen
+        // parça (0 m'deki ikinci aşım kesimi) ebeveynden hiçbir şey almamıştı.
+        if (len.greaterThan(0)) {
+          await recordVarianceTx(tx, {
+            rollId: childId,
+            workOrderStepId: child.producedInStepId,
+            kind: RollVarianceKind.RECORD_CORRECTION,
+            qty: len,
+            source: VARIANCE_SOURCES.TAMBUR_UNDO_SINGLE,
+            // Sebep operatörden İSTENMEZ: "geri al" butonuna basmanın kendisi
+            // beyandır ve kaynak zaten `source` ile ayırt edilebiliyor.
+            reasonCode: "YANLIS_TOP",
+            userId,
+          });
+        }
         restoredTo = "VARIANCE";
       } else if (child.producedInStepId != null) {
         // cutOpenFabric: parent Tambur adımında IN_PRODUCTION olmalı; yalnız currentQty geri
@@ -1531,10 +1628,15 @@ export class TamburUndoService {
         if (claimed.count !== 1) {
           throw AppError.conflict("Kaynak top artık serbest depoda değil — tek parça iptali yapılamadı");
         }
-        await this.transferOverageRowsToParentTx(tx, parentId, childOverageRows, userId);
+        await this.transferOverageRowsToParentTx(tx, parentId, parentOverageRows, userId);
         restoredTo = "WAREHOUSE";
       }
-      return { childBarcode: child.barcode, restoredLen: Number(len), restoredTo };
+      return {
+        childBarcode: child.barcode,
+        restoredLen: Number(len),
+        restoredTo,
+        overcutReversedQty: Number(overcut.sum),
+      };
     });
 
     await AuditService.log({
@@ -1543,6 +1645,7 @@ export class TamburUndoService {
         event: "TAMBUR_UNDO_SINGLE",
         cancelledChildId: childId, cancelledChildBarcode: result.childBarcode,
         restoredLen: result.restoredLen, restoredTo: result.restoredTo,
+        overcutReversedQty: result.overcutReversedQty,
       },
     });
     return {
@@ -1672,7 +1775,10 @@ export class TamburUndoService {
         notes: TAMBUR_UNDO_CANCEL_TEXT,
       });
 
-      const restored = child.initialQty;
+      // AŞIM TERSLEMESİ — `applySingle` ile aynı tek kaynak (gerekçe orada).
+      const { net: restored, overcut } = await this.netRestoreOf(tx, parentId, child);
+      await this.reverseOvercutTx(tx, overcut.ids, userId);
+      const parentOverageRows = this.dropReversedOverage(childOverageRows, overcut.ids);
       const parentRow = await tx.roll.findUnique({
         where: { id: parentId },
         select: { preTamburCloseStatus: true, initialQty: true, currentQty: true },
@@ -1743,7 +1849,7 @@ export class TamburUndoService {
       if (revived.count !== 1) {
         throw AppError.conflict("Kaynak top bu sırada değişti — geri alma iptal edildi");
       }
-      await this.transferOverageRowsToParentTx(tx, parentId, childOverageRows, userId);
+      await this.transferOverageRowsToParentTx(tx, parentId, parentOverageRows, userId);
 
       // 4) TAMBUR_PROCESSED izini geri al (gerekçe fonksiyon yorumunda).
       if (stepId) {
@@ -1800,6 +1906,7 @@ export class TamburUndoService {
         workOrderNumber: step?.workOrder.workOrderNumber ?? null,
         woRevived: woRevivedCount > 0,
         warehouseClosure: stepId === null,
+        overcutReversedQty: Number(overcut.sum),
       };
     });
 
@@ -1813,6 +1920,7 @@ export class TamburUndoService {
         workOrderNumber: result.workOrderNumber,
         woRevived: result.woRevived,
         warehouseClosure: result.warehouseClosure,
+        overcutReversedQty: result.overcutReversedQty,
       },
     });
     return {
@@ -1952,10 +2060,18 @@ export class TamburUndoService {
         where: { id: parentId },
         select: { preTamburCloseQty: true, preTamburCloseStatus: true, initialQty: true },
       });
+      // Keşif kümesi restore toplamından ÖNCE okunur (aynı küme ondan düşülür),
+      // damga SONRA basılır — sırası ters olursa toplam aşımı düşmez.
+      const fullOvercut = await this.readOvercutTx(tx, parentId, ids);
       const restored = await this.computeRestoredQty(tx, parentId, children);
       if (children.length === 0 && restored.lte(0)) {
         throw AppError.conflict("İptal edilebilir parça kalmamış");
       }
+      // SENKRON SÖZLEŞMESİ: `computeRestoredQty`nin düştüğü aşım keşfi burada
+      // TERS KAYITLA kapanır (2026-11-28; eskiden "kesimler yapıldı" diye canlı
+      // bırakılıyor, kaynak 100 m'lik topa 130 m diriliyordu).
+      await this.reverseOvercutTx(tx, fullOvercut.ids, userId);
+      const parentOverageRows = this.dropReversedOverage(childOverageRows, fullOvercut.ids);
 
       // ⚠️ `currentQty <= initialQty` İNVARİANTI — saha vakasının somut hasarı.
       // Aşımlı kesimde geri konan toplam, kayıtlı giriş metrajını geçebilir
@@ -2031,7 +2147,7 @@ export class TamburUndoService {
       if (revived.count !== 1) {
         throw AppError.conflict("Kaynak top bu sırada değişti — geri alma iptal edildi");
       }
-      await this.transferOverageRowsToParentTx(tx, parentId, childOverageRows, userId);
+      await this.transferOverageRowsToParentTx(tx, parentId, parentOverageRows, userId);
 
       // 4) Bu finalize'ın kapattığı hata kayıtlarını yeniden aç (adım varsa).
       const reopened = stepId
@@ -2075,9 +2191,9 @@ export class TamburUndoService {
       //     defterde satır silmek geçmişi değiştirmek olurdu; işaretlenir.
       //     İşaretlenmeseydi defterde HAYALET FİRE kalırdı: iptal edilmiş bir
       //     işin firesi raporda sonsuza dek görünürdü.
-      //     ⚠️ Aşım (OVERAGE) satırları KAPSAM DIŞI: onlar kesim anında doğdu ve
-      //     kesimler gerçekten yapıldı; kapanışın terslenmesi onları geçersiz
-      //     kılmaz. Süzgeç bu yüzden `source` üzerinden dar tutulur.
+      //     ⚠️ Aşım (OVERAGE) satırları BU süzgecin dışında: iptal edilen
+      //     çocukların `TAMBUR_OVERCUT` keşfi yukarıda `reverseOvercutTx` ile
+      //     (çocuk adıyla) terslendi; süzgeç kapanış kaynaklarıyla dar tutulur.
       //     ⚠️ AYNI KARARIN İKİ DEFTERİ BİRLİKTE DÖNER (hüküm ① b1, 2026-09-13):
       //     kapanış sapması `rollVarianceId` ile stok defterine bağlı bir ÇIKIŞ
       //     yazmıştı (`CUT_DISCARD` / `SCRAP`); damga tek başına o çıkışı defterde
