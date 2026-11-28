@@ -27,12 +27,12 @@
         {
           "kapsam": "tablet",
           "tip": "yeni",
-          "metin": "KK1'de ham top girerken \"Makine\" düğmesinden topun çıktığı makineyi seçebilirsiniz. Seçim zorunlu değildir; seçtiğiniz makine sonraki toplarda seçili kalır, değiştirmek için düğmeye yeniden basın. Düğme, panelde makine tanımlandıktan sonra görünür."
+          "metin": "KK1'de ham top girerken \"Makine\" düğmesinden topun çıktığı makineyi seçebilirsiniz. Zorunlu değildir; seçim sonraki toplarda kalır. Düğme, panelde makine tanımlanınca görünür."
         },
         {
           "kapsam": "tablet",
           "tip": "yeni",
-          "metin": "KK1'de \"Sorun\" düğmesinden topta gördüğünüz sorunları işaretleyebilirsiniz (en çok 5). Zorunlu değildir; her kayıttan sonra kendiliğinden temizlenir."
+          "metin": "KK1'de \"Sorun\" düğmesinden topta gördüğünüz sorunları işaretleyebilirsiniz (en çok 5). Zorunlu değildir."
         },
         {
           "kapsam": "panel",
@@ -57,12 +57,12 @@
         {
           "kapsam": "tablet",
           "tip": "duzeltme",
-          "metin": "Tamburda kalan metreden fazla girilen bir kesim geri alındığında kalan metre artık kesimden önceki değerine döner. Önceden fazla girilen metre kalana ekleniyor, kumaş bittiği hâlde iş emri açık görünüyordu."
+          "metin": "Tamburda kalandan fazla girilen kesim geri alınınca kalan metre artık kesimden önceki değerine döner."
         },
         {
           "kapsam": "tablet",
           "tip": "duzeltme",
-          "metin": "KK1'de emanet sahibi seçiliyken kaydet düğmesine art arda basıldığında ikinci bir top oluşabiliyordu; artık tek top oluşur."
+          "metin": "KK1'de emanet sahibi seçiliyken kaydete art arda basınca ikinci top oluşabiliyordu; artık tek top oluşur."
         }
       ]
     },
