@@ -61,6 +61,7 @@ Raporlar (karneler, sevk/sipariş/stok/kalite/fire/fason/WIP raporları) ve list
 - Kesimle doğan çocuk top `createdMachineId` damgasını alır; yoksa "Bu makine" süzgeci kesimleri görmez. [bekçi: test_tambur_cut_idempotency]
 - Panelde "tümünü göster" seçicileri `loadAllForPicker` kullanır; inline `pageSize: N` yazma, 500 aşılırsa açık hata ve arama tabanlı seçiciye geç. [inceleme]
 - Seçici modalı kalıbı: kutuya tıkla → doğrudan modal, süzme sunucuda, tek `useInfiniteQuery` (`listCursor`); yerleşik `<select>`, DataTable ve iki sorgu yazma. [bekçi: ItemPickerModal.test.tsx]
+- Liste sütununun açıklamasını sütun tanımına `meta.description` olarak yaz (ne demek + "Örnek: …"); ortak `DataTable` başlığı onu fare ve klavye odağıyla açılan baloncukta gösterir, sayfaya ayrı `title`/tooltip kopyası yazma. [bekçi: DataTable.header-tooltip.test.tsx]
 - Sayfa içi arama (Ctrl+F) yoktur; kayıt araması listenin sunucu aramasıdır. [inceleme]
 - Electron servis yollarını tam yaz (`/api/...`); `apiClient.baseURL` `/api` içermez. [inceleme]
 - Filtre/lookup sözleşmesi değişince backend önce, panel ve tablet sonra dağıtılır. [inceleme]
