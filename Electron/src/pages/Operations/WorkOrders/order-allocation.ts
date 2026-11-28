@@ -1,5 +1,6 @@
 import { formatNumber } from "@/lib/format";
 import { isMeasuredUnit } from "@/lib/item-unit";
+import { allocationFill, type AllocationFill } from "@/lib/allocation-fill";
 import { parseCountedQty } from "@/pages/Operations/StockCounts/stockCountRules";
 import type { LinkableOrderLine, OrderAllocationSummary, OrderLinkAllocationInput, WorkOrder } from "./types";
 import type { PickedOrderLine } from "./OrderPickerDialog";
@@ -47,6 +48,25 @@ export function parseAllocationInput(text: string): number | null {
 
 /** Metre metni (binlik yok, 1 ondalığa kadar). */
 export const fmtM = (n: number): string => formatNumber(n, 1);
+
+export const WO_ALLOCATION_TITLE = "Siparişlere paylaştırılan / iş emri metresi (giren, top yoksa hedef) (m)";
+
+/**
+ * Liste "Paylaştırılan" hücresi — "300 / 477". İki sayı SUNUCUDAN (liste satırının
+ * `allocation`ı = detaydaki özet). Tavan yoksa payda "—". Paylaştırması olmayan stok
+ * iş emri ve eski sunucu (alan yok) → null ("—").
+ */
+export function woAllocationParts(
+  wo: Pick<WorkOrder, "type" | "allocation">,
+): { text: string; fill: AllocationFill } | null {
+  const a = wo.allocation;
+  if (!a) return null;
+  if (!(a.allocated > 0) && wo.type !== "ORDER_PRODUCTION") return null;
+  return {
+    text: `${fmtM(a.allocated)} / ${a.basis == null ? "—" : fmtM(a.basis)}`,
+    fill: allocationFill(a.allocated, a.basis),
+  };
+}
 
 export interface AllocationLineNote {
   tone: "danger" | "warn" | "muted";

@@ -20,7 +20,7 @@ import { colorService } from "@/pages/Colors/service";
 import { customerService } from "@/pages/Customers/service";
 import { useOpenTarget } from "@/components/layout/tabs/use-tab-target";
 import { useTabsStore } from "@/store/tabs";
-import { workOrderColumns } from "./columns";
+import { ALLOCATION_COLUMN_ID, workOrderColumns } from "./columns";
 import { workOrderService } from "./service";
 import { WorkOrderDetailSheet } from "./WorkOrderDetailSheet";
 import { WorkOrdersFilterRow, workOrderPersistConfig } from "./WorkOrdersFilterRow";
@@ -131,6 +131,7 @@ export function WorkOrdersPage() {
     persistFilters: PERSIST,
     initialVisibility: {
       targetQuantity: targetQuantityEnabled,
+      [ALLOCATION_COLUMN_ID]: false,
     },
   });
 

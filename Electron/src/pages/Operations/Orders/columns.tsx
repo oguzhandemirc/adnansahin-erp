@@ -21,11 +21,15 @@ import {
   dayText,
   distinctLineLabels,
   lineLabelsText,
+  orderAllocationParts,
+  orderAllocationText,
   orderMetreParts,
   orderMetreText,
   orderSevkText,
+  ORDER_ALLOCATION_TITLE,
   totalAmountText,
 } from "./order-cell-text";
+import { ALLOCATION_FILL_CLASS } from "@/lib/allocation-fill";
 import type { Order, OrderLine } from "./types";
 
 function LineLabelsCell({
@@ -151,6 +155,22 @@ function MetreCell({ order }: { order: Order }) {
   );
 }
 
+/** "Bağlanan" sütunu kimliği — sütun seçicide varsayılan KAPALI doğar. */
+export const ALLOCATED_COLUMN_ID = "allocated";
+/** Sipariş listesinin varsayılan görünürlüğü (kullanıcı tercihi bunun üstüne yazar). */
+export const ORDER_DEFAULT_VISIBILITY = { [ALLOCATED_COLUMN_ID]: false } as const;
+
+/** "Bağlanan" hücresi — "120 / 500"; tamamı yeşil, aşım amber; ölçülemiyorsa "—". */
+export function AllocationCell({ order }: { order: Order }) {
+  const p = orderAllocationParts(order);
+  if (!p) return <span className="text-muted-foreground text-xs">—</span>;
+  return (
+    <span className={cn("whitespace-nowrap tabular-nums text-xs", ALLOCATION_FILL_CLASS[p.fill])} title={ORDER_ALLOCATION_TITLE}>
+      {p.text}
+    </span>
+  );
+}
+
 /**
  * Termin hücresi — DeadlineBadge'in soluna koşullu risk üçgeni. DeadlineBadge'e
  * dokunulmaz (WorkOrders ile paylaşılan saf tarih bileşeni); risk sinyali
@@ -272,6 +292,15 @@ export const orderColumns: ColumnDef<Order>[] = [
     header: () => <SortableHeader field="shippedQty" label="Metre" />,
     meta: { label: "Metre", exportValue: (o: Order) => orderMetreText(o) },
     cell: ({ row }) => <MetreCell order={row.original} />,
+  },
+  {
+    // İş emirlerine bağlanan (paylaştırılan) / metre birimli kalem toplamı — iki sayı
+    // sunucudan. VARSAYILAN KAPALI (`ORDER_DEFAULT_VISIBILITY`), sıralama/süzme yok.
+    id: ALLOCATED_COLUMN_ID,
+    header: () => <span title={ORDER_ALLOCATION_TITLE}>Bağlanan</span>,
+    enableSorting: false,
+    meta: { label: "Bağlanan", exportValue: (o: Order) => orderAllocationText(o) },
+    cell: ({ row }) => <AllocationCell order={row.original} />,
   },
   {
     id: "nerede",

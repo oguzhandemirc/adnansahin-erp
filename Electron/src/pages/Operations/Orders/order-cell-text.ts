@@ -6,6 +6,7 @@ import { orderStatusTones, type Tone } from "@/components/operations/StatusBadge
 import { orderStatusLabels, type OrderStatus } from "@/types/enums";
 import type { Order, OrderLine, OrderSevk } from "./types";
 import { isMeasuredUnit, unitLabel, type ItemUnitCode } from "@/lib/item-unit";
+import { allocationFill, type AllocationFill } from "@/lib/allocation-fill";
 
 export interface LineLabel {
   key: string;
@@ -112,6 +113,29 @@ export function orderMetreParts(o: Parameters<typeof orderMetreProgress>[0]): { 
 export function orderMetreText(o: Parameters<typeof orderMetreProgress>[0]): string {
   const p = orderMetreParts(o);
   return p ? `${p.qty} (${p.pct})` : "—";
+}
+
+// ── Bağlanan — iş emirlerine paylaştırılan / metre toplamı (liste sütunu + Excel) ──
+// İki sayı SUNUCUDAN (`allocatedMeters` · `measuredMeters`, backend
+// `summarizeOrderAllocations`); istemci kalemlerden toplamaz. Payda null = metre
+// birimli aktif kalem yok → "—". Eski sunucuda alan yok → "—".
+
+export const ORDER_ALLOCATION_TITLE = "İş emirlerine bağlanan / sipariş toplamı (m)";
+
+export function orderAllocationParts(
+  o: Pick<Order, "allocatedMeters" | "measuredMeters">,
+): { text: string; fill: AllocationFill } | null {
+  if (o.measuredMeters == null) return null;
+  const allocated = o.allocatedMeters ?? 0;
+  return {
+    text: `${orderQtyNumber(allocated, "MT")} / ${orderQtyNumber(o.measuredMeters, "MT")}`,
+    fill: allocationFill(allocated, o.measuredMeters),
+  };
+}
+
+/** "120 / 500"; ölçülemiyorsa "—". Hücre ve Excel aynı parçadan yazar. */
+export function orderAllocationText(o: Pick<Order, "allocatedMeters" | "measuredMeters">): string {
+  return orderAllocationParts(o)?.text ?? "—";
 }
 
 /** Gün metni — ekrandaki biçim (panel fabrika saat dilimindedir, `toFactoryYmd` ile aynı varsayım). */
