@@ -39,6 +39,8 @@ export const stationFormSchema = z.object({
   // Devere yetenekleri (modül açıkken çizilir; kapalıyken varsayılan false gider = bugün).
   producesWarpBeam: z.boolean(),
   consumesWarpBeam: z.boolean(),
+  // Top kaynağı havuzu (2026-11-28) — rotaya girmez; sunucu rotada kullanılan istasyonu 400 ile reddeder.
+  isRollSource: z.boolean(),
   defaultCategoryId: z.string().nullable().optional(),
 });
 
@@ -59,5 +61,6 @@ export const stationFormDefaults: StationFormValues = {
   appliesQuality: false,
   producesWarpBeam: false,
   consumesWarpBeam: false,
+  isRollSource: false,
   defaultCategoryId: null,
 };

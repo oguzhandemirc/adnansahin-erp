@@ -21,6 +21,8 @@ export interface Station {
   producesWarpBeam: boolean;
   /** Devere Faz 3: bu istasyonun makinelerine LEVENT BAĞLANIR (dokuma/raşel); yuva kapısı budur. */
   consumesWarpBeam: boolean;
+  /** Top kaynağı (tezgâh/makine havuzu, 2026-11-28): rotaya girmez; makineleri KK1 "Makine" seçiminde listelenir. */
+  isRollSource?: boolean;
   defaultCategoryId: string | null;
   defaultCategory?: { id: string; code: string; name: string } | null;
   createdAt: string;

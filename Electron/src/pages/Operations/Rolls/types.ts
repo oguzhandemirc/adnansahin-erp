@@ -145,6 +145,10 @@ export interface Roll {
    * İstasyonsuz girişlerde (Electron paneli) ve geçmiş kayıtlarda null.
    */
   entryStation?: { id: string; code: string; name: string } | null;
+  /** Ham topun çıktığı makine (2026-11-28) — yalnız detay ucunda; KK1 ham girişi dışındaki topta null. */
+  sourceMachine?: { id: string; code: string; name: string } | null;
+  /** KK1'de işaretlenen aktif sorunlar (≤ 5) — yalnız detay ucunda. */
+  sourceDefects?: Array<{ defectTypeId: string; ad: string }>;
   /** Z1 (01): tezgahtan inen topun dokuma işi — indirme → koşum → iş zincirinden TÜRETİLİR, salt-okunur. Yalnız detay ucunda. */
   weavingOrder?: { id: string; weavingOrderNumber: string } | null;
   /** Topun bulunduğu FİZİKSEL depo (2026-08-13). Liste + detay aynı şekli döner. */

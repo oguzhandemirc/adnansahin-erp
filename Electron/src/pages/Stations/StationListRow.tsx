@@ -17,6 +17,7 @@ export function capabilityChips(s: Station): string[] {
   if (s.appliesColor) out.push("Renk");
   if (s.appliesProperty) out.push("Özellik");
   if (s.appliesQuality) out.push("Kalite");
+  if (s.isRollSource) out.push("Top kaynağı");
   if (s.producesWarpBeam) out.push("Levent sarar");
   if (s.consumesWarpBeam) out.push("Levent tüketir");
   return out;
