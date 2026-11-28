@@ -4,7 +4,8 @@
 // Paylaştırma yalnız PLANDIR: açık bağ satırının `allocatedQty` kolonunda durur.
 // Top↔sipariş bağı YARATMAZ; `SackAllocation`, `OrderLine.shippedQty`, iş emri
 // `orderedMeters` ve patron bulutu `siparisMetre` bundan OKUNMAZ. Bulut yalnız
-// gösterim için `siparisPaylari`/`isEmriPaylari` taşır (2.13.2, `plannedQtyOf`).
+// gösterim için `siparisPaylari`/`isEmriPaylari` taşır (2.13.2, `plannedQtyOf`; `siparisPaylari`
+// 2026-11-29'dan beri ETKİN payla — örtük tam pay dahil; `isEmriPaylari` saklananla, bkz. katalog notu).
 // Liste sütunları (2026-11-28): iş emri `allocation` = `summarizeAllocations`, sipariş
 // `allocatedMeters`/`measuredMeters` = `summarizeOrderAllocations` — gösterim, where'e girmez.
 //
@@ -17,6 +18,13 @@
 //     yazım anında bağ koparılmışsa 409 `ORDER_LINK_CHANGED`.
 //   • CANCELLED/SUPERSEDED iş emri 409 `WO_PLAN_FROZEN`.
 // Yazan her yol tx'in İLK ifadesi olarak `touchWorkOrderTx` ile iş emri satırını kilitler.
+//
+// ÖRTÜK TAM PAY (kullanıcı kararı 2026-11-29): iş emrinin TAM OLARAK BİR açık bağı varsa, o
+// bağda elle metre yoksa (`allocatedQty` = 0), kalem aktif + metre birimliyse ve tavan
+// biliniyorsa → ETKİN pay = tavanın tamamı (sipariş açığıyla kırpılmaz). TÜRETİLİR, SAKLANMAZ
+// (`loadImplicitAllocations`); okuma yüzleri (liste/detay özeti, sipariş `allocatedMeters`,
+// bulut `is-emri.siparisPaylari`) etkin değeri okur. Tavan kapısı ve yazma yolu yalnız
+// SAKLANAN `allocatedQty`ye bakar — örtük pay hiçbir kapıya girmez.
 // =============================================================================
 
 import { Prisma, WorkOrderStatus } from "@prisma/client";
@@ -24,7 +32,7 @@ import prisma from "../../lib/prisma";
 import { AppError } from "../../utils/app-error";
 import { computeWoInput, type WoInput } from "./coverage.helper";
 import { ACTIVE_ORDER_LINK } from "./order-link.helper";
-import { ACTIVE_LINE, isMeasuredLine, MEASURED_LINE } from "./order-line-scope.helper";
+import { ACTIVE_LINE, isActiveLine, isMeasuredLine, MEASURED_LINE } from "./order-line-scope.helper";
 import { recordWorkOrderFieldChangesTx, type WorkOrderEventCtx } from "./workorder-event.helper";
 
 type Tx = Prisma.TransactionClient;
@@ -46,10 +54,12 @@ export type AllocationBasisKind = "INPUT" | "TARGET" | "NONE";
 export interface AllocationSummary {
   basis: number | null;
   basisKind: AllocationBasisKind;
-  /** Σ açık bağ `allocatedQty`. */
+  /** Σ açık bağ `allocatedQty` — örtük tam payda (`implicit`) tavanın tamamı. */
   allocated: number;
   /** basis − allocated (tavan yoksa null). Negatif olabilir: tavan sonradan düştüyse (top çıkarıldı). */
   remaining: number | null;
+  /** true = tek açık bağ, elle metre yok → `allocated` tavandan TÜRETİLDİ (saklanmadı). */
+  implicit: boolean;
 }
 
 export interface AllocationEntry {
@@ -80,7 +90,7 @@ export function orderLineDisplayQty(line: { orderedQty: number; plannedQty: numb
   return { qty: Math.max(0, line.orderedQty || 0), planned: false };
 }
 
-type AllocationBasis = { basis: Prisma.Decimal | null; basisKind: AllocationBasisKind };
+export type AllocationBasis = { basis: Prisma.Decimal | null; basisKind: AllocationBasisKind };
 
 /**
  * Paylaştırma tavanı — tek tanım, iş emri kümesi için (liste sayfası tek turda).
@@ -129,19 +139,71 @@ async function sumAllocatedByWorkOrder(db: Db, workOrderIds: string[]): Promise<
   return out;
 }
 
-function toSummary({ basis, basisKind }: AllocationBasis, allocated: Prisma.Decimal): AllocationSummary {
+function toSummary({ basis, basisKind }: AllocationBasis, allocated: Prisma.Decimal, implicit = false): AllocationSummary {
   return {
     basis: basis ? Number(basis) : null,
     basisKind,
     allocated: Number(allocated),
     remaining: basis ? Number(basis.minus(allocated)) : null,
+    implicit,
   };
+}
+
+/** Tek siparişe bağlı iş emrinin örtük payı: hangi bağ, kaç metre (= tavan). */
+export interface ImplicitAllocation {
+  orderLineId: string;
+  qty: Prisma.Decimal;
+}
+
+/**
+ * ÖRTÜK TAM PAY — tek tanım (2026-11-29). İş emri başına: TAM OLARAK BİR açık bağ ∧ o bağda
+ * `allocatedQty` = 0 ∧ kalem aktif + metre birimli ∧ tavan biliniyor → {bağ, tavan}. Koşulu
+ * tutmayan iş emri haritada YOKTUR. Saklanmaz; top girdikçe tavanla birlikte kendiliğinden değişir.
+ * `opts.bases`/`opts.input` = çağıranın zaten okuduğu tavan/giren (aynı küme, ikinci tur yok).
+ */
+export async function loadImplicitAllocations(
+  db: Db,
+  workOrderIds: string[],
+  opts: { bases?: Map<string, AllocationBasis>; input?: Map<string, WoInput> } = {},
+): Promise<Map<string, ImplicitAllocation>> {
+  const out = new Map<string, ImplicitAllocation>();
+  const ids = [...new Set(workOrderIds)];
+  if (ids.length === 0) return out;
+  const links = await db.workOrderToOrderLine.findMany({
+    where: { workOrderId: { in: ids }, ...ACTIVE_ORDER_LINK },
+    select: { workOrderId: true, orderLineId: true, allocatedQty: true, orderLine: { select: { unit: true, cancelledAt: true } } },
+  });
+  const byWo = new Map<string, typeof links>();
+  for (const l of links) byWo.set(l.workOrderId, [...(byWo.get(l.workOrderId) ?? []), l]);
+  const candidates = new Map<string, string>();
+  for (const [wo, ls] of byWo) {
+    if (ls.length !== 1) continue;
+    const l = ls[0]!;
+    if (D(l.allocatedQty).gt(0) || !isMeasuredLine(l.orderLine) || !isActiveLine(l.orderLine)) continue;
+    candidates.set(wo, l.orderLineId);
+  }
+  if (candidates.size === 0) return out;
+  const bases = opts.bases ?? (await readAllocationBases(db, [...candidates.keys()], opts.input));
+  for (const [wo, orderLineId] of candidates) {
+    const b = bases.get(wo);
+    if (b?.basis && b.basis.gt(0)) out.set(wo, { orderLineId, qty: b.basis });
+  }
+  return out;
+}
+
+/** Bağın ETKİN payı: örtük tam payın bağıysa tavan, değilse saklanan `allocatedQty`. */
+export function effectiveAllocatedQty(
+  link: { orderLineId: string; allocatedQty: Prisma.Decimal.Value },
+  implicit: ImplicitAllocation | undefined,
+): Prisma.Decimal {
+  return implicit && implicit.orderLineId === link.orderLineId ? implicit.qty : D(link.allocatedQty);
 }
 
 /**
  * Okuma yüzü, iş emri KÜMESİ için (liste: sayfa başına sabit sorgu) — detay
  * `summarizeAllocation` bunun tek elemanlı hâlidir; iki yüzey aynı sayıyı söyler.
  * `opts.input` = çağıranın zaten hesapladığı `computeWoInput` (aynı küme).
+ * Örtük tam payda `allocated` = tavan, `implicit` = true.
  */
 export async function summarizeAllocations(
   db: Db,
@@ -150,8 +212,12 @@ export async function summarizeAllocations(
 ): Promise<Map<string, AllocationSummary>> {
   const bases = await readAllocationBases(db, workOrderIds, opts.input);
   const sums = await sumAllocatedByWorkOrder(db, workOrderIds);
+  const implicit = await loadImplicitAllocations(db, workOrderIds, { bases });
   const out = new Map<string, AllocationSummary>();
-  for (const [id, b] of bases) out.set(id, toSummary(b, sums.get(id) ?? D(0)));
+  for (const [id, b] of bases) {
+    const imp = implicit.get(id);
+    out.set(id, imp ? toSummary(b, imp.qty, true) : toSummary(b, sums.get(id) ?? D(0)));
+  }
   return out;
 }
 
@@ -175,7 +241,7 @@ export const COUNTED_ORDER_ALLOCATION_LINK = {
 } satisfies Prisma.WorkOrderToOrderLineWhereInput;
 
 export interface OrderAllocationTotals {
-  /** Σ sayılan bağ `allocatedQty`, yalnız aktif + metre birimli kalemlerde. */
+  /** Σ sayılan bağın ETKİN payı (`effectiveAllocatedQty`: örtük tam pay dahil), yalnız aktif + metre birimli kalemlerde. */
   allocatedMeters: number;
   /** Σ aktif + metre birimli kalem miktarı; metre birimli aktif kalem yoksa null. */
   measuredMeters: number | null;
@@ -196,23 +262,32 @@ export async function summarizeOrderAllocations(
   const lines = await db.orderLine.findMany({
     where: { orderId: { in: ids }, ...ACTIVE_LINE, ...MEASURED_LINE },
     select: {
+      id: true,
       orderId: true,
       quantity: true,
-      workOrderLinks: { where: COUNTED_ORDER_ALLOCATION_LINK, select: { allocatedQty: true } },
+      workOrderLinks: { where: COUNTED_ORDER_ALLOCATION_LINK, select: { workOrderId: true, allocatedQty: true } },
     },
   });
+  // Örtük tam pay yalnız elle metresi olmayan bağın iş emrinde aranır (tek tanım, saklanmaz).
+  const zeroWos = lines.flatMap((l) => l.workOrderLinks.filter((k) => !D(k.allocatedQty).gt(0)).map((k) => k.workOrderId));
+  const implicit = await loadImplicitAllocations(db, zeroWos);
   const acc = new Map<string, { allocated: Prisma.Decimal; measured: Prisma.Decimal }>();
   for (const l of lines) {
     const a = acc.get(l.orderId) ?? { allocated: D(0), measured: D(0) };
     a.measured = a.measured.plus(l.quantity);
-    for (const k of l.workOrderLinks) a.allocated = a.allocated.plus(k.allocatedQty);
+    for (const k of l.workOrderLinks) {
+      a.allocated = a.allocated.plus(effectiveAllocatedQty({ orderLineId: l.id, allocatedQty: k.allocatedQty }, implicit.get(k.workOrderId)));
+    }
     acc.set(l.orderId, a);
   }
   for (const [id, a] of acc) out.set(id, { allocatedMeters: Number(a.allocated), measuredMeters: Number(a.measured) });
   return out;
 }
 
-/** Tavan aşımı → 400 (tx içinde çağrılır; fırlatınca yazım geri alınır). */
+/**
+ * Tavan aşımı → 400 (tx içinde çağrılır; fırlatınca yazım geri alınır). Yalnız SAKLANAN
+ * `allocatedQty`yi sayar; dönen özet de saklananı söyler (`implicit` hep false) — örtük pay kapıya girmez.
+ */
 export async function assertAllocationWithinBasisTx(tx: Tx, workOrderId: string): Promise<AllocationSummary> {
   const { basis, basisKind } = await readAllocationBasis(tx, workOrderId);
   const allocated = (await sumAllocatedByWorkOrder(tx, [workOrderId])).get(workOrderId) ?? D(0);

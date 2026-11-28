@@ -227,7 +227,7 @@ async function main(): Promise<void> {
     "topSayisi", "metre", "fasonFirmaId", "fasonFirmaAdi", "fasonKategoriler", "fasonGonderim", "fasonFirmaIdleri", "fasonFirmaPayi", "siparisPaylari"];
   const wires = p.derived.map((d) => d.wire);
   check("yeni alanların hepsi türetilmiş olarak var; eskiler duruyor", [...NEW, "cariKartIdleri", "aktifIstasyonId", "uretilenMetre", "siparisMetre"].every((w) => wires.includes(w)), wires.join(","));
-  check("katalog sürümü 5 (siparisPaylari eki)", p.catalogVersion === 5, `${p.catalogVersion}`);
+  check("katalog sürümü 6 (siparisPaylari etkin pay, 2026-11-29)", p.catalogVersion === 6, `${p.catalogVersion}`);
   const kp = findRecordProjection("siparis-kalemi")!;
   check("siparis-kalemi katalog 2 + isEmriPaylari türevi + bağ kaynağı (orderLineId)", kp.catalogVersion === 2 && kp.derived.some((d) => d.wire === "isEmriPaylari") &&
     kp.sources.some((s) => s.table === "work_order_to_order_lines" && s.root.kind === "column" && s.root.column === "orderLineId"), `${kp.catalogVersion}`);

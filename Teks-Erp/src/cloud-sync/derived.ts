@@ -3,12 +3,13 @@
 // projeksiyon aynı sayıyı basmak zorunda — "ayrışan yüzey" sınıfı).
 import { ItemUnit, Prisma, WorkOrderStatus } from "@prisma/client";
 import prisma from "../lib/prisma";
-import { isActiveLine, isMeasuredLine } from "../services/helpers/order-line-scope.helper";
+import { isActiveLine, isMeasuredLine, lineOpenQty } from "../services/helpers/order-line-scope.helper";
 import { daysPastDeadline, isDeadlineOpenStatus } from "../services/helpers/order-deadline.helper";
 import { grossRollCount, loadShipmentGrossTotals, LIVE_RETURN_WHERE } from "../services/helpers/shipment-gross-totals.helper";
 import { loadSackContentTotals } from "../services/helpers/sack-content-totals.helper";
 import { currentWorkOrderStep } from "../services/helpers/work-order-current-step.helper";
 import { ACTIVE_ORDER_LINK } from "../services/helpers/order-link.helper";
+import { loadImplicitAllocations } from "../services/helpers/order-link-allocation.helper";
 import { WorkOrderService } from "../services/workorder.service";
 import { sortLinksByLinkedAt } from "../services/helpers/work-order-customers.helper";
 import { deriveOrderUretim, type Uretim } from "../services/helpers/order-nerede.helper";
@@ -106,7 +107,7 @@ async function orderDerived(rows: readonly RawRow[], nowMs: number): Promise<Der
       // `acikMiktar` ile `toplamMiktar` AYNI satır kapsamı (aktif ∧ ölçülen) — tek dal, kopya yok.
       if (isMeasuredLine(l)) {
         acc.total = acc.total.plus(dec(l.quantity));
-        if (dec(l.quantity).gt(dec(l.shippedQty))) acc.open = acc.open.plus(dec(l.quantity).minus(dec(l.shippedQty)));
+        acc.open = acc.open.plus(lineOpenQty(l) ?? D0());
       }
     }
     byOrder.set(l.orderId, acc);
@@ -143,13 +144,12 @@ async function orderLineDerived(rows: readonly RawRow[]): Promise<DerivedValues>
   const out: DerivedValues = new Map();
   for (const r of rows) {
     const names = { urunAdi: items.get(r.itemId as string) ?? null, renkAdi: colors.get(r.colorId as string) ?? null, isEmriPaylari: sharesOf.get(r.id) ?? [] };
-    const line = { cancelledAt: r.cancelledAt as Date | null, unit: r.unit as ItemUnit };
-    if (!isMeasuredLine(line)) {
-      out.set(r.id, { acikMiktar: null, ...names });
-      continue;
-    }
-    const open = dec(r.quantity).minus(dec(r.shippedQty));
-    out.set(r.id, { acikMiktar: isActiveLine(line) && open.gt(0) ? open : D0(), ...names });
+    // Açık (bakiye) tek tanımdan: ölçülmeyen birimde null, iptal/aşımda 0.
+    const openQty = lineOpenQty({
+      cancelledAt: r.cancelledAt as Date | null, unit: r.unit as ItemUnit,
+      quantity: dec(r.quantity), shippedQty: dec(r.shippedQty),
+    });
+    out.set(r.id, { acikMiktar: openQty, ...names });
   }
   return out;
 }
@@ -247,6 +247,8 @@ async function workOrderDerived(rows: readonly RawRow[]): Promise<DerivedValues>
   const woIds = ids(rows);
   const { stages, fasonShares } = await loadRollStagesOfWorkOrders(woIds);
   const fason = await loadOpenFasonOfWorkOrders(woIds);
+  // 2026-11-29: `siparisPaylari` ETKİN pay (tek siparişe bağlı, elle metresiz İE → tavanın tamamı; tek tanım).
+  const implicit = await loadImplicitAllocations(prisma, woIds);
   const closeDates = await loadCloseDates(rows.map((r) => ({ id: r.id, status: r.status as WorkOrderStatus, cancelledAt: (r.cancelledAt as Date | null) ?? null })));
   const items = await displayNames("item", rows.map((r) => r.targetItemId));
   const colors = await displayNames("color", rows.map((r) => r.targetColorId));
@@ -279,7 +281,7 @@ async function workOrderDerived(rows: readonly RawRow[]): Promise<DerivedValues>
       metre: metreNumber(asamaTop.reduce((m, a) => m.plus(a.metre), D0())),
       ...(fason.get(w.id) ?? NO_FASON),
       fasonFirmaPayi: fasonShares.get(w.id) ?? [],
-      siparisPaylari: orderSharesOf(w.orderLinks),
+      siparisPaylari: orderSharesOf(w.orderLinks, implicit.get(w.id)),
     });
   }
   return out;

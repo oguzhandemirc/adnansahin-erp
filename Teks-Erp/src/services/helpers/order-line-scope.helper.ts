@@ -84,3 +84,22 @@ export const MEASURED_LINE = { unit: LEDGER_UNIT } as const;
 /** `MEASURED_LINE`in bellek-içi ikizi (`unit` kolonu NOT NULL, varsayılan MT). */
 export const isMeasuredLine = (line: { unit: ItemUnit | null | undefined }): boolean =>
   isMeasuredUnit(line.unit);
+
+/**
+ * Kalemin AÇIK miktarı (bakiye) — TEK TANIM (2026-11-29'da patron bulutunun iki
+ * kopyasından buraya toplandı): istenen − sevk edilen (`shippedQty` defterden türer, BRÜT).
+ * Ölçülmeyen birimde (KG/ADET) `null` — metreye düşülmez; iptal kalemde ve aşırı sevkte 0.
+ * Okuyanlar: bulut `siparis.acikMiktar` + `siparis-kalemi.acikMiktar`, iş emri listesi
+ * `orderedOpenMeters`. Panelin `lineOpenMeasured`i (order-fulfillment.ts) bunun aynasıdır.
+ */
+export function lineOpenQty(line: {
+  cancelledAt: Date | null;
+  unit: ItemUnit | null | undefined;
+  quantity: Prisma.Decimal.Value;
+  shippedQty: Prisma.Decimal.Value;
+}): Prisma.Decimal | null {
+  if (!isMeasuredLine(line)) return null;
+  if (!isActiveLine(line)) return new Prisma.Decimal(0);
+  const open = new Prisma.Decimal(line.quantity).minus(line.shippedQty);
+  return open.gt(0) ? open : new Prisma.Decimal(0);
+}

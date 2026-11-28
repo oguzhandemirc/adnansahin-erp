@@ -10,7 +10,7 @@ import { KURSUN_FLOW_STEP_WHERE, TAMBUR_FLOW_STEP_WHERE } from "../services/help
 import { STEP_QUALITY_SELECT, stepCanApplyQuality } from "../services/helpers/quality-station.helper";
 import { OPEN_WORK_ORDER_STATUSES } from "../services/helpers/live-ref-where.helper";
 import { rollupWorkOrderCustomers, sortLinksByLinkedAt, type WorkOrderCustomerRef } from "../services/helpers/work-order-customers.helper";
-import { orderLineDisplayQty, plannedQtyOf } from "../services/helpers/order-link-allocation.helper";
+import { effectiveAllocatedQty, orderLineDisplayQty, plannedQtyOf, type ImplicitAllocation } from "../services/helpers/order-link-allocation.helper";
 import { whereRollsOfWorkOrders } from "../services/helpers/workorder-rolls.helper";
 
 /** Aşama kırılımının SABİT sırası (tel sözleşmesi). */
@@ -245,8 +245,12 @@ export interface SiparisPayi {
 }
 type ShareLink = Prisma.WorkOrderToOrderLineGetPayload<{ select: typeof WO_ORDER_SHARES_SELECT.select }>;
 
-/** İE'nin etkin bağları → kalem başına pay (bağlanma sırası `sortLinksByLinkedAt`, `siparisIdleri` ile aynı). */
-export function orderSharesOf(links: readonly ShareLink[]): SiparisPayi[] {
+/**
+ * İE'nin etkin bağları → kalem başına pay (bağlanma sırası `sortLinksByLinkedAt`, `siparisIdleri` ile aynı).
+ * `implicit` = o İE'nin örtük tam payı (`loadImplicitAllocations`, 2026-11-29): paylaştırılan metre ETKİN
+ * değerdir (`effectiveAllocatedQty`) — tek siparişe bağlı, elle metresiz İE'de tavanın tamamı. Şekil aynı.
+ */
+export function orderSharesOf(links: readonly ShareLink[], implicit?: ImplicitAllocation): SiparisPayi[] {
   return sortLinksByLinkedAt(links).map((l) => ({
     siparisId: l.orderLine.order.id,
     siparisNo: l.orderLine.order.orderNumber,
@@ -254,7 +258,7 @@ export function orderSharesOf(links: readonly ShareLink[]): SiparisPayi[] {
     musteriAdi: l.orderLine.order.customer?.name ?? null,
     urunAdi: l.orderLine.item?.name ?? null,
     renkAdi: l.orderLine.color?.name ?? null,
-    ...shareMeters(l.orderLine.quantity, l.allocatedQty),
+    ...shareMeters(l.orderLine.quantity, effectiveAllocatedQty(l, implicit)),
   }));
 }
 

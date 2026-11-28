@@ -17,6 +17,16 @@
 //  S2 `summarizeOrderAllocations` where'inden `...ACTIVE_LINE` silindi → §1a/§1b kırmızı (pay 240, payda 900).
 //  S3 `withProductionMeters` liste yolunda `{ input: inputByWo }` yerine boş Map geçirildi → §4b kırmızı
 //     (INPUT yerine TARGET tavanı).
+//
+// 2026-11-29 — örtük tam pay (tek sipariş) + bakiye alanları:
+//  §6 tek bağ + metre yok → allocated = tavan, implicit (saklanmaz) · sipariş allocatedMeters etkin · orderedOpenMeters
+//     = istenen − sevk · bulut is-emri.siparisPaylari etkin · top girince INPUT'u izler · elle metre geçerli
+//  §7 iki bağ → 0 · tavan yok → 0 · KG kalem → 0 ve metreye katılmaz (orderedMeters eski anlamıyla 4600) · iptal İE
+//     sipariş tarafında sayılmaz
+// NEGATİF SONDALAR (2026-11-29, `scratchpad/sonda-bakiye.cjs` ile bozulup koşuldu, geri alındı):
+//  N1 `ls.length !== 1` → `< 1` (çok bağa örtük pay) → §7a · N2 özet örtük payı yok saydı → §6a/§6e
+//  N3 sipariş toplamı saklananı saydı → §6b/§7e · N4 bulut paylar saklananı taşıdı → §6d · N5 açık sevki düşmedi → §6c
+//  N6 KG kalem metreye katıldı → §7b · N7 `isMeasuredLine` koşulu silindi → §7d.
 // =============================================================================
 import type { Request } from "express";
 import prisma from "../src/lib/prisma";
@@ -25,6 +35,8 @@ import { workOrderLinkService } from "../src/services/workorder-link.service";
 import { orderService } from "../src/routes/order.routes";
 import { summarizeAllocation } from "../src/services/helpers/order-link-allocation.helper";
 import { ensureTestAdmin } from "./fixture-test-user";
+import { findRecordProjection } from "../src/cloud-sync/projections";
+import { buildRecords } from "../src/cloud-sync/record-builder";
 
 const svc = new WorkOrderService();
 const link = workOrderLinkService;
@@ -43,8 +55,8 @@ const orderIds: string[] = [];
 const rollIds: string[] = [];
 
 type OrderRow = { id: string; allocatedMeters?: number; measuredMeters?: number | null };
-type Alloc = { basis: number | null; basisKind: string; allocated: number; remaining: number | null };
-type WoRow = { id: string; allocation?: Alloc };
+type Alloc = { basis: number | null; basisKind: string; allocated: number; remaining: number | null; implicit?: boolean };
+type WoRow = { id: string; allocation?: Alloc; orderedMeters?: number; orderedMeasuredMeters?: number; orderedOpenMeters?: number; orderedUnmeasuredLines?: number };
 
 async function fikstur(): Promise<void> {
   const need = <T,>(v: T | null, label: string): T => {
@@ -160,6 +172,79 @@ async function main(): Promise<void> {
     console.log("\n§5 İptal iş emri");
     const d2 = await summarizeAllocation(prisma, wo2);
     check("§5 iptal iş emrinin kendi özeti 300 (iş emri yüzü statüden bağımsız), sipariş yüzü saymadı (§1a)", d2.allocated === 300, JSON.stringify(d2));
+
+    // ── 2026-11-29: örtük tam pay (tek sipariş) + bakiye alanları ──
+    console.log("\n§6 Tek siparişe bağlı iş emri — örtük tam pay");
+    const D = await yeniSiparis([{ quantity: 1000 }]);
+    const [D1000] = D.lineIds;
+    await prisma.orderLine.update({ where: { id: D1000 }, data: { shippedQty: 350 } });
+    const woS = await yeniWo(352);
+    await link.linkOrderLines(woS, [D1000], ADMIN);
+    let rS = await woListRow(woS);
+    let dS = await summarizeAllocation(prisma, woS);
+    check("§6a tek bağ + metre yok → allocated = tavan 352, implicit (liste = detay)",
+      rS?.allocation?.allocated === 352 && rS.allocation.implicit === true && rS.allocation.remaining === 0 && JSON.stringify(rS.allocation) === JSON.stringify(dS), JSON.stringify(rS?.allocation));
+    check("§6a' saklanan allocatedQty 0 kaldı (türetilir, yazılmaz)",
+      Number((await prisma.workOrderToOrderLine.findFirstOrThrow({ where: { workOrderId: woS, orderLineId: D1000 }, select: { allocatedQty: true } })).allocatedQty) === 0);
+    o = await orderRows("offset");
+    check("§6b sipariş allocatedMeters örtük payı sayar (352 / 1000; açıkla kırpılmaz)", pair(o.rows.get(D.orderId)) === "352 / 1000", pair(o.rows.get(D.orderId)));
+    check("§6c bakiye: orderedOpenMeters 650 = 1000 − 350 · orderedMeasuredMeters 1000 · metre dışı 0 · eski orderedMeters 1000",
+      rS?.orderedOpenMeters === 650 && rS.orderedMeasuredMeters === 1000 && rS.orderedUnmeasuredLines === 0 && rS.orderedMeters === 1000, JSON.stringify(rS && { a: rS.orderedOpenMeters, b: rS.orderedMeasuredMeters, c: rS.orderedUnmeasuredLines, d: rS.orderedMeters }));
+    const cloud = async (woId: string): Promise<Array<{ siparisKalemiId: string; paylastirilanMetre: number | null }>> => {
+      const built = await buildRecords(findRecordProjection("is-emri")!, [woId], Date.now());
+      const rows = JSON.parse(JSON.stringify([...built.rows.values()].flat())) as Array<{ siparisPaylari?: Array<{ siparisKalemiId: string; paylastirilanMetre: number | null }> }>;
+      return rows.find((r) => Array.isArray(r.siparisPaylari))?.siparisPaylari ?? [];
+    };
+    let pay = await cloud(woS);
+    check("§6d bulut is-emri.siparisPaylari paylastirilanMetre = etkin 352 (şekil aynı)", pay.length === 1 && pay[0]!.siparisKalemiId === D1000 && pay[0]!.paylastirilanMetre === 352, JSON.stringify(pay));
+
+    // Top girince tavan INPUT olur, örtük pay onunla güncellenir.
+    const stepS = (await prisma.workOrderStep.findFirstOrThrow({ where: { workOrderId: woS, stepSequence: 1 }, select: { id: true } })).id;
+    const rollS = await prisma.roll.create({
+      data: { barcode: `${TAG}-RS`, itemId: ITEM, initialQty: 500, currentQty: 500, status: "IN_PRODUCTION", currentStepId: stepS },
+      select: { id: true },
+    });
+    rollIds.push(rollS.id);
+    rS = await woListRow(woS);
+    check("§6e top girince örtük pay giren metreyi izler (500, INPUT)", rS?.allocation?.allocated === 500 && rS.allocation.basisKind === "INPUT" && rS.allocation.implicit === true, JSON.stringify(rS?.allocation));
+
+    // Elle metre yazılınca o geçerli.
+    await link.setOrderLinkAllocations(woS, [{ orderLineId: D1000, allocatedQty: 120 }], ADMIN);
+    rS = await woListRow(woS);
+    check("§6f tek bağ + elle 120 → allocated 120, implicit false", rS?.allocation?.allocated === 120 && rS.allocation.implicit === false, JSON.stringify(rS?.allocation));
+    pay = await cloud(woS);
+    check("§6f' bulut elle değeri taşır (120)", pay[0]?.paylastirilanMetre === 120, JSON.stringify(pay));
+
+    console.log("\n§7 Çok bağ · tavan yok · KG · iptal");
+    const E = await yeniSiparis([{ quantity: 4000 }, { quantity: 600, unit: "KG" }]);
+    const [E4000, EKG] = E.lineIds;
+    const woM = await yeniWo(352);
+    await link.linkOrderLines(woM, [E4000, EKG], ADMIN);
+    const rM = await woListRow(woM);
+    check("§7a iki bağ + metre yok → 0, implicit false (tahmin yok)", rM?.allocation?.allocated === 0 && rM.allocation.implicit === false, JSON.stringify(rM?.allocation));
+    check("§7b KG kalem metreye katılmaz: orderedOpenMeters 4000 · orderedMeasuredMeters 4000 · metre dışı 1 · eski orderedMeters 4600",
+      rM?.orderedOpenMeters === 4000 && rM.orderedMeasuredMeters === 4000 && rM.orderedUnmeasuredLines === 1 && rM.orderedMeters === 4600, JSON.stringify(rM && { a: rM.orderedOpenMeters, b: rM.orderedMeasuredMeters, c: rM.orderedUnmeasuredLines, d: rM.orderedMeters }));
+
+    const F = await yeniSiparis([{ quantity: 800 }]);
+    const woN = await yeniWo(0);
+    await link.linkOrderLines(woN, [F.lineIds[0]!], ADMIN);
+    const rN = await woListRow(woN);
+    check("§7c tek bağ ama tavan yok → 0, implicit false", rN?.allocation?.allocated === 0 && rN.allocation.implicit === false && rN.allocation.basis === null, JSON.stringify(rN?.allocation));
+
+    const G = await yeniSiparis([{ quantity: 900, unit: "KG" }]);
+    const woK = await yeniWo(300);
+    await link.linkOrderLines(woK, [G.lineIds[0]!], ADMIN);
+    const rK = await woListRow(woK);
+    check("§7d tek bağ ama KG kalem → 0, implicit false", rK?.allocation?.allocated === 0 && rK.allocation.implicit === false, JSON.stringify(rK?.allocation));
+
+    const H = await yeniSiparis([{ quantity: 700 }]);
+    const woC = await yeniWo(250);
+    await link.linkOrderLines(woC, [H.lineIds[0]!], ADMIN);
+    o = await orderRows("offset");
+    check("§7e (önce) açık iş emrinin örtük payı siparişte sayılır (250 / 700)", pair(o.rows.get(H.orderId)) === "250 / 700", pair(o.rows.get(H.orderId)));
+    await prisma.workOrder.update({ where: { id: woC }, data: { status: "CANCELLED" } });
+    o = await orderRows("offset");
+    check("§7f iptal iş emrinin örtük payı sipariş tarafında SAYILMAZ (0 / 700)", pair(o.rows.get(H.orderId)) === "0 / 700", pair(o.rows.get(H.orderId)));
   } finally {
     await temizle();
   }

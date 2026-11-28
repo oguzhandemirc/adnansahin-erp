@@ -31,6 +31,7 @@ import { SHRINK_REASON_CODE } from "../constants/variance-reasons";
 import { AuditService } from "./audit.service";
 import { AppError } from "../utils/app-error";
 import { assertOrderLinesSameItemAndColor } from "./helpers/order-line-mix.helper";
+import { isActiveLine, lineOpenQty } from "./helpers/order-line-scope.helper";
 import { takeFasondaFilter } from "./helpers/workorder-fasonda-filter.helper";
 import {
   FASON_FIRM_FILTER,
@@ -1981,7 +1982,14 @@ export class WorkOrderService {
       allocation?: AllocationSummary;
       producedMeters: number;
       inputMeters: number;
+      /** ESKİ alan (eski istemci + bulut `siparisMetre`): bağlı kalemlerin `quantity` toplamı, birim AYRIMSIZ. */
       orderedMeters: number;
+      /** Yalnız metre birimli bağlı kalemlerin istenen toplamı (2026-11-29). */
+      orderedMeasuredMeters: number;
+      /** Yalnız metre birimli bağlı kalemlerin AÇIK (bakiye) toplamı — `lineOpenQty` (istenen − sevk, iptal 0). */
+      orderedOpenMeters: number;
+      /** Metre dışı (KG/ADET) bağlı kalem sayısı — bu kalemler yukarıdaki iki sayıya girmez. */
+      orderedUnmeasuredLines: number;
       /** Bağlı siparişlerin DISTINCT müşterileri (ad sırası, ≤5) + toplam — liste "Müşteri" kolonu. */
       customers: { id: string; name: string }[];
       customerCount: number;
@@ -2008,6 +2016,9 @@ export class WorkOrderService {
     // kalır (istek başına 2 → 1 sorgu). Satır KÜMESİ birebir aynı: liste
     // select'inde `orderLinks` üzerinde where/take yok.
     const orderedByWo = new Map<string, number>();
+    // 2026-11-29: ana sayı BAKİYE — yalnız metre birimli kalemler; açık tek tanımdan (`lineOpenQty`).
+    type OrderedMt = { measured: Prisma.Decimal; open: Prisma.Decimal; unmeasured: number };
+    const orderedMtByWo = new Map<string, OrderedMt>();
     const woIds = wos.map((w) => w.id);
     if (woIds.length > 0) {
       const preloaded = wos.every((w) => Array.isArray(w.orderLinks));
@@ -2023,17 +2034,38 @@ export class WorkOrderService {
       if (lineIds.length > 0) {
         const lines = await prisma.orderLine.findMany({
           where: { id: { in: lineIds } },
-          select: { id: true, quantity: true },
+          select: { id: true, quantity: true, shippedQty: true, unit: true, cancelledAt: true },
         });
         const qtyByLine = new Map(lines.map((l) => [l.id, Number(l.quantity)]));
+        const lineById = new Map(lines.map((l) => [l.id, l]));
         for (const l of links) {
           orderedByWo.set(
             l.workOrderId,
             (orderedByWo.get(l.workOrderId) ?? 0) + (qtyByLine.get(l.orderLineId) ?? 0)
           );
+          const line = lineById.get(l.orderLineId);
+          if (!line) continue;
+          const acc = orderedMtByWo.get(l.workOrderId) ?? { measured: new Prisma.Decimal(0), open: new Prisma.Decimal(0), unmeasured: 0 };
+          const open = lineOpenQty(line);
+          if (open === null) acc.unmeasured++;
+          else if (isActiveLine(line)) {
+            acc.measured = acc.measured.plus(line.quantity);
+            acc.open = acc.open.plus(open);
+          }
+          orderedMtByWo.set(l.workOrderId, acc);
         }
       }
     }
+
+    const orderedFields = (woId: string) => {
+      const m = orderedMtByWo.get(woId);
+      return {
+        orderedMeters: orderedByWo.get(woId) ?? 0,
+        orderedMeasuredMeters: m ? Number(m.measured) : 0,
+        orderedOpenMeters: m ? Number(m.open) : 0,
+        orderedUnmeasuredLines: m?.unmeasured ?? 0,
+      };
+    };
 
     const stepIds = wos.flatMap((w) => w.steps.map((s) => s.id));
     if (stepIds.length === 0) {
@@ -2043,7 +2075,7 @@ export class WorkOrderService {
         ...(allocByWo ? { allocation: allocByWo.get(w.id) } : {}),
         producedMeters: 0,
         inputMeters: 0,
-        orderedMeters: orderedByWo.get(w.id) ?? 0,
+        ...orderedFields(w.id),
         currentFasonStations: [],
         fasonFirms: [],
         ...rollupWorkOrderCustomers(w.orderLinks),
@@ -2188,7 +2220,7 @@ export class WorkOrderService {
       ...(allocByWo ? { allocation: allocByWo.get(w.id) } : {}),
       producedMeters: w.steps.reduce((sum, st) => sum + (producedByStep.get(st.id) ?? 0), 0),
       inputMeters: Number(inputByWo.get(w.id)?.meters ?? 0),
-      orderedMeters: orderedByWo.get(w.id) ?? 0,
+      ...orderedFields(w.id),
       currentFasonStations: [...(fasonStationsByWo.get(w.id) ?? [])],
       fasonFirms: [...(firmsByWo.get(w.id) ?? new Map())].map(([name, current]) => ({ name, current })),
       ...rollupWorkOrderCustomers(w.orderLinks),

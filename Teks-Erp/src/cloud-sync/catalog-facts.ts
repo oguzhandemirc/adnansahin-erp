@@ -300,7 +300,7 @@ export const FACTS: readonly RecordProjection[] = [
       derived("fasonFirmaPayi", "work-order-facts loadRollStagesOfWorkOrders: asamaTop \"fason\" topları × topun outstandingItemOfOpenDispatch kaleminin firması (en son sevk) + firma kategori kodları; kalemsiz top fasonFirmaId null", ["rolls", "batches", "subcontractor_dispatch_items", "subcontractor_dispatches", "subcontractor_receipt_items", "subcontractor_receipts", "subcontractor_category_links", "subcontractor_categories"]),
       // 5 (2026-11-20, backend 2.13.2): YALNIZ EKLENDİ — siparişe paylaştırılan metre (kullanıcı: "telefonda siparişin
       // tamamını görüyoruz, paylaştırılmış hâlini değil"). `siparisMetre` DEĞİŞMEZ (paylaştırmadan okumaz).
-      derived("siparisPaylari", "work-order-facts orderSharesOf (WO_ORDER_SHARES_SELECT = WO_ORDER_LINKS_SELECT kümesi/sırası) + shareMeters: paylastirilanMetre = order-link-allocation.helper plannedQtyOf (Tambur plannedQty), gosterilenMetre = orderLineDisplayQty (tablet Tambur kuralı)", ["work_order_to_order_lines", "order_lines", "orders", "customers", "items", "colors"]),
+      derived("siparisPaylari", "work-order-facts orderSharesOf (WO_ORDER_SHARES_SELECT = WO_ORDER_LINKS_SELECT kümesi/sırası) + shareMeters: paylastirilanMetre = order-link-allocation.helper plannedQtyOf(effectiveAllocatedQty) — 6: örtük tam pay (loadImplicitAllocations: tek açık bağ, elle metre yok, MT kalem → tavan = giren, top yoksa hedef), gosterilenMetre = orderLineDisplayQty (tablet Tambur kuralı)", ["work_order_to_order_lines", "order_lines", "orders", "customers", "items", "colors", "work_orders", "work_order_steps", "rolls", "roll_movements"]),
     ],
     sources: [self("work_orders"),
       via("work_order_steps", "workOrderId"),
@@ -320,6 +320,8 @@ export const FACTS: readonly RecordProjection[] = [
     // 3 (2026-11-13): patron İE ekranı alanları EKLENDİ (açık, kapanış, müşteri/sipariş, aşama, fason) — TAM gönderim.
     // 4 (2026-11-19, backend 2.13.1): `fasonFirmaPayi` EKLENDİ — sürüm artışı bir kez TAM gönderim ister.
     // 5 (2026-11-20, backend 2.13.2): `siparisPaylari` EKLENDİ — aynı yol.
-    retention: { wireFields: ["olusturulma"], sql: 't."createdAt"' }, catalogVersion: 5,
+    // 6 (2026-11-29): `siparisPaylari.paylastirilanMetre` ETKİN paydır (tek siparişe bağlı, elle metresiz İE → tavanın tamamı;
+    //    saklanmaz). Şekil aynı; değer değiştiği için sürüm artışı bir kez TAM gönderim ister (eski satırlar yeniden gider).
+    retention: { wireFields: ["olusturulma"], sql: 't."createdAt"' }, catalogVersion: 6,
   },
 ];
