@@ -181,6 +181,25 @@ export interface InitialEntryRequest {
    * kapalı sunucu 403 MODULE_DISABLED verir, eski sunucu alanı SESSİZCE düşürür (şema strict değil).
    */
   ownerCustomerId?: string;
+  /**
+   * TOP KAYNAĞI (2026-11): topun çıktığı makine (`GET /rolls/source-machines` listesinden).
+   * Yalnız SEÇİLİYKEN gönderilir (boşken anahtar YOK — `KK1/sourceLink.ts`). Yarı mamul ve
+   * doff bağıyla birlikte verilemez (backend 400); pasif/havuz dışı makine 400
+   * `SOURCE_MACHINE_INVALID`. Çevrimdışı kuyrukta vars'la birlikte saklanır → replay AYNI gövde.
+   */
+  sourceMachineId?: string | null;
+  /** Topun sorunları (DefectType id'leri; tekrarsız, en çok 5). Yalnız doluyken gönderilir. */
+  sourceDefectTypeIds?: string[];
+}
+
+/** `GET /rolls/source-machines` — KK1 "Makine" seçicisinin listesi (ada göre doğal sıralı; boş olabilir). */
+export interface SourceMachine {
+  id: string;
+  code: string;
+  name: string;
+  stationId: string | null;
+  stationName: string | null;
+  sira: number | null;
 }
 
 /** `GET /rolls/tablet-context` — emanet sahip adayları (yalnız id+ad; emanet kapalıyken boş). */
@@ -195,6 +214,10 @@ export const rollService = {
   /** KK1 form bağlamı — tek uç, tek izin (`mobile:kk1`); `customer:read` istemez. */
   tabletContext: (): Promise<ApiResponse<RollTabletContext>> =>
     apiClient.get<ApiResponse<RollTabletContext>>('/rolls/tablet-context').then((r) => r.data),
+
+  /** KK1 top kaynağı makine listesi; eski backend 404 döner (çağıran gizler). */
+  sourceMachines: (): Promise<ApiResponse<SourceMachine[]>> =>
+    apiClient.get<ApiResponse<SourceMachine[]>>('/rolls/source-machines').then((r) => r.data),
 
   getByBarcode: (barcode: string): Promise<ApiResponse<Roll>> =>
     apiClient.get<ApiResponse<Roll>>(`/rolls/barcode/${barcode}`).then((r) => r.data),

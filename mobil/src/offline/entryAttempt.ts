@@ -117,10 +117,17 @@ export function entryFingerprint(p: {
   width?: number | null;
   /** Emanet sahibi (G3t) — iki giriş yalnız sahipte ayrılıyorsa ikincisi yutulmasın (renk emsali). */
   ownerCustomerId?: string | null;
+  /**
+   * Top kaynağı (KK1 makine + sorun, `KK1/sourceLink.ts` üretir). Yalnız DOLUYKEN eklenir:
+   * kaynaksız girişin izi bugünküyle birebir kalır.
+   */
+  source?: string | null;
 }): string {
   const dec = (v: number | null | undefined) =>
     v == null || Number.isNaN(v) ? '-' : v.toFixed(3);
-  return [p.itemId, p.colorId ?? '-', dec(p.initialQty), dec(p.width), p.ownerCustomerId ?? '-'].join('|');
+  const parts = [p.itemId, p.colorId ?? '-', dec(p.initialQty), dec(p.width), p.ownerCustomerId ?? '-'];
+  if (p.source) parts.push(p.source);
+  return parts.join('|');
 }
 
 /** Yeni bir fiziksel top girişi için taze kimlik (token + damga BİRLİKTE). */

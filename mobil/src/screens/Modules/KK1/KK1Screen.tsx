@@ -76,6 +76,9 @@ import { EMPTY_DOFF_LINK, doffLinkPayload, isDoffLinkVisible, validateDoffLink, 
 import OwnerPicker from './OwnerPicker';
 import { EMPTY_OWNER_LINK, isOwnerPickerVisible, ownerLinkPayload, type OwnerLinkState } from './ownerLink';
 import { buildEntryWarningToast } from './entryWarnings';
+import SourcePickers from './SourcePickers';
+import { useKk1Source } from './useKk1Source';
+import { kk1EntryFingerprint } from './sourceLink';
 import { BarcodeScannerModal } from '../../../components/BarcodeScannerModal';
 import { NumpadHost, useOptionalNumpadContext } from '../../../components/NumpadProvider';
 import RefreshButton from '../../../components/RefreshButton';
@@ -104,7 +107,6 @@ import { STATION_MUT } from '../../../offline/mutations';
 import {
   IDLE_ATTEMPT,
   decideSubmit,
-  entryFingerprint,
   freshEntryIdentity,
   isAmbiguousFailure,
   isRetrying,
@@ -437,6 +439,12 @@ export default function KK1Screen() {
   // bugünküyle birebir (`ownerLink.ts` saf kural). Seçim kayıttan sonra KALIR (yarı mamul kalıbı).
   const emanetEnabled = useEmanetEnabled();
   const [ownerLink, setOwnerLink] = useState<OwnerLinkState>(EMPTY_OWNER_LINK);
+  // TOP KAYNAĞI (makine + sorun): opsiyonel; eski backend / boş liste / yarı mamul / doff
+  // akışında çizilmez ve payload bugünküyle birebir (`sourceLink.ts` saf kural).
+  const source = useKk1Source({
+    semiMode,
+    doffActive: isDoffLinkVisible(dokumaEnabled, semiMode) && doffLink.weaving,
+  });
   /**
    * EN alanı bu modda açık mı? İKİ REJİM AYRI:
    *   · HAM giriş  → `kk1.rawWidthEnabled` bayrağı (varsayılan KAPALI;
@@ -881,6 +889,7 @@ export default function KK1Screen() {
       prevForm: FormState;
       prevManualQty: string;
       prevManualWeight: string;
+      prevDefects: string[];
     } | undefined
   >({
     mutationKey: STATION_MUT.KK1_CREATE_ENTRY,
@@ -909,11 +918,8 @@ export default function KK1Screen() {
           clientToken: vars.clientToken,
           clientEnteredAt: vars.clientEnteredAt ?? new Date().toISOString(),
         };
-        const fp = entryFingerprint({
-          itemId: vars.itemId,
-          initialQty: vars.initialQty,
-          width: vars.width ?? null,
-        });
+        // Gönderim kararıyla (handleSubmit) AYNI iz — tek fonksiyon, iki yerde ayrı alan kümesi yok.
+        const fp = kk1EntryFingerprint(vars);
         setAttempt((s) => {
           const next = onAttemptStarted(s, identity, fp, { queued: knownOffline });
           // Ref'i SENKRON yaz: `onSuccess`'in "bu benim beklediğim deneme mi"
@@ -958,10 +964,13 @@ export default function KK1Screen() {
       const prevManualWeight = manualWeight;
       setManualQty('');
       setManualWeight('');
+      // Sorun topa özgüdür → sıfırlanır; makine KALIR (aynı tezgâhtan art arda top).
+      const prevDefects = source.onSubmitted();
       return {
         prevForm,
         prevManualQty,
         prevManualWeight,
+        prevDefects,
       };
     },
     onSuccess: (res, vars) => {
@@ -1008,6 +1017,8 @@ export default function KK1Screen() {
     onError: (err, vars, context) => {
       // Kayıt reddedildi → oturum sayacındaki pending geri alınır (sayaç şişmesin).
       useSessionEntriesStore.getState().failPending(bucketKey);
+      // Sorun seçimi geri gelir; 400 SOURCE_MACHINE_INVALID'de hatırlanan makine bırakılır.
+      source.onRejected(err, context?.prevDefects);
       // CTA "Kaydedildi ✓" flaşında takılı kalmasın — hata durumunu ezerdi.
       setJustSaved(false);
       if (isWorkSessionLost(err)) return; // interceptor devralma/oturum bildirimini zaten gösterdi
@@ -1433,24 +1444,8 @@ export default function KK1Screen() {
     // ⚠️ Renk parmak izine GİRMEK ZORUNDA: iki yarı mamul girişi yalnız renkte
     // ayrılıyorsa ve renk dışarıda kalsaydı, uçuştaki deneme "aynı yük" sayılıp
     // ikinci top sessizce YUTULURDU.
-    const fingerprint = entryFingerprint({
-      itemId: form.itemId,
-      initialQty: qty,
-      width: width ?? null,
-      colorId: semiMode ? form.colorId : null,
-      ownerCustomerId: ownerLinkPayload(ownerLink, emanetEnabled).ownerCustomerId ?? null,
-    });
-    const action = decideSubmit(attempt, fingerprint);
-    const fresh = freshEntryIdentity();
-    const identity =
-      action === 'reuse-inflight' && attempt.inFlight
-        ? attempt.inFlight.identity
-        : // `resend-failed` normalde yukarıdaki erken dönüşte `failedVarsRef` ile
-          // karşılanır; buraya yalnız ref boşsa (payload kaybolmuşsa) düşülür —
-          // o durumda form yeniden okunduğu için damga da yeni olmak DURUMUNDA,
-          // ama token yapışkan kalır ki backend kopyayı yine de eritsin.
-          { clientToken: tokenForSubmit(attempt, () => fresh.clientToken), clientEnteredAt: fresh.clientEnteredAt };
-    createMutation.mutate({
+    // Gövde ÖNCE kurulur, iz ONDAN okunur (onMutate de aynı `kk1EntryFingerprint(vars)`'ı okur).
+    const body: InitialEntryRequest = {
       itemId: form.itemId,
       initialQty: qty,
       width,
@@ -1464,6 +1459,22 @@ export default function KK1Screen() {
       ...doffLinkPayload(doffLink, dokumaEnabled, semiMode),
       // Emanet sahibi: bayrak kapalıyken ya da seçim yoksa BOŞ; seçimse id (sevkte 409 kapısı).
       ...ownerLinkPayload(ownerLink, emanetEnabled),
+      // Top kaynağı (makine + sorun): görünmüyorsa ya da boşsa anahtar YOK.
+      ...source.payload,
+    };
+    const fingerprint = kk1EntryFingerprint(body);
+    const action = decideSubmit(attempt, fingerprint);
+    const fresh = freshEntryIdentity();
+    const identity =
+      action === 'reuse-inflight' && attempt.inFlight
+        ? attempt.inFlight.identity
+        : // `resend-failed` normalde yukarıdaki erken dönüşte `failedVarsRef` ile
+          // karşılanır; buraya yalnız ref boşsa (payload kaybolmuşsa) düşülür —
+          // o durumda form yeniden okunduğu için damga da yeni olmak DURUMUNDA,
+          // ama token yapışkan kalır ki backend kopyayı yine de eritsin.
+          { clientToken: tokenForSubmit(attempt, () => fresh.clientToken), clientEnteredAt: fresh.clientEnteredAt };
+    createMutation.mutate({
+      ...body,
       clientToken: identity.clientToken,
       clientEnteredAt: identity.clientEnteredAt,
     });
@@ -1839,6 +1850,9 @@ export default function KK1Screen() {
               </Animated.View>
             )}
           </Surface>
+
+          {/* ── Top kaynağı: Makine + Sorun (opsiyonel; metrajın hemen altında) ── */}
+          <SourcePickers source={source} onBeforeOpen={blurAll} />
 
           {/* ── Üretim ayarı: ürün + en + kalite (kaydetler ARASI kalıcı) ── */}
           <Surface style={[styles.card, !compact && styles.cardTablet]} elevation={1}>
