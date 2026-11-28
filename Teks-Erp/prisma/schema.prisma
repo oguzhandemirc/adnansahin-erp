@@ -927,6 +927,11 @@ model Station {
   /// Faz 3: bu istasyonun makinelerine LEVENT BAĞLANIR (dokuma tezgahı / raşel). VARSAYILAN FALSE = bugün.
   /// Yuva kapısı BUDUR; `Machine.warpBeamSlots` yalnız üst sınırdır (§9.7h).
   consumesWarpBeam Boolean @default(false)
+  /// KAYNAK MAKİNE HAVUZU (2026-11-28): bu istasyonun makineleri KK1 ham girişinde "topun çıktığı
+  /// makine" (`Roll.sourceMachineId`) olarak SEÇİLEBİLİR. Yetenek kalıbı `producesWarpBeam` emsalidir —
+  /// `StationKind.WEAVING` KULLANILMAZ (dokuma modülüne bağlanır: oturum, vardiya karnesi). Bayraklı
+  /// istasyon rotaya giremez (`assertStationsRoutable`). VARSAYILAN FALSE = bugünkü davranış.
+  isRollSource Boolean @default(false)
 
   // Relations
   machines             Machine[]
@@ -1013,6 +1018,8 @@ model Machine {
   rollMovements  RollMovement[]
   workSessions   WorkSession[]
   rollsCreated   Roll[]                   @relation("RollCreatedMachine") // KK1 girişi makine atfı
+  /// Topun ÇIKTIĞI makine (`Roll.sourceMachineId`) — `rollsCreated`tan AYRI soru; `Restrict` + silme guard'ı.
+  rollsSourced   Roll[]                   @relation("RollSourceMachine")
   warpBeamEvents WarpBeamEvent[]          @relation("WarpBeamEventMachine") // devere: WOUND.machineId
   mountedBeams   WarpBeam[]               @relation("WarpBeamCurrentMachine") // Faz 3: yuvadaki leventler
   /// Kurşun bypass: bu MAKİNEYE atanan işler. Atama makine bazındadır — tek
@@ -3014,6 +3021,14 @@ model Roll {
   /// karardan ÖNCE doğmuş toplar.
   entryStationId String? @db.Uuid
 
+  /// KAYNAK MAKİNE — topun ÇIKTIĞI dokuma/örme makinesi (2026-11-28). KK1 ham girişinde operatör
+  /// seçer; makine `Station.isRollSource` istasyonunda ve aktif olmalı (`roll-source-machine.service`).
+  /// ⚠️ `createdMachineId` ile KARIŞTIRMA: o, girişin YAPILDIĞI tablet makinesidir (KK1 masası).
+  /// NULL meşrudur = beyan yok (bugünkü davranış; eski toplar geriye doldurulmaz — entryStationId emsali).
+  /// `onDelete: Restrict` (defter doktrini: makineyi silmek geçmiş atfı sessizce silemez) + guard
+  /// `rollSourceCount`. Düzeltme yalnız `PATCH /api/rolls/:id/source-machine` (sebep zorunlu).
+  sourceMachineId String? @db.Uuid
+
   /// TOPUN DEPOSU — şu an (ya da en son) bulunduğu fiziksel depo (2026-08-13).
   ///
   /// Öncesinde "depo" bir varlık değil bir STATÜYDÜ (`WAREHOUSE` + `shipmentId`/
@@ -3284,6 +3299,7 @@ model Roll {
   cancelledBy          User?                       @relation("RollCancelledBy", fields: [cancelledById], references: [id])
   createdMachine       Machine?                    @relation("RollCreatedMachine", fields: [createdMachineId], references: [id])
   entryStation         Station?                    @relation("RollEntryStation", fields: [entryStationId], references: [id])
+  sourceMachine        Machine?                    @relation("RollSourceMachine", fields: [sourceMachineId], references: [id], onDelete: Restrict)
   /// ⚠️ onDelete: Restrict — Prisma'nın opsiyonel ilişkilerdeki VARSAYILANI
   /// `SetNull`'dır ve burada YANLIŞ olurdu: bir depoyu silmek, içindeki topları
   /// SESSİZCE deposuz bırakırdı (ölçüldü — bekçi bunu yakaladı). Servis guard'ı
@@ -3324,6 +3340,10 @@ model Roll {
   // "Bu istasyonda girilen toplar" — sütun bugün, filtre yarın.
   // createdMachineId ile AYNI desen (kardeş alan): tam index, opsiyonel ilişki.
   @@index([entryStationId])
+  // Domain FK ([DB-12]) — PARTIAL (WHERE "sourceMachineId" IS NOT NULL), migration
+  // 20261128022328: eski toplar NULL kalır, ağaç yalnız beyanlı topları taşır. Sorgusu makine
+  // silme guard'ı (`rollSourceCount`) + Restrict FK kontrolü; rapor evreni `[entrySource, createdAt]`ten geçer.
+  @@index([sourceMachineId])
   // Depo bazlı stok listesi/sayımı: "X deposunda WAREHOUSE olan toplar".
   // Eşitlik kolonu önce (perf kuralı 2). Mevcut [status, itemId, colorId, width]
   // fungible-havuz indeksine depo boyutu BİLİNÇLİ eklenmedi: o sorgu bugün

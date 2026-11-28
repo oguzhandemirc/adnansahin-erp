@@ -265,6 +265,12 @@ const MACHINE_DELETE_GUARDS: DependencyGuard[] = [
     message: (n) => `Bu makinede ${n} top girişi (KK1) yapılmış — kalıcı silinemez. Pasife alın.`,
   },
   {
+    // `Roll.sourceMachineId` RESTRICT — guard ham P2003 yerine okunur 409 verir (partial index'ten sayar).
+    key: "rollSourceCount",
+    count: (id) => prisma.roll.count({ where: { sourceMachineId: id } }),
+    message: (n) => `${n} top bu makineden çıkmış olarak kayıtlı (kaynak makine) — kalıcı silinemez. Pasife alın.`,
+  },
+  {
     key: "workSessionCount",
     count: (id) => prisma.workSession.count({ where: { machineId: id } }),
     message: (n) => `Bu makinede ${n} çalışma oturumu kaydı var — kalıcı silinemez. Makineyi pasife alın.`,

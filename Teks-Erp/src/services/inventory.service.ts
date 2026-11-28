@@ -194,6 +194,8 @@ import { uyari } from "../lib/logger";
 import { upperTr } from "../utils/tr-case";
 import { assertEmanetWritableTx } from "./helpers/emanet-owner.helper";
 import { assertRollsRevivable } from "./helpers/item-usage.helper";
+import { assertSourceMachineSelectableTx } from "./roll-source-machine.service";
+import { canDeclareSourceMachine } from "../constants/roll-source-machine";
 
 export interface RollStats {
   totalCount: number;
@@ -697,13 +699,16 @@ export class InventoryService {
    */
   private initialEntryReplay(
     data: { itemId: string; colorId?: string | null; initialQty: number },
-    opts?: { goodsReceiptId?: string | null; parentReceiptId?: string | null; doffEventId?: string | null },
+    opts?: { goodsReceiptId?: string | null; parentReceiptId?: string | null; doffEventId?: string | null; sourceMachineId?: string | null },
   ) {
     type Prior = Prisma.RollGetPayload<{ include: { item: true; color: true; createdBy: { select: { id: true; username: true; fullName: true } } } }>;
+    // Kaynak makine de kimliktir (verildiyse): aynı token farklı makineyle gelirse 409 — çevrimdışı
+    // replay birebir aynı yükü gönderir, makinesi sonradan pasife alınsa da cevap token'dan döner.
     const context = [
       ["goodsReceiptId", opts?.goodsReceiptId],
       ["parentReceiptId", opts?.parentReceiptId],
       ["doffEventId", opts?.doffEventId],
+      ["sourceMachineId", opts?.sourceMachineId],
     ] as const;
     return tokenReplay<Prior, InitialEntryResult>({
       find: (db, clientToken) =>
@@ -832,6 +837,13 @@ export class InventoryService {
        * (`forcedEntrySource` emsali).
        */
       entryStationId?: string | null;
+      /**
+       * KAYNAK MAKİNE — topun ÇIKTIĞI dokuma/örme makinesi (`Roll.sourceMachineId`, 2026-11-28).
+       * Yalnız KK1 HTTP yolu verir; verilmezse NULL (bugünkü davranış). Kapsam
+       * `SOURCE_MACHINE_ENTRY_SOURCES` (yarı mamul/tezgah/dahili yollar 400), makine kapısı tx içinde
+       * `assertSourceMachineSelectableTx` (barkod sayacından ÖNCE — red boşluk bırakmaz).
+       */
+      sourceMachineId?: string | null;
       /**
        * Topun gireceği DEPO (ticaret paketi, 2026-08-13).
        *
@@ -1040,6 +1052,14 @@ export class InventoryService {
       opts?.forcedEntrySource ??
       (isMobileOrigin ? RollEntrySource.SUPPLIER_RECEIPT : RollEntrySource.MANUAL_ENTRY);
 
+    // KAYNAK MAKİNE kapsamı — yalnız fabrikanın kendi ham topu beyan edebilir (tek sabit).
+    const sourceMachineId = opts?.sourceMachineId ?? null;
+    if (sourceMachineId && !canDeclareSourceMachine(entrySource)) {
+      throw AppError.badRequest("Kaynak makine yalnız ham top girişinde seçilebilir (yarı mamul ve tezgah indirmesinde verilemez).", {
+        code: "SOURCE_MACHINE_NOT_APPLICABLE",
+      });
+    }
+
     // Operatör explicit kalite verdiyse SIKI doğrula (katalog + aktif —
     // soft-delete giriş guard'ı; typo'lu kod byQuality istatistiklerini
     // parçalayıp FIRE-dışlama string filtresinden kaçıyordu).
@@ -1209,6 +1229,8 @@ export class InventoryService {
         // hâlâ mezar taşına yazıyordu (birleştirme henüz commit etmemişti).
         await assertItemUsableTx(tx, data.itemId, itemUsage);
         await assertMasterDataLiveTx(tx, { colorId: data.colorId ?? null });
+        // KAYNAK MAKİNE — verildiyse kilit/doğrulama tx içinde, barkod sayacından ÖNCE (red boşluk bırakmaz).
+        if (sourceMachineId) await assertSourceMachineSelectableTx(tx, sourceMachineId);
 
         // DOFF BAĞI — satır kilidi (FOR UPDATE) ile; düz okuma eşzamanlı DOFF_CANCEL'e
         // pencere açar. Sıra: advisory kilit (yukarıda) → doff satırı → barkod sayacı;
@@ -1249,6 +1271,7 @@ export class InventoryService {
             // GİRİŞ İSTASYONU — çağıranın AÇIKÇA verdiği değer, burada
             // TÜRETİLMEZ (`machineId` elde olsa bile; bkz. opts dokümanı).
             entryStationId: opts?.entryStationId ?? null,
+            sourceMachineId,
             // Koşulsuz yazılır — `null` da doğru cevaptır ("beyan yok / güvenilmez").
             // Kolon doluysa "bu damgaya güvenildi" demektir; kelepçeyi geçemeyen
             // beyan saklanmaz (bkz. resolveEntryStamp).
@@ -1323,6 +1346,7 @@ export class InventoryService {
         weightKg: roll.weightKg,
         status: roll.status,
         entrySource: roll.entrySource,
+        ...(roll.sourceMachineId ? { sourceMachineId: roll.sourceMachineId } : {}),
         propertyIds: dedupedProps,
         // İstemcinin HAM beyanı — kelepçeyi geçemediyse kolon NULL kalır ama
         // beyan burada durur. Saha teşhisi bunu ister: "bu tabletin saati 2 gün

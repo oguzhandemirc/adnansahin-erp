@@ -43,6 +43,7 @@ Raporlar (karneler, sevk/sipariş/stok/kalite/fire/fason/WIP raporları) ve list
 - Her yaprak rapora `ReportExportBar` (Excel · PDF · Yazdır) koy; üç çıktı tek `ReportExportSpec`ten türer ve rapor PDF'i `document-render/`e girmez. [bekçi: reportExportCoverage.test.ts]
 - Stok kalem toplarını `getStockKalemRolls`tan al (kalem ucuyla aynı raf kümesi), rulo listesi ucunu kullanma; "Top bazında" görünümde Excel/PDF top tablosunu basar. [bekçi: test_stok_kalem_raporu · stockKalem.test.ts]
 - Excel'de görünen sayı biçimini `lib/number-format`ten türet; rapor spec'i yalnız `REPORT_NUM_FMTS` biçimlerini kullanır. [bekçi: reportNumFmt.guard.test.ts]
+- Kaynak makine kalite raporu kohortu ham topun `createdAt`ıdır (iptal top hariç); hata topun soyundan (kesim `parentRollId`, aktif fason makbuzu) köke taşınır, kökler farklı makineden ya da ham olmayan kaynaktan geliyorsa "Makinesi bilinmiyor" satırına düşer, atıf uydurulmaz; beyansız ham top "Belirtilmemiş" satırıdır. [bekçi: test_top_kaynak_makine]
 
 ### Filtre, liste, arama
 
@@ -77,7 +78,7 @@ Raporlar (karneler, sevk/sipariş/stok/kalite/fire/fason/WIP raporları) ve list
 
 ## Bekçiler
 
-Backend: `test_rapor_katalogu` · `test_rapor_kapisi` · `test_rapor_strict` · `test_rapor_satis_ekseni` · `test_rapor_yon_ekseni` · `test_report_day_boundary` · `test_shipped_status_filter` · `test_quality_scorecard` · `test_batch_trace` · `test_return_scorecard` · `test_subcontract_scorecard` · `test_shipment_scorecard` · `test_wip_scorecard` · `test_stock_scorecard` · `test_stok_kalem_raporu` · `test_scrap_scorecard` · `test_produced_buckets` · `test_shipment_list_gross` · `test_filter_multi_select` · `test_bare_filter_param` · `test_tambur_recent_output_filter` · `test_order_stats` · `test_item_allowed_filter` · `test_wo_place_filter` · `test_order_line_scope_single_source` · `test_tambur_cut_idempotency`
+Backend: `test_rapor_katalogu` · `test_rapor_kapisi` · `test_rapor_strict` · `test_rapor_satis_ekseni` · `test_rapor_yon_ekseni` · `test_report_day_boundary` · `test_shipped_status_filter` · `test_quality_scorecard` · `test_batch_trace` · `test_return_scorecard` · `test_subcontract_scorecard` · `test_shipment_scorecard` · `test_wip_scorecard` · `test_stock_scorecard` · `test_stok_kalem_raporu` · `test_scrap_scorecard` · `test_produced_buckets` · `test_shipment_list_gross` · `test_filter_multi_select` · `test_bare_filter_param` · `test_tambur_recent_output_filter` · `test_order_stats` · `test_item_allowed_filter` · `test_wo_place_filter` · `test_order_line_scope_single_source` · `test_tambur_cut_idempotency` · `test_top_kaynak_makine`
 
 Panel: `report-gate.test.ts` · `ham-tarih-girdisi.test.ts` · `reportAxisFilters.test.ts` · `reportSummaryCoverage.test.ts` · `reportExportCoverage.test.ts` · `reportNumFmt.guard.test.ts` · `service.test.ts` (Rolls) · `ItemPickerModal.test.tsx`
 

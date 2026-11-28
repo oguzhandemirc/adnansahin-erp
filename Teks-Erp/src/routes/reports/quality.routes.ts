@@ -35,6 +35,17 @@ export const qualityQuerySchema = compareRangeSchema
   .strict();
 
 /**
+ * KAYNAK MAKİNE KALİTE RAPORU sorgusu (servis `getSourceMachineQuality`, 2026-11-28).
+ * ⚠️ UÇ HENÜZ BAĞLI DEĞİL: kaynak makine GET satırı `REPORT_CATALOG` satırı + Electron
+ * aynası + panel route/karosuyla AYNI commit'te doğar (`test_rapor_katalogu` dört yüzeyi iki taraflı
+ * ölçer) — panel dilimi. Gövde: parse → `resolveDateRange` → servis → `splitOptions` →
+ * `reportEnvelope(data, range, null, { suzgec: filterEcho(input, ["sourceMachineId"]), secenekler })`.
+ */
+export const sourceMachineQualityQuerySchema = dateRangeSchema
+  .extend({ sourceMachineId: z.string().uuid("Geçersiz kaynak makine").optional() })
+  .strict();
+
+/**
  * KALİTE KARNESİ — dönem karşılaştırmalı.
  *
  * `compare=prev|prevYear|custom` verilmezse karşılaştırma sorgusu HİÇ koşmaz
