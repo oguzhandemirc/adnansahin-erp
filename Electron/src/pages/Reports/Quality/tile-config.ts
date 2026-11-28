@@ -1,4 +1,4 @@
-import { Award, ShieldAlert, Trash2 } from "lucide-react";
+import { Award, Factory, ShieldAlert, Trash2 } from "lucide-react";
 import type { HubTile } from "../_components/ReportHubGrid";
 
 /**
@@ -34,5 +34,12 @@ export const qualityReportTiles: HubTile[] = [
     description: "Tamburda plan dışı onayla depoya inen mal — renk/en, operatör, kumaş kırılımıyla",
     icon: ShieldAlert,
     to: "/reports/quality/plan-deviation-scorecard",
+  },
+  {
+    key: "source-machine",
+    title: "Makine Karnesi",
+    description: "Hangi makineden ne çıktı, ne sorun çıktı — KK1 sorunu ve sonraki aşama hatası",
+    icon: Factory,
+    to: "/reports/quality/source-machine",
   },
 ];

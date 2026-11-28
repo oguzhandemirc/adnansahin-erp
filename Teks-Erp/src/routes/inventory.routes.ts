@@ -6,7 +6,29 @@ import { Router } from "express";
 import { InventoryController } from "../controllers/inventory.controller";
 import { verifyToken } from "../middlewares/auth.middleware";
 import { requirePermission, requireAnyPermission } from "../middlewares/rbac.middleware";
+import { z } from "zod";
 import { getRollTabletContext } from "../services/roll-tablet.service";
+import { correctRollSourceMachine, listSourceMachines } from "../services/roll-source-machine.service";
+import { replaceRollSourceDefects } from "../services/roll-source-defect.service";
+import { sourceDefectTypeIdsSchema } from "../constants/roll-source-defect";
+
+const emptyQuerySchema = z.object({}).strict();
+
+/** Kaynak makine düzeltmesi — `null` = beyanı kaldır; sebep zorunlu (audit). Strict: yanlış alan adı 400. */
+export const sourceMachineCorrectionSchema = z
+  .object({
+    sourceMachineId: z.string().uuid("Geçersiz kaynak makine").nullable(),
+    reason: z.string().trim().min(3, "İşlem nedeni (en az 3 karakter) zorunludur").max(500),
+  })
+  .strict();
+
+/** PUT /api/rolls/:id/source-defects gövdesi — liste kuralı KK1 girişiyle TEK kaynak. */
+export const sourceDefectsCorrectionSchema = z
+  .object({
+    defectTypeIds: sourceDefectTypeIdsSchema,
+    reason: z.string().trim().min(3, "İşlem nedeni (en az 3 karakter) zorunludur").max(500),
+  })
+  .strict();
 
 // Mobil ekran yetkileri web yetkilerine alternatif olarak kabul edilir:
 // `mobile:depo` operatörü `roll:read` web yetkisi olmadan da depo ekranını
@@ -349,6 +371,29 @@ router.post("/stats-batch", verifyToken, requireAnyPermission("roll:read", ...MO
 router.get("/tablet-context", verifyToken, requireAnyPermission("roll:write", ...MOBILE_ROLL_WRITE_KK1), async (_req, res, next) => {
   try {
     res.json(await getRollTabletContext());
+  } catch (e) {
+    next(e);
+  }
+});
+
+/**
+ * @openapi
+ * /api/rolls/source-machines:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: Kaynak makine seçicisi — topun ÇIKTIĞI makine adayları (KK1 ham girişi)
+ *     description: |
+ *       Aktif makine ∧ aktif istasyon ∧ `Station.isRollSource`. Ada göre sayı-duyarlı sıralı;
+ *       `sira` 1'den başlar. Havuz tanımlı değilse boş liste (seçici gizlenir).
+ *       Yanıt `{ success, data: [{ id, code, name, stationId, stationName, sira }] }`.
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: Seçilebilir makineler }
+ */
+router.get("/source-machines", verifyToken, requireAnyPermission("roll:read", "roll:write", ...MOBILE_ROLL_WRITE_KK1), async (req, res, next) => {
+  try {
+    emptyQuerySchema.parse(req.query);
+    res.json(await listSourceMachines());
   } catch (e) {
     next(e);
   }
@@ -817,6 +862,89 @@ router.patch(
   requirePermission("roll:manual-adjust"),
   controller.manualAttributes,
 );
+
+/**
+ * @openapi
+ * /api/rolls/{id}/source-machine:
+ *   patch:
+ *     tags: [Inventory]
+ *     summary: Topun kaynak makinesini düzelt (süpervizör) + zorunlu sebep
+ *     description: |
+ *       Yalnız KK1 ham girişiyle doğmuş top (`SUPPLIER_RECEIPT`/`MANUAL_ENTRY`); iptal edilmiş top hariç,
+ *       statüden bağımsız (fasonda tüketilmiş ham top da düzeltilir). `sourceMachineId: null` beyanı kaldırır.
+ *       Aynı değer no-op (`changed:false`, audit yok).
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [sourceMachineId, reason]
+ *             properties:
+ *               sourceMachineId: { type: string, format: uuid, nullable: true }
+ *               reason:          { type: string, minLength: 3 }
+ *     responses:
+ *       200: { description: "{ id, barcode, sourceMachineId, changed }" }
+ *       400: { description: SOURCE_MACHINE_INVALID · SOURCE_MACHINE_NOT_APPLICABLE · iptal edilmiş top }
+ *       404: { description: Top bulunamadı }
+ */
+router.patch("/:id/source-machine", verifyToken, requirePermission("roll:manual-adjust"), async (req, res, next) => {
+  try {
+    const id = z.string().uuid("Geçersiz top ID").parse(req.params.id);
+    const body = sourceMachineCorrectionSchema.parse(req.body);
+    res.json(await correctRollSourceMachine(id, body, req.user?.userId));
+  } catch (e) {
+    next(e);
+  }
+});
+
+/**
+ * @openapi
+ * /api/rolls/{id}/source-defects:
+ *   put:
+ *     tags: [Inventory]
+ *     summary: Topun KK1 sorun gözlemini düzelt (süpervizör) + zorunlu sebep
+ *     description: |
+ *       Aktif KK1 sorun kümesini verilen kümeyle DEĞİŞTİRİR (0–5 tip, tekrarsız; `[]` hepsini kaldırır).
+ *       Kaldırılan satır silinmez, `revokedAt` ile damgalanır; yalnız yeni eklenen tip var+aktif
+ *       doğrulanır. Kapsam kaynak makine düzeltmesiyle aynı (KK1 ham top, iptal hariç, statüden
+ *       bağımsız). Aynı küme no-op (`changed:false`, audit yok). `RollError` DEĞİL — Tambur kararına girmez.
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [defectTypeIds, reason]
+ *             properties:
+ *               defectTypeIds: { type: array, maxItems: 5, items: { type: string, format: uuid } }
+ *               reason:        { type: string, minLength: 3 }
+ *     responses:
+ *       200: { description: "{ id, barcode, sourceDefects:[{defectTypeId, ad}], changed }" }
+ *       400: { description: SOURCE_DEFECT_INVALID · SOURCE_DEFECT_NOT_APPLICABLE · iptal edilmiş top · 5 üstü/tekrar }
+ *       404: { description: Top bulunamadı }
+ */
+router.put("/:id/source-defects", verifyToken, requirePermission("roll:manual-adjust"), async (req, res, next) => {
+  try {
+    const id = z.string().uuid("Geçersiz top ID").parse(req.params.id);
+    const body = sourceDefectsCorrectionSchema.parse(req.body);
+    res.json(await replaceRollSourceDefects(id, body, req.user?.userId));
+  } catch (e) {
+    next(e);
+  }
+});
 
 /**
  * @openapi

@@ -15,6 +15,7 @@ import { matchesPermission } from "../middlewares/rbac.middleware";
 import { readDokumaEnabled } from "../services/system-setting.service";
 import { AppError } from "../utils/app-error";
 import { RollEntrySource, RollStatus } from "@prisma/client";
+import { sourceDefectTypeIdsSchema } from "../constants/roll-source-defect";
 import "../types/express-augment";
 
 // Zod validation schemas
@@ -60,9 +61,27 @@ export const initialEntrySchema = z.object({
   doffEventId: z.string().uuid("Geçersiz indirme ID").optional().nullable(),
   /** G3 emanet: topun sahibi olan müşteri (müşterinin işlenmek üzere bıraktığı kumaş). Emanet kapalıyken 403 (serviste). */
   ownerCustomerId: z.string().uuid("Geçersiz sahip müşteri").optional().nullable(),
+  /**
+   * KAYNAK MAKİNE (2026-11-28): topun ÇIKTIĞI dokuma/örme makinesi (`GET /api/rolls/source-machines`
+   * listesinden). Opsiyonel; verilmezse NULL = bugünkü davranış. ⚠️ Strict olmayan şema — listede
+   * olmasaydı sessizce düşerdi (`doffEventId` notu). Makine kapısı serviste (400 `SOURCE_MACHINE_INVALID`).
+   */
+  sourceMachineId: z.string().uuid("Geçersiz kaynak makine").optional().nullable(),
+  /**
+   * KK1 SORUN GÖZLEMİ (2026-11-28): operatörün işaretlediği hata tipleri (`GET /api/defect-types`
+   * listesinden; en çok 5, tekrarsız). Makineden bağımsız. `RollError` DEĞİL — Tambur kararına girmez.
+   * ⚠️ Strict olmayan şema — listede olmasaydı sessizce düşerdi. Tip kapısı serviste (400 `SOURCE_DEFECT_INVALID`).
+   */
+  sourceDefectTypeIds: sourceDefectTypeIdsSchema.optional(),
 }).superRefine((v, ctx) => {
   if (v.semiFinished && v.doffEventId) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["doffEventId"], message: "Yarı mamul girişine indirme bağı verilemez — top ya dışarıdan gelir ya tezgahtan iner." });
+  }
+  if (v.sourceMachineId && (v.semiFinished || v.doffEventId)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["sourceMachineId"], message: "Kaynak makine yalnız ham top girişinde seçilebilir (yarı mamul ve tezgah indirmesinde verilemez)." });
+  }
+  if (v.sourceDefectTypeIds?.length && (v.semiFinished || v.doffEventId)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["sourceDefectTypeIds"], message: "KK1 sorunları yalnız ham top girişinde işaretlenebilir (yarı mamul ve tezgah indirmesinde verilemez)." });
   }
 });
 // ⚠️ Bu şema BİLEREK strict DEĞİL (`z.object` + `superRefine` = ZodEffects; `.strict()` yok): bilinmeyen alan sessizce
@@ -296,7 +315,7 @@ export class InventoryController {
    */
   async createInitialEntry(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { confirmDuplicate, semiFinished, doffEventId, ownerCustomerId, ...body } = initialEntrySchema.parse(req.body);
+      const { confirmDuplicate, semiFinished, doffEventId, ownerCustomerId, sourceMachineId, sourceDefectTypeIds, ...body } = initialEntrySchema.parse(req.body);
       // Kapalı modülün YAZMA yolu yoktur, tarihsel bağ dahil: `doffEventId` yalnız dokuma
       // açıkken kabul edilir (1e E1 hükmü 2026-09-14; kapı `requireDokumaEnabled` ile aynı gövde).
       if (doffEventId && !(await readDokumaEnabled())) {
@@ -355,6 +374,10 @@ export class InventoryController {
           // girilmiş görünür — kolonun var olma sebebi tam da bu. Oturum yoksa
           // damga NULL kalır ve bu dürüst cevaptır.
           entryStationId: stamp?.stationId ?? null,
+          // KAYNAK MAKİNE — operatörün beyanı; oturum makinesinden TÜRETİLMEZ (o, KK1 masasıdır).
+          sourceMachineId: sourceMachineId ?? null,
+          // KK1 SORUN GÖZLEMİ — operatörün beyanı (boş = bugünkü davranış).
+          sourceDefectTypeIds: sourceDefectTypeIds ?? [],
           // Yarı mamulde İKİSİ BİRDEN — gerekçe şema notunda.
           ...(semiFinished
             ? {

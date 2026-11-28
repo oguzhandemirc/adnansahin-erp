@@ -14,7 +14,9 @@ import {
   reportEnvelope,
   resolveCompareRange,
   resolveDateRange,
+  splitOptions,
 } from "../../services/reports/_shared";
+import { getSourceMachineQuality } from "../../services/reports/source-machine-quality.report.service";
 import { getQualityScorecard } from "../../services/reports/quality-scorecard.report.service";
 import { getScrapScorecard } from "../../services/reports/scrap-scorecard.report.service";
 import { getPlanDeviationScorecard } from "../../services/reports/plan-deviation-scorecard.report.service";
@@ -33,6 +35,15 @@ const LEVENT_ANAHTARLARI = ["warpBeamId", "lotNo"] as const;
 export const qualityQuerySchema = compareRangeSchema
   .extend({ warpBeamId: z.string().uuid("Geçersiz levent").optional(), lotNo: z.string().trim().min(1).max(64).optional() })
   .strict();
+
+/**
+ * KAYNAK MAKİNE KALİTE RAPORU sorgusu (servis `getSourceMachineQuality`, 2026-11-28) — panel
+ * "Makine Karnesi". Tek makine süzgeci (uuid); karşılaştırma YOK.
+ */
+export const sourceMachineQualityQuerySchema = dateRangeSchema
+  .extend({ sourceMachineId: z.string().uuid("Geçersiz kaynak makine").optional() })
+  .strict();
+const SOURCE_MACHINE_FILTER_KEYS = ["sourceMachineId"] as const;
 
 /**
  * KALİTE KARNESİ — dönem karşılaştırmalı.
@@ -93,5 +104,31 @@ router.get(
     }
   },
 );
+
+/**
+ * @openapi
+ * /api/reports/quality/source-machine:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Makine karnesi — ham topun çıktığı makineye göre KK1 sorun gözlemi ve sonraki aşama hataları
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { in: query, name: dateFrom, schema: { type: string, format: date-time } }
+ *       - { in: query, name: dateTo, schema: { type: string, format: date-time } }
+ *       - { in: query, name: sourceMachineId, schema: { type: string, format: uuid }, description: "Tek kaynak makine süzgeci" }
+ *     responses:
+ *       200: { description: "satirlar (MACHINE · UNSPECIFIED · UNKNOWN) + ozet; meta.secenekler.sourceMachineId süzgeçten bağımsız seçici kaynağı; süzgeçliyse zarfta suzgec" }
+ *       400: { description: "Geçersiz tarih / makine kimliği ya da bilinmeyen sorgu anahtarı" }
+ */
+router.get("/source-machine", ...reportGate("quality/source-machine"), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const input = sourceMachineQualityQuerySchema.parse(req.query);
+    const range = resolveDateRange({ dateFrom: input.dateFrom, dateTo: input.dateTo });
+    const { data, secenekler } = splitOptions(await getSourceMachineQuality(range, { sourceMachineId: input.sourceMachineId }));
+    res.status(200).json(reportEnvelope(data, range, null, { suzgec: filterEcho(input, SOURCE_MACHINE_FILTER_KEYS), secenekler }));
+  } catch (e) {
+    next(e);
+  }
+});
 
 export default router;

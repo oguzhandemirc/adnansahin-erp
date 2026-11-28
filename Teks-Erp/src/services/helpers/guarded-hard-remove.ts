@@ -265,6 +265,12 @@ const MACHINE_DELETE_GUARDS: DependencyGuard[] = [
     message: (n) => `Bu makinede ${n} top girişi (KK1) yapılmış — kalıcı silinemez. Pasife alın.`,
   },
   {
+    // `Roll.sourceMachineId` RESTRICT — guard ham P2003 yerine okunur 409 verir (partial index'ten sayar).
+    key: "rollSourceCount",
+    count: (id) => prisma.roll.count({ where: { sourceMachineId: id } }),
+    message: (n) => `${n} top bu makineden çıkmış olarak kayıtlı (kaynak makine) — kalıcı silinemez. Pasife alın.`,
+  },
+  {
     key: "workSessionCount",
     count: (id) => prisma.workSession.count({ where: { machineId: id } }),
     message: (n) => `Bu makinede ${n} çalışma oturumu kaydı var — kalıcı silinemez. Makineyi pasife alın.`,
@@ -436,6 +442,13 @@ export const defectTypeHardRemove = makeGuardedHardRemove({
       count: (id) => prisma.rollError.count({ where: { defectTypeId: id } }),
       message: (n) =>
         `Bu hata tipi ${n} hata kaydında kullanılmış — kalıcı silinemez. Pasife alın.`,
+    },
+    // KK1 sorun gözlemi (2026-11-28): FK RESTRICT — damgalı satır da tarihçedir, sayıma girer.
+    {
+      key: "rollSourceDefectCount",
+      count: (id) => prisma.rollSourceDefect.count({ where: { defectTypeId: id } }),
+      message: (n) =>
+        `Bu hata tipi ${n} KK1 sorun gözleminde kullanılmış — kalıcı silinemez. Pasife alın.`,
     },
     // K3: VARSAYILAN tip silinemez — kurulum sessizce varsayılansız kalırdı (tipsiz giriş 400).
     { key: "isDefault", count: (id) => prisma.defectType.count({ where: { id, isDefault: true } }),

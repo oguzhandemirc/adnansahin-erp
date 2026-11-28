@@ -114,7 +114,7 @@ export const KIMLIK_BEYANI: Record<string, readonly string[]> = {
   [`${S}cheque-delivery-note.service.ts::noteReplay`]: ["chequeIds", "bankAccountId", "cariId", "targetLabel", "notes", "deliveryDate"],
   [`${S}cheque.service.ts::chequeReplay`]: ["kind", "amount", "dueDate", "taraf", "docType", "currency", "serialNo", "exchangeRate", "issueDate", "postingDate"],
   [`${S}goods-receipt.service.ts::receiptReplay`]: ["warehouseId", "purchaseOrderId", "deliveryNoteNo", "rawStockEntry", "currency", "taraf"],
-  [`${S}inventory.service.ts::initialEntryReplay`]: ["itemId", "colorId", "initialQty"],
+  [`${S}inventory.service.ts::initialEntryReplay`]: ["itemId", "colorId", "initialQty", "sourceDefectTypeIds"],
   [`${S}inventory.service.ts::openFabricReplay`]: ["parentReceiptId", "producedInStepId"],
   [`${S}invoice.service.ts::invoiceReplay`]: ["type", "taraf", "currency", "satırlar"],
   [`${S}machine-doff.service.ts::doffReplay`]: ["machineId", "productionLineNo", "pieceCount"],

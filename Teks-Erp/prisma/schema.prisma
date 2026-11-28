@@ -484,6 +484,8 @@ model User {
   planDeviationsConfirmed    RollPlanDeviation[]      @relation("RollPlanDeviationConfirmedBy")
   detectedRollErrors         RollError[]              @relation("RollErrorDetectedBy")
   processedRollErrors        RollError[]              @relation("RollErrorProcessedBy")
+  createdRollSourceDefects   RollSourceDefect[]       @relation("RollSourceDefectCreatedBy")
+  revokedRollSourceDefects   RollSourceDefect[]       @relation("RollSourceDefectRevokedBy")
   createdRolls               Roll[]                   @relation("RollCreatedBy")
   cancelledRolls             Roll[]                   @relation("RollCancelledBy")
   // Ticaret paketi — depo hareketleri / transfer / mal kabul izleri
@@ -927,6 +929,11 @@ model Station {
   /// Faz 3: bu istasyonun makinelerine LEVENT BAĞLANIR (dokuma tezgahı / raşel). VARSAYILAN FALSE = bugün.
   /// Yuva kapısı BUDUR; `Machine.warpBeamSlots` yalnız üst sınırdır (§9.7h).
   consumesWarpBeam Boolean @default(false)
+  /// KAYNAK MAKİNE HAVUZU (2026-11-28): bu istasyonun makineleri KK1 ham girişinde "topun çıktığı
+  /// makine" (`Roll.sourceMachineId`) olarak SEÇİLEBİLİR. Yetenek kalıbı `producesWarpBeam` emsalidir —
+  /// `StationKind.WEAVING` KULLANILMAZ (dokuma modülüne bağlanır: oturum, vardiya karnesi). Bayraklı
+  /// istasyon rotaya giremez (`assertStationsRoutable`). VARSAYILAN FALSE = bugünkü davranış.
+  isRollSource Boolean @default(false)
 
   // Relations
   machines             Machine[]
@@ -1013,6 +1020,8 @@ model Machine {
   rollMovements  RollMovement[]
   workSessions   WorkSession[]
   rollsCreated   Roll[]                   @relation("RollCreatedMachine") // KK1 girişi makine atfı
+  /// Topun ÇIKTIĞI makine (`Roll.sourceMachineId`) — `rollsCreated`tan AYRI soru; `Restrict` + silme guard'ı.
+  rollsSourced   Roll[]                   @relation("RollSourceMachine")
   warpBeamEvents WarpBeamEvent[]          @relation("WarpBeamEventMachine") // devere: WOUND.machineId
   mountedBeams   WarpBeam[]               @relation("WarpBeamCurrentMachine") // Faz 3: yuvadaki leventler
   /// Kurşun bypass: bu MAKİNEYE atanan işler. Atama makine bazındadır — tek
@@ -3014,6 +3023,14 @@ model Roll {
   /// karardan ÖNCE doğmuş toplar.
   entryStationId String? @db.Uuid
 
+  /// KAYNAK MAKİNE — topun ÇIKTIĞI dokuma/örme makinesi (2026-11-28). KK1 ham girişinde operatör
+  /// seçer; makine `Station.isRollSource` istasyonunda ve aktif olmalı (`roll-source-machine.service`).
+  /// ⚠️ `createdMachineId` ile KARIŞTIRMA: o, girişin YAPILDIĞI tablet makinesidir (KK1 masası).
+  /// NULL meşrudur = beyan yok (bugünkü davranış; eski toplar geriye doldurulmaz — entryStationId emsali).
+  /// `onDelete: Restrict` (defter doktrini: makineyi silmek geçmiş atfı sessizce silemez) + guard
+  /// `rollSourceCount`. Düzeltme yalnız `PATCH /api/rolls/:id/source-machine` (sebep zorunlu).
+  sourceMachineId String? @db.Uuid
+
   /// TOPUN DEPOSU — şu an (ya da en son) bulunduğu fiziksel depo (2026-08-13).
   ///
   /// Öncesinde "depo" bir varlık değil bir STATÜYDÜ (`WAREHOUSE` + `shipmentId`/
@@ -3254,6 +3271,8 @@ model Roll {
   color                Color?                      @relation(fields: [colorId], references: [id])
   qualityGradeRef      QualityGrade?               @relation(fields: [qualityGradeId], references: [id])
   errors               RollError[]
+  /// KK1 sorun gözlemi (ham top girişinde operatör beyanı) — `RollError` DEĞİL, Tambur kararına girmez.
+  sourceDefects        RollSourceDefect[]
   movements            RollMovement[]
   operations           RollOperation[]
   variances            RollVariance[]
@@ -3284,6 +3303,7 @@ model Roll {
   cancelledBy          User?                       @relation("RollCancelledBy", fields: [cancelledById], references: [id])
   createdMachine       Machine?                    @relation("RollCreatedMachine", fields: [createdMachineId], references: [id])
   entryStation         Station?                    @relation("RollEntryStation", fields: [entryStationId], references: [id])
+  sourceMachine        Machine?                    @relation("RollSourceMachine", fields: [sourceMachineId], references: [id], onDelete: Restrict)
   /// ⚠️ onDelete: Restrict — Prisma'nın opsiyonel ilişkilerdeki VARSAYILANI
   /// `SetNull`'dır ve burada YANLIŞ olurdu: bir depoyu silmek, içindeki topları
   /// SESSİZCE deposuz bırakırdı (ölçüldü — bekçi bunu yakaladı). Servis guard'ı
@@ -3324,6 +3344,10 @@ model Roll {
   // "Bu istasyonda girilen toplar" — sütun bugün, filtre yarın.
   // createdMachineId ile AYNI desen (kardeş alan): tam index, opsiyonel ilişki.
   @@index([entryStationId])
+  // Domain FK ([DB-12]) — PARTIAL (WHERE "sourceMachineId" IS NOT NULL), migration
+  // 20261128022328: eski toplar NULL kalır, ağaç yalnız beyanlı topları taşır. Sorgusu makine
+  // silme guard'ı (`rollSourceCount`) + Restrict FK kontrolü; rapor evreni `[entrySource, createdAt]`ten geçer.
+  @@index([sourceMachineId])
   // Depo bazlı stok listesi/sayımı: "X deposunda WAREHOUSE olan toplar".
   // Eşitlik kolonu önce (perf kuralı 2). Mevcut [status, itemId, colorId, width]
   // fungible-havuz indeksine depo boyutu BİLİNÇLİ eklenmedi: o sorgu bugün
@@ -4628,6 +4652,7 @@ model DefectType {
   updatedAt   DateTime        @updatedAt @db.Timestamptz
 
   rollErrors      RollError[]
+  rollSourceDefects RollSourceDefect[]
   /// KATLANMIŞ ARAMA GÖLGESİ — DEĞERİ DB ÜRETİR, UYGULAMA HİÇ YAZMAZ.
   /// `GENERATED ALWAYS AS (public.tr_fold("name")) STORED` (migration
   /// `20260819060000_search_fold`). Prisma generated kolonu bilmez; `dbgenerated()`
@@ -4687,6 +4712,38 @@ model RollBarcodeCounter {
 /// Top üzerinde tespit edilen hatalar. Kurşun/QC2 istasyonunda açılır,
 /// Tambur istasyonunda karara bağlanır (kesildi/korundu/A1).
 ///
+/// KK1 SORUN GÖZLEMİ (2026-11-28) — ham top girişinde operatörün "bu topta şu sorunlar var"
+/// beyanı (en çok 5 tip, metresiz). `RollError` DEĞİLDİR: Tambur kararı (`isProcessed`,
+/// `startMeter`) akışına ve mutabakata girmez; yalnız kaynak makine kalite raporu okur.
+/// Gözlem beyanıdır → fiziksel silme YOK; düzeltmede kaldırılan satır `revokedAt` ile
+/// damgalanır (ticari pivot kuralı), aktif tekillik PARTIAL unique (`WHERE "revokedAt" IS NULL`,
+/// migration 20261128030510). `defectName` = kayıt anındaki `DefectType.name` kopyası
+/// (`RollError.errorType` emsali).
+model RollSourceDefect {
+  id           String    @id @default(uuid()) @db.Uuid
+  rollId       String    @db.Uuid
+  defectTypeId String    @db.Uuid
+  /// Kayıt anındaki `DefectType.name` kopyası (snapshot, `RollError.errorType` emsali) — donar.
+  defectName   String    @db.VarChar(100)
+  createdById  String?   @db.Uuid
+  revokedAt    DateTime? @db.Timestamptz
+  revokedById  String?   @db.Uuid
+  createdAt    DateTime  @default(now()) @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @db.Timestamptz
+
+  roll       Roll       @relation(fields: [rollId], references: [id], onDelete: Restrict)
+  defectType DefectType @relation(fields: [defectTypeId], references: [id], onDelete: Restrict)
+  createdBy  User?      @relation("RollSourceDefectCreatedBy", fields: [createdById], references: [id])
+  revokedBy  User?      @relation("RollSourceDefectRevokedBy", fields: [revokedById], references: [id])
+
+  // DB'de PARTIAL (`WHERE "revokedAt" IS NULL`): geri alınmış gözlem dururken aynı tip yeniden
+  // işaretlenebilsin. Ön eki `rollId` FK index'idir ([DB-12]) — top detayı ve rapor join'i buradan.
+  @@unique([rollId, defectTypeId], map: "roll_source_defects_active_uq")
+  // Domain FK ([DB-12]) — hata tipi silme guard'ı (`rollSourceDefectCount`) + RESTRICT FK kontrolü.
+  @@index([defectTypeId])
+  @@map("roll_source_defects")
+}
+
 /// Hata tipi iki alanla tutulur:
 ///   - defectTypeId → DefectType FK (canonical, işlem anında seçilir)
 ///   - errorType    → DefectType.name'in snapshot'ı (katalog ileride yeniden

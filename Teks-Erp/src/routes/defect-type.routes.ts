@@ -18,7 +18,8 @@ import {
 import { AuditService } from "../services/audit.service";
 import type { NextFunction, Request, Response } from "express";
 
-const MOBILE_DEFECT_READ = ["mobile:kk2-kursun", "mobile:tambur"] as const;
+// `mobile:kk1` (2026-11-28): KK1 sorun gözlemi seçicisi aynı listeyi okur — yalnız GET kapıları.
+const MOBILE_DEFECT_READ = ["mobile:kk2-kursun", "mobile:tambur", "mobile:kk1"] as const;
 
 export const defectTypeService = new BaseService({
   modelName: "defectType",

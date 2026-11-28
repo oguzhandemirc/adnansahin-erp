@@ -24,6 +24,7 @@
 import { BaseService } from "./base.service";
 import { ApiResponse } from "../types/api.types";
 import prisma from "../lib/prisma";
+import { AppError } from "../utils/app-error";
 
 /** Kategori seçildiyse ve bayrak gönderilmediyse kategoriden tohumla. */
 async function seedCapabilityFromCategory(data: Record<string, unknown>): Promise<void> {
@@ -42,6 +43,23 @@ async function seedCapabilityFromCategory(data: Record<string, unknown>): Promis
   if (needProperty) data.appliesProperty = cat.appliesProperty;
 }
 
+/**
+ * KAYNAK MAKİNE HAVUZU (`isRollSource`, 2026-11-28) rotada adım olamaz (`assertStationsRoutable`).
+ * Bayrak, rotada/iş emrinde ZATEN kullanılan bir istasyona sonradan konursa o rotalar kapının
+ * arkasında kalır — bu yüzden bayrağı açma anında reddedilir (havuz ayrı bir istasyon olmalı).
+ */
+async function assertRollSourceFlagAllowed(id: string, data: Record<string, unknown>): Promise<void> {
+  if (data.isRollSource !== true) return;
+  const routeSteps = await prisma.routeStep.count({ where: { stationId: id } });
+  const woSteps = await prisma.workOrderStep.count({ where: { stationId: id } });
+  if (routeSteps + woSteps > 0) {
+    throw AppError.badRequest(
+      `Bu istasyon ${routeSteps} rota adımında ve ${woSteps} iş emri adımında kullanılıyor — kaynak makine havuzu olamaz. Tezgâhlar için rotaya girmeyen ayrı bir istasyon açın.`,
+      { code: "ROLL_SOURCE_STATION_ROUTED" },
+    );
+  }
+}
+
 export class StationService extends BaseService {
   async create(
     data: Record<string, unknown>,
@@ -56,6 +74,7 @@ export class StationService extends BaseService {
     data: Record<string, unknown>,
     userId?: string,
   ): Promise<ApiResponse<unknown>> {
+    await assertRollSourceFlagAllowed(id, data);
     await seedCapabilityFromCategory(data);
     return super.update(id, data, userId);
   }

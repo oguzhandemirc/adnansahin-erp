@@ -24,20 +24,21 @@ type Db = Prisma.TransactionClient | typeof prisma;
 export const NON_ROUTABLE_STATION_KINDS: readonly StationKind[] = [StationKind.WEAVING, StationKind.WARPING];
 
 /**
- * Verilen istasyonlardan biri rotaya giremeyen türdeyse 400 `STATION_NOT_ROUTABLE`
- * (istasyon adıyla). Boş liste no-op. Var/aktif kontrolü çağıranındır.
+ * Verilen istasyonlardan biri rotaya giremeyen türdeyse ya da KAYNAK MAKİNE HAVUZUYSA
+ * (`Station.isRollSource`, 2026-11-28 — topun çıktığı makineler rotada adım değil, doğum niteliği)
+ * 400 `STATION_NOT_ROUTABLE` (istasyon adıyla). Boş liste no-op. Var/aktif kontrolü çağıranındır.
  */
 export async function assertStationsRoutable(db: Db, stationIds: readonly string[]): Promise<void> {
   const ids = [...new Set(stationIds.filter((x) => typeof x === "string" && x.length > 0))];
   if (ids.length === 0) return;
   const blocked = await db.station.findMany({
-    where: { id: { in: ids }, kind: { in: [...NON_ROUTABLE_STATION_KINDS] } },
-    select: { id: true, code: true, name: true, kind: true },
+    where: { id: { in: ids }, OR: [{ kind: { in: [...NON_ROUTABLE_STATION_KINDS] } }, { isRollSource: true }] },
+    select: { id: true, code: true, name: true, kind: true, isRollSource: true },
   });
   if (blocked.length === 0) return;
   throw AppError.badRequest(
-    `Rotaya giremeyen istasyon türü: ${blocked.map((s) => `${s.name} (${s.kind})`).join(", ")} — ` +
-      "tezgah ve devere topun rotasında bir adım değildir; dokuma işi, koşum ve levent ayrı yaşar.",
+    `Rotaya giremeyen istasyon: ${blocked.map((s) => `${s.name} (${s.isRollSource ? "kaynak makine havuzu" : s.kind})`).join(", ")} — ` +
+      "tezgah, devere ve kaynak makine havuzu topun rotasında bir adım değildir.",
     { code: "STATION_NOT_ROUTABLE", stationIds: blocked.map((s) => s.id), kinds: blocked.map((s) => s.kind) },
   );
 }

@@ -139,6 +139,7 @@ import { QualityReportsHubPage } from "@/pages/Reports/Quality/QualityReportsHub
 import { QualityScorecardPage } from "@/pages/Reports/Quality/QualityScorecardPage";
 import { ScrapScorecardPage } from "@/pages/Reports/Quality/ScrapScorecardPage";
 import { PlanDeviationScorecardPage } from "@/pages/Reports/Quality/PlanDeviationScorecardPage";
+import { SourceMachineScorecardPage } from "@/pages/Reports/Quality/SourceMachineScorecardPage";
 import { InventoryReportsHubPage } from "@/pages/Reports/Inventory/InventoryReportsHubPage";
 import { StockScorecardPage } from "@/pages/Reports/Inventory/StockScorecardPage";
 import { SubcontractReportsHubPage } from "@/pages/Reports/Subcontract/SubcontractReportsHubPage";
@@ -1228,6 +1229,14 @@ export const contentRoutes: RouteObject[] = [
     element: (
       <ProtectedRoute requirePermission="report:quality">
         <PlanDeviationScorecardPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "reports/quality/source-machine",
+    element: (
+      <ProtectedRoute requirePermission="report:quality">
+        <SourceMachineScorecardPage />
       </ProtectedRoute>
     ),
   },

@@ -41,6 +41,7 @@ export function StationFormDialog({ open, onOpenChange, initial, onSubmit, isSub
         appliesQuality: initial.appliesQuality ?? false,
         producesWarpBeam: initial.producesWarpBeam ?? false,
         consumesWarpBeam: initial.consumesWarpBeam ?? false,
+        isRollSource: initial.isRollSource ?? false,
         defaultCategoryId: initial.defaultCategoryId ?? null,
       }
     : // Yeni kayıt: yetenek kutuları ön-seçili türün ÖNERİSİYLE açılır (`stationKindDefaults.ts`).
@@ -170,6 +171,17 @@ export function StationFormDialog({ open, onOpenChange, initial, onSubmit, isSub
                 </>
               )}
             </div>
+          </FormField>
+          {/* TOP KAYNAĞI (2026-11-28) — topun çıktığı tezgâh/makine havuzu. Rotada kullanılan
+              istasyona konamaz (400 ROLL_SOURCE_STATION_ROUTED), konduktan sonra rotaya giremez
+              (400 STATION_NOT_ROUTABLE); iki mesaj da sunucudan Türkçe gelir, apiClient gösterir. */}
+          <FormField
+            label="Top kaynağı (tezgâh/makine havuzu)"
+            hint="Bu istasyon rotaya girmez; altındaki makineler KK1'de 'Makine' seçiminde listelenir."
+          >
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" {...form.register("isRollSource")} /> Top kaynağı
+            </label>
           </FormField>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" {...form.register("isActive")} /> Aktif

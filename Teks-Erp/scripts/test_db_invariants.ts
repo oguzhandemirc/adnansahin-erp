@@ -158,6 +158,8 @@ const PARTIAL_INDEXES: Array<{
   { table: "rolls", index: "rolls_directShipmentId_idx", uniq: false, predicate: `("directShipmentId" IS NOT NULL)`, why: "null-yoğun FK — fason doğrudan sevk izi (K7c, 2026-08-29)" },
   { table: "rolls", index: "rolls_goodsReceiptId_idx", uniq: false, predicate: `("goodsReceiptId" IS NOT NULL)`, why: "null-yoğun FK: yalnız mal kabulle doğmuş toplarda dolu (migration 20260813090000)" },
   { table: "rolls", index: "rolls_purchaseOrderLineId_idx", uniq: false, predicate: `("purchaseOrderLineId" IS NOT NULL)`, why: "null-yoğun FK: yalnız PO'lu mal kabulle doğmuş toplarda dolu (migration 20260814210000)" },
+  { table: "rolls", index: "rolls_sourceMachineId_idx", uniq: false, predicate: `("sourceMachineId" IS NOT NULL)`, why: "null-yoğun FK: yalnız kaynak makinesi beyanlı KK1 toplarında dolu; makine silme guard'ı + RESTRICT FK (migration 20261128022328)" },
+  { table: "roll_source_defects", index: "roll_source_defects_active_uq", uniq: true, predicate: `("revokedAt" IS NULL)`, why: "KK1 sorun gözlemi damgayla düzeltilir; geri alınmış satır dururken aynı tip yeniden işaretlenebilsin (migration 20261128030510)" },
   {
     table: "rolls",
     index: "rolls_finalizedAt_idx",

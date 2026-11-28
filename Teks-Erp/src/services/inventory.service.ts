@@ -194,6 +194,9 @@ import { uyari } from "../lib/logger";
 import { upperTr } from "../utils/tr-case";
 import { assertEmanetWritableTx } from "./helpers/emanet-owner.helper";
 import { assertRollsRevivable } from "./helpers/item-usage.helper";
+import { assertSourceMachineSelectableTx } from "./roll-source-machine.service";
+import { canDeclareSourceMachine } from "../constants/roll-source-machine";
+import { ACTIVE_SOURCE_DEFECT, resolveSourceDefectTypesTx, toSourceDefectView, writeSourceDefectsTx } from "./roll-source-defect.service";
 
 export interface RollStats {
   totalCount: number;
@@ -697,23 +700,40 @@ export class InventoryService {
    */
   private initialEntryReplay(
     data: { itemId: string; colorId?: string | null; initialQty: number },
-    opts?: { goodsReceiptId?: string | null; parentReceiptId?: string | null; doffEventId?: string | null },
+    opts?: { goodsReceiptId?: string | null; parentReceiptId?: string | null; doffEventId?: string | null; sourceMachineId?: string | null; sourceDefectTypeIds?: string[] },
   ) {
-    type Prior = Prisma.RollGetPayload<{ include: { item: true; color: true; createdBy: { select: { id: true; username: true; fullName: true } } } }>;
+    type Prior = Prisma.RollGetPayload<{
+      include: { item: true; color: true; createdBy: { select: { id: true; username: true; fullName: true } }; sourceDefects: { select: { defectTypeId: true } } };
+    }>;
+    // KK1 sorun kümesi de kimliktir (verildiyse, makineyle AYNI kalıp): sıralı küme imzası karşılaştırılır.
+    const defectKey = (ids: readonly string[]) => [...new Set(ids)].sort().join(",");
+    const incomingDefectKey = opts?.sourceDefectTypeIds?.length ? defectKey(opts.sourceDefectTypeIds) : null;
+    // Kaynak makine de kimliktir (verildiyse): aynı token farklı makineyle gelirse 409 — çevrimdışı
+    // replay birebir aynı yükü gönderir, makinesi sonradan pasife alınsa da cevap token'dan döner.
     const context = [
       ["goodsReceiptId", opts?.goodsReceiptId],
       ["parentReceiptId", opts?.parentReceiptId],
       ["doffEventId", opts?.doffEventId],
+      ["sourceMachineId", opts?.sourceMachineId],
     ] as const;
     return tokenReplay<Prior, InitialEntryResult>({
       find: (db, clientToken) =>
-        db.roll.findUnique({ where: { clientToken }, include: { item: true, color: true, createdBy: { select: { id: true, username: true, fullName: true } } } }),
+        db.roll.findUnique({
+          where: { clientToken },
+          include: {
+            item: true,
+            color: true,
+            createdBy: { select: { id: true, username: true, fullName: true } },
+            sourceDefects: { where: ACTIVE_SOURCE_DEFECT, select: { defectTypeId: true } },
+          },
+        }),
       alive: (r) => assertRollReplayAlive(r),
       identity: (r) => [
         { ad: "itemId", mevcut: r.itemId, gelen: data.itemId },
         { ad: "colorId", mevcut: r.colorId, gelen: data.colorId ?? null },
         { ad: "initialQty", mevcut: r.initialQty, gelen: data.initialQty },
         ...context.filter(([, v]) => v).map(([ad, v]) => ({ ad, mevcut: r[ad], gelen: v })),
+        ...(incomingDefectKey ? [{ ad: "sourceDefectTypeIds", mevcut: defectKey(r.sourceDefects.map((d) => d.defectTypeId)), gelen: incomingDefectKey }] : []),
       ],
       collision: "Bu istemci anahtarı farklı bir topla kullanılmış. Topu yeniden okutup tekrar deneyin.",
       collisionEk: (r) => ({
@@ -722,7 +742,8 @@ export class InventoryService {
         incoming: { itemId: data.itemId, colorId: data.colorId ?? null, initialQty: data.initialQty },
       }),
       // ⚠️ YENİ TOP DOĞMADI — defter tutan çağıran bunu SAYMAMALI (`InitialEntryResult` başlığı).
-      respond: (r) => ({ success: true, data: r, message: `Top zaten kayıtlı (idempotent retry). Barkod: ${r.barcode}`, idempotent: true }),
+      // `sourceDefects` yalnız kimlik içindir — taze yanıtın şekli korunsun diye düşürülür.
+      respond: ({ sourceDefects: _sd, ...r }) => ({ success: true, data: r, message: `Top zaten kayıtlı (idempotent retry). Barkod: ${r.barcode}`, idempotent: true }),
     });
   }
 
@@ -832,6 +853,19 @@ export class InventoryService {
        * (`forcedEntrySource` emsali).
        */
       entryStationId?: string | null;
+      /**
+       * KAYNAK MAKİNE — topun ÇIKTIĞI dokuma/örme makinesi (`Roll.sourceMachineId`, 2026-11-28).
+       * Yalnız KK1 HTTP yolu verir; verilmezse NULL (bugünkü davranış). Kapsam
+       * `SOURCE_MACHINE_ENTRY_SOURCES` (yarı mamul/tezgah/dahili yollar 400), makine kapısı tx içinde
+       * `assertSourceMachineSelectableTx` (barkod sayacından ÖNCE — red boşluk bırakmaz).
+       */
+      sourceMachineId?: string | null;
+      /**
+       * KK1 SORUN GÖZLEMİ — operatörün işaretlediği hata tipleri (`RollSourceDefect`, 2026-11-28;
+       * `RollError` DEĞİL). Kapsam kaynak makineyle aynı, makineden bağımsız; kapı tx içinde barkoddan
+       * ÖNCE (`resolveSourceDefectTypesTx`, 400 `SOURCE_DEFECT_INVALID`). Boş/verilmez = bugünkü davranış.
+       */
+      sourceDefectTypeIds?: string[];
       /**
        * Topun gireceği DEPO (ticaret paketi, 2026-08-13).
        *
@@ -1040,6 +1074,21 @@ export class InventoryService {
       opts?.forcedEntrySource ??
       (isMobileOrigin ? RollEntrySource.SUPPLIER_RECEIPT : RollEntrySource.MANUAL_ENTRY);
 
+    // KAYNAK MAKİNE kapsamı — yalnız fabrikanın kendi ham topu beyan edebilir (tek sabit).
+    const sourceMachineId = opts?.sourceMachineId ?? null;
+    if (sourceMachineId && !canDeclareSourceMachine(entrySource)) {
+      throw AppError.badRequest("Kaynak makine yalnız ham top girişinde seçilebilir (yarı mamul ve tezgah indirmesinde verilemez).", {
+        code: "SOURCE_MACHINE_NOT_APPLICABLE",
+      });
+    }
+    // KK1 SORUN GÖZLEMİ kapsamı — kaynak makineyle AYNI sabit (makineden bağımsız beyan edilebilir).
+    const sourceDefectTypeIds = [...new Set(opts?.sourceDefectTypeIds ?? [])];
+    if (sourceDefectTypeIds.length > 0 && !canDeclareSourceMachine(entrySource)) {
+      throw AppError.badRequest("KK1 sorunları yalnız ham top girişinde işaretlenebilir (yarı mamul ve tezgah indirmesinde verilemez).", {
+        code: "SOURCE_DEFECT_NOT_APPLICABLE",
+      });
+    }
+
     // Operatör explicit kalite verdiyse SIKI doğrula (katalog + aktif —
     // soft-delete giriş guard'ı; typo'lu kod byQuality istatistiklerini
     // parçalayıp FIRE-dışlama string filtresinden kaçıyordu).
@@ -1209,6 +1258,10 @@ export class InventoryService {
         // hâlâ mezar taşına yazıyordu (birleştirme henüz commit etmemişti).
         await assertItemUsableTx(tx, data.itemId, itemUsage);
         await assertMasterDataLiveTx(tx, { colorId: data.colorId ?? null });
+        // KAYNAK MAKİNE — verildiyse kilit/doğrulama tx içinde, barkod sayacından ÖNCE (red boşluk bırakmaz).
+        if (sourceMachineId) await assertSourceMachineSelectableTx(tx, sourceMachineId);
+        // KK1 SORUN GÖZLEMİ — aynı gerekçe: tip kapısı barkod sayacından ÖNCE (red top doğurmaz, sayaç artmaz).
+        const sourceDefectTypes = await resolveSourceDefectTypesTx(tx, sourceDefectTypeIds);
 
         // DOFF BAĞI — satır kilidi (FOR UPDATE) ile; düz okuma eşzamanlı DOFF_CANCEL'e
         // pencere açar. Sıra: advisory kilit (yukarıda) → doff satırı → barkod sayacı;
@@ -1249,6 +1302,7 @@ export class InventoryService {
             // GİRİŞ İSTASYONU — çağıranın AÇIKÇA verdiği değer, burada
             // TÜRETİLMEZ (`machineId` elde olsa bile; bkz. opts dokümanı).
             entryStationId: opts?.entryStationId ?? null,
+            sourceMachineId,
             // Koşulsuz yazılır — `null` da doğru cevaptır ("beyan yok / güvenilmez").
             // Kolon doluysa "bu damgaya güvenildi" demektir; kelepçeyi geçemeyen
             // beyan saklanmaz (bkz. resolveEntryStamp).
@@ -1277,6 +1331,7 @@ export class InventoryService {
             data: dedupedProps.map((propertyId) => ({ rollId: created.id, propertyId })),
           });
         }
+        await writeSourceDefectsTx(tx, created.id, sourceDefectTypes, userId ?? null);
         // DEPO DEFTERİ — mal DIŞARIDAN geldi (KK1 ham giriş / elle ekleme / Tambur
         // manuel / Mal Kabul). Kesim çocuğu bu yoldan geçmez ve satır yazmaz:
         // kesim bir dönüşümdür, hareket değil (bkz. warehouse-ledger.helper).
@@ -1323,6 +1378,8 @@ export class InventoryService {
         weightKg: roll.weightKg,
         status: roll.status,
         entrySource: roll.entrySource,
+        ...(roll.sourceMachineId ? { sourceMachineId: roll.sourceMachineId } : {}),
+        ...(sourceDefectTypeIds.length > 0 ? { sourceDefectTypeIds } : {}),
         propertyIds: dedupedProps,
         // İstemcinin HAM beyanı — kelepçeyi geçemediyse kolon NULL kalır ama
         // beyan burada durur. Saha teşhisi bunu ister: "bu tabletin saati 2 gün
@@ -2502,6 +2559,10 @@ export class InventoryService {
         createdMachine: { select: { id: true, name: true, code: true } },
         // GİRİŞ İSTASYONU — liste include'uyla AYNI şekil.
         entryStation: { select: { id: true, code: true, name: true } },
+        // KAYNAK MAKİNE + KK1 SORUN GÖZLEMİ (2026-11-28) — yalnız detay; gözlem aktif (damgasız) küme,
+        // yanıtta `[{ defectTypeId, ad }]` şekline çevrilir (aşağıda).
+        sourceMachine: { select: { id: true, code: true, name: true } },
+        sourceDefects: { where: ACTIVE_SOURCE_DEFECT, select: { defectTypeId: true, defectName: true } },
         // Detay paneli listeyle AYNI şekli döner (ROLL_LIST_INCLUDE emsali).
         warehouse: { select: { id: true, code: true, name: true } },
         goodsReceipt: { select: { id: true, receiptNo: true, deliveryNoteNo: true } },
@@ -2609,7 +2670,7 @@ export class InventoryService {
     const cancelDiag = await this.buildCancelDiagnostics(roll);
     return {
       success: true,
-      data: { ...roll, manualReason, ...(cancelDiag ?? {}) } as unknown as Roll,
+      data: { ...roll, sourceDefects: toSourceDefectView(roll.sourceDefects), manualReason, ...(cancelDiag ?? {}) } as unknown as Roll,
     };
   }
 

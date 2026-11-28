@@ -418,6 +418,23 @@ WHERE e."defectTypeId" IS NOT NULL AND e."errorType" IS NULL`,
     ],
   },
   {
+    model: "RollSourceDefect",
+    alan: "defectName",
+    sinif: "DONMUS_ILERI",
+    yazan: [SVC + "roll-source-defect.service.ts"],
+    neden: "KK1 sorun gözleminde DefectType.name'in kayıt anı kopyası (`RollError.errorType` emsali); kolon NOT NULL, rapor güncel adı okur, kopya katalog kaybında görünür ad",
+    sql: [
+      {
+        id: "28j",
+        baslik: "KK1 sorun gözleminde donmuş ad boş",
+        sql: `
+SELECT s.id::text AS kayit, r.barcode AS barkod, s."defectTypeId"::text AS sapma
+FROM roll_source_defects s JOIN rolls r ON r.id = s."rollId"
+WHERE btrim(s."defectName") = ''`,
+      },
+    ],
+  },
+  {
     model: "MachineStopEvent",
     alan: "lossClass",
     sinif: "DONMUS_ILERI",

@@ -5,12 +5,18 @@
 // yalnız ilişkileri kapatır) — bu alanlar "kazara yazılabilir" değil, BİLEREK yazılabilir ve
 // doğrulaması burada: yuva sayısı 0..32 tam sayı (0 = cağlıklı çözgü makinesi, §9.7h), yetenek
 // bayrakları boolean. İstasyon TÜRÜ kuralı yazılmadı (ölçülecek; fabrika istasyonu kendi tanımlar).
+// `isRollSource` (kaynak makine havuzu, 2026-11-28) aynı sınıftan bir yetenek bayrağıdır ve burada
+// doğrulanır; "rotada kullanılan istasyon havuz olamaz" kuralı `StationService`te (DB okuması ister).
 // =============================================================================
 import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 
 const stationDevereFields = z
-  .object({ producesWarpBeam: z.boolean().optional(), consumesWarpBeam: z.boolean().optional() })
+  .object({
+    producesWarpBeam: z.boolean().optional(),
+    consumesWarpBeam: z.boolean().optional(),
+    isRollSource: z.boolean({ message: "Kaynak makine havuzu alanı evet/hayır olmalı" }).optional(),
+  })
   .passthrough();
 
 const machineDevereFields = z

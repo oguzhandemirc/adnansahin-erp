@@ -19,6 +19,7 @@ import { RollQtyAdjustDialog } from "./RollQtyAdjustDialog";
 import { canAdjustRollQty } from "./qtyAdjustService";
 import { useFeatureFlags } from "@/hooks/usePricingEnabled";
 import { RollCancelCard } from "./RollCancelCard";
+import { RollSourceRows } from "./RollSourceRows";
 import { rollStatusLabels, rollEntrySourceLabels, rollOperationTypeLabels } from "@/types/enums";
 import { rollService } from "./service";
 import { type Roll, shipmentScopeLabels, categoryOfDispatch } from "./types";
@@ -398,6 +399,15 @@ export function RollDetailSheet({ roll, open, onOpenChange }: Props) {
                       <span className="text-muted-foreground">—</span>
                     )}
                   </div>
+
+                  <RollSourceRows
+                    rollId={r.id}
+                    entrySource={r.entrySource}
+                    status={r.status}
+                    sourceMachine={detail?.sourceMachine}
+                    sourceDefects={detail?.sourceDefects}
+                    canEdit={canManualAdjust}
+                  />
 
                   {/* DOKUMA İŞİ (Z2) — tezgahtan inen topta indirme → koşum → iş zincirinden
                       TÜRETİLİR; elle yazılmaz, salt-okunur. Dokuma kökenli olmayan topta çizilmez. */}

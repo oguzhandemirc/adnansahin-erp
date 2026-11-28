@@ -95,6 +95,7 @@ const buildStationPayload = (v: StationFormValues, initial: Station | null): Par
   appliesQuality: v.appliesQuality,
   producesWarpBeam: v.producesWarpBeam,
   consumesWarpBeam: v.consumesWarpBeam,
+  isRollSource: v.isRollSource,
   defaultCategoryId: v.type === "EXTERNAL" ? v.defaultCategoryId ?? null : null,
 });
 
