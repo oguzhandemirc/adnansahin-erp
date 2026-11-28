@@ -443,6 +443,13 @@ export const defectTypeHardRemove = makeGuardedHardRemove({
       message: (n) =>
         `Bu hata tipi ${n} hata kaydında kullanılmış — kalıcı silinemez. Pasife alın.`,
     },
+    // KK1 sorun gözlemi (2026-11-28): FK RESTRICT — damgalı satır da tarihçedir, sayıma girer.
+    {
+      key: "rollSourceDefectCount",
+      count: (id) => prisma.rollSourceDefect.count({ where: { defectTypeId: id } }),
+      message: (n) =>
+        `Bu hata tipi ${n} KK1 sorun gözleminde kullanılmış — kalıcı silinemez. Pasife alın.`,
+    },
     // K3: VARSAYILAN tip silinemez — kurulum sessizce varsayılansız kalırdı (tipsiz giriş 400).
     { key: "isDefault", count: (id) => prisma.defectType.count({ where: { id, isDefault: true } }),
       message: () => "Bu hata tipi VARSAYILAN — silinemez. Önce başka bir tipi varsayılan yapın." },

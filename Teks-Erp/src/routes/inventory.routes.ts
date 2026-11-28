@@ -9,6 +9,8 @@ import { requirePermission, requireAnyPermission } from "../middlewares/rbac.mid
 import { z } from "zod";
 import { getRollTabletContext } from "../services/roll-tablet.service";
 import { correctRollSourceMachine, listSourceMachines } from "../services/roll-source-machine.service";
+import { replaceRollSourceDefects } from "../services/roll-source-defect.service";
+import { sourceDefectTypeIdsSchema } from "../constants/roll-source-defect";
 
 const emptyQuerySchema = z.object({}).strict();
 
@@ -16,6 +18,14 @@ const emptyQuerySchema = z.object({}).strict();
 export const sourceMachineCorrectionSchema = z
   .object({
     sourceMachineId: z.string().uuid("Geçersiz kaynak makine").nullable(),
+    reason: z.string().trim().min(3, "İşlem nedeni (en az 3 karakter) zorunludur").max(500),
+  })
+  .strict();
+
+/** PUT /api/rolls/:id/source-defects gövdesi — liste kuralı KK1 girişiyle TEK kaynak. */
+export const sourceDefectsCorrectionSchema = z
+  .object({
+    defectTypeIds: sourceDefectTypeIdsSchema,
     reason: z.string().trim().min(3, "İşlem nedeni (en az 3 karakter) zorunludur").max(500),
   })
   .strict();
@@ -889,6 +899,48 @@ router.patch("/:id/source-machine", verifyToken, requirePermission("roll:manual-
     const id = z.string().uuid("Geçersiz top ID").parse(req.params.id);
     const body = sourceMachineCorrectionSchema.parse(req.body);
     res.json(await correctRollSourceMachine(id, body, req.user?.userId));
+  } catch (e) {
+    next(e);
+  }
+});
+
+/**
+ * @openapi
+ * /api/rolls/{id}/source-defects:
+ *   put:
+ *     tags: [Inventory]
+ *     summary: Topun KK1 sorun gözlemini düzelt (süpervizör) + zorunlu sebep
+ *     description: |
+ *       Aktif KK1 sorun kümesini verilen kümeyle DEĞİŞTİRİR (0–5 tip, tekrarsız; `[]` hepsini kaldırır).
+ *       Kaldırılan satır silinmez, `revokedAt` ile damgalanır; yalnız yeni eklenen tip var+aktif
+ *       doğrulanır. Kapsam kaynak makine düzeltmesiyle aynı (KK1 ham top, iptal hariç, statüden
+ *       bağımsız). Aynı küme no-op (`changed:false`, audit yok). `RollError` DEĞİL — Tambur kararına girmez.
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [defectTypeIds, reason]
+ *             properties:
+ *               defectTypeIds: { type: array, maxItems: 5, items: { type: string, format: uuid } }
+ *               reason:        { type: string, minLength: 3 }
+ *     responses:
+ *       200: { description: "{ id, barcode, sourceDefects:[{defectTypeId, ad}], changed }" }
+ *       400: { description: SOURCE_DEFECT_INVALID · SOURCE_DEFECT_NOT_APPLICABLE · iptal edilmiş top · 5 üstü/tekrar }
+ *       404: { description: Top bulunamadı }
+ */
+router.put("/:id/source-defects", verifyToken, requirePermission("roll:manual-adjust"), async (req, res, next) => {
+  try {
+    const id = z.string().uuid("Geçersiz top ID").parse(req.params.id);
+    const body = sourceDefectsCorrectionSchema.parse(req.body);
+    res.json(await replaceRollSourceDefects(id, body, req.user?.userId));
   } catch (e) {
     next(e);
   }

@@ -21,6 +21,11 @@
 //     "Makinesi bilinmiyor" satırı (uydurulmaz; `Belirtilmemiş`ten AYRI: orada beyan yok, burada
 //     beyan var ama fason birleştirmesi izi kopardı). İptal edilmiş makbuz zincire girmez.
 //
+// ── KK1 GÖZLEMİ (`kk1*` alanları) ─────────────────────────────────────────────
+// Aynı kohortun ham toplarına KK1'de işaretlenmiş AKTİF `RollSourceDefect` satırları. Soy zinciri
+// gerekmez (gözlem ham topun kendisindedir) → fason birleştirmesinden etkilenmez, "Makinesi
+// bilinmiyor" satırında yoktur (`null`). Sonraki aşama hatalarıyla (`hata*`) TOPLANMAZ.
+//
 // Yalnız okur (`services/reports/`). Ağır kısım tek `$queryRaw` (özyinelemeli CTE, N+1 yok).
 // =============================================================================
 
@@ -60,11 +65,22 @@ export interface SourceMachineQualityRow {
   /** % — hataliTop / hamTop × 100, 1 ondalık; hamTop 0 ya da `UNKNOWN` → `null`. */
   hataOrani: number | null;
   hataTipleri: SourceMachineDefectCount[];
+  /** KK1 GÖZLEMİ — en az bir aktif KK1 sorunu işaretlenmiş kohort ham topu; `UNKNOWN`da `null`. */
+  kk1SorunluTop: number | null;
+  /** Aktif `RollSourceDefect` satır sayısı (top başına ≤ 5); `UNKNOWN`da `null`. */
+  kk1SorunAdedi: number | null;
+  /** % — kk1SorunluTop / hamTop × 100, 1 ondalık; hamTop 0 ya da `UNKNOWN` → `null`. */
+  kk1SorunOrani: number | null;
+  /** Tip kırılımı (adet azalan); ad = tipin GÜNCEL adı (katalogsuzsa kayıt anı kopyası). */
+  kk1SorunKirilimi: SourceMachineDefectCount[];
 }
 
 export interface SourceMachineQualityReport {
   satirlar: SourceMachineQualityRow[];
-  ozet: { hamTop: number; girisMetre: number; hataliTop: number; hataAdedi: number; hataOrani: number | null };
+  ozet: {
+    hamTop: number; girisMetre: number; hataliTop: number; hataAdedi: number; hataOrani: number | null;
+    kk1SorunluTop: number; kk1SorunAdedi: number; kk1SorunOrani: number | null;
+  };
   secenekler: Secenekler;
 }
 
@@ -86,6 +102,33 @@ async function loadCohort(range: DateRange, sourceMachineId?: string): Promise<C
     SELECT r."sourceMachineId"::text AS machine_id, COUNT(*)::int AS ham_top, COALESCE(SUM(r."initialQty"), 0)::text AS giris_m
     FROM rolls r WHERE ${cohortWhere(range, sourceMachineId)}
     GROUP BY 1`);
+}
+
+interface Kk1Row { machine_id: string | null; is_total: boolean; defect_type_id: string | null; defect_name: string | null; adet: number; top: number }
+
+/**
+ * KK1 SORUN GÖZLEMİ — kohortun AKTİF `RollSourceDefect` satırları, makine × tip + makine toplamı
+ * (GROUPING SETS; toplam satırında `top` = DISTINCT ham top). Soy zinciri YOK: gözlem ham topun
+ * kendisine yazılır. Yol: kohort `rolls_entrySource_createdAt_idx` → `roll_source_defects_active_uq`
+ * (ön ek `rollId`, partial = yalnız aktif satır).
+ */
+export function kk1ObservationsSql(range: DateRange, sourceMachineId?: string): Prisma.Sql {
+  return Prisma.sql`
+    SELECT r."sourceMachineId"::text AS machine_id,
+      GROUPING(s."defectTypeId") = 1 AS is_total,
+      s."defectTypeId"::text AS defect_type_id,
+      MAX(COALESCE(dt.name, s."defectName")) AS defect_name,
+      COUNT(*)::int AS adet,
+      COUNT(DISTINCT s."rollId")::int AS top
+    FROM rolls r
+    JOIN roll_source_defects s ON s."rollId" = r.id AND s."revokedAt" IS NULL
+    LEFT JOIN defect_types dt ON dt.id = s."defectTypeId"
+    WHERE ${cohortWhere(range, sourceMachineId)}
+    GROUP BY GROUPING SETS ((r."sourceMachineId", s."defectTypeId"), (r."sourceMachineId"))`;
+}
+
+async function loadKk1Observations(range: DateRange, sourceMachineId?: string): Promise<Kk1Row[]> {
+  return prisma.$queryRaw<Kk1Row[]>(kk1ObservationsSql(range, sourceMachineId));
 }
 
 /** Kohort + soyu → hatalar → hatalı topun ham kökleri → atıf. Satır başına (kova, birim, hata tipi) adet. */
@@ -162,10 +205,31 @@ const UNSPECIFIED_LABEL = "Belirtilmemiş";
 const UNKNOWN_LABEL = "Makinesi bilinmiyor";
 const NO_DEFECT_TYPE_LABEL = "Tipi belirtilmemiş";
 
-interface Bucket { hamTop: number; girisMetre: Prisma.Decimal; units: Set<string>; hataAdedi: number; tipler: Map<string, SourceMachineDefectCount> }
+interface Bucket {
+  hamTop: number; girisMetre: Prisma.Decimal; units: Set<string>; hataAdedi: number; tipler: Map<string, SourceMachineDefectCount>;
+  kk1Top: number; kk1Adet: number; kk1Tipler: SourceMachineDefectCount[];
+}
 
 const bucketKey = (kind: SourceMachineRowKind, machineId: string | null): string => (kind === "MACHINE" ? `M:${machineId}` : kind);
-const newBucket = (): Bucket => ({ hamTop: 0, girisMetre: new Prisma.Decimal(0), units: new Set(), hataAdedi: 0, tipler: new Map() });
+const newBucket = (): Bucket => ({
+  hamTop: 0, girisMetre: new Prisma.Decimal(0), units: new Set(), hataAdedi: 0, tipler: new Map(),
+  kk1Top: 0, kk1Adet: 0, kk1Tipler: [],
+});
+const byCountThenName = (x: SourceMachineDefectCount, y: SourceMachineDefectCount) => y.adet - x.adet || x.ad.localeCompare(y.ad, "tr-TR");
+
+function foldKk1(buckets: Map<string, Bucket>, rows: Kk1Row[]): void {
+  for (const k of rows) {
+    const key = k.machine_id ? bucketKey("MACHINE", k.machine_id) : "UNSPECIFIED";
+    const b = buckets.get(key) ?? newBucket();
+    buckets.set(key, b);
+    if (k.is_total) {
+      b.kk1Top = k.top;
+      b.kk1Adet = k.adet;
+    } else {
+      b.kk1Tipler.push({ defectTypeId: k.defect_type_id, ad: k.defect_name ?? NO_DEFECT_TYPE_LABEL, adet: k.adet });
+    }
+  }
+}
 
 function foldErrors(buckets: Map<string, Bucket>, errors: ErrorRow[]): void {
   for (const e of errors) {
@@ -202,7 +266,11 @@ function toRow(kind: SourceMachineRowKind, b: Bucket, m: MachineInfo | null): So
     hataliTop: b.units.size,
     hataAdedi: b.hataAdedi,
     hataOrani: hasCohort && b.hamTop > 0 ? pctOf(b.units.size, b.hamTop) : null,
-    hataTipleri: [...b.tipler.values()].sort((x, y) => y.adet - x.adet || x.ad.localeCompare(y.ad, "tr-TR")),
+    hataTipleri: [...b.tipler.values()].sort(byCountThenName),
+    kk1SorunluTop: hasCohort ? b.kk1Top : null,
+    kk1SorunAdedi: hasCohort ? b.kk1Adet : null,
+    kk1SorunOrani: hasCohort && b.hamTop > 0 ? pctOf(b.kk1Top, b.hamTop) : null,
+    kk1SorunKirilimi: [...b.kk1Tipler].sort(byCountThenName),
   };
 }
 
@@ -213,6 +281,7 @@ function toRow(kind: SourceMachineRowKind, b: Bucket, m: MachineInfo | null): So
 export async function getSourceMachineQuality(range: DateRange, opts: { sourceMachineId?: string } = {}): Promise<SourceMachineQualityReport> {
   const cohort = await loadCohort(range, opts.sourceMachineId);
   const errors = await loadAttributedErrors(range, opts.sourceMachineId);
+  const kk1 = await loadKk1Observations(range, opts.sourceMachineId);
 
   const buckets = new Map<string, Bucket>();
   for (const c of cohort) {
@@ -223,6 +292,7 @@ export async function getSourceMachineQuality(range: DateRange, opts: { sourceMa
     buckets.set(key, b);
   }
   foldErrors(buckets, errors);
+  foldKk1(buckets, kk1);
 
   // Seçici kaynağı süzgeçten BAĞIMSIZ: havuz + pencerede görülen makineler (süzgeçliyse kohort bir kez daha süzgeçsiz).
   const windowIds = (opts.sourceMachineId ? await loadCohort(range) : cohort).flatMap((c) => (c.machine_id ? [c.machine_id] : []));
@@ -242,6 +312,8 @@ export async function getSourceMachineQuality(range: DateRange, opts: { sourceMa
   const entryMeters = Number(cohort.reduce((s, c) => s.plus(c.giris_m), new Prisma.Decimal(0)).toFixed(3));
   const defectiveRolls = rows.reduce((s, r) => s + r.hataliTop, 0);
   const defectCount = rows.reduce((s, r) => s + r.hataAdedi, 0);
+  const kk1Rolls = rows.reduce((s, r) => s + (r.kk1SorunluTop ?? 0), 0);
+  const kk1Count = rows.reduce((s, r) => s + (r.kk1SorunAdedi ?? 0), 0);
   const options: Secenek[] = machines.map((m) => ({ id: m.id, ad: m.name, kod: m.code }));
   return {
     satirlar: rows,
@@ -251,6 +323,9 @@ export async function getSourceMachineQuality(range: DateRange, opts: { sourceMa
       hataliTop: defectiveRolls,
       hataAdedi: defectCount,
       hataOrani: rawRolls > 0 ? pctOf(defectiveRolls, rawRolls) : null,
+      kk1SorunluTop: kk1Rolls,
+      kk1SorunAdedi: kk1Count,
+      kk1SorunOrani: rawRolls > 0 ? pctOf(kk1Rolls, rawRolls) : null,
     },
     secenekler: { sourceMachineId: options },
   };

@@ -484,6 +484,8 @@ model User {
   planDeviationsConfirmed    RollPlanDeviation[]      @relation("RollPlanDeviationConfirmedBy")
   detectedRollErrors         RollError[]              @relation("RollErrorDetectedBy")
   processedRollErrors        RollError[]              @relation("RollErrorProcessedBy")
+  createdRollSourceDefects   RollSourceDefect[]       @relation("RollSourceDefectCreatedBy")
+  revokedRollSourceDefects   RollSourceDefect[]       @relation("RollSourceDefectRevokedBy")
   createdRolls               Roll[]                   @relation("RollCreatedBy")
   cancelledRolls             Roll[]                   @relation("RollCancelledBy")
   // Ticaret paketi — depo hareketleri / transfer / mal kabul izleri
@@ -3269,6 +3271,8 @@ model Roll {
   color                Color?                      @relation(fields: [colorId], references: [id])
   qualityGradeRef      QualityGrade?               @relation(fields: [qualityGradeId], references: [id])
   errors               RollError[]
+  /// KK1 sorun gözlemi (ham top girişinde operatör beyanı) — `RollError` DEĞİL, Tambur kararına girmez.
+  sourceDefects        RollSourceDefect[]
   movements            RollMovement[]
   operations           RollOperation[]
   variances            RollVariance[]
@@ -4648,6 +4652,7 @@ model DefectType {
   updatedAt   DateTime        @updatedAt @db.Timestamptz
 
   rollErrors      RollError[]
+  rollSourceDefects RollSourceDefect[]
   /// KATLANMIŞ ARAMA GÖLGESİ — DEĞERİ DB ÜRETİR, UYGULAMA HİÇ YAZMAZ.
   /// `GENERATED ALWAYS AS (public.tr_fold("name")) STORED` (migration
   /// `20260819060000_search_fold`). Prisma generated kolonu bilmez; `dbgenerated()`
@@ -4707,6 +4712,38 @@ model RollBarcodeCounter {
 /// Top üzerinde tespit edilen hatalar. Kurşun/QC2 istasyonunda açılır,
 /// Tambur istasyonunda karara bağlanır (kesildi/korundu/A1).
 ///
+/// KK1 SORUN GÖZLEMİ (2026-11-28) — ham top girişinde operatörün "bu topta şu sorunlar var"
+/// beyanı (en çok 5 tip, metresiz). `RollError` DEĞİLDİR: Tambur kararı (`isProcessed`,
+/// `startMeter`) akışına ve mutabakata girmez; yalnız kaynak makine kalite raporu okur.
+/// Gözlem beyanıdır → fiziksel silme YOK; düzeltmede kaldırılan satır `revokedAt` ile
+/// damgalanır (ticari pivot kuralı), aktif tekillik PARTIAL unique (`WHERE "revokedAt" IS NULL`,
+/// migration 20261128030510). `defectName` = kayıt anındaki `DefectType.name` kopyası
+/// (`RollError.errorType` emsali).
+model RollSourceDefect {
+  id           String    @id @default(uuid()) @db.Uuid
+  rollId       String    @db.Uuid
+  defectTypeId String    @db.Uuid
+  /// Kayıt anındaki `DefectType.name` kopyası (snapshot, `RollError.errorType` emsali) — donar.
+  defectName   String    @db.VarChar(100)
+  createdById  String?   @db.Uuid
+  revokedAt    DateTime? @db.Timestamptz
+  revokedById  String?   @db.Uuid
+  createdAt    DateTime  @default(now()) @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @db.Timestamptz
+
+  roll       Roll       @relation(fields: [rollId], references: [id], onDelete: Restrict)
+  defectType DefectType @relation(fields: [defectTypeId], references: [id], onDelete: Restrict)
+  createdBy  User?      @relation("RollSourceDefectCreatedBy", fields: [createdById], references: [id])
+  revokedBy  User?      @relation("RollSourceDefectRevokedBy", fields: [revokedById], references: [id])
+
+  // DB'de PARTIAL (`WHERE "revokedAt" IS NULL`): geri alınmış gözlem dururken aynı tip yeniden
+  // işaretlenebilsin. Ön eki `rollId` FK index'idir ([DB-12]) — top detayı ve rapor join'i buradan.
+  @@unique([rollId, defectTypeId], map: "roll_source_defects_active_uq")
+  // Domain FK ([DB-12]) — hata tipi silme guard'ı (`rollSourceDefectCount`) + RESTRICT FK kontrolü.
+  @@index([defectTypeId])
+  @@map("roll_source_defects")
+}
+
 /// Hata tipi iki alanla tutulur:
 ///   - defectTypeId → DefectType FK (canonical, işlem anında seçilir)
 ///   - errorType    → DefectType.name'in snapshot'ı (katalog ileride yeniden
