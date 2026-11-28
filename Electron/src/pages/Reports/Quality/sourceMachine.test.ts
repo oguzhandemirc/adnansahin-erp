@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { matchesPickerQuery } from "@/components/forms/ListPickerModal";
-import { fullDefectList, orderSourceMachineRows, rowLabel, topDefectsSummary, type SourceMachineRow } from "./sourceMachine";
+import { fullDefectList, isEmptySourceMachineReport, orderSourceMachineRows, rowLabel, summaryHint, topDefectsSummary, type SourceMachineRow } from "./sourceMachine";
 import { buildSourceMachineExport } from "./sourceMachineExport";
 
 const row = (over: Partial<SourceMachineRow>): SourceMachineRow => ({
@@ -88,5 +88,28 @@ describe("liste seçicisi araması", () => {
     expect(matchesPickerQuery({ id: "1", label: "Tezgâh", sub: "MAK7" }, "mak7")).toBe(true);
     expect(matchesPickerQuery({ id: "1", label: "Tezgâh", sub: null }, "  ")).toBe(true);
     expect(matchesPickerQuery({ id: "1", label: "Tezgâh", sub: null }, "örme")).toBe(false);
+  });
+});
+
+describe("Makine Karnesi — boş dönem ve özet alt satırı", () => {
+  const ozet0 = { hamTop: 0, girisMetre: 0, hataliTop: 0, hataAdedi: 0, hataOrani: null, kk1SorunluTop: 0, kk1SorunAdedi: 0, kk1SorunOrani: null };
+  const sifir = (over: Partial<SourceMachineRow> = {}) => row({ hamTop: 0, girisMetre: 0, hataliTop: 0, hataAdedi: 0, hataOrani: null, kk1SorunluTop: 0, kk1SorunAdedi: 0, kk1SorunOrani: null, ...over });
+
+  it("ham top yok ve yalnız sıfır satırları → boş (tablo boş durum metnini basar)", () => {
+    expect(isEmptySourceMachineReport({ satirlar: [sifir(), sifir({ kind: "UNSPECIFIED", ad: "Belirtilmemiş" })], ozet: ozet0 })).toBe(true);
+    expect(isEmptySourceMachineReport({ satirlar: [], ozet: ozet0 })).toBe(true);
+  });
+
+  it("ham top varsa ya da kohortsuz hata satırı (Makinesi bilinmiyor) varsa boş DEĞİL", () => {
+    expect(isEmptySourceMachineReport({ satirlar: [row({})], ozet: { ...ozet0, hamTop: 10 } })).toBe(false);
+    const unknown = sifir({ kind: "UNKNOWN", hamTop: null, kk1SorunAdedi: null, hataliTop: 3, hataAdedi: 3 });
+    expect(isEmptySourceMachineReport({ satirlar: [sifir(), unknown], ozet: { ...ozet0, hataliTop: 3, hataAdedi: 3 } })).toBe(false);
+  });
+
+  it("alt satır: oran + adet; oran yoksa yalnız adet; ikisi de yoksa satır basılmaz", () => {
+    expect(summaryHint("27,4%", 41, "41 sorun işareti")).toBe("27,4% · 41 sorun işareti");
+    expect(summaryHint("0%", 0, "0 sorun işareti")).toBe("0% · 0 sorun işareti");
+    expect(summaryHint(null, 3, "3 hata kaydı")).toBe("3 hata kaydı");
+    expect(summaryHint(null, 0, "0 hata kaydı")).toBeUndefined();
   });
 });

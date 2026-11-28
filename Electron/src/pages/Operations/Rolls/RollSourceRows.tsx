@@ -33,7 +33,7 @@ export function RollSourceRows({ rollId, entrySource, status, sourceMachine, sou
           <span className="text-muted-foreground">—</span>
         )}
         {editable ? (
-          <Button variant="ghost" size="sm" className="ml-auto h-6 gap-1 px-2 text-[11px]" onClick={() => setOpen(true)}>
+          <Button variant="ghost" size="sm" className="ml-auto h-6 gap-1 px-2 text-[11px]" title="Kaynak makineyi ve KK1 sorunlarını düzelt" onClick={() => setOpen(true)}>
             <Pencil className="h-3 w-3" /> Düzelt
           </Button>
         ) : null}

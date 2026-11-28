@@ -68,6 +68,20 @@ export function orderSourceMachineRows(rows: readonly SourceMachineRow[]): Sourc
   return [...rows].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || nameCollator.compare(a.ad, b.ad));
 }
 
+/**
+ * Dönem BOŞ mu: KK1'den giren ham top yok ve hiçbir satırda hata/gözlem yok. Sunucu havuzdaki makineleri
+ * sıfır satırıyla da döndürür; boş dönemde tablo sıfır dolu satırlar yerine boş durum metnini gösterir.
+ */
+export function isEmptySourceMachineReport(r: Pick<SourceMachineReport, "satirlar" | "ozet">): boolean {
+  return r.ozet.hamTop === 0 && r.satirlar.every((s) => s.hataAdedi === 0 && (s.kk1SorunAdedi ?? 0) === 0);
+}
+
+/** Özet kartı alt satırı: "27,4% · 41 sorun işareti"; oran yoksa yalnız adet, adet de 0 ise satır basılmaz. */
+export function summaryHint(rateText: string | null, count: number, countText: string): string | undefined {
+  if (rateText === null) return count > 0 ? countText : undefined;
+  return `${rateText} · ${countText}`;
+}
+
 export const isMachineRow = (r: Pick<SourceMachineRow, "kind">): boolean => r.kind === "MACHINE";
 
 /** Kırılım adet azalan + ad; aynı sırayı özet ve tam liste paylaşır. */

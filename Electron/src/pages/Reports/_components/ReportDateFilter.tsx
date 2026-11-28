@@ -23,7 +23,8 @@ import { useReportDayState } from "../_hooks/useReportDay";
 import { BACK_PRESETS, FORWARD_PRESETS, endOfDayIso, startOfDayIso, toYmd } from "../_lib/report-date";
 
 const COMPARE_ORDER: CompareMode[] = ["none", "prev", "prevYear", "custom"];
-const INPUT = "h-7 w-[130px] px-2 text-xs";
+// Genişlik: takvim düğmesi + "gg.aa.yyyy" (iç girdi text-sm, px-3) + temizle düğmesi sığmalı; 130px'te tarih "29.1" diye kırpılıyordu.
+const INPUT = "h-7 w-[168px] text-xs";
 const BTN = "h-7 px-2 text-xs";
 
 export interface DateWindowValue {

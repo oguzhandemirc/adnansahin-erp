@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { DetailTable, MetricCard, ReportDateFilter, ReportExportBar, ReportFilterNotes, ReportPageLayout } from "../_components";
 import { fmtDate, fmtInt, fmtNum, fmtPercent } from "../_components/formatters";
 import { useReportDateRange } from "../_hooks/useReportDateRange";
-import { orderSourceMachineRows, sourceMachineReportApi, type SourceMachineSummary } from "./sourceMachine";
+import { isEmptySourceMachineReport, orderSourceMachineRows, sourceMachineReportApi, summaryHint, type SourceMachineSummary } from "./sourceMachine";
 import { sourceMachineColumns } from "./sourceMachineColumns";
 import { buildSourceMachineExport } from "./sourceMachineExport";
 
@@ -22,7 +22,7 @@ function SourceMachineSummaryStrip({ o, isLoading }: { o: SourceMachineSummary |
       <MetricCard
         label="KK1 sorunlu top"
         value={fmtInt(o?.kk1SorunluTop)}
-        hint={o ? `${fmtPercent(o.kk1SorunOrani)} · ${fmtInt(o.kk1SorunAdedi)} sorun işareti` : undefined}
+        hint={o ? summaryHint(o.kk1SorunOrani === null ? null : fmtPercent(o.kk1SorunOrani), o.kk1SorunAdedi, `${fmtInt(o.kk1SorunAdedi)} sorun işareti`) : undefined}
         icon={ScanSearch}
         tone={o && o.kk1SorunluTop > 0 ? "warn" : "neutral"}
         isLoading={isLoading}
@@ -30,7 +30,7 @@ function SourceMachineSummaryStrip({ o, isLoading }: { o: SourceMachineSummary |
       <MetricCard
         label="Sonraki aşama hatalı top"
         value={fmtInt(o?.hataliTop)}
-        hint={o ? `${fmtPercent(o.hataOrani)} · ${fmtInt(o.hataAdedi)} hata kaydı` : undefined}
+        hint={o ? summaryHint(o.hataOrani === null ? null : fmtPercent(o.hataOrani), o.hataAdedi, `${fmtInt(o.hataAdedi)} hata kaydı`) : undefined}
         icon={AlertTriangle}
         tone={o && o.hataliTop > 0 ? "bad" : "neutral"}
         isLoading={isLoading}
@@ -63,7 +63,7 @@ export function SourceMachineScorecardPage() {
     [query.data],
   );
   const machineLabel = machineId ? (options.find((o) => o.id === machineId)?.label ?? machineId) : null;
-  const rows = useMemo(() => orderSourceMachineRows(report?.satirlar ?? []), [report]);
+  const rows = useMemo(() => (report && !isEmptySourceMachineReport(report) ? orderSourceMachineRows(report.satirlar) : []), [report]);
   const periodLabel = `${fmtDate(dateFrom)} – ${fmtDate(dateTo)}`;
   const spec = useMemo(
     () => () => (report ? buildSourceMachineExport({ report, periodLabel, machineLabel }) : null),

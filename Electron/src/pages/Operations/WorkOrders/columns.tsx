@@ -179,7 +179,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
     cell: ({ row }) => {
       const m = row.original.orderedMeters ?? 0;
       return m > 0 ? (
-        <span className="tabular-nums text-xs">{fmtM(m)} m</span>
+        <span className="whitespace-nowrap tabular-nums text-xs">{fmtM(m)} m</span>
       ) : (
         <span className="text-muted-foreground">—</span>
       );
