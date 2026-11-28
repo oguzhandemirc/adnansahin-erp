@@ -112,7 +112,7 @@ export async function loadWorkOrderPlaceOptions(bases: {
     }),
     prisma.subcontractor.findMany({ select: { id: true, name: true, isActive: true } }),
     prisma.station.findMany({
-      select: { id: true, name: true, isActive: true, allowAsWorkOrderStep: true },
+      select: { id: true, name: true, isActive: true, allowAsWorkOrderStep: true, isRollSource: true },
     }),
   ]);
 
@@ -131,7 +131,7 @@ export async function loadWorkOrderPlaceOptions(bases: {
     .map(({ show: _s, ...o }) => o)
     .sort(byCountThenName);
   const stageOpts = stations
-    .map((s) => ({ id: s.id, name: s.name, workOrderCount: stageCounts.get(s.id) ?? 0, show: s.isActive && s.allowAsWorkOrderStep }))
+    .map((s) => ({ id: s.id, name: s.name, workOrderCount: stageCounts.get(s.id) ?? 0, show: s.isActive && s.allowAsWorkOrderStep && !s.isRollSource }))
     .filter((s) => s.show || s.workOrderCount > 0)
     .map(({ show: _s, ...o }) => o)
     .sort(byCountThenName);

@@ -17,7 +17,8 @@
 //   §5  replay: aynı token + aynı makine → aynı top (idempotent); farklı makine → 409 CLIENT_TOKEN_COLLISION
 //   §6  düzeltme ucu: yazılır · no-op · null · geçersiz hedef 400 · iptal top 400 · kesim çocuğu NOT_APPLICABLE · yok 404
 //   §7  seçici listesi yalnız havuz ∧ aktif; sıra sayı-duyarlı (Tezgah 2 < Tezgah 10)
-//   §8  havuz istasyonu rotaya giremez (STATION_NOT_ROUTABLE); rotadaki istasyona bayrak → ROLL_SOURCE_STATION_ROUTED
+//   §8  havuz istasyonu rotaya giremez (STATION_NOT_ROUTABLE); rotadaki istasyona bayrak → ROLL_SOURCE_STATION_ROUTED;
+//       havuz istasyonu pano canlı durumunda ve iş emri aşama süzgecinde listelenmez (§8e/§8f, 2026-11-29)
 //   §9  rapor: kohort/metre, kesim çocuğunun hatası ham topa, fason tek makine → makine, fason karışık → UNKNOWN,
 //       Belirtilmemiş satırı, iptal makbuz zincire girmez, iptal top + pencere dışı top kohortta yok, süzgeç
 //   §10 strict şemalar (düzeltme gövdesi, rapor sorgusu)
@@ -37,6 +38,8 @@ import { InventoryService } from "../src/services/inventory.service";
 import { correctRollSourceMachine, listSourceMachines } from "../src/services/roll-source-machine.service";
 import { getSourceMachineQuality, type SourceMachineQualityRow } from "../src/services/reports/source-machine-quality.report.service";
 import { assertStationsRoutable } from "../src/services/helpers/station-routable.helper";
+import { DashboardService } from "../src/services/dashboard.service";
+import { loadWorkOrderPlaceOptions } from "../src/services/helpers/workorder-place-filter.helper";
 import { stationService } from "../src/routes/station.routes";
 import { sourceMachineCorrectionSchema } from "../src/routes/inventory.routes";
 import { initialEntrySchema } from "../src/controllers/inventory.controller";
@@ -266,6 +269,10 @@ async function main(): Promise<void> {
     check("§8c rotadaki istasyona bayrak → 400 ROLL_SOURCE_STATION_ROUTED, bayrak açılmadı", h8c?.code === "ROLL_SOURCE_STATION_ROUTED" && duzDb?.isRollSource === false, JSON.stringify(h8c));
     const h8d = await hataYakala(() => stationService.update(havuz, { isRollSource: true }));
     check("§8d rotasız istasyona bayrak serbest", h8d === null, JSON.stringify(h8d));
+    const canli = await DashboardService.getStationsLiveState();
+    check("§8e havuz istasyonu pano canlı durumunda YOK, düz istasyon VAR", !canli.some((s) => s.id === havuz) && canli.some((s) => s.id === duz), `havuz=${canli.some((s) => s.id === havuz)} duz=${canli.some((s) => s.id === duz)}`);
+    const yerler = await loadWorkOrderPlaceOptions({ firmBase: {}, stageBase: {} });
+    check("§8f havuz istasyonu iş emri aşama süzgecinde YOK, düz istasyon VAR", !yerler.stages.some((s) => s.id === havuz) && yerler.stages.some((s) => s.id === duz), `havuz=${yerler.stages.some((s) => s.id === havuz)} duz=${yerler.stages.some((s) => s.id === duz)}`);
 
     console.log("\n── §9 rapor ──");
     // Makbuz başlığı CHECK'i iş emri + adım ister (`subcontractor_receipts_header_ck`).

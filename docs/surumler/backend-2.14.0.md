@@ -21,7 +21,9 @@ Paketleme **`-Surum 2.14.0`** ile koşulur.
   bağlanmış SAYILMAZ. Tek kaynak `order-link-allocation.helper.ts`.
 - **Topun kaynak makinesi:** `rolls.sourceMachineId` (boş bırakılabilir) + `stations.isRollSource` (bu istasyon rotaya
   eklenemez; makineleri KK1'de "Makine" listesidir) + KK1 ham girişte isteğe bağlı sorun gözlemi (`roll_source_defects`;
-  Tambur hata akışına GİRMEZ) + rapor `GET /api/reports/quality/source-machine` (Makine Karnesi).
+  Tambur hata akışına GİRMEZ) + rapor `GET /api/reports/quality/source-machine` (Makine Karnesi). Kaynak istasyon
+  panoda (istasyon doluluk kutusu, patron özeti) ve iş emri aşama süzgecinde LİSTELENMEZ (kullanıcı isteği 2026-11-29:
+  "tezgâhlar panoda yer kaplamasın").
 
 ## 2. Ne değişti
 

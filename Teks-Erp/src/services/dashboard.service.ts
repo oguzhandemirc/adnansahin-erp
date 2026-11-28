@@ -136,7 +136,9 @@ export class DashboardService {
           AND "createdAt" >= ${today}
           AND "colorId" IS NULL
       ) e ON s."kind" = 'RAW_QC'
+      -- Kaynak makine havuzu (tezgâhlar) üretim akışında istasyon değildir: panoda ve patron özetinde yer kaplamaz.
       WHERE s."isActive" = true
+        AND s."isRollSource" = false
       ORDER BY s."code" ASC
     `;
   }
