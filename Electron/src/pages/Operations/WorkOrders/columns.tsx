@@ -7,12 +7,15 @@ import { workOrderStatusLabels, workOrderTypeLabels } from "@/types/enums";
 import { safeFormat } from "@/lib/format";
 import type { WorkOrder } from "./types";
 import { customerCellView } from "./customer-cell";
+import { OrderedCell, orderedExportText } from "./OrderedCell";
 import { WO_ALLOCATION_TITLE, woAllocationParts } from "./order-allocation";
 import { ALLOCATION_FILL_CLASS } from "@/lib/allocation-fill";
 import { cn } from "@/lib/utils";
 
-/** "Paylaştırılan" sütunu kimliği — sütun seçicide varsayılan KAPALI doğar. */
+/** "Paylaştırılan" sütunu kimliği — 2026-11-29'dan beri varsayılan AÇIK (1.3.23'te kapalı doğmuştu). */
 export const ALLOCATION_COLUMN_ID = "allocation";
+/** Varsayılanı kapalıdan açığa çevrilen sütunlar — eski saklı `false` yok sayılır (`lib/table-visibility`). */
+export const WO_LEGACY_HIDDEN_COLUMNS: readonly string[] = [ALLOCATION_COLUMN_ID];
 
 // İlerleme = üretimden ÇIKAN ÷ üretime GİREN (detay sağlık şeridiyle birebir aynı).
 // Hedef metraj %99 girilmediğinden hedef-bazlı oran kullanılmaz. Tamamlanan-adım
@@ -37,6 +40,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
   {
     id: "batches",
     header: "Parti",
+    meta: { label: "Parti", description: "İş emrine giren top gruplarının numaraları. Örnek: P-102 +2 = üç parti var, ilki P-102." },
     cell: ({ row }) => {
       const shown = row.original.batches ?? [];
       if (shown.length === 0) return <span className="text-muted-foreground">—</span>;
@@ -67,6 +71,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
   {
     accessorKey: "type",
     header: "Tip",
+    meta: { label: "Tip", description: "İş emrinin bir siparişe mi, stoğa mı üretildiği. Örnek: \"Siparişe Özel\" = en az bir siparişe bağlı." },
     cell: ({ row }) => (
       <Badge variant="muted" className="text-[10px]">
         {workOrderTypeLabels[row.original.type] ?? row.original.type}
@@ -103,7 +108,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
     // 1 ad, 2+ ilk ad + "+N" (tooltip hepsi). Bağsız (stok) iş emri boş. Tıklama satır detayına gider.
     id: "customer",
     header: "Müşteri",
-    meta: { label: "Müşteri", exportValue: (wo: WorkOrder) => customerCellView(wo).all },
+    meta: { label: "Müşteri", exportValue: (wo: WorkOrder) => customerCellView(wo).all, description: "Bu iş emrinin bağlı olduğu siparişlerin müşterileri. Örnek: \"Ahmet Tekstil +1\" = iki müşteri var." },
     cell: ({ row }) => {
       const v = customerCellView(row.original);
       if (v.first === null) return <span className="text-muted-foreground">—</span>;
@@ -126,6 +131,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
   {
     id: "fasonFirms",
     header: "Fason",
+    meta: { label: "Fason", description: "Bu iş emrinin malının gittiği dış firmalar. Örnek: koyu rozet = mal şu an o firmada, açık rozet = daha önce gitmişti." },
     cell: ({ row }) => {
       const firms = row.original.fasonFirms ?? [];
       if (firms.length === 0) return <span className="text-muted-foreground">—</span>;
@@ -150,6 +156,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
   {
     id: "progress",
     header: "İlerleme",
+    meta: { label: "İlerleme", description: "Üretimden çıkan metrenin üretime giren metreye oranı. Örnek: %60 (600 / 1000 m) = giren 1000 metrenin 600 metresi çıktı." },
     cell: ({ row }) => {
       const p = progressOf(row.original);
       return (
@@ -174,24 +181,18 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
   {
     id: "ordered",
     header: "Sipariş",
-    // Bağlı sipariş satırlarının toplam talep metrajı — çıkan/giren ile kıyas.
+    // 2026-11-29: ana sayı BAKİYE (bağlı metre kalemlerinin açığı) / istenen; KG metreye katılmaz.
     // Stok üretiminde (siparişe bağlı değil) değer yok → "—".
-    cell: ({ row }) => {
-      const m = row.original.orderedMeters ?? 0;
-      return m > 0 ? (
-        <span className="whitespace-nowrap tabular-nums text-xs">{fmtM(m)} m</span>
-      ) : (
-        <span className="text-muted-foreground">—</span>
-      );
-    },
+    meta: { label: "Sipariş", exportValue: orderedExportText, description: "Bağlı siparişlerde henüz sevk edilmemiş metre; küçük sayı istenen toplamdır. Örnek: 650 / 1000 m = 1000 metre istendi, 650 metresi hâlâ bekliyor." },
+    cell: ({ row }) => <OrderedCell wo={row.original} />,
   },
   {
     // Siparişlere paylaştırılan / iş emri metresi (tavan) — detaydaki özetle aynı, sunucudan.
-    // VARSAYILAN KAPALI (WorkOrdersPage `initialVisibility`), sıralama/süzme yok.
+    // Varsayılan AÇIK (2026-11-29), sıralama/süzme yok. Çok bağ + metre yok → sönük "paylaştırılmadı".
     id: ALLOCATION_COLUMN_ID,
-    header: () => <span title={WO_ALLOCATION_TITLE}>Paylaştırılan</span>,
+    header: "Paylaştırılan",
     enableSorting: false,
-    meta: { label: "Paylaştırılan", exportValue: (wo: WorkOrder) => woAllocationParts(wo)?.text ?? "—" },
+    meta: { label: "Paylaştırılan", exportValue: (wo: WorkOrder) => woAllocationParts(wo)?.text ?? "—", description: "Bu iş emrindeki kumaşın kaç metresi bağlı siparişe ayrıldı. Örnek: 351 / 351 = 351 metrenin tamamı ayrıldı." },
     cell: ({ row }) => {
       const p = woAllocationParts(row.original);
       if (!p) return <span className="text-muted-foreground">—</span>;
@@ -205,7 +206,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
   {
     accessorKey: "targetQuantity",
     header: () => <SortableHeader field="targetQuantity" label="Hedef" />,
-    meta: { label: "Hedef" },
+    meta: { label: "Hedef", description: "Bu iş emrinde üretilmesi planlanan metre. Örnek: 1000 m = 1000 metre üretilmesi hedeflendi." },
     cell: ({ row }) =>
       row.original.targetQuantity != null ? (
         <span className="tabular-nums text-xs">
@@ -218,8 +219,8 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
   {
     accessorKey: "plannedEndDate",
     header: () => <SortableHeader field="plannedEndDate" label="Termin" />,
-    meta: { label: "Termin" },
-    cell: ({ row }) => <DeadlineBadge deadline={row.original.plannedEndDate} />,
+    meta: { label: "Termin", description: "İş emrinin bitmesi planlanan gün. Örnek: 05.12.2026 geçtiyse ve iş emri bitmediyse kırmızı görünür." },
+    cell: ({ row }) => <DeadlineBadge deadline={row.original.plannedEndDate} stacked />,
   },
   {
     accessorKey: "createdAt",
@@ -230,6 +231,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
   {
     accessorKey: "status",
     header: "Durum",
+    meta: { label: "Durum", description: "İş emrinin şu anki durumu; yanındaki sarı rozet malın şu an bulunduğu fason firmadır. Örnek: \"Devam Ediyor\" = en az bir adım başladı." },
     cell: ({ row }) => {
       const fason = row.original.currentFasonStations ?? [];
       return (

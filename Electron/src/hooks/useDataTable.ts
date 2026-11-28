@@ -13,6 +13,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import type { CursorPaginatedResponse, CursorParams } from "@/types/api";
 import { parseUrlToQueryParams } from "@/lib/query-builder";
 import { usePreferences } from "@/providers/PreferencesProvider";
+import { resolveVisibility, toStoredVisibility } from "@/lib/table-visibility";
 import { usePersistedTableFilters } from "@/hooks/usePersistedTableFilters";
 import type { TableFilterPersistConfig } from "@/components/data-table/filter-row/filter-persist";
 
@@ -49,6 +50,9 @@ interface Options<T> {
   enableSelection?: boolean | ((row: Row<T>) => boolean);
   /** Varsayılan sütun görünürlük durumları. */
   initialVisibility?: VisibilityState;
+  /** Varsayılanı KAPALIDAN AÇIĞA çevrilmiş sütunlar: eski (işaretsiz) saklı kayıttaki `false`ları
+   *  eski varsayılanın kopyasıdır, yok sayılır (`lib/table-visibility`). Sabit referans verin. */
+  legacyHiddenDefaults?: readonly string[];
   /** false → sorgu çalışmaz (fetch atmaz). Tablo boş kalır. Default true.
    *  Kullanım: hook üst bileşende çağrılıp tablo kimi sekmelerde hiç
    *  gösterilmiyorsa (ör. Envanter KANBAN sekmesi) gereksiz fetch'i keser. */
@@ -76,6 +80,7 @@ export function useDataTable<T>({
   defaultSortOrder,
   enableSelection = true,
   initialVisibility,
+  legacyHiddenDefaults,
   enabled = true,
   persistFilters,
 }: Options<T>) {
@@ -112,12 +117,10 @@ export function useDataTable<T>({
     [prefs.tableOrder, queryKey],
   );
   const initialVisibilityStr = JSON.stringify(initialVisibility);
+  const legacyHiddenStr = JSON.stringify(legacyHiddenDefaults ?? []);
   const columnVisibility = useMemo<VisibilityState>(
-    () => ({
-      ...initialVisibility,
-      ...(prefs.tableVisibility?.[queryKey] ?? {}),
-    }),
-    [prefs.tableVisibility, queryKey, initialVisibilityStr],
+    () => resolveVisibility(initialVisibility, prefs.tableVisibility?.[queryKey], legacyHiddenDefaults),
+    [prefs.tableVisibility, queryKey, initialVisibilityStr, legacyHiddenStr],
   );
   const onColumnOrderChange: OnChangeFn<string[]> = (updater) => {
     const next = typeof updater === "function" ? updater(columnOrder) : updater;
@@ -125,7 +128,7 @@ export function useDataTable<T>({
   };
   const onColumnVisibilityChange: OnChangeFn<VisibilityState> = (updater) => {
     const next = typeof updater === "function" ? updater(columnVisibility) : updater;
-    setPreference({ tableVisibility: { ...(prefs.tableVisibility ?? {}), [queryKey]: next } });
+    setPreference({ tableVisibility: { ...(prefs.tableVisibility ?? {}), [queryKey]: toStoredVisibility(next) } });
   };
 
   // ⚠️ TAZE URL — LOAD-BEARING (2026-09-06). Effect'in bağımlılığı yalnız [search]

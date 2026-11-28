@@ -20,7 +20,7 @@ import { colorService } from "@/pages/Colors/service";
 import { customerService } from "@/pages/Customers/service";
 import { useOpenTarget } from "@/components/layout/tabs/use-tab-target";
 import { useTabsStore } from "@/store/tabs";
-import { ALLOCATION_COLUMN_ID, workOrderColumns } from "./columns";
+import { WO_LEGACY_HIDDEN_COLUMNS, workOrderColumns } from "./columns";
 import { workOrderService } from "./service";
 import { WorkOrderDetailSheet } from "./WorkOrderDetailSheet";
 import { WorkOrdersFilterRow, workOrderPersistConfig } from "./WorkOrdersFilterRow";
@@ -129,10 +129,10 @@ export function WorkOrdersPage() {
     defaultPageSize: 50,
     forceFilters,
     persistFilters: PERSIST,
-    initialVisibility: {
-      targetQuantity: targetQuantityEnabled,
-      [ALLOCATION_COLUMN_ID]: false,
-    },
+    // Hedef sütunu yalnız fabrika "hedef metre" alanını kapattıysa gizli (alan yoksa sütun boştur).
+    initialVisibility: { targetQuantity: targetQuantityEnabled },
+    // "Paylaştırılan" 1.3.23'te varsayılan kapalıydı; 2026-11-29'dan beri açık — eski saklı `false` düşer.
+    legacyHiddenDefaults: WO_LEGACY_HIDDEN_COLUMNS,
   });
 
   const filterDefs = useMemo(() => buildFilters(listScope), [listScope]);

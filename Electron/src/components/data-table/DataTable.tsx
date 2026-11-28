@@ -38,6 +38,7 @@ import {
 import { copyText, getSelectedText } from "@/lib/clipboard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { exportTableToPdf, exportTableToXlsx, exportListName } from "@/lib/table-export";
@@ -174,6 +175,7 @@ export function DataTable<T>({
                 Çözüm: çizgiyi th hücrelerinin ARKA PLANINA linear-gradient olarak
                 koy (alt 2px mor, üstü şeffaf) — arka plan çökmüş hücrelerde daima
                 render olur ve th sticky başlıkla birlikte kaydıkça sabit kalır. */}
+            <TooltipProvider delayDuration={200}>
             <TableHeader className="sticky top-0 z-10 bg-card [&_th]:bg-[linear-gradient(to_top,hsl(var(--primary)_/_0.3)_2px,transparent_2px)]">
               {table.getHeaderGroups().map((hg) => (
                 <TableRow key={hg.id}>
@@ -203,6 +205,7 @@ export function DataTable<T>({
                 </TableRow>
               ))}
             </TableHeader>
+            </TooltipProvider>
             <TableBody>
               {/* İKİNCİ KATMAN — hata VAR ama elde (bayat) satır de var: liste
                   gizlenmez, üstüne "tazelenemedi" bandı konur. Kalıp
@@ -497,7 +500,8 @@ function SortableHead<T>({ header }: { header: Header<T, unknown> }) {
     id: header.column.id,
   });
   const sized = header.getSize();
-  return (
+  const description = header.isPlaceholder ? undefined : header.column.columnDef.meta?.description;
+  const cell = (
     <TableHead
       ref={setNodeRef}
       style={{
@@ -519,6 +523,17 @@ function SortableHead<T>({ header }: { header: Header<T, unknown> }) {
       )}
       {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
     </TableHead>
+  );
+  if (!description) return cell;
+  // Sütun açıklaması (`meta.description`): başlık hücresinin TAMAMI tetikleyicidir — üstüne gelince
+  // ve klavyeyle odaklanınca (hücre ya da içindeki sıralama düğmesi; focus kabarcıklanır) açılır.
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{cell}</TooltipTrigger>
+      <TooltipContent side="bottom" className="max-w-xs whitespace-normal text-left font-normal leading-snug">
+        {description}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 

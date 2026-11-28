@@ -155,10 +155,13 @@ function MetreCell({ order }: { order: Order }) {
   );
 }
 
-/** "Bağlanan" sütunu kimliği — sütun seçicide varsayılan KAPALI doğar. */
+/** "Bağlanan" sütunu kimliği — 2026-11-29'dan beri varsayılan AÇIK (1.3.23'te kapalı doğmuştu). */
 export const ALLOCATED_COLUMN_ID = "allocated";
 /** Sipariş listesinin varsayılan görünürlüğü (kullanıcı tercihi bunun üstüne yazar). */
-export const ORDER_DEFAULT_VISIBILITY = { [ALLOCATED_COLUMN_ID]: false } as const;
+/** Varsayılan görünürlük: hepsi açık (kullanıcı kararı 2026-11-29). */
+export const ORDER_DEFAULT_VISIBILITY = {} as const;
+/** Varsayılanı kapalıdan açığa çevrilen sütunlar — eski saklı `false` yok sayılır (`lib/table-visibility`). */
+export const ORDER_LEGACY_HIDDEN_COLUMNS: readonly string[] = [ALLOCATED_COLUMN_ID];
 
 /** "Bağlanan" hücresi — "120 / 500"; tamamı yeşil, aşım amber; ölçülemiyorsa "—". */
 export function AllocationCell({ order }: { order: Order }) {
@@ -231,7 +234,7 @@ export const orderColumns: ColumnDef<Order>[] = [
   {
     accessorKey: "orderNumber",
     header: "Sipariş No",
-    cell: ({ row }) => <span className="font-mono text-xs">{row.original.orderNumber}</span>,
+    cell: ({ row }) => <span className="whitespace-nowrap font-mono text-xs">{row.original.orderNumber}</span>,
   },
   {
     id: "customer",
@@ -268,13 +271,13 @@ export const orderColumns: ColumnDef<Order>[] = [
   {
     accessorKey: "deadline",
     header: () => <SortableHeader field="deadline" label="Termin" />,
-    meta: { label: "Termin", exportValue: (o: Order) => dayText(o.deadline) },
+    meta: { label: "Termin", exportValue: (o: Order) => dayText(o.deadline), description: "Müşteriye söz verilen teslim günü. Örnek: 05.12.2026 geçtiyse ve sipariş bitmediyse kırmızı görünür." },
     cell: ({ row }) => <DeadlineCell order={row.original} />,
   },
   {
     id: "lines",
     header: () => <SortableHeader field="lineCount" label="Kalem" />,
-    meta: { label: "Kalem", exportValue: (o: Order) => o.lines?.length ?? 0 },
+    meta: { label: "Kalem", exportValue: (o: Order) => o.lines?.length ?? 0, description: "Siparişteki ayrı ürün/renk satırlarının sayısı. Örnek: 3 = siparişte üç farklı kumaş ya da renk var." },
     cell: ({ row }) => <Badge variant="muted">{row.original.lines?.length ?? 0}</Badge>,
   },
   {
@@ -282,7 +285,7 @@ export const orderColumns: ColumnDef<Order>[] = [
     // ekran, Excel ve PDF aynı `orderSevkText`i yazar.
     id: "shipped",
     header: "Sevk durumu",
-    meta: { label: "Sevk durumu", exportValue: (o: Order) => orderSevkText(o) },
+    meta: { label: "Sevk durumu", exportValue: (o: Order) => orderSevkText(o), description: "Siparişin ne kadarının müşteriye gönderildiğini günlük dille söyler. Örnek: \"Bir kısmı gönderildi\" = bir kısmı gitti, kalanı bekliyor." },
     cell: ({ row }) => <SevkCell order={row.original} />,
   },
   {
@@ -290,22 +293,22 @@ export const orderColumns: ColumnDef<Order>[] = [
     // (1.3.10'da cümleye dönünce listeden düşmüştü). Sıralama sevk edilen metreye göre.
     id: "metre",
     header: () => <SortableHeader field="shippedQty" label="Metre" />,
-    meta: { label: "Metre", exportValue: (o: Order) => orderMetreText(o) },
+    meta: { label: "Metre", exportValue: (o: Order) => orderMetreText(o), description: "Gönderilen metre ile istenen metre. Örnek: 350 / 1000 = 1000 metre istendi, 350 metresi gönderildi." },
     cell: ({ row }) => <MetreCell order={row.original} />,
   },
   {
     // İş emirlerine bağlanan (paylaştırılan) / metre birimli kalem toplamı — iki sayı
-    // sunucudan. VARSAYILAN KAPALI (`ORDER_DEFAULT_VISIBILITY`), sıralama/süzme yok.
+    // sunucudan. Varsayılan AÇIK (2026-11-29), sıralama/süzme yok.
     id: ALLOCATED_COLUMN_ID,
-    header: () => <span title={ORDER_ALLOCATION_TITLE}>Bağlanan</span>,
+    header: "Bağlanan",
     enableSorting: false,
-    meta: { label: "Bağlanan", exportValue: (o: Order) => orderAllocationText(o) },
+    meta: { label: "Bağlanan", exportValue: (o: Order) => orderAllocationText(o), description: "İş emirlerinde bu siparişe ayrılan metre ile siparişin istenen metresi. Örnek: 352 / 1000 = siparişin 352 metresi üretimde ayrılmış." },
     cell: ({ row }) => <AllocationCell order={row.original} />,
   },
   {
     id: "nerede",
     header: "Nerede?",
-    meta: { label: "Nerede?", exportValue: (o: Order) => neredeExportText(o) },
+    meta: { label: "Nerede?", exportValue: (o: Order) => neredeExportText(o), description: "Siparişin malının şu an hangi aşamada olduğu. Örnek: \"Fasonda\" = malın bir kısmı şu an dış firmada işleniyor." },
     cell: ({ row }) => <NeredeCell order={row.original} />,
   },
   {
@@ -313,6 +316,7 @@ export const orderColumns: ColumnDef<Order>[] = [
     header: "Üretim",
     meta: {
       label: "Üretim",
+      description: "Bu sipariş için açılmış iş emirlerinin durumu. Örnek: \"Üretimde\" = en az bir kalemin iş emri çalışıyor.",
       exportValue: (o: Order) => rollupExportText(o),
       exportExtra: [{ label: "İE sayısı", value: (o: Order) => deriveWoRollup(o.lines).activeCount }],
     },

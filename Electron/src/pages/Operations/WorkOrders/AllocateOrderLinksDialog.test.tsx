@@ -121,3 +121,44 @@ describe("AllocateOrderLinksDialog", () => {
     expect(setOrderLinkAllocations).not.toHaveBeenCalled();
   });
 });
+
+describe("AllocateOrderLinksDialog — tek sipariş", () => {
+  beforeEach(() => {
+    getById.mockReset();
+    setOrderLinkAllocations.mockReset();
+    toastWarning.mockReset();
+  });
+
+  // 2026-11-29: tek siparişe bağlı, elle metresiz iş emri — sunucu tavanın tamamını kendiliğinden sayar.
+  const singleWo = (): WorkOrder =>
+    ({
+      id: "wo2",
+      workOrderNumber: "IE2911260001",
+      status: "IN_PROGRESS",
+      type: "ORDER_PRODUCTION",
+      allocation: { basis: 352, basisKind: "INPUT", allocated: 352, remaining: 0, implicit: true },
+      orderLinks: [link("a", "SIP-X", "0")],
+    }) as unknown as WorkOrder;
+
+  it("tek sipariş: özet \"Paylaştırılan 352 m (tek sipariş — kendiliğinden)\", kutu boş ve yer tutucusu 352", async () => {
+    getById.mockResolvedValue({ success: true, data: singleWo() });
+    renderWithProviders(<AllocateOrderLinksDialog open onOpenChange={() => {}} workOrder={singleWo()} />);
+    const x = await screen.findByLabelText("SIP-X paylaştırılan metre");
+    expect(x).toHaveValue("");
+    expect(x).toHaveAttribute("placeholder", "352");
+    const bar = screen.getByTestId("allocation-summary");
+    expect(bar).toHaveTextContent("Paylaştırılan 352 m (tek sipariş — kendiliğinden)");
+    expect(bar).toHaveTextContent("Kalan 0 m");
+  });
+
+  it("tek sipariş: kullanıcı yazarsa elle değer geçerli, \"kendiliğinden\" eki düşer", async () => {
+    getById.mockResolvedValue({ success: true, data: singleWo() });
+    renderWithProviders(<AllocateOrderLinksDialog open onOpenChange={() => {}} workOrder={singleWo()} />);
+    const x = await screen.findByLabelText("SIP-X paylaştırılan metre");
+    await userEvent.setup().type(x, "100");
+    const bar = screen.getByTestId("allocation-summary");
+    expect(bar).toHaveTextContent("Paylaştırılan 100 m");
+    expect(bar).not.toHaveTextContent("kendiliğinden");
+    expect(bar).toHaveTextContent("Kalan 252 m");
+  });
+});

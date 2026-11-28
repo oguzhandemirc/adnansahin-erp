@@ -1,14 +1,14 @@
 // =============================================================================
 // Sipariş listesi "Bağlanan" sütunu (2026-11-28) — iş emirlerine bağlanan / metre toplamı
 // =============================================================================
-// İki sayı SUNUCUDAN (`allocatedMeters` · `measuredMeters`); panel toplamaz. Sütun
-// VARSAYILAN KAPALI, sütun seçiciden açılır; sıralama yok. Hücre ve Excel aynı metin.
+// İki sayı SUNUCUDAN (`allocatedMeters` · `measuredMeters`; 2026-11-29'dan beri örtük tam pay dahil);
+// panel toplamaz. Sütun 2026-11-29'dan beri VARSAYILAN AÇIK; sıralama yok. Hücre ve Excel aynı metin.
 // =============================================================================
 import { describe, it, expect } from "vitest";
 import { render, renderHook } from "@testing-library/react";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { allocationFill } from "@/lib/allocation-fill";
-import { ALLOCATED_COLUMN_ID, AllocationCell, buildOrderColumns, ORDER_DEFAULT_VISIBILITY } from "./columns";
+import { ALLOCATED_COLUMN_ID, AllocationCell, buildOrderColumns, ORDER_DEFAULT_VISIBILITY, ORDER_LEGACY_HIDDEN_COLUMNS } from "./columns";
 import { ORDER_ALLOCATION_TITLE, orderAllocationParts, orderAllocationText } from "./order-cell-text";
 import type { Order } from "./types";
 
@@ -74,11 +74,12 @@ describe("liste 'Bağlanan' sütunu", () => {
     expect(col.enableSorting).toBe(false);
   });
 
-  it("VARSAYILAN KAPALI: tablo açılışta göstermez, seçiciden açılabilir", () => {
-    expect(ORDER_DEFAULT_VISIBILITY).toEqual({ [ALLOCATED_COLUMN_ID]: false });
+  it("VARSAYILAN AÇIK (2026-11-29): listede gizli sütun yok; eski saklı `false` geçişte düşer", () => {
+    expect(ORDER_DEFAULT_VISIBILITY).toEqual({});
+    expect(ORDER_LEGACY_HIDDEN_COLUMNS).toEqual([ALLOCATED_COLUMN_ID]);
     const t = tableOf([order({ allocatedMeters: 1, measuredMeters: 2 })]);
     const c = t.getColumn(ALLOCATED_COLUMN_ID)!;
-    expect(c.getIsVisible()).toBe(false);
+    expect(c.getIsVisible()).toBe(true);
     expect(c.getCanHide()).toBe(true);
   });
 
@@ -91,11 +92,20 @@ describe("liste 'Bağlanan' sütunu", () => {
     expect(span.className).toContain("text-success");
   });
 
-  it("başlık ipucu taşır (sütun seçiciden açılınca)", () => {
-    const t = tableOf([order()], { [ALLOCATED_COLUMN_ID]: true });
+  it("başlık düz metin; açıklaması baloncuk için `meta.description`ta (örnek sayılı tam cümle)", () => {
+    const t = tableOf([order()]);
     const header = t.getFlatHeaders().find((h) => h.column.id === ALLOCATED_COLUMN_ID)!;
     const { container } = render(<>{flexRender(header.column.columnDef.header, header.getContext())}</>);
     expect(container.textContent).toBe("Bağlanan");
-    expect(container.querySelector("span")?.getAttribute("title")).toBe(ORDER_ALLOCATION_TITLE);
+    expect(header.column.columnDef.meta?.description).toMatch(/^İş emirlerinde .*Örnek: \d+ \/ \d+/);
+  });
+
+  it("anlamı kendiliğinden belli olmayan her sütunun açıklaması var", () => {
+    const cols = buildOrderColumns(false, true);
+    const need = ["deadline", "lines", "shipped", "metre", ALLOCATED_COLUMN_ID, "nerede", "workOrder"];
+    for (const id of need) {
+      const c = cols.find((x) => (x.id ?? (x as { accessorKey?: string }).accessorKey) === id)!;
+      expect(c.meta?.description, id).toMatch(/Örnek:/);
+    }
   });
 });

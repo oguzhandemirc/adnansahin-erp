@@ -1,10 +1,11 @@
 import { safeFormat, formatNumber } from "@/lib/format";
 import type { WorkOrder } from "../types";
 import type { LinkedFulfillment } from "../order-fulfillment";
+import { ORDER_OPEN_KPI_LABEL, OrderOpenKpiBody } from "./OrderOpenKpi";
 
 /**
  * Yan panel (slide-over) KPI satırı — v3 kurumsal `.kpi` kartlarıyla, ama
- * SHEET'in mevcut İÇERİĞİYLE: Sipariş Toplam · Üretime Giren · En · Termin +
+ * SHEET'in mevcut İÇERİĞİYLE: Açık Sipariş · Üretime Giren · En · Termin +
  * (hedef varsa) Üretim İlerlemesi. Tam sayfadaki WorkOrderKpis'ten farkı içerik
  * setidir (burada En + Üretime Giren ayrı kutu); görsel dil aynıdır.
  */
@@ -31,15 +32,8 @@ export function SheetKpis({
       <div className="kpis">
         {hasOrders && (
           <div className="kpi">
-            <span className="lab">Sipariş Toplam</span>
-            <div className="big num">
-              {formatNumber(fulfill.requested, 0)}
-              <small>m</small>
-            </div>
-            <div className="kpi-sub" style={{ gap: "6px" }}>
-              <span className="chip ok num">Sevk {formatNumber(fulfill.shipped, 0)}</span>
-              <span className="chip bad num">Açık {formatNumber(fulfill.open, 0)}</span>
-            </div>
+            <span className="lab">{ORDER_OPEN_KPI_LABEL}</span>
+            <OrderOpenKpiBody fulfill={fulfill} />
           </div>
         )}
 

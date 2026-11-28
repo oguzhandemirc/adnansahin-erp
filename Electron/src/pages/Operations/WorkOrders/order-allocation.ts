@@ -51,17 +51,63 @@ export const fmtM = (n: number): string => formatNumber(n, 1);
 
 export const WO_ALLOCATION_TITLE = "Siparişlere paylaştırılan / iş emri metresi (giren, top yoksa hedef) (m)";
 
+/** Birden çok siparişe bağlı, hiçbirine metre yazılmamış iş emrinin liste hücresi. */
+export const UNALLOCATED_TEXT = "paylaştırılmadı";
+
+/** Tek siparişte sunucunun kendiliğinden saydığı payın özet şeridindeki eki. */
+export const IMPLICIT_NOTE = "tek sipariş — kendiliğinden";
+
+/**
+ * Tek siparişe bağlı, elle metre yazılmamış iş emrinin ÖRTÜK payı (sunucu `allocation.implicit`;
+ * tavanın tamamı, saklanmaz). Koşul tutmazsa ya da eski sunucuysa null.
+ */
+export function implicitAllocationOf(
+  wo: Pick<WorkOrder, "allocation" | "orderLinks">,
+): { orderLineId: string; qty: number } | null {
+  const a = wo.allocation;
+  const links = wo.orderLinks ?? [];
+  if (!a?.implicit || links.length !== 1) return null;
+  return { orderLineId: links[0]!.orderLineId, qty: a.allocated };
+}
+
+/**
+ * İş emri listesi "Sipariş" hücresi — ana sayı BAKİYE (yalnız metre birimli kalemlerin açığı),
+ * ikincil sayı istenen; metre dışı bağlı kalem sayısı ayrıca işaretlenir. Eski sunucu
+ * (`orderedOpenMeters` yok) → bugünkü gibi tek sayı `orderedMeters`. Bağsız → null ("—").
+ */
+export function woOrderedParts(
+  wo: Pick<WorkOrder, "orderedMeters" | "orderedOpenMeters" | "orderedMeasuredMeters" | "orderedUnmeasuredLines">,
+): { open: number; requested: number | null; unmeasured: number } | null {
+  if (wo.orderedOpenMeters == null) {
+    const m = wo.orderedMeters ?? 0;
+    return m > 0 ? { open: m, requested: null, unmeasured: 0 } : null;
+  }
+  const requested = wo.orderedMeasuredMeters ?? 0;
+  const unmeasured = wo.orderedUnmeasuredLines ?? 0;
+  if (!(requested > 0) && unmeasured === 0) return null;
+  return { open: wo.orderedOpenMeters, requested, unmeasured };
+}
+
+/** Metre dışı kalem işaretinin baloncuğu. */
+export const unmeasuredNote = (n: number): string =>
+  `${n} kalem metre dışı (kg ya da adet); bu sayılara katılmadı.`;
+
 /**
  * Liste "Paylaştırılan" hücresi — "300 / 477". İki sayı SUNUCUDAN (liste satırının
  * `allocation`ı = detaydaki özet). Tavan yoksa payda "—". Paylaştırması olmayan stok
  * iş emri ve eski sunucu (alan yok) → null ("—").
  */
 export function woAllocationParts(
-  wo: Pick<WorkOrder, "type" | "allocation">,
-): { text: string; fill: AllocationFill } | null {
+  wo: Pick<WorkOrder, "type" | "allocation" | "orderLinks">,
+): { text: string; fill: AllocationFill; unallocated?: true } | null {
   const a = wo.allocation;
   if (!a) return null;
   if (!(a.allocated > 0) && wo.type !== "ORDER_PRODUCTION") return null;
+  // Birden çok siparişe bağlı ve hiçbirine metre yazılmamış: tahmin yok, "0 / 352" yerine sönük cümle.
+  // (Tek siparişte sunucu tavanın tamamını kendiliğinden sayar — `implicit`.)
+  if (!(a.allocated > 0) && (wo.orderLinks?.length ?? 0) > 1) {
+    return { text: UNALLOCATED_TEXT, fill: "empty", unallocated: true };
+  }
   return {
     text: `${fmtM(a.allocated)} / ${a.basis == null ? "—" : fmtM(a.basis)}`,
     fill: allocationFill(a.allocated, a.basis),

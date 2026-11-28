@@ -3,11 +3,12 @@ import { ArrowRight } from "lucide-react";
 import { safeFormat, formatNumber } from "@/lib/format";
 import type { WorkOrder } from "../types";
 import type { LinkedFulfillment } from "../order-fulfillment";
+import { ORDER_OPEN_KPI_LABEL, OrderOpenKpiBody } from "./OrderOpenKpi";
 import { OrdersDetailModal, type OrderDetailRow } from "./OrdersDetailModal";
 
 /**
  * v3 dört-kutu özeti: Üretim İlerlemesi (çıkan/giren + bar), Termin (tarih +
- * geri-sayım çipi), Sipariş Toplam (talep + Sevk/Açık), Siparişler (adet +
+ * geri-sayım çipi), Açık Sipariş (bakiye + istenen · sevk), Siparişler (adet +
  * müşteri önizleme + ⓘ → detay modalı). Siparişsiz WO'da son iki kutu boş durumu.
  */
 export function WorkOrderKpis({
@@ -66,18 +67,9 @@ export function WorkOrderKpis({
         </div>
 
         <div className="kpi">
-          <span className="lab">Sipariş Toplam</span>
+          <span className="lab">{hasOrders ? ORDER_OPEN_KPI_LABEL : "Sipariş"}</span>
           {hasOrders ? (
-            <>
-              <div className="big num">
-                {formatNumber(fulfill.requested, 0)}
-                <small>m</small>
-              </div>
-              <div className="kpi-sub" style={{ gap: "6px" }}>
-                <span className="chip ok num">Sevk {formatNumber(fulfill.shipped, 0)}</span>
-                <span className="chip bad num">Açık {formatNumber(fulfill.open, 0)}</span>
-              </div>
-            </>
+            <OrderOpenKpiBody fulfill={fulfill} />
           ) : (
             <div className="big" style={{ fontSize: "16px", color: "var(--muted)" }}>
               Stok üretimi

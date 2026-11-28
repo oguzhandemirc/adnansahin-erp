@@ -131,6 +131,13 @@ export interface WorkOrder {
   /** Liste response'unda — bağlı sipariş satırlarının toplam talep metrajı (m).
    *  Stok üretiminde / siparişe bağlı değilken 0. Çıkan/giren ile sipariş kıyası için. */
   orderedMeters?: number;
+  /** 2026-11-29 — yalnız METRE birimli bağlı kalemlerin AÇIK (istenen − sevk) toplamı; liste "Sipariş"in ana sayısı.
+   *  Eski backend göndermez → hücre `orderedMeters`e düşer. */
+  orderedOpenMeters?: number;
+  /** Yalnız metre birimli bağlı kalemlerin istenen toplamı. */
+  orderedMeasuredMeters?: number;
+  /** Metre dışı (KG/ADET) bağlı kalem sayısı — iki sayıya girmez, hücrede işaretlenir. */
+  orderedUnmeasuredLines?: number;
   /** Liste response'unda — şu an mal tutulan fason istasyon adları (genelde tek;
    *  AT_SUBCONTRACTOR toplar). Boş = şu an fasonda mal yok. "Şu an: Boyahane" rozeti. */
   currentFasonStations?: string[];
@@ -390,6 +397,8 @@ export interface OrderAllocationSummary {
   allocated: number;
   /** basis − allocated; tavan yoksa null. Negatif olabilir (tavan sonradan düştüyse). */
   remaining: number | null;
+  /** true = tek siparişe bağlı, elle metre yok → `allocated` tavanın tamamı (sunucu türetir, saklanmaz). Eski backend yok. */
+  implicit?: boolean;
 }
 
 /** `PUT /:id/order-links/allocations` ve `POST /:id/order-links` gövde satırı. */

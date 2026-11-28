@@ -8,6 +8,25 @@ import { fmtM, fullQtyText } from "./order-allocation";
 import type { LinkableOrderLine } from "./types";
 
 /**
+ * "Açık metre" hücresi: ana sayı BAKİYE (açık = istenen − sevk); istenen ve sevk küçük satırda.
+ * Metre dışı (kg/adet) kalemde açık metre yok; istenen miktar birimsiz büyük sayı olarak
+ * durursa metre sanılır → büyük sayı "—", miktar yalnız küçük satırda.
+ */
+function OpenQtyCell({ line: l }: { line: LinkableOrderLine }) {
+  const measured = l.openQty !== null;
+  return (
+    <td className="p-2 text-right tabular-nums">
+      <div className={cn("font-medium", !measured && "text-muted-foreground")}>
+        {measured ? `${fmtM(l.openQty ?? 0)} m` : "—"}
+      </div>
+      <div className="whitespace-nowrap text-[11px] text-muted-foreground">
+        {fmtM(l.quantity)} istendi · {measured ? `${fmtM(l.shippedQty)} sevk` : "metre dışı"}
+      </div>
+    </td>
+  );
+}
+
+/**
  * Sipariş satırı + bu iş emrine bağlanacak metre tablosu (boş = paylaştırma yok).
  * İki yerde kullanılır: "Sipariş Bağla" diyaloğu (seçim kutulu) ve YENİ iş emri formu
  * (`onToggle` yok → satırlar zaten seçilmiştir, seçim sütunu çizilmez).
@@ -62,12 +81,7 @@ export function LinkableLinesTable({
                 </div>
               ))}
             </td>
-            <td className="p-2 text-right tabular-nums">
-              <div className="font-medium">{fmtM(l.quantity)} m</div>
-              <div className="text-[11px] text-muted-foreground">
-                {l.openQty === null ? "metre ölçülmüyor" : `açık ${fmtM(l.openQty)} m`}
-              </div>
-            </td>
+            <OpenQtyCell line={l} />
             <td className="p-2 text-xs">
               {l.deadline ? safeFormat(l.deadline, "dd.MM.yyyy") : <Badge variant="muted">—</Badge>}
             </td>
@@ -98,7 +112,12 @@ function LinkableHead({ selectable }: { selectable: boolean }) {
         {selectable && <th className="w-9 p-2" />}
         <th className="p-2 text-left font-medium">Sipariş / Müşteri</th>
         <th className="p-2 text-left font-medium">Kumaş / Renk</th>
-        <th className="p-2 text-right font-medium">Sipariş metresi</th>
+        <th
+          className="p-2 text-right font-medium"
+          title="Siparişin henüz sevk edilmemiş metresi. Örnek: 1000 istendi, 350 sevk edildi → 650 m açık."
+        >
+          Açık metre
+        </th>
         <th className="p-2 text-left font-medium">Termin</th>
         <th
           className="p-2 text-right font-medium text-primary"

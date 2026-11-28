@@ -50,18 +50,20 @@ describe("summarizeLinkedFulfillment", () => {
       requested: 150,
       shipped: 90,
       open: 60,
+      unmeasured: 0,
     });
   });
   it("İPTAL sipariş kalemi hariç", () => {
     expect(
       summarizeLinkedFulfillment([link("l1", 100, 40, "CANCELLED"), link("l2", 50, 10)]),
-    ).toEqual({ requested: 50, shipped: 10, open: 40 });
+    ).toEqual({ requested: 50, shipped: 10, open: 40, unmeasured: 0 });
   });
   it("aynı orderLineId bir kez (distinct)", () => {
     expect(summarizeLinkedFulfillment([link("l1", 100, 40), link("l1", 100, 40)])).toEqual({
       requested: 100,
       shipped: 40,
       open: 60,
+      unmeasured: 0,
     });
   });
   it("aşım → açık clamp 0", () => {
@@ -69,9 +71,18 @@ describe("summarizeLinkedFulfillment", () => {
       requested: 100,
       shipped: 120,
       open: 0,
+      unmeasured: 0,
     });
   });
+  it("KG kalem metreye katılmaz, ayrıca sayılır (4000 m + 600 kg → 4000)", () => {
+    const kg = link("l2", 600, 0);
+    kg.orderLine = { ...kg.orderLine!, unit: "KG" };
+    expect(summarizeLinkedFulfillment([link("l1", 4000, 1000), kg])).toEqual({ requested: 4000, shipped: 1000, open: 3000, unmeasured: 1 });
+  });
+  it("açık kalem başına: aşan kalem diğerinin açığını yemez", () => {
+    expect(summarizeLinkedFulfillment([link("l1", 100, 120), link("l2", 50, 0)])).toEqual({ requested: 150, shipped: 120, open: 50, unmeasured: 0 });
+  });
   it("boş liste → sıfır", () => {
-    expect(summarizeLinkedFulfillment([])).toEqual({ requested: 0, shipped: 0, open: 0 });
+    expect(summarizeLinkedFulfillment([])).toEqual({ requested: 0, shipped: 0, open: 0, unmeasured: 0 });
   });
 });

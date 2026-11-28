@@ -32,9 +32,14 @@ export function isEffectivelyZero(value: number): boolean {
 }
 
 export interface LinkedFulfillment {
+  /** Yalnız metre birimli kalemlerin istenen toplamı. */
   requested: number;
+  /** Yalnız metre birimli kalemlerin sevk toplamı (BRÜT, kalemin toplam sevki). */
   shipped: number;
+  /** Ana sayı: metre birimli kalemlerin AÇIK toplamı — kalem başına `lineOpenMeasured` (aşım 0), sunucu `lineOpenQty` aynası. */
   open: number;
+  /** Metre dışı (KG/ADET) kalem sayısı — üç sayıya girmez. */
+  unmeasured: number;
 }
 
 /**
@@ -42,10 +47,13 @@ export interface LinkedFulfillment {
  * - İPTAL siparişlerin kalemleri HARİÇ (ölü talep aksiyon doğurmasın).
  * - Her orderLineId bir kez (distinct) — aynı kalem birden çok linkte sayılmaz.
  * - shippedQty kalemin TOPLAM sevkidir (spec havuzu); WO'ya atfedilmez.
+ * - 2026-11-29: yalnız METRE birimli kalemler toplanır (KG metreye katılmaz); açık kalem başına hesaplanır.
  */
 export function summarizeLinkedFulfillment(orderLinks: OrderLink[]): LinkedFulfillment {
   let requested = 0;
   let shipped = 0;
+  let open = 0;
+  let unmeasured = 0;
   const seen = new Set<string>();
   for (const link of orderLinks) {
     if (seen.has(link.orderLineId)) continue;
@@ -53,8 +61,14 @@ export function summarizeLinkedFulfillment(orderLinks: OrderLink[]): LinkedFulfi
     const ol = link.orderLine;
     if (!ol) continue;
     if (ol.order?.status === "CANCELLED") continue;
+    const lineOpenM = lineOpenMeasured(ol);
+    if (lineOpenM === null) {
+      unmeasured++;
+      continue;
+    }
     requested += Number(ol.quantity ?? 0);
     shipped += Number(ol.shippedQty ?? 0);
+    open += lineOpenM;
   }
-  return { requested, shipped, open: Math.max(0, requested - shipped) };
+  return { requested, shipped, open, unmeasured };
 }

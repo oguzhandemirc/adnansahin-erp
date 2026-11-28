@@ -28,6 +28,7 @@ export function AllocationInput({
   label,
   fullValue,
   openQty,
+  placeholder = "—",
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -35,6 +36,8 @@ export function AllocationInput({
   label: string;
   fullValue?: string;
   openQty?: number | null;
+  /** Boş kutunun yer tutucusu — tek siparişte sunucunun kendiliğinden saydığı metre. */
+  placeholder?: string;
 }) {
   const note = allocationLineNote(value, openQty);
   const invalid = note?.tone === "danger";
@@ -61,7 +64,7 @@ export function AllocationInput({
           aria-label={label}
           aria-invalid={invalid || undefined}
           className={cn("h-8 w-24 text-right tabular-nums", invalid && "border-destructive focus-visible:ring-destructive")}
-          placeholder="—"
+          placeholder={placeholder}
           value={value}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
@@ -87,9 +90,12 @@ export function AllocationInput({
 export function AllocationSummaryBar({
   preview,
   noBasisText = NO_BASIS_TEXT.existing,
+  allocatedNote,
 }: {
   preview: AllocationPreview;
   noBasisText?: string;
+  /** "Paylaştırılan" sayısının yanındaki ek (ör. "tek sipariş — kendiliğinden"). */
+  allocatedNote?: string;
 }) {
   const { basisLabel, basis, allocated, remaining, over } = preview;
   return (
@@ -108,6 +114,7 @@ export function AllocationSummaryBar({
       {basisLabel && <span className="text-muted-foreground">·</span>}
       <span>
         Paylaştırılan <strong>{fmtM(allocated)} m</strong>
+        {allocatedNote ? <span className="text-muted-foreground"> ({allocatedNote})</span> : null}
       </span>
       {remaining != null && (
         <>
