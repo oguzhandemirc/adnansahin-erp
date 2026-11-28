@@ -1,8 +1,8 @@
 # Backend `2.14.0`
 
-**Paket:** _(paketleme doldurur)_
-**SHA256:** _(paketleme doldurur)_
-**Commit:** _(paketleme doldurur)_
+**Paket:** `tekserp-backend-20261129_003622-d0f7b38e.zip`
+**SHA256:** `EE258C37279689C2B9EB0D2853E4B6E72D9C8CDB76BEC0C1E9503CAE2EBB6701`
+**Commit:** `d0f7b38e`
 **İçerik:** 2.13.2 paketinin bütün içeriği + Tambur'da aşımlı kesimin geri alınması düzeltmesi + sipariş / iş emri listelerinde paylaştırma alanları + topun kaynak makinesi ve KK1 sorun gözlemi (Makine Karnesi raporu). Paketteki web paneli (`dist-web`) bu ekranları içerir; masaüstü panel 1.3.23 ve tablet 1.0.23 ayrıca, kendi sürüm notuyla yayınlanır.
 **Önceki saha sürümü:** **2.13.2** (kuran, kurulumdan önce `/health` ve `app\PAKET.json` ile 2.13.2 ve 371 migration olduğunu ÖLÇER — farklıysa DUR).
 
