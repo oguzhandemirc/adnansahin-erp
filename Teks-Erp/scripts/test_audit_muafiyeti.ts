@@ -155,7 +155,7 @@ function main(): void {
   // tx İÇİNDE, atomik claim) + iş emri hareket defterine alan değişimi satırı; audit'i çağıran
   // eylem tx DIŞINDA basar (`workorder-link.service` bağ ekleme `ORDER_LINK_ADDED` ·
   // `setOrderLinkAllocations` `ORDER_ALLOCATION_SET`, ikisi de WORK_ORDER) — EBEVEYN_EYLEMDE
-  // kalıbı, dosya düzeyinde. Ölçüldü: listede tek yeni dosya bu; bildirim işi (2.13.0) listeye girmedi.
+  // kalıbı, dosya düzeyinde. Ölçüldü (2026-11-17): listede tek yeni dosya bu; bildirim işi (2.13.0) listeye girmedi.
   const AUDITSIZ_YAZICI_TABAN = 33;
   const auditsizYazici: string[] = [];
   for (const [rel, s] of metin) {
