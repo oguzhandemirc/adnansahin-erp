@@ -17,6 +17,56 @@
   ],
   "yayinlar": [
     {
+      "id": "2026-11-29",
+      "baslik": "Makine Karnesi ve KK1'de makine seçimi",
+      "surumler": {
+        "panel": "1.3.23",
+        "tablet": "1.0.23"
+      },
+      "maddeler": [
+        {
+          "kapsam": "tablet",
+          "tip": "yeni",
+          "metin": "KK1'de ham top girerken \"Makine\" düğmesinden topun çıktığı makineyi seçebilirsiniz. Seçim zorunlu değildir; seçtiğiniz makine sonraki toplarda seçili kalır, değiştirmek için düğmeye yeniden basın. Düğme, panelde makine tanımlandıktan sonra görünür."
+        },
+        {
+          "kapsam": "tablet",
+          "tip": "yeni",
+          "metin": "KK1'de \"Sorun\" düğmesinden topta gördüğünüz sorunları işaretleyebilirsiniz (en çok 5). Zorunlu değildir; her kayıttan sonra kendiliğinden temizlenir."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "yeni",
+          "metin": "Raporlar > Kalite altına \"Makine Karnesi\" eklendi: seçtiğiniz tarih aralığında hangi makineden kaç top ve kaç metre çıktığını, kaçında sorun işaretlendiğini ve en sık görülen sorunları gösterir. Makinesi girilmemiş toplar \"Belirtilmemiş\" satırında toplanır."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "yeni",
+          "metin": "İstasyon düzenleme penceresine \"Top kaynağı\" anahtarı eklendi. Tezgâhlarınızı bu anahtarı açık bir istasyonun altına makine olarak tanımlayın; KK1'deki \"Makine\" listesi buradan gelir. Bu istasyon rotaya eklenemez."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "yeni",
+          "metin": "Ham topun detayında \"Kaynak makine\" ve \"KK1 sorunları\" görünür; yetkili kullanıcı \"Düzelt\" ile sebep yazarak değiştirebilir."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "yeni",
+          "metin": "Sipariş listesine \"Bağlanan\", iş emri listesine \"Paylaştırılan\" sütunu eklendi (ör. 120 / 500). Sütunlar kapalı gelir; \"Sütunlar\" düğmesinden açılır. İptal edilmiş iş emrine ayrılan metre siparişte bağlanmış sayılmaz."
+        },
+        {
+          "kapsam": "tablet",
+          "tip": "duzeltme",
+          "metin": "Tamburda kalan metreden fazla girilen bir kesim geri alındığında kalan metre artık kesimden önceki değerine döner. Önceden fazla girilen metre kalana ekleniyor, kumaş bittiği hâlde iş emri açık görünüyordu."
+        },
+        {
+          "kapsam": "tablet",
+          "tip": "duzeltme",
+          "metin": "KK1'de emanet sahibi seçiliyken kaydet düğmesine art arda basıldığında ikinci bir top oluşabiliyordu; artık tek top oluşur."
+        }
+      ]
+    },
+    {
       "id": "2026-11-20",
       "baslik": "Yeni iş emrinde siparişe metre ayırma",
       "surumler": {
