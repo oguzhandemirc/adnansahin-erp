@@ -109,6 +109,9 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   { key: "quality/plan-deviation-scorecard", baslik: "Plan-Sapma Karnesi", soru: "Üretim planından ne kadar sapıldı ve sapma önceki döneme göre nasıl değişti?",
     sinif: "gelismis", izin: "report:quality", modul: "productionEnabled", varsayilanGun: 30, tarih: "aralik-iso",
     panelYolu: "reports/quality/plan-deviation-scorecard", uc: "/api/reports/quality/plan-deviation-scorecard", kapiTasiyici: [{ dosya: "src/routes/reports/quality.routes.ts", yol: "/plan-deviation-scorecard" }], yuzey: "yaprak" },
+  { key: "quality/source-machine", baslik: "Makine Karnesi", soru: "Hangi makineden ne çıktı, ne sorun çıktı?",
+    sinif: "gelismis", izin: "report:quality", modul: "productionEnabled", varsayilanGun: 30, tarih: "aralik-iso",
+    panelYolu: "reports/quality/source-machine", uc: "/api/reports/quality/source-machine", kapiTasiyici: [{ dosya: "src/routes/reports/quality.routes.ts", yol: "/source-machine" }], yuzey: "yaprak" },
 
   // ── STOK & DEPO ───────────────────────────────────────────────────────────
   { key: "inventory/scorecard", baslik: "Stok & Ölü Stok", soru: "Depoda bugün ne kadar mal var ve ne kadarı ölü stok?",

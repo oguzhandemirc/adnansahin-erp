@@ -35,6 +35,8 @@ export interface ReportSecenekler {
   colorId?: ReportAxisOption[];
   subcontractorId?: ReportAxisOption[];
   reasonCode?: ReportAxisOption[];
+  /** Makine Karnesi: kaynak makine (havuz + pencerede görülen) — `ad` + `kod`. */
+  sourceMachineId?: ReportAxisOption[];
 }
 
 /** Süzgeç yankısı: sunucunun UYGULADIĞI süzgeç + kaç satırın elendiği. */

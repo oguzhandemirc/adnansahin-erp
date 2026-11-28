@@ -21,10 +21,13 @@
 //   §9  rapor: kohort/metre, kesim çocuğunun hatası ham topa, fason tek makine → makine, fason karışık → UNKNOWN,
 //       Belirtilmemiş satırı, iptal makbuz zincire girmez, iptal top + pencere dışı top kohortta yok, süzgeç
 //   §10 strict şemalar (düzeltme gövdesi, rapor sorgusu)
+//   §11 HTTP rapor ucu `GET /api/reports/quality/source-machine`: kimliksiz 401 · 200 + servisle aynı satır · meta.secenekler ·
+//       süzgeç yankısı (`suzgec.sourceMachineId`) · bilinmeyen sorgu anahtarı 400 (gerçek app, gerçek kapı zinciri)
 //
 // NEGATİF SONDA (2026-11-28, cp ile geri alındı):
 //   · `inventory.controller.ts` initialEntrySchema'dan `sourceMachineId` satırı silindi → §2b kırmızı (alan sessizce düştü)
 //   · `inventory.service.ts` `if (sourceMachineId) await assertSourceMachineSelectableTx(...)` yorumlandı → §3 kırmızı (havuz dışı makine yazıldı)
+//   · `quality.routes.ts` rapor ucundan `suzgec: filterEcho(...)` çıkarıldı → §11d kırmızı (süzgeç yankısı düştü)
 // ⚠️ DB'ye YAZAR → `hedefDbEngeli()` ilk adım; fikstür `TEST-KMK-<ts>` önekiyle doğar ve `finally`de silinir.
 // =============================================================================
 import { randomUUID } from "node:crypto";
@@ -39,6 +42,10 @@ import { sourceMachineCorrectionSchema } from "../src/routes/inventory.routes";
 import { initialEntrySchema } from "../src/controllers/inventory.controller";
 import { sourceMachineQualityQuerySchema } from "../src/routes/reports/quality.routes";
 import { hedefDbEngeli } from "./lib/hedef-db-kapisi";
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import app from "../src/app";
+import { ensureTestAdmin } from "./fixture-test-user";
 
 let pass = 0;
 let fail = 0;
@@ -126,6 +133,33 @@ async function makbuz(hamlar: string[], cancelled = false) {
 }
 async function hata(rollId: string, defectTypeId: string, n = 1) {
   for (let i = 0; i < n; i++) await prisma.rollError.create({ data: { rollId, defectTypeId, startMeter: i } });
+}
+
+/** §11 — gerçek app üstünden rapor ucu: kapı zinciri, zarf, süzgeç yankısı, strict sorgu. */
+async function httpRaporUcu(sM2: SourceMachineQualityRow | undefined, m2: string, m10: string): Promise<void> {
+  const server: Server = await new Promise((resolve) => { const s = app.listen(0, "127.0.0.1", () => resolve(s)); });
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  let token = "";
+  const get = async (q: string) => {
+    const r = await fetch(`${base}/api/reports/quality/source-machine?${q}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    return { status: r.status, body: (await r.json().catch(() => ({}))) as { data?: { satirlar?: SourceMachineQualityRow[] }; meta?: { secenekler?: { sourceMachineId?: Array<{ id: string }> } }; suzgec?: { sourceMachineId?: string } } };
+  };
+  const pencere = `dateFrom=${PENCERE.from.toISOString()}&dateTo=${PENCERE.to.toISOString()}`;
+  try {
+    check("§11a kimliksiz → 401", (await get(pencere)).status === 401);
+    const cred = await ensureTestAdmin();
+    const login = await fetch(`${base}/api/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: cred.username, password: cred.password }) });
+    token = String(((await login.json()) as { data?: { token?: string } }).data?.token ?? "");
+    const r = await get(pencere);
+    const httpM2 = r.body.data?.satirlar?.find((s) => s.machineId === m2);
+    check("§11b 200 + M2 satırı servisle aynı (top/metre/hatalı)", r.status === 200 && !!httpM2 && httpM2.hamTop === sM2?.hamTop && httpM2.girisMetre === sM2?.girisMetre && httpM2.hataliTop === sM2?.hataliTop, `status=${r.status}`);
+    check("§11c meta.secenekler.sourceMachineId zarfta (data'da değil)", (r.body.meta?.secenekler?.sourceMachineId ?? []).some((s) => s.id === m2) && !("secenekler" in (r.body.data ?? {})));
+    const f = await get(`${pencere}&sourceMachineId=${m10}`);
+    check("§11d süzgeç yankısı suzgec.sourceMachineId", f.status === 200 && f.body.suzgec?.sourceMachineId === m10 && (f.body.data?.satirlar ?? []).every((s) => s.kind !== "UNSPECIFIED"));
+    check("§11e bilinmeyen sorgu anahtarı 400", (await get(`${pencere}&machineId=${m2}`)).status === 400);
+  } finally {
+    await new Promise((res) => server.close(() => res(undefined)));
+  }
 }
 
 async function main(): Promise<void> {
@@ -285,6 +319,9 @@ async function main(): Promise<void> {
     check("§10b düzeltme gövdesi: sebep < 3 reddedilir", !sourceMachineCorrectionSchema.safeParse({ sourceMachineId: null, reason: "ab" }).success);
     check("§10c düzeltme gövdesi: sourceMachineId zorunlu (null serbest)", !sourceMachineCorrectionSchema.safeParse({ reason: "abc" }).success && sourceMachineCorrectionSchema.safeParse({ sourceMachineId: null, reason: "abc" }).success);
     check("§10d rapor sorgusu: bilinmeyen anahtar 400, uuid olmayan makine 400", !sourceMachineQualityQuerySchema.safeParse({ machineId: m2 }).success && !sourceMachineQualityQuerySchema.safeParse({ sourceMachineId: "x" }).success);
+
+    console.log("\n── §11 HTTP rapor ucu ──");
+    await httpRaporUcu(sM2, m2, m10);
   } finally {
     await prisma.rollError.deleteMany({ where: { rollId: { in: rollIds } } });
     await prisma.subcontractorReceiptItem.deleteMany({ where: { receiptId: { in: receiptIds } } });
