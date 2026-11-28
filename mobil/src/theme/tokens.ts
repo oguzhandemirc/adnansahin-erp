@@ -21,7 +21,7 @@ export const palette = {
   },
   emerald: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857', 800: '#065f46', 900: '#064e3b' },
   red: { 50: '#fef2f2', 100: '#fee2e2', 500: '#ef4444', 600: '#dc2626', 700: '#b91c1c', 800: '#991b1b', 900: '#7f1d1d' },
-  amber: { 50: '#fffbeb', 100: '#fef3c7', 500: '#f59e0b', 600: '#d97706', 700: '#b45309' },
+  amber: { 50: '#fffbeb', 100: '#fef3c7', 500: '#f59e0b', 600: '#d97706', 700: '#b45309', 800: '#92400e', 900: '#78350f' },
   violet: { 50: '#f5f3ff', 100: '#ede9fe', 500: '#8b5cf6', 600: '#7c3aed', 700: '#6d28d9' },
   blue: { 50: '#eff6ff', 100: '#dbeafe', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8', 800: '#1e40af', 900: '#1e3a8a' },
   // Tambur sipariş kutusu + balonu (2026-11-17); değerler mevcut ekrandaki hex'ler.
@@ -84,6 +84,32 @@ export const colors = {
   infoText: palette.blue[900],
   infoContainer: palette.blue[100],
 } as const;
+
+/**
+ * KK1 top kaynağı düğmeleri ("Makine" + "Sorun") ve seçim kartı karoları — iki ayrı
+ * renk kimliği (2026-11-29): Makine MAVİ, Sorun AMBER (kırmızı hata/ret için saklı).
+ * `soft*` = seçilmemiş (davet eden: açık zemin + renkli kenar + renkli yazı),
+ * `solid*` = seçilmiş (dolu zemin + beyaz yazı). Kontrast (WCAG): makine yazı 8.01 / 6.70,
+ * sorun yazı 6.84 / 5.02 (hepsi ≥ 4.5).
+ */
+export const sourceTones = {
+  machine: {
+    softBg: palette.blue[50],
+    border: palette.blue[600],
+    softText: palette.blue[800],
+    solidBg: palette.blue[700],
+    solidText: palette.white,
+  },
+  defect: {
+    softBg: palette.amber[50],
+    border: palette.amber[700],
+    softText: palette.amber[800],
+    solidBg: palette.amber[700],
+    solidText: palette.white,
+  },
+} as const;
+
+export type SourceTone = keyof typeof sourceTones;
 
 /** Boşluk skalası (dp). Tutarlı ritim için 4'ün katları. */
 export const spacing = {
