@@ -45,6 +45,8 @@ export interface Secenekler {
   reasonCode?: SebepSecenek[];
   /** KALİTE: kaynak makine raporu — havuz makineleri + pencerede görülenler (`kod` = makine kodu). */
   sourceMachineId?: Secenek[];
+  /** KALİTE: kaynak makine raporu tür süzgeci — aktif hata/sorun tipleri + pencerede görülenler (`kod` = tip kodu). */
+  defectTypeId?: Secenek[];
 }
 /** Rapor nesnesi seçici kaynağını taşır; rota `meta.secenekler`e kaldırır. `dusenSatir` (R5b-c4) yalnız süzgeçliyken:
  * süzgeçsiz satır − süzgeçli satır (toplayıcı zaten ×2 koştuğu için bedava) — ekranda "veri yok" ile "süzgeç kesti" ayrılsın. */

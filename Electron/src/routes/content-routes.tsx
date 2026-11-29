@@ -154,6 +154,7 @@ import { OrdersPage } from "@/pages/Operations/Orders/OrdersPage";
 import { AllocationRepairPage } from "@/pages/Operations/AllocationRepair/AllocationRepairPage";
 import { WorkOrdersPage } from "@/pages/Operations/WorkOrders/WorkOrdersPage";
 import { WorkOrderEventsPage } from "@/pages/Operations/WorkOrderEvents/WorkOrderEventsPage";
+import { MachineDefectsPage } from "@/pages/Operations/MachineDefects/MachineDefectsPage";
 import { WorkOrderDetailPage } from "@/pages/Operations/WorkOrders/WorkOrderDetailPage";
 import { WorkOrderFormPage } from "@/pages/Operations/WorkOrders/WorkOrderFormPage";
 import { RollsPage } from "@/pages/Operations/Rolls/RollsPage";
@@ -936,6 +937,15 @@ export const contentRoutes: RouteObject[] = [
     element: (
       <ProtectedRoute requirePermission="workorder:read">
         <WorkOrderEventsPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    // Karo ile AYNI izin (tile-config `machine-defects`); rapor kapısı `reportKeyOfPath` takma adıyla.
+    path: "operations/machine-defects",
+    element: (
+      <ProtectedRoute requirePermission="report:quality">
+        <MachineDefectsPage />
       </ProtectedRoute>
     ),
   },

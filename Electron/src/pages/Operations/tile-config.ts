@@ -10,6 +10,7 @@ import {
   PackagePlus,
   Scale,
   ScanBarcode,
+  ScanSearch,
   Share2,
   ShoppingBasket,
   ShoppingCart,
@@ -237,6 +238,17 @@ export const operationsTiles: OperationsTile[] = [
     permission: "workorder:read",
     // İş emirleriyle aynı modül kapısı — üretim kapalı kurulumda karo çizilmez.
     visibleWhen: isWorkOrdersVisible,
+  },
+  {
+    key: "machine-defects",
+    title: "Makine Hataları",
+    description: "Hangi tezgâhın topunda ne sorun çıktığını ve son hareketlerini gösterir.",
+    icon: ScanSearch,
+    to: "/operations/machine-defects",
+    group: "production",
+    permission: "report:quality",
+    // Makine Karnesi'nin ucunu ve rapor anahtarını paylaşır: üretim kapalıysa ya da karne kapatıldıysa karo çizilmez.
+    visibleWhen: (ctx) => ctx.productionEnabled && ctx.isReportOpen("quality/source-machine"),
   },
   {
     key: "product-balance",

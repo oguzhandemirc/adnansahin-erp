@@ -16,11 +16,12 @@ import {
   resolveDateRange,
   splitOptions,
 } from "../../services/reports/_shared";
-import { getSourceMachineQuality } from "../../services/reports/source-machine-quality.report.service";
+import { UNSPECIFIED_SCOPE, getSourceMachineQuality } from "../../services/reports/source-machine-quality.report.service";
+import { getSourceMachineEvents } from "../../services/reports/source-machine-events.report.service";
 import { getQualityScorecard } from "../../services/reports/quality-scorecard.report.service";
 import { getScrapScorecard } from "../../services/reports/scrap-scorecard.report.service";
 import { getPlanDeviationScorecard } from "../../services/reports/plan-deviation-scorecard.report.service";
-import { filterEcho } from "../../services/reports/_filters";
+import { filterEcho, sourceMachineAxis } from "../../services/reports/_filters";
 
 const router = Router();
 /**
@@ -38,12 +39,28 @@ export const qualityQuerySchema = compareRangeSchema
 
 /**
  * KAYNAK MAKİNE KALİTE RAPORU sorgusu (servis `getSourceMachineQuality`, 2026-11-28) — panel
- * "Makine Karnesi". Tek makine süzgeci (uuid); karşılaştırma YOK.
+ * "Makine Karnesi" + Operasyon "Makine Hataları" (2026-11-29). Makine süzgeci tek uuid ya da liste;
+ * ek süzgeçler İSTEĞE BAĞLI (verilmezse cevap eskisiyle aynı): `defectTypeId` (tür), `sorunlu`, `q`.
+ * Karşılaştırma YOK.
  */
+const boolText = z.enum(["true", "false"]).optional();
 export const sourceMachineQualityQuerySchema = dateRangeSchema
-  .extend({ sourceMachineId: z.string().uuid("Geçersiz kaynak makine").optional() })
+  .extend({ ...sourceMachineAxis, sorunlu: boolText, q: z.string().trim().max(64).optional() })
   .strict();
-const SOURCE_MACHINE_FILTER_KEYS = ["sourceMachineId"] as const;
+const SOURCE_MACHINE_FILTER_KEYS = ["sourceMachineId", "defectTypeId", "sorunlu", "q"] as const;
+
+/** Son hareketler sorgusu — `limit` verilmezse 50 (hatalı değer 400, sessiz düşüş yok). */
+export const sourceMachineEventsQuerySchema = dateRangeSchema
+  .extend({
+    cursor: z.string().min(1).max(200).optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+    tur: z.enum(["kk1", "hata"]).optional(),
+    sorunlu: boolText,
+    defectTypeId: sourceMachineAxis.defectTypeId,
+  })
+  .strict();
+/** Yol parametresi: makine kimliği ya da beyansız ham toplar için `unspecified`. */
+export const sourceMachineEventsParamSchema = z.object({ machineId: z.union([z.string().uuid("Geçersiz makine"), z.literal("unspecified")]) }).strict();
 
 /**
  * KALİTE KARNESİ — dönem karşılaştırmalı.
@@ -115,17 +132,68 @@ router.get(
  *     parameters:
  *       - { in: query, name: dateFrom, schema: { type: string, format: date-time } }
  *       - { in: query, name: dateTo, schema: { type: string, format: date-time } }
- *       - { in: query, name: sourceMachineId, schema: { type: string, format: uuid }, description: "Tek kaynak makine süzgeci" }
+ *       - { in: query, name: sourceMachineId, schema: { type: string }, description: "Kaynak makine süzgeci — tek uuid ya da virgüllü uuid listesi" }
+ *       - { in: query, name: defectTypeId, schema: { type: string }, description: "Tür süzgeci — virgüllü uuid listesi; KK1 sorunu ve sonraki hata bu türlere daralır" }
+ *       - { in: query, name: sorunlu, schema: { type: string, enum: ["true", "false"] }, description: "true → sorunu/hatası olmayan satır düşer" }
+ *       - { in: query, name: q, schema: { type: string, maxLength: 64 }, description: "Makine adı/kodu araması" }
  *     responses:
- *       200: { description: "satirlar (MACHINE · UNSPECIFIED · UNKNOWN) + ozet; meta.secenekler.sourceMachineId süzgeçten bağımsız seçici kaynağı; süzgeçliyse zarfta suzgec" }
+ *       200: { description: "satirlar (MACHINE · UNSPECIFIED · UNKNOWN; sonKk1SorunAt · sonHataAt · sonSorunAt dahil) + ozet (son satır kümesinden); meta.secenekler.sourceMachineId + defectTypeId süzgeçten bağımsız seçici kaynağı; süzgeçliyse zarfta suzgec" }
  *       400: { description: "Geçersiz tarih / makine kimliği ya da bilinmeyen sorgu anahtarı" }
  */
 router.get("/source-machine", ...reportGate("quality/source-machine"), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const input = sourceMachineQualityQuerySchema.parse(req.query);
     const range = resolveDateRange({ dateFrom: input.dateFrom, dateTo: input.dateTo });
-    const { data, secenekler } = splitOptions(await getSourceMachineQuality(range, { sourceMachineId: input.sourceMachineId }));
-    res.status(200).json(reportEnvelope(data, range, null, { suzgec: filterEcho(input, SOURCE_MACHINE_FILTER_KEYS), secenekler }));
+    const ids = input.sourceMachineId;
+    const { data, secenekler } = splitOptions(await getSourceMachineQuality(range, {
+      sourceMachineId: ids,
+      defectTypeIds: input.defectTypeId,
+      onlyProblem: input.sorunlu === "true",
+      q: input.q,
+    }));
+    // Yankı: tek makine eskisi gibi düz metin (geriye uyum), çoklu seçim dizi.
+    const echo = { ...input, sourceMachineId: ids.length === 1 ? ids[0] : ids };
+    res.status(200).json(reportEnvelope(data, range, null, { suzgec: filterEcho(echo, SOURCE_MACHINE_FILTER_KEYS), secenekler }));
+  } catch (e) {
+    next(e);
+  }
+});
+
+/**
+ * @openapi
+ * /api/reports/quality/source-machine/{machineId}/events:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Makine hataları — bir tezgâhın (ya da "Belirtilmemiş" satırının) son hareketleri, en yeni önce
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { in: path, name: machineId, required: true, schema: { type: string }, description: "Makine uuid'i ya da unspecified" }
+ *       - { in: query, name: dateFrom, schema: { type: string, format: date-time } }
+ *       - { in: query, name: dateTo, schema: { type: string, format: date-time } }
+ *       - { in: query, name: cursor, schema: { type: string }, description: "Önceki sayfanın nextCursor'ı" }
+ *       - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100 }, description: "Varsayılan 50" }
+ *       - { in: query, name: tur, schema: { type: string, enum: [kk1, hata] }, description: "Yalnız KK1 girişleri ya da yalnız sonradan hatalar" }
+ *       - { in: query, name: sorunlu, schema: { type: string, enum: ["true", "false"] }, description: "KK1 girişlerinden yalnız sorun işaretlenenler" }
+ *       - { in: query, name: defectTypeId, schema: { type: string }, description: "Tür süzgeci — virgüllü uuid listesi" }
+ *     responses:
+ *       200: { description: "data.items (tur KK1|HATA, id, at, rollId, barkod, metre, sorunlar, istasyon, kullanici) + data.nextCursor" }
+ *       400: { description: "Geçersiz makine / tarih / imleç ya da bilinmeyen sorgu anahtarı" }
+ */
+router.get("/source-machine/:machineId/events", ...reportGate("quality/source-machine"), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { machineId } = sourceMachineEventsParamSchema.parse(req.params);
+    const input = sourceMachineEventsQuerySchema.parse(req.query);
+    const range = resolveDateRange({ dateFrom: input.dateFrom, dateTo: input.dateTo });
+    const data = await getSourceMachineEvents({
+      range,
+      machine: machineId === "unspecified" ? UNSPECIFIED_SCOPE : machineId,
+      limit: input.limit ?? 50,
+      cursor: input.cursor,
+      tur: input.tur === "kk1" ? "KK1" : input.tur === "hata" ? "HATA" : undefined,
+      sorunlu: input.sorunlu === "true",
+      defectTypeIds: input.defectTypeId,
+    });
+    res.status(200).json(reportEnvelope(data, range));
   } catch (e) {
     next(e);
   }

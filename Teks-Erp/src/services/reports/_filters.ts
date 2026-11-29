@@ -40,6 +40,11 @@ export const fasonEkseni = { subcontractorId: idList };
  * ekstre TEK cari içindir ve yürüyen bakiye iki cariyle TANIMSIZdır.
  */
 export const cariEkseni = { cariId: idList };
+/**
+ * Kaynak makine kalite ekseni (Makine Karnesi + Operasyon "Makine Hataları", 2026-11-29): tezgâh ve
+ * hata/sorun türü. Tek uuid de liste de kabul (eski tekil `sourceMachineId` çağrısı aynen geçer).
+ */
+export const sourceMachineAxis = { sourceMachineId: idList, defectTypeId: idList };
 /** Sipariş iptal sebebi (`ORDER_CANCEL` katalog kodu, `Order.cancelReasonCode`). */
 export const iptalEkseni = { reasonCode: codeList };
 

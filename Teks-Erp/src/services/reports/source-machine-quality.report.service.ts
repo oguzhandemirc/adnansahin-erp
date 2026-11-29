@@ -27,6 +27,15 @@
 // bilinmiyor" satırında yoktur (`null`). Sonraki aşama hatalarıyla (`hata*`) TOPLANMAZ.
 //
 // Yalnız okur (`services/reports/`). Ağır kısım tek `$queryRaw` (özyinelemeli CTE, N+1 yok).
+//
+// ── OPERASYON "MAKİNE HATALARI" EKİ (2026-11-29) ─────────────────────────────
+// Günlük takip ekranı AYNI servisi okur (ikinci toplama sorgusu YOK). Hepsi İSTEĞE BAĞLI, verilmezse
+// cevap bayt bayt eski: çoklu makine (`sourceMachineId` dizi), tür süzgeci (`defectTypeIds` — KK1
+// gözlemi ve sonraki hata AYNI tür kümesine daralır, `hamTop` paydası değişmez), `onlyProblem`
+// (KK1 sorunu ya da hatası olmayan satır düşer), `q` (makine adı/kodu, katlamalı). Satıra son sorun
+// anları eklenir (`sonKk1SorunAt` = aktif gözlemin `createdAt`ı, `sonHataAt` = atfedilen hatanın
+// `detectedAt`ı, `sonSorunAt` = büyüğü). Özet SON satır kümesinden toplanır: liste ↔ özet tek evren.
+// Satırın son hareketleri: `source-machine-events.report.service.ts` (atıf CTE'si buradan paylaşılır).
 // =============================================================================
 
 import { Prisma } from "@prisma/client";
@@ -36,6 +45,7 @@ import type { Secenek, Secenekler } from "./_secenekler";
 import { pctOf } from "./_breakdown";
 import { SOURCE_MACHINE_ENTRY_SOURCES } from "../../constants/roll-source-machine";
 import { SELECTABLE_SOURCE_MACHINE_WHERE, compareMachineNames } from "../roll-source-machine.service";
+import { keepRow, summarize, type BuiltRow, type SourceMachineQualityOptions } from "./source-machine-quality.summary";
 
 export type SourceMachineRowKind = "MACHINE" | "UNSPECIFIED" | "UNKNOWN";
 
@@ -73,6 +83,12 @@ export interface SourceMachineQualityRow {
   kk1SorunOrani: number | null;
   /** Tip kırılımı (adet azalan); ad = tipin GÜNCEL adı (katalogsuzsa kayıt anı kopyası). */
   kk1SorunKirilimi: SourceMachineDefectCount[];
+  /** En son aktif KK1 gözleminin işaretlenme anı (ISO); yoksa ya da `UNKNOWN`da `null`. */
+  sonKk1SorunAt: string | null;
+  /** Satıra atfedilen en son hatanın tespit anı (`RollError.detectedAt`, ISO); yoksa `null`. */
+  sonHataAt: string | null;
+  /** İkisinin büyüğü — ekranın "Son sorun" sütunu. */
+  sonSorunAt: string | null;
 }
 
 export interface SourceMachineQualityReport {
@@ -84,27 +100,47 @@ export interface SourceMachineQualityReport {
   secenekler: Secenekler;
 }
 
-const RAW_SOURCES_SQL = Prisma.join(SOURCE_MACHINE_ENTRY_SOURCES.map((s) => Prisma.sql`${s}::"RollEntrySource"`));
+export const RAW_SOURCES_SQL = Prisma.join(SOURCE_MACHINE_ENTRY_SOURCES.map((s) => Prisma.sql`${s}::"RollEntrySource"`));
 
-/** Kohortun TEK where'i — sayım sorgusu ve zincir sorgusu aynı evreni okur. */
-function cohortWhere(range: DateRange, sourceMachineId?: string): Prisma.Sql {
+/**
+ * Kohortun MAKİNE KAPSAMI: tek kimlik (eski çağrı) · kimlik listesi · `"UNSPECIFIED"` (beyansız ham
+ * toplar — olay ucunun "Belirtilmemiş" satırı) · yok (hepsi).
+ */
+export type MachineScope = string | readonly string[] | "UNSPECIFIED" | undefined;
+export const UNSPECIFIED_SCOPE = "UNSPECIFIED" as const;
+
+const uuidList = (ids: readonly string[]): Prisma.Sql => Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`));
+
+function machineScopeSql(scope: MachineScope): Prisma.Sql {
+  if (scope === UNSPECIFIED_SCOPE) return Prisma.sql`AND r."sourceMachineId" IS NULL`;
+  const ids = typeof scope === "string" ? [scope] : (scope ?? []);
+  return ids.length ? Prisma.sql`AND r."sourceMachineId" IN (${uuidList(ids)})` : Prisma.empty;
+}
+
+/** Tür süzgeci — verilmezse parça BOŞ (sorgu eskisiyle aynı). */
+export function defectTypeSql(column: Prisma.Sql, defectTypeIds?: readonly string[]): Prisma.Sql {
+  return defectTypeIds && defectTypeIds.length ? Prisma.sql`AND ${column} IN (${uuidList(defectTypeIds)})` : Prisma.empty;
+}
+
+/** Kohortun TEK where'i — sayım, zincir, KK1 gözlemi ve olay ucu aynı evreni okur. */
+export function cohortWhere(range: DateRange, scope?: MachineScope): Prisma.Sql {
   return Prisma.sql`r."entrySource" IN (${RAW_SOURCES_SQL})
     AND r."createdAt" >= ${range.from} AND r."createdAt" <= ${range.to}
     AND r.status <> 'CANCELLED'::"RollStatus"
-    ${sourceMachineId ? Prisma.sql`AND r."sourceMachineId" = ${sourceMachineId}::uuid` : Prisma.empty}`;
+    ${machineScopeSql(scope)}`;
 }
 
 interface CohortRow { machine_id: string | null; ham_top: number; giris_m: string }
-interface ErrorRow { kind: SourceMachineRowKind; machine_id: string | null; unit_id: string; defect_type_id: string | null; defect_name: string | null; error_count: number }
+interface ErrorRow { kind: SourceMachineRowKind; machine_id: string | null; unit_id: string; defect_type_id: string | null; defect_name: string | null; error_count: number; last_at: Date | null }
 
-async function loadCohort(range: DateRange, sourceMachineId?: string): Promise<CohortRow[]> {
+async function loadCohort(range: DateRange, scope?: MachineScope): Promise<CohortRow[]> {
   return prisma.$queryRaw<CohortRow[]>(Prisma.sql`
     SELECT r."sourceMachineId"::text AS machine_id, COUNT(*)::int AS ham_top, COALESCE(SUM(r."initialQty"), 0)::text AS giris_m
-    FROM rolls r WHERE ${cohortWhere(range, sourceMachineId)}
+    FROM rolls r WHERE ${cohortWhere(range, scope)}
     GROUP BY 1`);
 }
 
-interface Kk1Row { machine_id: string | null; is_total: boolean; defect_type_id: string | null; defect_name: string | null; adet: number; top: number }
+interface Kk1Row { machine_id: string | null; is_total: boolean; defect_type_id: string | null; defect_name: string | null; adet: number; top: number; last_at: Date | null }
 
 /**
  * KK1 SORUN GÖZLEMİ — kohortun AKTİF `RollSourceDefect` satırları, makine × tip + makine toplamı
@@ -112,35 +148,43 @@ interface Kk1Row { machine_id: string | null; is_total: boolean; defect_type_id:
  * kendisine yazılır. Yol: kohort `rolls_entrySource_createdAt_idx` → `roll_source_defects_active_uq`
  * (ön ek `rollId`, partial = yalnız aktif satır).
  */
-export function kk1ObservationsSql(range: DateRange, sourceMachineId?: string): Prisma.Sql {
+export function kk1ObservationsSql(range: DateRange, scope?: MachineScope, defectTypeIds?: readonly string[]): Prisma.Sql {
   return Prisma.sql`
     SELECT r."sourceMachineId"::text AS machine_id,
       GROUPING(s."defectTypeId") = 1 AS is_total,
       s."defectTypeId"::text AS defect_type_id,
       MAX(COALESCE(dt.name, s."defectName")) AS defect_name,
       COUNT(*)::int AS adet,
-      COUNT(DISTINCT s."rollId")::int AS top
+      COUNT(DISTINCT s."rollId")::int AS top,
+      MAX(s."createdAt") AS last_at
     FROM rolls r
-    JOIN roll_source_defects s ON s."rollId" = r.id AND s."revokedAt" IS NULL
+    JOIN roll_source_defects s ON s."rollId" = r.id AND s."revokedAt" IS NULL ${defectTypeSql(Prisma.sql`s."defectTypeId"`, defectTypeIds)}
     LEFT JOIN defect_types dt ON dt.id = s."defectTypeId"
-    WHERE ${cohortWhere(range, sourceMachineId)}
+    WHERE ${cohortWhere(range, scope)}
     GROUP BY GROUPING SETS ((r."sourceMachineId", s."defectTypeId"), (r."sourceMachineId"))`;
 }
 
-async function loadKk1Observations(range: DateRange, sourceMachineId?: string): Promise<Kk1Row[]> {
-  return prisma.$queryRaw<Kk1Row[]>(kk1ObservationsSql(range, sourceMachineId));
+async function loadKk1Observations(range: DateRange, scope?: MachineScope, defectTypeIds?: readonly string[]): Promise<Kk1Row[]> {
+  return prisma.$queryRaw<Kk1Row[]>(kk1ObservationsSql(range, scope, defectTypeIds));
 }
 
 /** Kohort + soyu → hatalar → hatalı topun ham kökleri → atıf. Satır başına (kova, birim, hata tipi) adet. */
-export async function loadAttributedErrors(range: DateRange, sourceMachineId?: string): Promise<ErrorRow[]> {
-  return prisma.$queryRaw<ErrorRow[]>(attributedErrorsSql(range, sourceMachineId));
+export async function loadAttributedErrors(range: DateRange, scope?: MachineScope, defectTypeIds?: readonly string[]): Promise<ErrorRow[]> {
+  return prisma.$queryRaw<ErrorRow[]>(attributedErrorsSql(range, scope, defectTypeIds));
 }
 
-/** Atıf sorgusunun kendisi — bekçi aynı SQL'i `EXPLAIN ANALYZE` ile ölçer (kopya yok). */
-export function attributedErrorsSql(range: DateRange, sourceMachineId?: string): Prisma.Sql {
+/** Atfın kova sınıfı — rapor toplamı ve olay ucu AYNI ifadeyi okur (`a` = `attr` CTE'si). */
+export const ATTR_KIND_SQL = Prisma.sql`CASE WHEN NOT a.all_raw OR a.n_bucket > 1 THEN 'UNKNOWN' WHEN a.machine_id IS NULL THEN 'UNSPECIFIED' ELSE 'MACHINE' END`;
+export const ATTR_MACHINE_SQL = Prisma.sql`CASE WHEN a.all_raw AND a.n_bucket = 1 THEN a.machine_id END`;
+
+/**
+ * Atıf zincirinin CTE'leri (`WITH RECURSIVE`ten SONRAKİ gövde): `cohort → down → errs → up → roots →
+ * attr`. `errs` hata başına `error_id` + `detected_at` taşır. Rapor toplamı (`attributedErrorsSql`) ve
+ * olay ucu (`sourceMachineEventsSql`) bu gövdeyi PAYLAŞIR — atıf kuralı tek yerde yaşar.
+ */
+export function attributionCtes(range: DateRange, scope?: MachineScope, defectTypeIds?: readonly string[]): Prisma.Sql {
   return Prisma.sql`
-    WITH RECURSIVE
-    cohort AS (SELECT r.id FROM rolls r WHERE ${cohortWhere(range, sourceMachineId)}),
+    cohort AS (SELECT r.id FROM rolls r WHERE ${cohortWhere(range, scope)}),
     down(id) AS (
       SELECT id FROM cohort
       UNION
@@ -155,8 +199,9 @@ export function attributedErrorsSql(range: DateRange, sourceMachineId?: string):
       ) e
     ),
     errs AS (
-      SELECT e."rollId" AS roll_id, e."defectTypeId" AS defect_type_id, COALESCE(dt.name, e."errorType") AS defect_name
-      FROM down d JOIN roll_errors e ON e."rollId" = d.id
+      SELECT e.id AS error_id, e."rollId" AS roll_id, e."detectedAt" AS detected_at,
+        e."defectTypeId" AS defect_type_id, COALESCE(dt.name, e."errorType") AS defect_name
+      FROM down d JOIN roll_errors e ON e."rollId" = d.id ${defectTypeSql(Prisma.sql`e."defectTypeId"`, defectTypeIds)}
       LEFT JOIN defect_types dt ON dt.id = e."defectTypeId"
     ),
     up(err_roll, anc) AS (
@@ -189,14 +234,21 @@ export function attributedErrorsSql(range: DateRange, sourceMachineId?: string):
         MAX("sourceMachineId"::text) AS machine_id,
         MIN(root_id::text) AS one_root
       FROM roots GROUP BY err_roll
-    )
+    )`;
+}
+
+/** Atıf sorgusunun kendisi — bekçi aynı SQL'i `EXPLAIN ANALYZE` ile ölçer (kopya yok). */
+export function attributedErrorsSql(range: DateRange, scope?: MachineScope, defectTypeIds?: readonly string[]): Prisma.Sql {
+  return Prisma.sql`
+    WITH RECURSIVE ${attributionCtes(range, scope, defectTypeIds)}
     SELECT
-      CASE WHEN NOT a.all_raw OR a.n_bucket > 1 THEN 'UNKNOWN' WHEN a.machine_id IS NULL THEN 'UNSPECIFIED' ELSE 'MACHINE' END AS kind,
-      CASE WHEN a.all_raw AND a.n_bucket = 1 THEN a.machine_id END AS machine_id,
+      ${ATTR_KIND_SQL} AS kind,
+      ${ATTR_MACHINE_SQL} AS machine_id,
       CASE WHEN a.n_roots = 1 THEN a.one_root ELSE x.roll_id::text END AS unit_id,
       x.defect_type_id::text AS defect_type_id,
       x.defect_name,
-      COUNT(*)::int AS error_count
+      COUNT(*)::int AS error_count,
+      MAX(x.detected_at) AS last_at
     FROM errs x JOIN attr a ON a.err_roll = x.roll_id
     GROUP BY 1, 2, 3, 4, 5`;
 }
@@ -208,14 +260,16 @@ const NO_DEFECT_TYPE_LABEL = "Tipi belirtilmemiş";
 interface Bucket {
   hamTop: number; girisMetre: Prisma.Decimal; units: Set<string>; hataAdedi: number; tipler: Map<string, SourceMachineDefectCount>;
   kk1Top: number; kk1Adet: number; kk1Tipler: SourceMachineDefectCount[];
+  kk1Last: Date | null; errLast: Date | null;
 }
 
 const bucketKey = (kind: SourceMachineRowKind, machineId: string | null): string => (kind === "MACHINE" ? `M:${machineId}` : kind);
 const newBucket = (): Bucket => ({
   hamTop: 0, girisMetre: new Prisma.Decimal(0), units: new Set(), hataAdedi: 0, tipler: new Map(),
-  kk1Top: 0, kk1Adet: 0, kk1Tipler: [],
+  kk1Top: 0, kk1Adet: 0, kk1Tipler: [], kk1Last: null, errLast: null,
 });
 const byCountThenName = (x: SourceMachineDefectCount, y: SourceMachineDefectCount) => y.adet - x.adet || x.ad.localeCompare(y.ad, "tr-TR");
+const later = (a: Date | null, b: Date | null): Date | null => (!a ? b : !b ? a : a > b ? a : b);
 
 function foldKk1(buckets: Map<string, Bucket>, rows: Kk1Row[]): void {
   for (const k of rows) {
@@ -225,6 +279,7 @@ function foldKk1(buckets: Map<string, Bucket>, rows: Kk1Row[]): void {
     if (k.is_total) {
       b.kk1Top = k.top;
       b.kk1Adet = k.adet;
+      b.kk1Last = k.last_at;
     } else {
       b.kk1Tipler.push({ defectTypeId: k.defect_type_id, ad: k.defect_name ?? NO_DEFECT_TYPE_LABEL, adet: k.adet });
     }
@@ -238,6 +293,7 @@ function foldErrors(buckets: Map<string, Bucket>, errors: ErrorRow[]): void {
     buckets.set(key, b);
     b.units.add(e.unit_id);
     b.hataAdedi += e.error_count;
+    b.errLast = later(b.errLast, e.last_at);
     const tipKey = e.defect_type_id ?? `ad:${e.defect_name ?? ""}`;
     const t = b.tipler.get(tipKey) ?? { defectTypeId: e.defect_type_id, ad: e.defect_name ?? NO_DEFECT_TYPE_LABEL, adet: 0 };
     t.adet += e.error_count;
@@ -253,8 +309,24 @@ async function loadMachines(ids: string[], includePool: boolean): Promise<Machin
   return rows.sort((a, b) => compareMachineNames(a.name, b.name));
 }
 
+/** Tür seçici kaynağı — aktif katalog + pencerede görülen + seçili tipler (süzgeçten bağımsız kalsın). */
+async function loadDefectTypeOptions(buckets: Map<string, Bucket>, selected: readonly string[]): Promise<Secenek[]> {
+  const seen = new Set<string>(selected);
+  for (const b of buckets.values()) {
+    for (const t of b.tipler.values()) if (t.defectTypeId) seen.add(t.defectTypeId);
+    for (const t of b.kk1Tipler) if (t.defectTypeId) seen.add(t.defectTypeId);
+  }
+  const rows = await prisma.defectType.findMany({
+    where: { OR: [{ isActive: true }, { id: { in: [...seen] } }] },
+    select: { id: true, code: true, name: true },
+  });
+  return rows.sort((a, b) => a.name.localeCompare(b.name, "tr-TR")).map((d) => ({ id: d.id, ad: d.name, kod: d.code }));
+}
+
 function toRow(kind: SourceMachineRowKind, b: Bucket, m: MachineInfo | null): SourceMachineQualityRow {
   const hasCohort = kind !== "UNKNOWN";
+  const kk1Last = hasCohort ? b.kk1Last : null;
+  const last = later(kk1Last, b.errLast);
   return {
     kind,
     machineId: m?.id ?? null,
@@ -271,17 +343,23 @@ function toRow(kind: SourceMachineRowKind, b: Bucket, m: MachineInfo | null): So
     kk1SorunAdedi: hasCohort ? b.kk1Adet : null,
     kk1SorunOrani: hasCohort && b.hamTop > 0 ? pctOf(b.kk1Top, b.hamTop) : null,
     kk1SorunKirilimi: [...b.kk1Tipler].sort(byCountThenName),
+    sonKk1SorunAt: kk1Last ? kk1Last.toISOString() : null,
+    sonHataAt: b.errLast ? b.errLast.toISOString() : null,
+    sonSorunAt: last ? last.toISOString() : null,
   };
 }
 
+export type { SourceMachineQualityOptions } from "./source-machine-quality.summary";
 /**
- * Rapor gövdesi. `sourceMachineId` verilirse kohort o makineye daralır: satırlar o makine + (varsa)
+ * Rapor gövdesi. `sourceMachineId` verilirse kohort o makine(ler)e daralır: satırlar o makineler + (varsa)
  * "Makinesi bilinmiyor" (kökleri bu makineyi de içeren karışık fason hataları); "Belirtilmemiş" düşer.
  */
-export async function getSourceMachineQuality(range: DateRange, opts: { sourceMachineId?: string } = {}): Promise<SourceMachineQualityReport> {
-  const cohort = await loadCohort(range, opts.sourceMachineId);
-  const errors = await loadAttributedErrors(range, opts.sourceMachineId);
-  const kk1 = await loadKk1Observations(range, opts.sourceMachineId);
+export async function getSourceMachineQuality(range: DateRange, opts: SourceMachineQualityOptions = {}): Promise<SourceMachineQualityReport> {
+  const ids = typeof opts.sourceMachineId === "string" ? [opts.sourceMachineId] : [...(opts.sourceMachineId ?? [])];
+  const scope = ids.length ? ids : undefined;
+  const cohort = await loadCohort(range, scope);
+  const errors = await loadAttributedErrors(range, scope, opts.defectTypeIds);
+  const kk1 = await loadKk1Observations(range, scope, opts.defectTypeIds);
 
   const buckets = new Map<string, Bucket>();
   for (const c of cohort) {
@@ -295,38 +373,25 @@ export async function getSourceMachineQuality(range: DateRange, opts: { sourceMa
   foldKk1(buckets, kk1);
 
   // Seçici kaynağı süzgeçten BAĞIMSIZ: havuz + pencerede görülen makineler (süzgeçliyse kohort bir kez daha süzgeçsiz).
-  const windowIds = (opts.sourceMachineId ? await loadCohort(range) : cohort).flatMap((c) => (c.machine_id ? [c.machine_id] : []));
+  const windowIds = (scope ? await loadCohort(range) : cohort).flatMap((c) => (c.machine_id ? [c.machine_id] : []));
   const seenIds = [...buckets.keys()].filter((k) => k.startsWith("M:")).map((k) => k.slice(2));
   const machines = await loadMachines([...new Set([...windowIds, ...seenIds])], true);
 
-  const rows: SourceMachineQualityRow[] = [];
+  const built: BuiltRow[] = [];
+  const add = (kind: SourceMachineRowKind, b: Bucket, m: MachineInfo | null) => built.push({ row: toRow(kind, b, m), metre: kind === "UNKNOWN" ? new Prisma.Decimal(0) : b.girisMetre });
   for (const m of machines) {
-    if (opts.sourceMachineId && m.id !== opts.sourceMachineId) continue;
-    rows.push(toRow("MACHINE", buckets.get(bucketKey("MACHINE", m.id)) ?? newBucket(), m));
+    if (scope && !ids.includes(m.id)) continue;
+    add("MACHINE", buckets.get(bucketKey("MACHINE", m.id)) ?? newBucket(), m);
   }
-  if (!opts.sourceMachineId) rows.push(toRow("UNSPECIFIED", buckets.get("UNSPECIFIED") ?? newBucket(), null));
+  if (!scope) add("UNSPECIFIED", buckets.get("UNSPECIFIED") ?? newBucket(), null);
   const unknown = buckets.get("UNKNOWN");
-  if (unknown) rows.push(toRow("UNKNOWN", unknown, null));
+  if (unknown) add("UNKNOWN", unknown, null);
 
-  const rawRolls = rows.reduce((s, r) => s + (r.hamTop ?? 0), 0);
-  const entryMeters = Number(cohort.reduce((s, c) => s.plus(c.giris_m), new Prisma.Decimal(0)).toFixed(3));
-  const defectiveRolls = rows.reduce((s, r) => s + r.hataliTop, 0);
-  const defectCount = rows.reduce((s, r) => s + r.hataAdedi, 0);
-  const kk1Rolls = rows.reduce((s, r) => s + (r.kk1SorunluTop ?? 0), 0);
-  const kk1Count = rows.reduce((s, r) => s + (r.kk1SorunAdedi ?? 0), 0);
+  const kept = built.filter((k) => keepRow(k.row, opts));
   const options: Secenek[] = machines.map((m) => ({ id: m.id, ad: m.name, kod: m.code }));
   return {
-    satirlar: rows,
-    ozet: {
-      hamTop: rawRolls,
-      girisMetre: entryMeters,
-      hataliTop: defectiveRolls,
-      hataAdedi: defectCount,
-      hataOrani: rawRolls > 0 ? pctOf(defectiveRolls, rawRolls) : null,
-      kk1SorunluTop: kk1Rolls,
-      kk1SorunAdedi: kk1Count,
-      kk1SorunOrani: rawRolls > 0 ? pctOf(kk1Rolls, rawRolls) : null,
-    },
-    secenekler: { sourceMachineId: options },
+    satirlar: kept.map((k) => k.row),
+    ozet: summarize(kept),
+    secenekler: { sourceMachineId: options, defectTypeId: await loadDefectTypeOptions(buckets, opts.defectTypeIds ?? []) },
   };
 }

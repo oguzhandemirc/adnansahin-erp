@@ -25,6 +25,8 @@ interface Props {
   label?: string;
   disabled?: boolean;
   emptyLabel?: string;
+  /** Tetikleyici boyutu (kompakt süzgeç şeridinde `h-7 text-xs`); varsayılan h-9. */
+  triggerClassName?: string;
 }
 
 /** Arama: Türkçe küçük harf (İ/ı doğru eşleşir), boşluk kırpılmış. */
@@ -39,7 +41,7 @@ export function matchesPickerQuery(o: ListPickerOption, q: string): boolean {
  * Liste zaten elde (rapor `meta.secenekler`i, küçük uç yanıtı) olduğunda kullanılır;
  * sunucu taraflı arama gereken büyük listeler `EntityPickerModal`dır.
  */
-export function ListPickerModal({ id, value, onChange, options, title, description, noneLabel, label, disabled, emptyLabel }: Props) {
+export function ListPickerModal({ id, value, onChange, options, title, description, noneLabel, label, disabled, emptyLabel, triggerClassName }: Props) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const selected = options.find((o) => o.id === value) ?? null;
@@ -56,7 +58,7 @@ export function ListPickerModal({ id, value, onChange, options, title, descripti
         type="button"
         disabled={disabled}
         onClick={() => setOpen(true)}
-        className="flex h-9 min-w-[12rem] items-center gap-2 rounded-md border bg-background px-3 text-left text-sm hover:bg-accent/40 disabled:opacity-50"
+        className={cn("flex h-9 min-w-[12rem] items-center gap-2 rounded-md border bg-background px-3 text-left text-sm hover:bg-accent/40 disabled:opacity-50", triggerClassName)}
       >
         {label ? <span className="text-xs text-muted-foreground">{label}</span> : null}
         <span className={cn("min-w-0 flex-1 truncate", !selected && "text-muted-foreground")}>

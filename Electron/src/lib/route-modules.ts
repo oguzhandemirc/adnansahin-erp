@@ -43,6 +43,7 @@ export const ROUTE_MODULE: Readonly<Record<string, RouteModuleFlag>> = {
   "definitions/traveler-card": "productionEnabled",
   "operations/work-orders": "productionEnabled",
   "operations/work-order-events": "productionEnabled",
+  "operations/machine-defects": "productionEnabled",
   "operations/kursun-dagitim": "productionEnabled",
   "operations/product-balance": "productionEnabled",
   "reports/production": "productionEnabled",

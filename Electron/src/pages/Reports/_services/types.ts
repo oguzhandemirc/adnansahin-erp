@@ -37,6 +37,8 @@ export interface ReportSecenekler {
   reasonCode?: ReportAxisOption[];
   /** Makine Karnesi: kaynak makine (havuz + pencerede görülen) — `ad` + `kod`. */
   sourceMachineId?: ReportAxisOption[];
+  /** KALİTE: kaynak makine raporu tür süzgeci (Operasyon "Makine Hataları", 2026-11-29). */
+  defectTypeId?: ReportAxisOption[];
 }
 
 /** Süzgeç yankısı: sunucunun UYGULADIĞI süzgeç + kaç satırın elendiği. */
