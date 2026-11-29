@@ -2,7 +2,8 @@
 // KK1 — TOP KAYNAĞI (saf kural): "Bu ham top HANGİ MAKİNEDEN çıktı, sorunu var mı?"
 // =============================================================================
 // İkisi de OPSİYONEL. Seçilmezse payload bugünküyle birebir (anahtar HİÇ yok).
-// • Makine seçimi kayıttan sonra KALIR: aynı tezgâhtan art arda top girilir (ekran belleği).
+// • Makine seçimi kayıttan sonra KALIR: aynı tezgâhtan art arda top girilir; son seçim
+//   cihazda kullanıcı bazında saklanır, uygulama yeniden açılınca geri gelir.
 // • Sorun seçimi her kayıtta SIFIRLANIR: sorun topa özgüdür.
 // • Yarı mamul ve tezgâh indirmesi (doff) akışlarında backend makineyi 400'le reddeder →
 //   orada iki seçici de ÇİZİLMEZ ve payload'a girmez.
@@ -88,6 +89,29 @@ export function reconcileMachine(
   const hit = machines.find((m) => m.id === state.machineId);
   if (!hit) return { ...state, machineId: null, machineLabel: '' };
   return hit.name === state.machineLabel ? state : { ...state, machineLabel: hit.name };
+}
+
+/**
+ * Son seçilen makinenin CİHAZDAKİ anahtarı — kullanıcı bazında (aynı tablette iki operatör
+ * farklı tezgâha bakabilir). SecureStore anahtar alfabesine uyar ([A-Za-z0-9._-]).
+ */
+export function lastMachineStorageKey(userId: string | null | undefined): string | null {
+  if (!userId) return null;
+  return `kk1_last_machine_${userId.replace(/[^A-Za-z0-9._-]/g, '_')}`;
+}
+
+/**
+ * Diskten okunan son makine forma konur — yalnız operatör henüz kendisi seçmediyse
+ * (`state.machineId === null`). Liste geldiyse hemen doğrulanır: listede yoksa
+ * (silindi/pasif) sessizce "Makinesiz" kalır; liste yoksa sonraki `reconcileMachine` doğrular.
+ */
+export function restoreMachine(
+  state: SourceState,
+  storedId: string | null,
+  machines: { id: string; name: string }[] | undefined,
+): SourceState {
+  if (!storedId || state.machineId !== null) return state;
+  return reconcileMachine({ ...state, machineId: storedId, machineLabel: '' }, machines);
 }
 
 /** Sunucu 400 `SOURCE_MACHINE_INVALID` → hatırlanan makine bırakılır, liste tazelenir. */

@@ -1,25 +1,33 @@
 // =============================================================================
-// KK1 — "Makine" + "Sorun" çipleri ve seçim kartları (top kaynağı).
+// KK1 — Makine + Sorun: TEK kompakt satır (yükseklik = bir düğme), çerçeve/başlık yok.
 // =============================================================================
-// Çip DOĞRUDAN kart açar (combobox yok). Kart `ModuleSheet`; gövde büyük dokunma hedefli
-// ızgara (eldivenli kullanım, ≥56dp). Makine tek dokunuşla seçer ve kapanır; Sorun çoklu
-// (en çok 5), "Tamam" ile kapanır. Görünürlük ve payload kararı `sourceLink.ts`te.
-// Renk kimliği `theme.sourceTones`: Makine MAVİ, Sorun AMBER; düğme ve seçili karo aynı tonda.
+// [ikon düğmesi] [makine ruleti] [sorun tuşları → yatay kaydırma]
+// • İkon düğmesi (yazısız, ≥ 64dp) bugünkü makine seçim kartını (`ModuleSheet`) açar.
+// • Rulet (`MachineWheel`) yalnız makine adını yazar; dikey kaydır/savur, satıra oturur.
+//   Seçim kayıttan sonra KALIR ve cihazda saklanır (`useKk1Source`).
+// • Sorun türleri modalsız aç/kapa tuşları; HER ZAMAN tek satır, sığmazsa yatay kayar
+//   (sağda devamı varsa ok görünür). Her kayıtta sıfırlanır (`sourceLink`).
+// Renk `theme.sourceTones`: Makine MAVİ, Sorun KIRMIZI.
 // =============================================================================
 import React, { useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Button, Icon, Text, TouchableRipple } from 'react-native-paper';
 import ModuleSheet, { moduleSheetWidth } from '../../../components/ModuleSheet';
 import { colors, radius, sourceTones, spacing, typography, type SourceTone } from '../../../theme';
+import MachineWheel, { WHEEL_HEIGHT } from './MachineWheel';
 import { MAX_SOURCE_DEFECTS, toggleDefect } from './sourceLink';
 import type { Kk1Source } from './useKk1Source';
 
-/** Düğme taban genişliği: iki düğme + boşluk bu eşiğin altında kalan satırda alt alta düşer. */
-const CHIP_BASIS = 260;
 const TILE_MIN = 150;
 const TILE_GAP = spacing.sm;
 /** Kart gövdesinin yatay iç boşluğu (ModuleSheet `bodyContent` paddingHorizontal × 2). */
 const BODY_PAD = spacing.xxl * 2;
+/** Satır yüksekliği = rulet = ikon düğmesi = sorun tuşu. */
+export const SOURCE_ROW_H = WHEEL_HEIGHT;
+/** Liste düğmesi kare: eldivenle rahat basılır. */
+export const MACHINE_LIST_BTN_W = SOURCE_ROW_H;
+/** Rulet genişliği: "TEZGÂH 40" / "Makinesiz" kesilmeden sığar. */
+const WHEEL_W = 220;
 
 function useTileWidth(): number {
   const { width } = useWindowDimensions();
@@ -28,23 +36,17 @@ function useTileWidth(): number {
   return Math.floor((inner - TILE_GAP * (cols - 1)) / cols);
 }
 
-function Tile({ label, selected, onPress, width, disabled, tone, testID }: {
-  label: string; selected: boolean; onPress: () => void; width: number; disabled?: boolean; tone: SourceTone; testID: string;
+function Tile({ label, selected, onPress, width, tone, testID }: {
+  label: string; selected: boolean; onPress: () => void; width: number; tone: SourceTone; testID: string;
 }) {
   const t = sourceTones[tone];
   return (
     <TouchableRipple
       onPress={onPress}
       testID={testID}
-      disabled={disabled}
       accessibilityRole="button"
-      accessibilityState={{ selected, disabled }}
-      style={[
-        s.tile,
-        { width },
-        selected && { backgroundColor: t.solidBg, borderColor: t.solidBg },
-        disabled && s.tileDisabled,
-      ]}
+      accessibilityState={{ selected }}
+      style={[s.tile, { width }, selected && { backgroundColor: t.solidBg, borderColor: t.solidBg }]}
     >
       <View style={s.tileInner}>
         {selected && <Icon source="check-circle" size={22} color={t.solidText} />}
@@ -54,39 +56,9 @@ function Tile({ label, selected, onPress, width, disabled, tone, testID }: {
   );
 }
 
-/**
- * Top kaynağı düğmesi. Seçilmemiş: açık renkli zemin + 2dp renkli kenar + renkli kalın yazı
- * (davet eder); seçilmiş: dolu koyu zemin + beyaz yazı. Sağdaki ok kartın açıldığını söyler.
- */
-function Chip({ tone, icon, label, detail, active, onPress, testID }: {
-  tone: SourceTone; icon: string; label: string; detail?: string; active: boolean; onPress: () => void; testID: string;
+function MachineSheet({ source, visible, onClose, tileWidth }: {
+  source: Kk1Source; visible: boolean; onClose: () => void; tileWidth: number;
 }) {
-  const t = sourceTones[tone];
-  const fg = active ? t.solidText : t.softText;
-  return (
-    <TouchableRipple
-      onPress={onPress}
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-      accessibilityLabel={detail ? `${label}, ${detail}` : label}
-      style={[s.chip, { borderColor: active ? t.solidBg : t.border, backgroundColor: active ? t.solidBg : t.softBg }]}
-    >
-      <View style={s.chipInner}>
-        <Icon source={icon} size={28} color={fg} />
-        <View style={s.chipTexts}>
-          <Text style={[s.chipText, { color: fg }]} numberOfLines={2}>{label}</Text>
-          {detail ? <Text style={[s.chipDetail, { color: fg }]} numberOfLines={1}>{detail}</Text> : null}
-        </View>
-        <Icon source="chevron-down" size={26} color={fg} />
-      </View>
-    </TouchableRipple>
-  );
-}
-
-type SheetProps = { source: Kk1Source; visible: boolean; onClose: () => void; tileWidth: number };
-
-function MachineSheet({ source, visible, onClose, tileWidth }: SheetProps) {
   const { state } = source;
   return (
     <ModuleSheet
@@ -122,109 +94,134 @@ function MachineSheet({ source, visible, onClose, tileWidth }: SheetProps) {
   );
 }
 
-function DefectSheet({ source, visible, onClose, tileWidth }: SheetProps) {
+function MachineGroup({ source, onOpenList }: { source: Kk1Source; onOpenList: () => void }) {
+  const t = sourceTones.machine;
+  const { state } = source;
+  return (
+    <View style={s.machineGroup}>
+      <TouchableRipple
+        onPress={onOpenList}
+        testID="kk1-kaynak-makine"
+        accessibilityRole="button"
+        accessibilityLabel={state.machineId ? `Makine listesi, seçili ${state.machineLabel}` : 'Makine listesi'}
+        accessibilityState={{ selected: !!state.machineId }}
+        rippleColor="rgba(255,255,255,0.25)"
+        style={[s.listBtn, { backgroundColor: t.solidBg }]}
+      >
+        <Icon source="factory" size={34} color={t.solidText} />
+      </TouchableRipple>
+      <MachineWheel machines={source.machines} value={state.machineId} onChange={source.setMachine} style={s.wheel} />
+    </View>
+  );
+}
+
+function DefectToggle({ label, on, disabled, onPress, testID }: {
+  label: string; on: boolean; disabled: boolean; onPress: () => void; testID: string;
+}) {
+  const t = sourceTones.defect;
+  return (
+    <TouchableRipple
+      onPress={onPress}
+      disabled={disabled}
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={`Sorun: ${label}`}
+      accessibilityState={{ selected: on, disabled }}
+      rippleColor="rgba(185,28,28,0.18)"
+      style={[
+        s.toggle,
+        on ? { backgroundColor: t.solidBg, borderColor: t.solidBg } : { backgroundColor: t.softBg, borderColor: t.border },
+        disabled && s.toggleDisabled,
+      ]}
+    >
+      <View style={s.toggleInner}>
+        {/* Simge her iki durumda da çizilir: seçince tuş GENİŞLEMEZ, yandakiler kaymaz. */}
+        <Icon source={on ? 'check-circle' : 'circle-outline'} size={24} color={on ? t.solidText : t.border} />
+        <Text style={[s.toggleText, { color: on ? t.solidText : t.softText }]} numberOfLines={1}>{label}</Text>
+      </View>
+    </TouchableRipple>
+  );
+}
+
+function DefectRow({ source }: { source: Kk1Source }) {
+  const t = sourceTones.defect;
   const ids = source.state.defectTypeIds;
   const full = ids.length >= MAX_SOURCE_DEFECTS;
+  const [boxW, setBoxW] = useState(0);
+  const [contentW, setContentW] = useState(0);
+  const [x, setX] = useState(0);
+  const more = contentW - boxW - x > 4;
   return (
-    <ModuleSheet
-      visible={visible}
-      onDismiss={onClose}
-      title="Topun sorunu"
-      subtitle={`En çok ${MAX_SOURCE_DEFECTS} seçim · ${ids.length} seçili · yalnız bu top için`}
-      footer={
-        <>
-          <View style={s.footerLeft}>
-            <Button mode="text" disabled={ids.length === 0} onPress={() => source.setDefects([])}>Temizle</Button>
-          </View>
-          <Button mode="contained" onPress={onClose}>Tamam</Button>
-        </>
-      }
-    >
-      <View style={s.grid}>
+    <View testID="kk1-kaynak-sorun" style={s.defectBox} onLayout={(e) => setBoxW(e.nativeEvent.layout.width)}>
+      <ScrollView
+        horizontal
+        testID="kk1-sorun-kaydirma"
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={s.defectContent}
+        onContentSizeChange={(w) => setContentW(w)}
+        onScroll={(e) => setX(e.nativeEvent.contentOffset.x)}
+        scrollEventThrottle={32}
+      >
         {source.defects.map((d) => {
           const on = ids.includes(d.id);
           return (
-            <Tile
+            <DefectToggle
               key={d.id}
-              testID={`kk1-sorun-karo-${d.id}`}
+              testID={`kk1-sorun-tus-${d.id}`}
               label={d.name}
-              tone="defect"
-              width={tileWidth}
-              selected={on}
+              on={on}
               disabled={full && !on}
               onPress={() => source.setDefects(toggleDefect(ids, d.id))}
             />
           );
         })}
-      </View>
-    </ModuleSheet>
+      </ScrollView>
+      {more && (
+        <View pointerEvents="none" testID="kk1-sorun-devami" style={[s.moreHint, { backgroundColor: colors.appBg }]}>
+          <Icon source="chevron-right" size={30} color={t.softText} />
+        </View>
+      )}
+    </View>
   );
 }
 
 export default function SourcePickers({ source, onBeforeOpen }: { source: Kk1Source; onBeforeOpen?: () => void }) {
-  const [open, setOpen] = useState<'machine' | 'defect' | null>(null);
+  const [open, setOpen] = useState(false);
   const tileWidth = useTileWidth();
-  const { visibility, state } = source;
+  const { visibility } = source;
   if (!visibility.machine && !visibility.defect) return null;
-  const openSheet = (k: 'machine' | 'defect') => {
-    onBeforeOpen?.();
-    setOpen(k);
-  };
-  const close = () => setOpen(null);
-  const defectCount = state.defectTypeIds.length;
-  const defectNames = source.defects
-    .filter((d) => state.defectTypeIds.includes(d.id))
-    .map((d) => d.name)
-    .join(', ');
-
   return (
     <View style={s.row}>
       {visibility.machine && (
-        <Chip
-          tone="machine"
-          testID="kk1-kaynak-makine"
-          icon="factory"
-          label={state.machineId ? `Makine: ${state.machineLabel}` : 'Makine seç'}
-          active={!!state.machineId}
-          onPress={() => openSheet('machine')}
-        />
+        <MachineGroup source={source} onOpenList={() => { onBeforeOpen?.(); setOpen(true); }} />
       )}
-      {visibility.defect && (
-        <Chip
-          tone="defect"
-          testID="kk1-kaynak-sorun"
-          icon={defectCount > 0 ? 'alert-circle' : 'alert-circle-outline'}
-          label={defectCount > 0 ? `Sorun: ${defectCount}` : 'Sorun işaretle'}
-          detail={defectCount > 0 && defectNames ? defectNames : undefined}
-          active={defectCount > 0}
-          onPress={() => openSheet('defect')}
-        />
-      )}
-      <MachineSheet source={source} visible={open === 'machine'} onClose={close} tileWidth={tileWidth} />
-      <DefectSheet source={source} visible={open === 'defect'} onClose={close} tileWidth={tileWidth} />
+      {visibility.defect && <DefectRow source={source} />}
+      <MachineSheet source={source} visible={open} onClose={() => setOpen(false)} tileWidth={tileWidth} />
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  // Ebeveyn kaydırıcı kartlar arası `gap` veriyor — burada dış boşluk yok.
-  // Sar: iki düğme yan yana sığmazsa (telefon dikey) alt alta düşer; flexBasis eşiği.
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: CHIP_BASIS,
-    minHeight: 64,
-    justifyContent: 'center',
+  // Ebeveyn kaydırıcı kartlar arası `gap` veriyor — burada dış boşluk yok. Telefon dikeyde
+  // sorun satırı (minWidth) sığmazsa makinenin altına sarar.
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md },
+  machineGroup: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  listBtn: {
+    width: MACHINE_LIST_BTN_W,
+    height: SOURCE_ROW_H,
     borderRadius: radius.md,
-    borderWidth: 2,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
-  chipInner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  chipTexts: { flex: 1, minWidth: 0 },
-  chipText: { fontSize: typography.size.lg, fontWeight: typography.weight.bold },
-  chipDetail: { fontSize: typography.size.sm, fontWeight: typography.weight.semibold, marginTop: 2 },
+  wheel: { width: WHEEL_W },
+  defectBox: { flex: 1, minWidth: 200, height: SOURCE_ROW_H, justifyContent: 'center' },
+  defectContent: { gap: spacing.sm, alignItems: 'center', paddingRight: spacing.xxl },
+  toggle: { height: SOURCE_ROW_H, borderRadius: radius.md, borderWidth: 2, justifyContent: 'center', paddingHorizontal: spacing.lg },
+  toggleInner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  toggleText: { fontSize: typography.size.xl, fontWeight: typography.weight.bold },
+  toggleDisabled: { opacity: 0.4 },
+  moreHint: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 44, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: TILE_GAP },
   tile: {
     minHeight: 64,
@@ -237,7 +234,6 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   tileInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
-  tileDisabled: { opacity: 0.4 },
   tileText: { flexShrink: 1, fontSize: typography.size.lg, color: colors.text, fontWeight: typography.weight.semibold, textAlign: 'center' },
   footerLeft: { flex: 1, flexDirection: 'row' },
 });
