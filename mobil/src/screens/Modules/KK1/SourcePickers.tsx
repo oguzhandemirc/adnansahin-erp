@@ -1,12 +1,14 @@
 // =============================================================================
 // KK1 — Makine + Sorun: TEK kompakt satır (yükseklik = bir düğme), çerçeve/başlık yok.
 // =============================================================================
-// [ikon düğmesi] [makine ruleti] [sorun tuşları → yatay kaydırma]
-// • İkon düğmesi (yazısız, ≥ 64dp) bugünkü makine seçim kartını (`ModuleSheet`) açar.
-// • Rulet (`MachineWheel`) yalnız makine adını yazar; dikey kaydır/savur, satıra oturur.
-//   Seçim kayıttan sonra KALIR ve cihazda saklanır (`useKk1Source`).
-// • Sorun türleri modalsız aç/kapa tuşları; HER ZAMAN tek satır, sığmazsa yatay kayar
-//   (sağda devamı varsa ok görünür). Her kayıtta sıfırlanır (`sourceLink`).
+// [makine ruleti] [sorun tuşları — tam üç sığar, fazlası yatay kayar]
+// • Rulet (`MachineWheel`) yalnız makine adını yazar (dolu mavi, beyaz yazı); DOKUNUNCA
+//   makine seçim kartı (`ModuleSheet`) açılır, dikey kaydırınca/savurunca döner ve oturur.
+//   Ayrı liste düğmesi YOK (2026-11-30 kullanıcı kararı). Seçim kayıttan sonra KALIR ve
+//   cihazda saklanır (`useKk1Source`).
+// • Sorun türleri modalsız aç/kapa tuşları; HER ZAMAN tek satır. Kalan genişliğe TAM ÜÇ tuş
+//   sığar; 3'ten fazla tür varsa 4. ve sonrası yatay kaydırmayla gelir (yalnız o zaman sağda
+//   ok). Her kayıtta sıfırlanır (`sourceLink`).
 // Renk `theme.sourceTones`: Makine MAVİ, Sorun KIRMIZI.
 // =============================================================================
 import React, { useState } from 'react';
@@ -22,12 +24,25 @@ const TILE_MIN = 150;
 const TILE_GAP = spacing.sm;
 /** Kart gövdesinin yatay iç boşluğu (ModuleSheet `bodyContent` paddingHorizontal × 2). */
 const BODY_PAD = spacing.xxl * 2;
-/** Satır yüksekliği = rulet = ikon düğmesi = sorun tuşu. */
+/** Satır yüksekliği = rulet = sorun tuşu. */
 export const SOURCE_ROW_H = WHEEL_HEIGHT;
-/** Liste düğmesi kare: eldivenle rahat basılır. */
-export const MACHINE_LIST_BTN_W = SOURCE_ROW_H;
 /** Rulet genişliği: "TEZGÂH 40" / "Makinesiz" kesilmeden sığar. */
-const WHEEL_W = 220;
+const WHEEL_W = 240;
+/** Ekranda aynı anda görünen sorun tuşu sayısı. */
+export const VISIBLE_DEFECTS = 3;
+const DEFECT_GAP = spacing.sm;
+/** 3'ten fazla türde sağda ok için ayrılan şerit (tuşların ÜSTÜNE binmez). */
+const MORE_W = 36;
+
+/**
+ * Sorun tuşu genişliği: kalan genişliğe TAM üç tuş. Fazla tür varsa ok şeridi düşülür.
+ * Ölçüm yokken (ilk çizim) undefined → içerik genişliği.
+ */
+export function defectTileWidth(boxW: number, count: number): number | undefined {
+  if (boxW <= 0) return undefined;
+  const usable = boxW - (count > VISIBLE_DEFECTS ? MORE_W : 0);
+  return Math.floor((usable - DEFECT_GAP * (VISIBLE_DEFECTS - 1)) / VISIBLE_DEFECTS);
+}
 
 function useTileWidth(): number {
   const { width } = useWindowDimensions();
@@ -94,29 +109,8 @@ function MachineSheet({ source, visible, onClose, tileWidth }: {
   );
 }
 
-function MachineGroup({ source, onOpenList }: { source: Kk1Source; onOpenList: () => void }) {
-  const t = sourceTones.machine;
-  const { state } = source;
-  return (
-    <View style={s.machineGroup}>
-      <TouchableRipple
-        onPress={onOpenList}
-        testID="kk1-kaynak-makine"
-        accessibilityRole="button"
-        accessibilityLabel={state.machineId ? `Makine listesi, seçili ${state.machineLabel}` : 'Makine listesi'}
-        accessibilityState={{ selected: !!state.machineId }}
-        rippleColor="rgba(255,255,255,0.25)"
-        style={[s.listBtn, { backgroundColor: t.solidBg }]}
-      >
-        <Icon source="factory" size={34} color={t.solidText} />
-      </TouchableRipple>
-      <MachineWheel machines={source.machines} value={state.machineId} onChange={source.setMachine} style={s.wheel} />
-    </View>
-  );
-}
-
-function DefectToggle({ label, on, disabled, onPress, testID }: {
-  label: string; on: boolean; disabled: boolean; onPress: () => void; testID: string;
+function DefectToggle({ label, on, disabled, onPress, testID, width }: {
+  label: string; on: boolean; disabled: boolean; onPress: () => void; testID: string; width?: number;
 }) {
   const t = sourceTones.defect;
   return (
@@ -130,6 +124,7 @@ function DefectToggle({ label, on, disabled, onPress, testID }: {
       rippleColor="rgba(185,28,28,0.18)"
       style={[
         s.toggle,
+        width !== undefined && { width },
         on ? { backgroundColor: t.solidBg, borderColor: t.solidBg } : { backgroundColor: t.softBg, borderColor: t.border },
         disabled && s.toggleDisabled,
       ]}
@@ -137,7 +132,14 @@ function DefectToggle({ label, on, disabled, onPress, testID }: {
       <View style={s.toggleInner}>
         {/* Simge her iki durumda da çizilir: seçince tuş GENİŞLEMEZ, yandakiler kaymaz. */}
         <Icon source={on ? 'check-circle' : 'circle-outline'} size={24} color={on ? t.solidText : t.border} />
-        <Text style={[s.toggleText, { color: on ? t.solidText : t.softText }]} numberOfLines={1}>{label}</Text>
+        <Text
+          style={[s.toggleText, { color: on ? t.solidText : t.softText }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+        >
+          {label}
+        </Text>
       </View>
     </TouchableRipple>
   );
@@ -150,12 +152,16 @@ function DefectRow({ source }: { source: Kk1Source }) {
   const [boxW, setBoxW] = useState(0);
   const [contentW, setContentW] = useState(0);
   const [x, setX] = useState(0);
-  const more = contentW - boxW - x > 4;
+  const many = source.defects.length > VISIBLE_DEFECTS;
+  const tileW = defectTileWidth(boxW, source.defects.length);
+  const more = many && contentW - (boxW - MORE_W) - x > 4;
   return (
     <View testID="kk1-kaynak-sorun" style={s.defectBox} onLayout={(e) => setBoxW(e.nativeEvent.layout.width)}>
       <ScrollView
         horizontal
         testID="kk1-sorun-kaydirma"
+        scrollEnabled={many}
+        style={many ? { marginRight: MORE_W } : undefined}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={s.defectContent}
         onContentSizeChange={(w) => setContentW(w)}
@@ -170,6 +176,7 @@ function DefectRow({ source }: { source: Kk1Source }) {
               testID={`kk1-sorun-tus-${d.id}`}
               label={d.name}
               on={on}
+              width={tileW}
               disabled={full && !on}
               onPress={() => source.setDefects(toggleDefect(ids, d.id))}
             />
@@ -177,7 +184,7 @@ function DefectRow({ source }: { source: Kk1Source }) {
         })}
       </ScrollView>
       {more && (
-        <View pointerEvents="none" testID="kk1-sorun-devami" style={[s.moreHint, { backgroundColor: colors.appBg }]}>
+        <View pointerEvents="none" testID="kk1-sorun-devami" style={s.moreHint}>
           <Icon source="chevron-right" size={30} color={t.softText} />
         </View>
       )}
@@ -193,7 +200,13 @@ export default function SourcePickers({ source, onBeforeOpen }: { source: Kk1Sou
   return (
     <View style={s.row}>
       {visibility.machine && (
-        <MachineGroup source={source} onOpenList={() => { onBeforeOpen?.(); setOpen(true); }} />
+        <MachineWheel
+          machines={source.machines}
+          value={source.state.machineId}
+          onChange={source.setMachine}
+          onPress={() => { onBeforeOpen?.(); setOpen(true); }}
+          style={s.wheel}
+        />
       )}
       {visibility.defect && <DefectRow source={source} />}
       <MachineSheet source={source} visible={open} onClose={() => setOpen(false)} tileWidth={tileWidth} />
@@ -205,23 +218,14 @@ const s = StyleSheet.create({
   // Ebeveyn kaydırıcı kartlar arası `gap` veriyor — burada dış boşluk yok. Telefon dikeyde
   // sorun satırı (minWidth) sığmazsa makinenin altına sarar.
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md },
-  machineGroup: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  listBtn: {
-    width: MACHINE_LIST_BTN_W,
-    height: SOURCE_ROW_H,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
   wheel: { width: WHEEL_W },
   defectBox: { flex: 1, minWidth: 200, height: SOURCE_ROW_H, justifyContent: 'center' },
-  defectContent: { gap: spacing.sm, alignItems: 'center', paddingRight: spacing.xxl },
-  toggle: { height: SOURCE_ROW_H, borderRadius: radius.md, borderWidth: 2, justifyContent: 'center', paddingHorizontal: spacing.lg },
-  toggleInner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  toggleText: { fontSize: typography.size.xl, fontWeight: typography.weight.bold },
+  defectContent: { gap: DEFECT_GAP, alignItems: 'center' },
+  toggle: { height: SOURCE_ROW_H, borderRadius: radius.md, borderWidth: 2, justifyContent: 'center', paddingHorizontal: spacing.sm },
+  toggleInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
+  toggleText: { flexShrink: 1, fontSize: typography.size.xl, fontWeight: typography.weight.bold },
   toggleDisabled: { opacity: 0.4 },
-  moreHint: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 44, alignItems: 'center', justifyContent: 'center' },
+  moreHint: { position: 'absolute', right: 0, top: 0, bottom: 0, width: MORE_W, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: TILE_GAP },
   tile: {
     minHeight: 64,

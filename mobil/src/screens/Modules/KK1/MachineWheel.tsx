@@ -6,9 +6,14 @@
 // (FlatList DEĞİL: sayfa ScrollView içinde iç içe VirtualizedList uyarısı; ≤ ~100 satır ucuz).
 // Sayfa kaydırmasıyla çakışmasın diye `nestedScrollEnabled` (Android iç içe dikey kaydırmada
 // dokunuşu önce rulet alır).
+// DOKUNUŞ (2026-11-30 kullanıcı kararı): ayrı liste düğmesi YOK — rulete dokununca `onPress`
+// (makine seçim kartı) açılır. Satırlar `Pressable`: küçük parmak kıpırtısı dokunuş sayılır,
+// gerçek kaydırma başlayınca ScrollView dokunuşu üstlenir ve basış İPTAL olur (kart açılmaz).
+// Görünüm: dolu mavi zemin, beyaz yazı, çerçeve yok.
 // =============================================================================
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -20,11 +25,10 @@ import {
 import { Text } from 'react-native-paper';
 import { radius, sourceTones, spacing, typography } from '../../../theme';
 
-/** Rulet dış yüksekliği (tek görünen satır) = satırdaki düğmelerin boyu. */
-export const WHEEL_HEIGHT = 64;
-const WHEEL_BORDER = 2;
-/** İç satır yüksekliği = kaydırma adımı (çerçeve düşülür). */
-export const WHEEL_ROW_H = WHEEL_HEIGHT - WHEEL_BORDER * 2;
+/** Rulet yüksekliği (tek görünen satır) = satırdaki sorun tuşlarının boyu. */
+export const WHEEL_HEIGHT = 78;
+/** Satır yüksekliği = kaydırma adımı (çerçeve yok → rulet yüksekliğine eşit). */
+export const WHEEL_ROW_H = WHEEL_HEIGHT;
 export const NO_MACHINE_LABEL = 'Makinesiz';
 /** Savurmasız bırakışta momentum olayı gelmezse oturma gecikmesi. */
 const SETTLE_MS = 250;
@@ -100,26 +104,33 @@ function useWheel(rows: Row[], value: string | null, onChange: (id: string | nul
   return { listRef, center, valueIndex, onLayout, step: (d: number) => jump(centerRef.current + d), handlers };
 }
 
-export default function MachineWheel({ machines, value, onChange, style, testID = 'kk1-makine-rulet' }: {
+export default function MachineWheel({ machines, value, onChange, onPress, style, testID = 'kk1-makine-rulet' }: {
   machines: { id: string; name: string }[];
   value: string | null;
   onChange: (id: string | null) => void;
+  /** Dokunuş (kaydırma değil) — makine seçim kartını açar. */
+  onPress?: () => void;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
   const t = sourceTones.machine;
   const rows = useMemo<Row[]>(() => [{ id: null, name: NO_MACHINE_LABEL }, ...machines], [machines]);
   const w = useWheel(rows, value, onChange);
-  const active = rows[w.center]?.id != null;
   return (
     <View
-      style={[s.wrap, { borderColor: t.border, backgroundColor: active ? t.softBg : s.wrap.backgroundColor }, style]}
+      style={[s.wrap, { backgroundColor: t.solidBg }, style]}
       testID={testID}
+      accessible
       accessibilityRole="adjustable"
       accessibilityLabel="Makine"
+      accessibilityHint="Dokununca makine listesi açılır; yukarı/aşağı kaydırınca makine değişir."
       accessibilityValue={{ text: rows[w.center]?.name ?? NO_MACHINE_LABEL }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={(e) => w.step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }]}
+      onAccessibilityAction={(e) => {
+        const a = e.nativeEvent.actionName;
+        if (a === 'activate') onPress?.();
+        else w.step(a === 'increment' ? 1 : -1);
+      }}
     >
       <ScrollView
         ref={w.listRef}
@@ -134,16 +145,22 @@ export default function MachineWheel({ machines, value, onChange, style, testID 
         {...w.handlers}
       >
         {rows.map((item) => (
-          <View key={item.id ?? '__none__'} testID={`${testID}-satir-${item.id ?? 'yok'}`} style={s.row}>
+          <Pressable
+            key={item.id ?? '__none__'}
+            testID={`${testID}-satir-${item.id ?? 'yok'}`}
+            onPress={onPress}
+            android_ripple={{ color: 'rgba(255,255,255,0.18)' }}
+            style={s.row}
+          >
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
-              minimumFontScale={0.7}
-              style={[s.rowText, { color: t.softText }, item.id === null && s.rowTextNone]}
+              minimumFontScale={0.6}
+              style={[s.rowText, { color: t.solidText }, item.id === null && s.rowTextNone]}
             >
               {item.name}
             </Text>
-          </View>
+          </Pressable>
         ))}
       </ScrollView>
     </View>
@@ -151,14 +168,8 @@ export default function MachineWheel({ machines, value, onChange, style, testID 
 }
 
 const s = StyleSheet.create({
-  wrap: {
-    height: WHEEL_HEIGHT,
-    borderRadius: radius.md,
-    borderWidth: WHEEL_BORDER,
-    overflow: 'hidden',
-    backgroundColor: 'transparent',
-  },
+  wrap: { height: WHEEL_HEIGHT, borderRadius: radius.md, overflow: 'hidden' },
   row: { height: WHEEL_ROW_H, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
-  rowText: { fontSize: typography.size.xxl, fontWeight: typography.weight.bold, textAlign: 'center' },
+  rowText: { fontSize: typography.size.display, fontWeight: typography.weight.bold, textAlign: 'center' },
   rowTextNone: { fontStyle: 'italic', fontWeight: typography.weight.semibold },
 });

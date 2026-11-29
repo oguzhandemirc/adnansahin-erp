@@ -399,6 +399,10 @@ export default function KK1Screen() {
   // "Yeni Desen" yalnız seçili operatörlere (mobile:kk1-desen; mobile:*/admin:* devralır).
   const { has } = usePermissions();
   const canAddDesen = has('mobile:kk1-desen');
+  // Tablet esnek düzen: Paper Button içeriği esnemez → sarmalayıcının ölçülen yüksekliği
+  // contentStyle'a verilir. Sarmalayıcı flexBasis 0 olduğundan boyu içeriğe bağlı değil (döngü yok).
+  const [productRowH, setProductRowH] = useState(0);
+  const [submitH, setSubmitH] = useState(0);
   // Desen picker'ındaki mor aksiyon kartına basıldı mı → ad girişi satırı açık.
   // Picker kapanınca sıfırlanır (onDismiss), böylece bir dahaki açılışta yine
   // sade liste görünür.
@@ -1792,6 +1796,10 @@ export default function KK1Screen() {
         </Button>
       </View>
     )}
+    <View
+      style={!compact && styles.submitBtnWrapTablet}
+      onLayout={compact ? undefined : (e) => setSubmitH(Math.round(e.nativeEvent.layout.height))}
+    >
     <Button
       mode="contained"
       icon={
@@ -1815,8 +1823,12 @@ export default function KK1Screen() {
       buttonColor={
         justSaved ? colors.success : retrying ? colors.warningDark : undefined
       }
-      style={styles.submitBtn}
-      contentStyle={[styles.submitBtnContent, !compact && styles.submitBtnContentTablet]}
+      style={[styles.submitBtn, !compact && styles.submitBtnTablet, !compact && styles.slotFill]}
+      contentStyle={[
+        styles.submitBtnContent,
+        !compact && styles.submitBtnContentTablet,
+        !compact && submitH > 0 && { height: submitH },
+      ]}
       labelStyle={[styles.submitBtnLabel, !compact && styles.submitBtnLabelTablet]}
     >
       {onlineOnly && !isOnline
@@ -1833,6 +1845,7 @@ export default function KK1Screen() {
                   ? 'Tekrar Dene (aynı top)'
                   : 'Kaydet ve Etiket Bas'}
     </Button>
+    </View>
   </Animated.View>
   );
 
@@ -2122,7 +2135,11 @@ export default function KK1Screen() {
             ) : (
               // Tablet: büyük "Ürün Seç" butonu + yanında seçili ürün adı (saha
               // kullanımı için büyük dokunma hedefi + tek bakışta okunur seçim).
-              <View style={styles.productRowTablet}>
+              <View style={[styles.productRowTablet, styles.productRowGrowTablet]}>
+                <View
+                  style={styles.productBtnSlotTablet}
+                  onLayout={(e) => setProductRowH(Math.round(e.nativeEvent.layout.height))}
+                >
                 <Button
                   mode="contained-tonal"
                   icon="cube-outline"
@@ -2132,14 +2149,15 @@ export default function KK1Screen() {
                     blurAll();
                     setPickerOpen('item');
                   }}
-                  style={styles.productBtnTablet}
-                  contentStyle={styles.productBtnTabletContent}
+                  style={[styles.productBtnTablet, styles.slotFill]}
+                  contentStyle={[styles.productBtnTabletContent, productRowH > 0 && { height: productRowH }]}
                   labelStyle={styles.productBtnTabletLabel}
                   buttonColor={BTN_ITEM_TONE}
                   accessibilityLabel="Desen seç"
                 >
                   Desen
                 </Button>
+                </View>
                 <View
                   style={[
                     styles.productSelectedBox,
@@ -2222,12 +2240,12 @@ export default function KK1Screen() {
                       blurAll();
                       setPickerOpen('color');
                     }}
-                    style={styles.productBtnTablet}
+                    style={[styles.productBtnTablet, styles.productBtnSlotTablet]}
                     contentStyle={styles.productBtnTabletContent}
                     labelStyle={styles.productBtnTabletLabel}
                     buttonColor={BTN_COLOR_TONE}
                   >
-                    Renk Seç
+                    Renk
                   </Button>
                   <View
                     style={[
@@ -3772,7 +3790,10 @@ const styles = StyleSheet.create({
   // footer padding + pay).
   formContentCompact: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 80, gap: 8 },
   // Tablet: blokların arası eşit dağılır (kalan yükseklik boşluklara); Kaydet en altta.
-  formContentTablet: { padding: 12, gap: 12, paddingBottom: 12, justifyContent: 'space-between' },
+  // Tablet: bölümler arası TEK küçük aralık (kenarlarla aynı). Kalan yükseklik boşluğa değil
+  // öğelere gider: kart (Desen + kalite) 2 pay, Kaydet 1 pay; her biri en az kendi taban boyunda.
+  // Yer yetmezse (kısa tablet) taban boylarla kaydırma — taşma yok.
+  formContentTablet: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.md },
   // Sabit alt aksiyon şeridi — ScrollView'in dışında, hep görünür.
   submitFooter: {
     paddingHorizontal: 16,
@@ -3879,6 +3900,7 @@ const styles = StyleSheet.create({
   // (eskiden ayrı şeritti ve üstteki kartın üstüne biniyordu). formContentTablet
   // space-between kısa içerikte dibe iter; uzun içerikte doğal akışta kalır.
   submitFooterTablet: {
+    flexGrow: 1,
     paddingHorizontal: 0,
     paddingTop: 0,
     paddingBottom: 0,
@@ -3888,7 +3910,7 @@ const styles = StyleSheet.create({
   // gap 12: telefon kartındaki blok arası (Desen Seç/Seçilen Desen satırı ↔ Fire
   // tuşları) eşit boşlukta olsun (ürün satırı + kalite arası aynı).
   card: { padding: 14, borderRadius: 12, backgroundColor: '#fff', gap: 12 },
-  cardTablet: { padding: 12, gap: 10, borderRadius: 16 },
+  cardTablet: { padding: spacing.md, gap: spacing.md, borderRadius: 16, flexGrow: 2 },
 
   // ── Manuel giriş paneli (üst, açılır-kapanır; amber = "anormal/dikkat") ──
   manualBar: {
@@ -4015,18 +4037,24 @@ const styles = StyleSheet.create({
   productSelectedNameCompact: { fontSize: 20 },
 
   // ── Tablet ürün seçimi: büyük buton + yanında seçili ürün adı ──
-  productRowTablet: { flexDirection: 'row', alignItems: 'stretch', gap: 16 },
+  productRowTablet: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.md },
+  // Desen satırı kartın kalan yüksekliğini kalite satırıyla paylaşır (en az 88).
+  productRowGrowTablet: { flexGrow: 1, minHeight: 88 },
+  // Düğme yuvası: genişlik %21; düğme içinde MUTLAK (içerik boyuna katılmaz → ölçüm döngüsü yok).
+  productBtnSlotTablet: { width: '21%', minWidth: 140 },
+  slotFill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   // ⚠️ SABİT GENİŞLİK: `contained-tonal` butonun genişliği metne göre büyür ve
   // "Desen Seç" ile "Renk Seç" farklı uzunlukta → alt alta iki satırda kutular
   // kayık duruyordu. Sabit genişlik ikisini birebir hizalar.
-  productBtnTablet: { borderRadius: 12, width: 210 },
-  productBtnTabletContent: { height: 88, paddingHorizontal: 24 },
+  // Dar (~%21): ikon + "Desen" rahat sığar; kazanılan yer "Seçilen Desen" kutusuna.
+  productBtnTablet: { borderRadius: 12 },
+  productBtnTabletContent: { height: 88, paddingHorizontal: spacing.sm },
   productBtnTabletLabel: { fontSize: 24, fontWeight: '700' },
   // Seçili ürün gösterimi — "form alanı içinde seçili değer" kalıbı: başlık
   // (caption) + değer; seçiliyken sol aksan çizgi + hafif marka rengi + tik.
   productSelectedBox: {
     flex: 1,
-    height: 88,
+    minHeight: 88,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#e2e8f0',
@@ -4083,7 +4111,8 @@ const styles = StyleSheet.create({
   },
   // Telefon: TEK SATIR, hepsi eşit (flex:1) — sarmaz, taşarsa küçülür.
   segmentRowCompact: { flexWrap: 'nowrap' },
-  segmentRowTablet: { marginTop: 0 },
+  // Tablet: kalite satırı kartın kalan yüksekliğini Desen satırıyla paylaşır; tuşlar satırı doldurur.
+  segmentRowTablet: { marginTop: 0, flexGrow: 1, minHeight: 88, alignContent: 'stretch' },
   segmentLoading: {
     minHeight: 60,
     alignItems: 'center',
@@ -4146,6 +4175,9 @@ const styles = StyleSheet.create({
   // Telefon boyu (tablet kendi büyük değerini kullanır).
   submitBtnContent: { height: 58 },
   submitBtnContentTablet: { height: 96 },
+  // Tablet Kaydet sarmalayıcısı: footer'ın kalan yüksekliğini alır (en az 96).
+  submitBtnWrapTablet: { flexGrow: 1, minHeight: 96 },
+  submitBtnTablet: { marginTop: 0 },
   submitBtnLabel: { fontSize: 18, fontWeight: '700' },
   submitBtnLabelTablet: { fontSize: 30, lineHeight: 38 },
 

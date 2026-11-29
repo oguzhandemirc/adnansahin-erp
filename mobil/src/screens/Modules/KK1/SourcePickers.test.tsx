@@ -2,14 +2,16 @@
 //   §1 Sorun türleri doğrudan aç/kapa TUŞU (modal/başlık/yardımcı yazı yok), çoklu seçim;
 //      seçili = dolu kırmızı (sourceTones.defect), değil = açık zemin + kırmızı çerçeve;
 //      tuşlar tek satırlık YATAY kaydırıcıda.
+//   §1b Kalan genişliğe TAM üç tuş; ≤ 3 türde kaydırma kapalı, > 3 türde açık (ok şeridi düşülür).
 //   §2 Tavan (5) dolunca seçili olmayan tuşlar kilitli.
-//   §3 Makine: yazısız İKON düğmesi (kare, ≥ 60dp) seçim kartını açar; kartta seçim setMachine'e gider.
+//   §3 Makine: ayrı liste düğmesi YOK; rulete DOKUNUNCA seçim kartı açılır; kartta seçim setMachine'e gider.
+//   §3b Rulet KAYDIRILINCA kart açılmaz, seçim değişir.
 //   §4 Makine: rulet oturunca ortadaki satırın kimliği setMachine'e gider; "Makinesiz" → null.
 //   §5 Görünürlük kapalıysa hiçbir şey çizilmez.
 import React from 'react';
-import { act, fireEvent } from '@testing-library/react-native';
+import { act, fireEvent, userEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
-import SourcePickers, { MACHINE_LIST_BTN_W, SOURCE_ROW_H } from './SourcePickers';
+import SourcePickers, { SOURCE_ROW_H, VISIBLE_DEFECTS, defectTileWidth } from './SourcePickers';
 import { WHEEL_ROW_H } from './MachineWheel';
 import { renderWithPaper } from '../../../test/render';
 import { sourceTones } from '../../../theme';
@@ -89,6 +91,25 @@ describe('SourcePickers — Sorun tuşları', () => {
     expect(flat(off).height).toBe(SOURCE_ROW_H);
   });
 
+  it('§1b kalan genişliğe tam üç tuş; 3 türde kaydırma yok, 4 türde var', () => {
+    expect(VISIBLE_DEFECTS).toBe(3);
+    // 3 tür: (468 − 2×8) / 3 = 150; 4+ tür: ok şeridi (36) düşülür → (432 − 16) / 3 = 138.
+    expect(defectTileWidth(468, 3)).toBe(150);
+    expect(defectTileWidth(468, 4)).toBe(138);
+    expect(defectTileWidth(0, 3)).toBeUndefined();
+    const three = fakeSource();
+    const u3 = renderWithPaper(<SourcePickers source={three.source} />);
+    expect(u3.getByTestId('kk1-sorun-kaydirma').props.scrollEnabled).toBe(false);
+    expect(u3.queryByTestId('kk1-sorun-devami')).toBeNull();
+    const four = fakeSource();
+    (four.source as { defects: { id: string; name: string }[] }).defects = [
+      ...four.source.defects,
+      { id: 'd4', name: 'Kenar bozukluğu' },
+    ];
+    const u4 = renderWithPaper(<SourcePickers source={four.source} />);
+    expect(u4.getByTestId('kk1-sorun-kaydirma').props.scrollEnabled).toBe(true);
+  });
+
   it('§2 tavan dolunca seçili olmayan tuş kilitli, seçili olan bırakılabilir', () => {
     const { source } = fakeSource({ defectTypeIds: ['d1', 'x2', 'x3', 'x4', 'x5'] });
     const u = renderWithPaper(<SourcePickers source={source} />);
@@ -98,24 +119,40 @@ describe('SourcePickers — Sorun tuşları', () => {
 });
 
 describe('SourcePickers — Makine', () => {
-  it('§3 yazısız kare ikon düğmesi kartı açar; kartta seçim setMachine çağırır', async () => {
+  it('§3 liste düğmesi yok; rulete dokununca kart açılır; kartta seçim setMachine çağırır', async () => {
     const { source, setMachine } = fakeSource({ machineId: 'm7', machineLabel: 'TEZGÂH 7' });
     const onBeforeOpen = jest.fn();
     const u = renderWithPaper(<SourcePickers source={source} onBeforeOpen={onBeforeOpen} />);
-    const pane = u.getByTestId('kk1-kaynak-makine');
-    expect(MACHINE_LIST_BTN_W).toBeGreaterThanOrEqual(60);
-    expect(flat(pane).width).toBe(MACHINE_LIST_BTN_W);
-    expect(flat(pane).height).toBe(MACHINE_LIST_BTN_W);
+    expect(u.queryByTestId('kk1-kaynak-makine')).toBeNull();
     expect(u.queryByText('Liste')).toBeNull();
-    expect(u.queryByText('Makine')).toBeNull();
     expect(u.queryByText('Top hangi makineden çıktı?')).toBeNull();
-    fireEvent.press(pane);
+    const wheel = u.getByTestId('kk1-makine-rulet');
+    expect(flat(wheel).backgroundColor).toBe(sourceTones.machine.solidBg);
+    expect(flat(wheel).height).toBe(SOURCE_ROW_H);
+    expect(wheel.props.accessibilityLabel).toBe('Makine');
+    // userEvent: gerçek dokunuş zinciri (fireEvent.press üst bileşenin onPress prop'una yürür → bağ kopsa da geçerdi).
+    await userEvent.setup().press(u.getByTestId('kk1-makine-rulet-satir-m7'));
     await act(async () => {});
     expect(onBeforeOpen).toHaveBeenCalled();
     expect(await u.findByText('Top hangi makineden çıktı?')).toBeTruthy();
+    expect(setMachine).not.toHaveBeenCalled();
     expect(flat(u.getByTestId('kk1-makine-karo-m7')).backgroundColor).toBe(sourceTones.machine.solidBg);
     fireEvent.press(u.getByTestId('kk1-makine-karo-m40'));
     expect(setMachine).toHaveBeenCalledWith('m40');
+  });
+
+  it('§3b rulet kaydırılınca kart açılmaz, seçim değişir', async () => {
+    const { source, setMachine } = fakeSource({ machineId: 'm7', machineLabel: 'TEZGÂH 7' });
+    const onBeforeOpen = jest.fn();
+    const u = renderWithPaper(<SourcePickers source={source} onBeforeOpen={onBeforeOpen} />);
+    const list = u.getByTestId('kk1-makine-rulet-liste');
+    fireEvent(list, 'scrollBeginDrag');
+    fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y: 2 * WHEEL_ROW_H } } });
+    settle(u, 2);
+    await act(async () => {});
+    expect(setMachine).toHaveBeenLastCalledWith('m40');
+    expect(onBeforeOpen).not.toHaveBeenCalled();
+    expect(u.queryByText('Top hangi makineden çıktı?')).toBeNull();
   });
 
   it('§4 rulet oturunca ortadaki satır seçilir; "Makinesiz" satırı null verir', () => {
@@ -143,7 +180,7 @@ describe('SourcePickers — Makine', () => {
     const { source } = fakeSource();
     (source as { visibility: { machine: boolean; defect: boolean } }).visibility = { machine: false, defect: false };
     const u = renderWithPaper(<SourcePickers source={source} />);
-    expect(u.queryByTestId('kk1-kaynak-makine')).toBeNull();
+    expect(u.queryByTestId('kk1-makine-rulet')).toBeNull();
     expect(u.queryByTestId('kk1-kaynak-sorun')).toBeNull();
   });
 });
