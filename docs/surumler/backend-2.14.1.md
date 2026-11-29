@@ -1,8 +1,8 @@
 # Backend `2.14.1`
 
-**Paket:** _(paketleme doldurur)_
-**SHA256:** _(paketleme doldurur)_
-**Commit:** _(paketleme doldurur)_
+**Paket:** `tekserp-backend-20261129_031409-6f0d45cd.zip`
+**SHA256:** `F4ECC2EDDD5A9C097447C16B5C0139C4E37685FB34E3649FEA1524C382E4F9CE`
+**Commit:** `6f0d45cd`
 **İçerik:** 2.14.0 paketinin bütün içeriği + sipariş / iş emri ekranlarında açık (kalan) metre ve örtük tam pay + Makine Hataları ekranının uçları (Makine Karnesi raporuna süzgeç ve tezgâh hareketleri ucu). Paketteki web paneli (`dist-web`) bu ekranları içerir; masaüstü panel 1.3.24 ve tablet 1.0.24 ayrıca, kendi sürüm notuyla yayınlanır.
 **Önceki saha sürümü:** **2.14.0** (kuran, kurulumdan önce `/health` ve `app\PAKET.json` ile 2.14.0 ve 373 migration olduğunu ÖLÇER — farklıysa DUR).
 
