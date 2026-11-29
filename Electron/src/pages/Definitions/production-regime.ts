@@ -8,7 +8,7 @@
 // `product-recipe.routes` · refakat kartı yolu).
 //
 // ⚠️ HANGİLERİ BİLEREK DIŞARIDA — bu liste bir DARALTMADIR ve gerekçesi var:
-//   · `stations` · `machines` · `reason-presets` · `defect-types` ·
+//   · `stations` · `machines` · `defects-and-reasons` (eski iki karo) ·
 //     `quality-grades` · `colors` → manifestoda ÇEKİRDEK ANA VERİ. İstasyon ve
 //     makine kartı üretim modülü kapalı bir kurulumda da anlamlıdır (depo/mal
 //     kabul ekranları istasyon kavramını kullanır) ve hepsi ana veri kapısıyla

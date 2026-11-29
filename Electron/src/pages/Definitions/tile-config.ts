@@ -5,7 +5,6 @@ import {
   Cog,
   Route as RouteIcon,
   FlaskConical,
-  AlertTriangle,
   Award,
   Palette,
   Sparkles,
@@ -20,7 +19,7 @@ import {
   Printer,
   Ruler,
   LayoutTemplate,
-  MessageSquareText,
+  MessageSquareWarning,
   type LucideIcon,
 } from "lucide-react";
 import type { DefinitionGroupKey } from "./groups-config";
@@ -118,7 +117,7 @@ export const definitionTiles: DefinitionTile[] = [
     description: "Müşteri iadesi neden kataloğu",
     icon: Undo2,
     to: "/definitions/return-reasons",
-    // Ürün niteliği değil, kalite/iade olay kodu — Hata Tipleri ile aynı grupta.
+    // Ürün niteliği değil, kalite/iade olay kodu — Hatalar ve Sebepler ile aynı grupta.
     group: "production",
     permission: "return:read",
   },
@@ -236,18 +235,19 @@ export const definitionTiles: DefinitionTile[] = [
     visibleWhen: isProductRecipesVisible,
   },
   {
-    // TEK KART, DÖRT SEKME — dört ayrı kart menüyü kalabalıklaştırırdı ve
-    // dördü de aynı şeyin (operatöre gösterilen hazır mesaj) bağlamları.
-    key: "reason-presets",
-    title: "Hazır Sebepler",
-    description: "Fire · kayıt düzeltmesi · elle top ekleme · iptal ekranlarındaki hazır mesajlar",
-    icon: MessageSquareText,
-    to: "/definitions/reason-presets",
+    // TEK KART, İKİ SEKME (2026-11-30) — eski "Hata Tipleri" + "Hazır Sebepler"
+    // karoları. Veri ayrı kalır (kumaş kusuru ≠ işlemin nedeni); yalnız sunum
+    // birleşti. Gerekçe ve sekme = yol düzeni: `DefectsAndReasons/tabs-config.ts`.
+    // ⚠️ Kart, sekmelerden HERHANGİ birinin görme iznini ister (her sekmenin
+    // route kapısı kendi iznidir); giriş yolu izinli ilk sekmeye yönlendirir.
+    // Yazma izinleri (`quality:write`, `roll:manual-adjust`) sekmelerin İÇİNDE.
+    key: "defects-and-reasons",
+    title: "Hatalar ve Sebepler",
+    description: "Kumaş hataları · işlem sebepleri",
+    icon: MessageSquareWarning,
+    to: "/definitions/defects-and-reasons",
     group: "production",
-    // ⚠️ Kart ile route AYNI izni taşımalı — ayrışırsa kullanıcı kartı görür,
-    // tıklar, /forbidden'a düşer. Düzenleme ayrıca `roll:manual-adjust` ister
-    // ve o kontrol sayfanın İÇİNDE yapılır (tuşlar çizilmez).
-    permission: "roll:read",
+    permissionAny: ["quality:read", "roll:read"],
   },
   {
     // ÇUVAL İZLERİ (2026-09-04) — paketlemede çuvala bırakılan işaretlerin
@@ -262,15 +262,6 @@ export const definitionTiles: DefinitionTile[] = [
     to: "/definitions/sack-tags",
     group: "production",
     permission: "shipping:read",
-  },
-  {
-    key: "defect-types",
-    title: "Hata Tipleri",
-    description: "Kalite kontrol hata tanımları",
-    icon: AlertTriangle,
-    to: "/definitions/defect-types",
-    group: "production",
-    permission: "quality:read",
   },
   {
     // ÇÖZGÜ KARTLARI — devere modülü. `visibleWhen` ETKİN değeri okur

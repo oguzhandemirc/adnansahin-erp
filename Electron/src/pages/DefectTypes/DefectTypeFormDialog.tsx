@@ -31,7 +31,7 @@ export function DefectTypeFormDialog({ open, onOpenChange, initial, onSubmit, is
     <EntityFormDialog<DefectTypeFormValues>
       open={open}
       onOpenChange={onOpenChange}
-      title={initial ? "Hata Tipini Düzenle" : "Yeni Hata Tipi"}
+      title={initial ? "Kumaş Hatasını Düzenle" : "Yeni Kumaş Hatası"}
       schema={defectTypeFormSchema}
       defaultValues={defaults}
       onSubmit={onSubmit}
@@ -80,9 +80,9 @@ export function DefectTypeFormDialog({ open, onOpenChange, initial, onSubmit, is
             <input type="checkbox" {...form.register("isActive")} /> Aktif
           </label>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" {...form.register("isDefault")} /> Varsayılan hata tipi
+            <input type="checkbox" {...form.register("isDefault")} /> Varsayılan kumaş hatası
             <span className="text-xs text-muted-foreground">
-              — tablette tipi seçilmeyen hata bu tipe yazılır; kurulumda tek varsayılan olur, işaretlemek eskisini kaldırır
+              — tablette türü seçilmeyen hata buna yazılır; kurulumda tek varsayılan olur, işaretlemek eskisini kaldırır
             </span>
           </label>
         </>

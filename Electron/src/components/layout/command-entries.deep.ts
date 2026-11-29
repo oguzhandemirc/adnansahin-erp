@@ -2,6 +2,10 @@ import { Send, Cog, ServerCog, Settings2 } from "lucide-react";
 import type { CommandEntry, CommandSection } from "./command-entries.types";
 import { ROLL_TABS } from "@/pages/Operations/Rolls/tabs-config";
 import { ETIKET_TABS } from "@/pages/Labels/tabs-config";
+import {
+  DEFECTS_AND_REASONS_TABS,
+  DEFECTS_AND_REASONS_TITLE,
+} from "@/pages/DefectsAndReasons/tabs-config";
 import { KARTELA_TABS, NEW_DISPATCH_ACTION } from "@/pages/Operations/Kartela/tabs-config";
 import {
   SETTINGS_ADMIN_PERMISSION,
@@ -72,6 +76,25 @@ const labelTabEntries: CommandEntry[] = ETIKET_TABS.map((t) => ({
   to: `/definitions/labels?tab=${t.key}`,
   permission: "station:read",
   keywords: "etiket barkod şablon stüdyo sekme",
+  deep: true,
+}));
+
+/**
+ * Hatalar ve Sebepler sekmeleri — sekme = yol (`/definitions/defect-types` ·
+ * `/definitions/reason-presets`). Her giriş kendi sekmesinin route iznini
+ * taşır; eski adresler favori/sekme başlığı çözümünde bu girişlerden okunur.
+ * Etiket KISA (yalnız sekme adı): palet satırı etiketi de kırptığı için
+ * "Hatalar ve Sebepler · …" önekiyle ayırt edici kısım görünmüyordu; sayfa adı
+ * bölüm başlığında ("Sayfa İçi · Hatalar ve Sebepler") durur, açıklama da kısa.
+ */
+const defectsAndReasonsTabEntries: CommandEntry[] = DEFECTS_AND_REASONS_TABS.map((t) => ({
+  key: `defects-and-reasons-tab:${t.key}`,
+  label: t.label,
+  description: t.paletteHint,
+  icon: t.icon,
+  to: t.path,
+  permission: t.permission,
+  keywords: t.keywords,
   deep: true,
 }));
 
@@ -183,6 +206,7 @@ const orphanPageEntries: CommandEntry[] = [
 export const deepCommandSections: CommandSection[] = [
   { heading: "Sayfa İçi · Kumaş Stoğu", entries: rollTabEntries },
   { heading: "Sayfa İçi · Etiketler", entries: labelTabEntries },
+  { heading: `Sayfa İçi · ${DEFECTS_AND_REASONS_TITLE}`, entries: defectsAndReasonsTabEntries },
   { heading: "Sayfa İçi · Kartela Takibi", entries: kartelaTabEntries },
   { heading: "Ayar Satırları", entries: settingsFlagEntries },
   { heading: "Hub Bölümleri", entries: hubGroupEntries },

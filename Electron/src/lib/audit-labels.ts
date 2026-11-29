@@ -52,7 +52,7 @@ export const TABLE_LABELS: Record<string, string> = {
   COLOR: "Renk",
   FABRIC_PROPERTY: "Kumaş Özelliği",
   QUALITY_GRADE: "Kalite Sınıfı",
-  DEFECT_TYPE: "Hata Tipi",
+  DEFECT_TYPE: "Kumaş Hatası",
   RETURN_REASON: "İade Sebebi",
   PRODUCT_RECIPE: "İş Emri Şablonu",
   PERIPHERAL_DEVICE: "Saha Cihazı",
@@ -149,7 +149,7 @@ export const TABLE_LABELS: Record<string, string> = {
   // (backend'de bilinçli, kayıt "kod tarafı" olduğunu belli etsin diye).
   permissions: "Yetki Kataloğu",
   permission_templates: "Yetki Şablonu",
-  reason_presets: "Hazır Sebep",
+  reason_presets: "İşlem Sebebi",
   duplicate_reviews: "Mükerrer İncelemesi",
   system_settings: "Sistem Ayarı",
 

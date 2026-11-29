@@ -51,7 +51,7 @@ export function usePricingEnabled(): boolean {
  */
 /**
  * Tezgah izleme modülü açık mı (`tezgah.enabled`). Yüklenene dek KAPALI —
- * fail-closed: modülün yüzeyleri (Hazır Sebepler'deki duruş sekmesi) referans
+ * fail-closed: modülün yüzeyleri (İşlem Sebepleri'ndeki duruş sekmesi) referans
  * profilde hiç belirmemeli, "bir an görünüp kaybolan" sekme de sıfır fark değildir.
  */
 export function useTezgahEnabled(): boolean {

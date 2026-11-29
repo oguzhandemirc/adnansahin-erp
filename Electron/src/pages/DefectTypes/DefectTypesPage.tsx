@@ -19,12 +19,18 @@ const buildPayload = (
   isDefault: v.isDefault,
 });
 
-export function DefectTypesPage() {
+/** `hideHeader`/`actionsPortal`: "Hatalar ve Sebepler" sekmesine gömülürken (tek başlık). */
+export function DefectTypesPage({
+  hideHeader,
+  actionsPortal,
+}: { hideHeader?: boolean; actionsPortal?: HTMLElement | null } = {}) {
   return (
     <CrudPage<DefectType>
-      title="Hata Tipleri"
-      description="Kalite kontrol hata tanımları."
-      entityName="Hata tipi"
+      title="Kumaş Hataları"
+      description="Kumaşta görülen kusurlar — kalite kontrolde ve tabletteki “Sorun” tuşlarında seçilir."
+      entityName="Kumaş hatası"
+      hideHeader={hideHeader}
+      actionsPortal={actionsPortal}
       importEntity="defectType"
       queryKey="defect-types"
       service={defectTypeService}

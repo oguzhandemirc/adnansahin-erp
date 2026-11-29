@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Copy, Eye, EyeOff, Pencil, Plus, ArrowUp, ArrowDown } from "lucide-react";
@@ -21,8 +22,10 @@ import { PresetRowSummary } from "./PresetRowSummary";
 import { ReasonPresetDialog, type ReasonPresetDialogMode } from "./ReasonPresetDialog";
 
 // =============================================================================
-// HAZIR SEBEPLER (2026-08-19)
+// İŞLEM SEBEPLERİ (eski adı "Hazır Sebepler", 2026-08-19)
 // =============================================================================
+// 2026-11-30: "Hatalar ve Sebepler" sayfasının ikinci sekmesi olarak çizilir
+// (`pages/DefectsAndReasons`); başlık orada, bu bileşen `hideHeader` alır.
 // TEK EKRAN, DÖRT SEKME — bilinçli. Dört ayrı Tanımlar kartı açmak menüyü
 // kalabalıklaştırırdı ve dördü de aynı şeyin (operatöre gösterilen hazır mesaj)
 // dört bağlamıdır; ayrı ayrı aranacak şeyler değil.
@@ -39,7 +42,11 @@ import { ReasonPresetDialog, type ReasonPresetDialogMode } from "./ReasonPresetD
 // gelirdi (rol şablonlarındaki "sert silme = diriliş" dersi).
 // =============================================================================
 
-export function ReasonPresetsPage() {
+/** `hideHeader`/`actionsPortal`: "Hatalar ve Sebepler" sekmesine gömülürken (tek başlık). */
+export function ReasonPresetsPage({
+  hideHeader,
+  actionsPortal,
+}: { hideHeader?: boolean; actionsPortal?: HTMLElement | null } = {}) {
   const qc = useQueryClient();
   const { hasPermission } = useRoleAccess();
   const canEdit = hasPermission("roll:manual-adjust");
@@ -94,22 +101,29 @@ export function ReasonPresetsPage() {
   const visibleTabs = useVisibleKindTabs();
   const activeTab = visibleTabs.find((t) => t.kind === tab) ?? visibleTabs[0]!;
 
+  const headerActions = canEdit ? (
+    // `sm`: başlıkta Kumaş Hataları sekmesinin (CrudPage) düğmeleriyle aynı boy.
+    <Button size="sm" onClick={() => setDialog({ mode: "create", preset: null })}>
+      <Plus className="mr-1.5 size-4" />
+      Yeni Sebep
+    </Button>
+  ) : undefined;
+
   return (
     <PageShell>
-      <PageHeader
-        title="Hazır Sebepler"
-        description="Operatörün tek dokunuşla seçtiği hazır mesajlar — fire, kayıt düzeltmesi, elle top ekleme ve iptal ekranlarında çıkar."
-        actions={
-          canEdit ? (
-            <Button onClick={() => setDialog({ mode: "create", preset: null })}>
-              <Plus className="mr-2 size-4" />
-              Yeni Sebep
-            </Button>
-          ) : undefined
-        }
-      />
+      {!hideHeader && (
+        <PageHeader
+          title="İşlem Sebepleri"
+          description="İptal, fire, kayıt düzeltme gibi işlemleri onaylarken sorulan “neden” listeleri."
+          actions={headerActions}
+        />
+      )}
+      {hideHeader && actionsPortal && headerActions && createPortal(headerActions, actionsPortal)}
 
       <PageBody className="p-6">
+        {hideHeader && !actionsPortal && headerActions && (
+          <div className="mb-3 flex justify-end">{headerActions}</div>
+        )}
         <Tabs value={tab} onValueChange={(v) => setTab(v as ReasonPresetKind)}>
           <TabsList>
             {visibleTabs.map((t) => (

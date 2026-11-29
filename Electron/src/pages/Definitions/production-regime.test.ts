@@ -4,8 +4,8 @@
 // ⭐ ÜÇ İDDİA:
 //   ① Modül kapalıyken üç karo da çizilmez.
 //   ② Modül AÇIKKEN üçü de çizilir ("sıfır görünür fark" — fabrikada açık).
-//   ③ DARALTMA KORUNUYOR: çekirdek ana veri karoları (istasyon · makine · hazır
-//      sebep · hata tipi · kalite sınıfı · renk) ve belge karoları koşulsuz
+//   ③ DARALTMA KORUNUYOR: çekirdek ana veri karoları (istasyon · makine ·
+//      hatalar ve sebepler · kalite sınıfı · renk) ve belge karoları koşulsuz
 //      kalır. Bu satır olmasaydı "hepsini üretime bağla" refleksi, üretim
 //      kapalı bir kurulumda ana veri ekranlarını da yok ederdi.
 // =============================================================================
@@ -47,8 +47,7 @@ describe("karolara bağlanma (kimlik)", () => {
   it("⭐ ÇEKİRDEK tanım karoları koşulsuz kalır (daraltma bilinçli)", () => {
     for (const key of [
       "stations",
-      "reason-presets",
-      "defect-types",
+      "defects-and-reasons",
       "quality-grades",
       "colors",
       "fabric-properties",

@@ -37,8 +37,10 @@ import { ProductionStationsPage } from "@/pages/Stations/ProductionStationsPage"
 import { EtiketlerPage } from "@/pages/Labels/EtiketlerPage";
 import { MachinesPage } from "@/pages/Machines/MachinesPage";
 import { PeripheralDevicesPage } from "@/pages/PeripheralDevices/PeripheralDevicesPage";
-import { DefectTypesPage } from "@/pages/DefectTypes/DefectTypesPage";
-import { ReasonPresetsPage } from "@/pages/ReasonPresets/ReasonPresetsPage";
+import {
+  DefectsAndReasonsEntry,
+  DefectsAndReasonsPage,
+} from "@/pages/DefectsAndReasons/DefectsAndReasonsPage";
 import { SackTagsPage } from "@/pages/SackTags/SackTagsPage";
 import { QualityGradesPage } from "@/pages/QualityGrades/QualityGradesPage";
 import { ColorsPage } from "@/pages/Colors/ColorsPage";
@@ -268,10 +270,19 @@ export const contentRoutes: RouteObject[] = [
     ),
   },
   {
+    // HATALAR VE SEBEPLER girişi (karo + palet) — kendi izni YOK, yalnız izinli
+    // ilk sekmeye yönlendirir (hiçbiri yoksa /forbidden). Yeni ekran değildir;
+    // kapı iki sekme route'unun kendi izinleri (`DefectsAndReasons/tabs-config.ts`).
+    path: "definitions/defects-and-reasons",
+    element: <DefectsAndReasonsEntry />,
+  },
+  {
+    // "Hatalar ve Sebepler" → "İşlem Sebepleri" sekmesi. Sekme = yol: ekran
+    // anahtarı ve izni değişmedi (eski adres/yer imi aynen çalışır).
     path: "definitions/reason-presets",
     element: (
       <ProtectedRoute requirePermission="roll:read">
-        <ReasonPresetsPage />
+        <DefectsAndReasonsPage />
       </ProtectedRoute>
     ),
   },
@@ -287,10 +298,11 @@ export const contentRoutes: RouteObject[] = [
     ),
   },
   {
+    // "Hatalar ve Sebepler" → "Kumaş Hataları" sekmesi (sekme = yol; izin aynı).
     path: "definitions/defect-types",
     element: (
       <ProtectedRoute requirePermission="quality:read">
-        <DefectTypesPage />
+        <DefectsAndReasonsPage />
       </ProtectedRoute>
     ),
   },
