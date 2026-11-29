@@ -76,6 +76,7 @@ import {
 import DoffLinkPicker, { UNLINKED_DOFFS_KEY } from './DoffLinkPicker';
 import { EMPTY_DOFF_LINK, doffLinkPayload, isDoffLinkVisible, validateDoffLink, type DoffLinkState } from './doffLink';
 import OwnerPicker from './OwnerPicker';
+import RecentRollRow from './RecentRollRow';
 import { EMPTY_OWNER_LINK, isOwnerPickerVisible, ownerLinkPayload, type OwnerLinkState } from './ownerLink';
 import { buildEntryWarningToast } from './entryWarnings';
 import SourcePickers from './SourcePickers';
@@ -2407,7 +2408,7 @@ export default function KK1Screen() {
                   // tepeye çıkmıyor"). Dev eşik = her prepend'de NATIVE tepeye kay.
                   maintainVisibleContentPosition={{ autoscrollToTopThreshold: 100000 }}
                   renderItem={({ item }) => (
-                    <RollListItem
+                    <RecentRollRow
                       roll={item}
                       isNew={item.id === flashRollId}
                       onPrint={handlePrintLabel}
