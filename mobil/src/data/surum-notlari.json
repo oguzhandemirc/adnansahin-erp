@@ -17,6 +17,41 @@
   ],
   "yayinlar": [
     {
+      "id": "2026-11-30",
+      "baslik": "Ham Giriş ekranı sadeleşti, Hatalar ve Sebepler tek yerde",
+      "surumler": {
+        "panel": "1.3.25",
+        "tablet": "1.0.25"
+      },
+      "maddeler": [
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Tanımlar'daki \"Hata Tipleri\" ve \"Hazır Sebepler\" tek girişte toplandı: \"Hatalar ve Sebepler\". İçinde iki sekme var: \"Kumaş Hataları\" (kumaşta görülen kusurlar; tablette Sorun tuşlarında çıkar) ve \"İşlem Sebepleri\" (iptal, fire, düzeltme gibi işlemleri onaylarken sorulan nedenler). Listeler ve yetkiler aynı."
+        },
+        {
+          "kapsam": "tablet",
+          "tip": "iyilestirme",
+          "metin": "Ham Giriş ekranı sadeleşti: metraj kutusunda birim (m) kutunun içinde yazar, bölümler ve Kaydet düğmesi ekranı doldurur."
+        },
+        {
+          "kapsam": "tablet",
+          "tip": "iyilestirme",
+          "metin": "Makine: mavi kutuyu yukarı aşağı kaydırarak tezgâh değiştirilir, dokununca liste açılır. Son seçilen tezgâh kalır."
+        },
+        {
+          "kapsam": "tablet",
+          "tip": "iyilestirme",
+          "metin": "Sorunlar: kırmızı tuşlara dokunarak doğrudan işaretlenir; üçten fazlaysa yana kaydırılır. Her kayıttan sonra sıfırlanır."
+        },
+        {
+          "kapsam": "tablet",
+          "tip": "iyilestirme",
+          "metin": "Sağdaki kayıt listesi sıkılaştı: aynı alanda daha çok kayıt görünür."
+        }
+      ]
+    },
+    {
       "id": "2026-11-29b",
       "baslik": "Makine Hataları ekranı ve siparişte açık metre",
       "surumler": {
