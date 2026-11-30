@@ -2,6 +2,8 @@ import {
   EMPTY_SOURCE,
   MAX_SOURCE_DEFECTS,
   afterEntrySubmitted,
+  lastMachineStorageKey,
+  restoreMachine,
   isSourceMachineInvalid,
   kk1EntryFingerprint,
   reconcileMachine,
@@ -109,5 +111,21 @@ describe('kk1EntryFingerprint — tek iz', () => {
   it('renk ve emanet sahibi gövdeden okunur', () => {
     expect(kk1EntryFingerprint({ ...v, colorId: 'c1' })).not.toBe(kk1EntryFingerprint(v));
     expect(kk1EntryFingerprint({ ...v, ownerCustomerId: 'o1' })).not.toBe(kk1EntryFingerprint(v));
+  });
+});
+
+describe('son makine cihaz hafızası', () => {
+  it('anahtar kullanıcı bazında; kullanıcı yoksa saklama yok', () => {
+    expect(lastMachineStorageKey('u-1')).toBe('kk1_last_machine_u-1');
+    expect(lastMachineStorageKey('a b/c')).toBe('kk1_last_machine_a_b_c');
+    expect(lastMachineStorageKey(null)).toBeNull();
+  });
+  it('restoreMachine: listede varsa ad gelir, yoksa makinesiz, liste yoksa id bekler, elle seçim ezilmez', () => {
+    const list = [{ id: 'm1', name: 'Tezgâh 1' }];
+    expect(restoreMachine(EMPTY_SOURCE, 'm1', list)).toEqual({ ...EMPTY_SOURCE, machineId: 'm1', machineLabel: 'Tezgâh 1' });
+    expect(restoreMachine(EMPTY_SOURCE, 'yok', list)).toEqual(EMPTY_SOURCE);
+    expect(restoreMachine(EMPTY_SOURCE, 'm1', undefined).machineId).toBe('m1');
+    expect(restoreMachine(picked, 'm9', list)).toBe(picked);
+    expect(restoreMachine(EMPTY_SOURCE, null, list)).toBe(EMPTY_SOURCE);
   });
 });

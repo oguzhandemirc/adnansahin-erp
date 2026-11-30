@@ -87,10 +87,11 @@ export const colors = {
 
 /**
  * KK1 top kaynağı düğmeleri ("Makine" + "Sorun") ve seçim kartı karoları — iki ayrı
- * renk kimliği (2026-11-29): Makine MAVİ, Sorun AMBER (kırmızı hata/ret için saklı).
+ * renk kimliği: Makine MAVİ, Sorun KIRMIZI (2026-11-30 kullanıcı kararı: sorun tuşu sorunu
+ * anlatan renkte; önceki amber 2026-11-29).
  * `soft*` = seçilmemiş (davet eden: açık zemin + renkli kenar + renkli yazı),
  * `solid*` = seçilmiş (dolu zemin + beyaz yazı). Kontrast (WCAG): makine yazı 8.01 / 6.70,
- * sorun yazı 6.84 / 5.02 (hepsi ≥ 4.5).
+ * sorun yazı (red800/red50) 8.3 / beyaz-red700 6.5 (hepsi ≥ 4.5).
  */
 export const sourceTones = {
   machine: {
@@ -101,10 +102,10 @@ export const sourceTones = {
     solidText: palette.white,
   },
   defect: {
-    softBg: palette.amber[50],
-    border: palette.amber[700],
-    softText: palette.amber[800],
-    solidBg: palette.amber[700],
+    softBg: palette.red[50],
+    border: palette.red[600],
+    softText: palette.red[800],
+    solidBg: palette.red[700],
     solidText: palette.white,
   },
 } as const;

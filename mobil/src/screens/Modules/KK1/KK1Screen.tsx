@@ -6,6 +6,8 @@ import {
   Keyboard,
   useWindowDimensions,
   TextInput as RNTextInput,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import {
   Text,
@@ -74,6 +76,7 @@ import {
 import DoffLinkPicker, { UNLINKED_DOFFS_KEY } from './DoffLinkPicker';
 import { EMPTY_DOFF_LINK, doffLinkPayload, isDoffLinkVisible, validateDoffLink, type DoffLinkState } from './doffLink';
 import OwnerPicker from './OwnerPicker';
+import RecentRollRow from './RecentRollRow';
 import { EMPTY_OWNER_LINK, isOwnerPickerVisible, ownerLinkPayload, type OwnerLinkState } from './ownerLink';
 import { buildEntryWarningToast } from './entryWarnings';
 import SourcePickers from './SourcePickers';
@@ -332,6 +335,24 @@ function HeaderChip({
   );
 }
 
+/**
+ * Giriş kutusunun SAĞINDA sabit birim (m · cm · kg) — üst etiketin yerini tutar.
+ * Paper `TextInput.Affix` büyük (72dp) kutuda dikeyde üste yapışıyor; bu yüzden birim
+ * kutunun üstüne dikey ORTALI bindirilir (dokunuşu geçirir).
+ */
+function UnitBox({ unit, large, style, children }: {
+  unit: string; large: boolean; style?: StyleProp<ViewStyle>; children: React.ReactNode;
+}) {
+  return (
+    <View style={style}>
+      {children}
+      <View pointerEvents="none" style={styles.unitBox}>
+        <Text style={[styles.unitAffix, large && styles.unitAffixTablet]}>{unit}</Text>
+      </View>
+    </View>
+  );
+}
+
 export default function KK1Screen() {
   // Telefon ekranında (kısa kenar < 600px) landscape kilidini kaldır —
   // kullanıcı portrait/landscape arasında serbestçe dönebilsin. Tabletlerde
@@ -379,6 +400,10 @@ export default function KK1Screen() {
   // "Yeni Desen" yalnız seçili operatörlere (mobile:kk1-desen; mobile:*/admin:* devralır).
   const { has } = usePermissions();
   const canAddDesen = has('mobile:kk1-desen');
+  // Tablet esnek düzen: Paper Button içeriği esnemez → sarmalayıcının ölçülen yüksekliği
+  // contentStyle'a verilir. Sarmalayıcı flexBasis 0 olduğundan boyu içeriğe bağlı değil (döngü yok).
+  const [productRowH, setProductRowH] = useState(0);
+  const [submitH, setSubmitH] = useState(0);
   // Desen picker'ındaki mor aksiyon kartına basıldı mı → ad girişi satırı açık.
   // Picker kapanınca sıfırlanır (onDismiss), böylece bir dahaki açılışta yine
   // sade liste görünür.
@@ -1629,6 +1654,202 @@ export default function KK1Screen() {
     </>
   );
 
+  /* "Kaydet ve Etiket Bas" bloğu — tablette formun son parçası, telefonda yüzen footer.
+      OFFLINE-AWARE: mutation'a disabled binding YOK — paused mutation
+      isPending kalsa da sıradaki kayıt engellenmesin. Yalnız `pulling`
+      (makineden okuma, ~1sn) sırasında çift-tetiklemeyi kilitleriz.
+      RETRY DURUMU (2026-08-03): son deneme düştüyse CTA "Tekrar Dene"ye
+      döner ve AYNI token'ı gönderir. Operatörün refleksi zaten "aynı büyük
+      tuşa basmak" — o refleks artık kopya değil retry üretir. Ayrı bir
+      "tekrar" butonu KOYULMADI: kimse onu aramaz, herkes büyük tuşa basar. */
+  const submitBlock = (
+  <Animated.View
+    style={[
+      styles.submitFooter,
+      compact ? styles.submitFooterCompact : styles.submitFooterTablet,
+      // Telefon: footer absolute + yumuşak klavye takibi (bottom animasyonlu).
+      compact && footerAnimStyle,
+    ]}
+  >
+    {/* SCAN-BACK BANDI (yalnız bayrak açıkken): basılan etiket geri
+        okutulmadan yeni top girilemez. İndigo = "sıradaki adım" (kırmızı
+        hata, amber durum bandlarından bilinçli ayrı kutup). Dokununca
+        tarayıcı açılır; Kaydet butonu da aynı yere yönlendirir. */}
+    {verifyPending && (
+      <TouchableRipple
+        borderless
+        onPress={() => setVerifyScanOpen(true)}
+        rippleColor="rgba(79,70,229,0.15)"
+        style={styles.verifyBanner}
+      >
+        <View style={styles.verifyBannerInner}>
+          <Icon source="barcode-scan" size={18} color="#4338ca" />
+          <Text style={styles.verifyText}>
+            Çıkan etiketi OKUT ({verifies.length}):{' '}
+            {verifies
+              .slice(0, 2)
+              .map((v) => v.barcode)
+              .join(', ')}
+            {verifies.length > 2 ? '…' : ''}
+          </Text>
+          {/* KAÇIŞ YOLU (inceleme bulgusu): etiket lekeli/okunmuyor ya da
+              kayıpsa borç kapıyı SÜRESİZ kilitlerdi (48 sa kalıcı) ve tek
+              çıkış admin'in bayrağı kapatmasıydı. "Tekrar Bas" bekleyen
+              borçların etiketini yeniden basar → taze kâğıt okutulur,
+              borç normal yoldan kapanır. Borcu SİLME yolu bilinçli YOK. */}
+          <Button
+            mode="outlined"
+            compact
+            textColor="#4338ca"
+            disabled={!isOnline}
+            onPress={() => {
+              for (const v of verifies) void printBarcode(v.barcode);
+            }}
+            style={{ borderColor: '#4f46e5', borderWidth: 1.5 }}
+            labelStyle={styles.labelFailBtnLabel}
+          >
+            Tekrar Bas
+          </Button>
+          <Button
+            mode="contained"
+            compact
+            buttonColor="#4338ca"
+            textColor="#fff"
+            onPress={() => setVerifyScanOpen(true)}
+            labelStyle={styles.labelFailBtnLabel}
+          >
+            Okut
+          </Button>
+        </View>
+      </TouchableRipple>
+    )}
+    {/* ETİKET ÇIKMADI BANDI (her iki rejimde): köşedeki çip yeterince
+        görünür değildi — operatör etiketi çıkmayan topu sistemde yok
+        sanıp YENİDEN giriyordu (07.08 vakası). Bant operatörün baktığı
+        yerde (Kaydet butonunun üstünde) durur ve iki şeyi söyler:
+        top KAYITLI + tek dokunuşla tekrar bas. Kalıcı store'dan
+        beslendiği için uygulama yeniden başlasa da görünür. */}
+    {failedPrints.length > 0 && (
+      // BANT ARTIK TEK YÜZEY (2026-08-12): header'daki "N ETİKET HATALI"
+      // çipi kaldırıldı, onun tek işi olan detay listesi buraya bağlandı.
+      // Banda dokunmak yazıcı kuyruğunu açar (hangi barkodlar, tek tek
+      // tekrar/sil); "Tekrar Bas" ise hepsini tek dokunuşla dener ve
+      // operatörün %90 durumda isteyeceği şey odur — o yüzden dışarıda.
+      // ⚠️ TouchableRipple TEK element çocuk ister (2.5.0'daki
+      // Children.only çökmesi) — sarılan View bilinçli olarak tek.
+      <TouchableRipple
+        onPress={() => setQueueOpen(true)}
+        rippleColor="rgba(185,28,28,0.15)"
+        style={styles.labelFailBannerTouch}
+        accessibilityRole="button"
+        accessibilityLabel={`Etiket çıkmadı, ${failedPrints.length} top. Listeyi açmak için dokun`}
+      >
+        <View style={styles.labelFailBanner}>
+          <Icon source="printer-off" size={18} color="#b91c1c" />
+          <Text style={styles.labelFailText}>
+            Etiket çıkmadı — {failedPrints.length} top. Top sistemde KAYITLI,
+            yeniden girme.
+          </Text>
+          <Button
+            mode="contained"
+            compact
+            buttonColor="#b91c1c"
+            textColor="#fff"
+            // Baskı içeriği sunucudan çekilir → çevrimdışıyken denemek
+            // anlamsız; kilit + (varsa) offline bandı sebebini söyler.
+            disabled={!isOnline}
+            onPress={() => usePrintQueue.getState().retryAllFailed()}
+            labelStyle={styles.labelFailBtnLabel}
+          >
+            Tekrar Bas
+          </Button>
+          <Icon source="chevron-right" size={20} color="#b91c1c" />
+        </View>
+      </TouchableRipple>
+    )}
+    {/* ONLINE-ONLY: çevrimdışıyken buton kilitli + üstünde sebep bandı.
+        Sebep operatörün yapacağı işi söyler — wifi mi, sunucu mu. */}
+    {onlineOnly && !isOnline && (
+      <View style={styles.offlineLockBanner}>
+        <Icon source="wifi-off" size={18} color="#b45309" />
+        <Text style={styles.offlineLockText}>
+          {offlineWhy === 'server'
+            ? 'Sunucuya ulaşılamıyor — kayıt girilemez. Sunucu dönünce devam edin; sürerse yetkiliye haber verin.'
+            : 'Ağ bağlantısı yok — kayıt girilemez. Wifi bağlantısını kontrol edin; toplar bağlantı gelince girilir.'}
+        </Text>
+        {/* ÇIKIŞ KAPISI (2026-08-12): çevrimdışıyken sorgular duraklar,
+            yani hiçbir gerçek istek çıkmaz ve otomatik yoklama tek
+            tetikleyicidir. Yoklama bir sebeple tutmazsa ekran kalıcı
+            kilitlenir (gerçek vaka: yoklama yanlış adresi soruyordu).
+            Bu tuş operatöre backoff'u beklemeden deneme hakkı verir —
+            sunucu döndüğünde 10 sn'yi de beklemesin. */}
+        <Button
+          mode="contained"
+          compact
+          buttonColor="#b45309"
+          textColor="#fff"
+          loading={retryingLink}
+          disabled={retryingLink}
+          onPress={handleRetryConnection}
+          labelStyle={styles.labelFailBtnLabel}
+        >
+          Şimdi dene
+        </Button>
+      </View>
+    )}
+    <View
+      style={!compact && styles.submitBtnWrapTablet}
+      onLayout={compact ? undefined : (e) => setSubmitH(Math.round(e.nativeEvent.layout.height))}
+    >
+    <Button
+      mode="contained"
+      icon={
+        pulling || sending
+          ? undefined
+          : justSaved
+            ? 'check-bold'
+            : retrying
+              ? 'refresh'
+              : 'package-check'
+      }
+      onPress={handleSubmit}
+      loading={pulling || sending}
+      // `disabled` YALNIZ `pulling` — uçuşta buton BASILABİLİR kalır.
+      // Disabled buton geri bildirim vermez, operatör "dondu" sanıp daha
+      // sert basar; onun yerine aynı yükle gelen basış uçuştaki KİMLİĞİ
+      // yeniden kullanır (entryAttempt: reuse-inflight) → tek kayıt.
+      // İSTİSNA — online-only rejimde çevrimdışı: kayıt alınamayacak,
+      // basılabilir buton yalan söylerdi; kilit + yukarıdaki bant birlikte.
+      disabled={pulling || (onlineOnly && !isOnline)}
+      buttonColor={
+        justSaved ? colors.success : retrying ? colors.warningDark : undefined
+      }
+      style={[styles.submitBtn, !compact && styles.submitBtnTablet, !compact && styles.slotFill]}
+      contentStyle={[
+        styles.submitBtnContent,
+        !compact && styles.submitBtnContentTablet,
+        !compact && submitH > 0 && { height: submitH },
+      ]}
+      labelStyle={[styles.submitBtnLabel, !compact && styles.submitBtnLabelTablet]}
+    >
+      {onlineOnly && !isOnline
+        ? 'Çevrimdışı — kayıt kapalı'
+        : verifyPending
+          ? 'Önce Etiketi OKUT'
+          : pulling
+            ? 'Makineden okunuyor…'
+            : justSaved
+              ? 'Kaydedildi ✓'
+              : sending
+                ? 'Kaydediliyor… bekle'
+                : retrying
+                  ? 'Tekrar Dene (aynı top)'
+                  : 'Kaydet ve Etiket Bas'}
+    </Button>
+    </View>
+  </Animated.View>
+  );
+
   return (
     <ScreenChrome
       title="Ham Giriş"
@@ -1776,32 +1997,34 @@ export default function KK1Screen() {
                 style={[styles.manualPanel, !compact && styles.manualPanelTablet]}
               >
                 <View style={styles.manualField}>
-                  {/* Telefonda üst etiket YOK (yer kazanmak için) — alan adı
-                      placeholder'da; tablette etiket kalır. */}
-                  {!compact && (
-                    <Text style={[styles.manualFieldLabel, styles.manualFieldLabelTablet]}>
-                      Metraj (mt) <Text style={styles.required}>*</Text>
-                    </Text>
-                  )}
-                  <NumpadInput
-                    ref={manualQtyRef}
-                    mode="outlined"
-                    value={manualQty}
-                    onChangeText={setManualQty}
-                    numpadLabel="Metraj (mt)"
-                    placeholder={compact ? 'Metraj (mt)' : '0.0'}
-                    style={styles.input}
-                    contentStyle={[styles.manualInputContent, !compact && styles.manualInputContentTablet]}
-                    useNativeKeyboard={compact}
-                    // MANUEL MODDA NUMPAD'İN VARSAYILAN HEDEFİ BURASIDIR
-                    // (2026-08-12 saha isteği). Öncesinde hiçbir alan hedef
-                    // almıyordu: `NumpadHost` `disabled = !target` olduğu için
-                    // manuel giriş açılınca tuşlar GRİ ve tıklanamaz kalıyor,
-                    // operatör önce metraj kutusuna dokunmak zorunda kalıyordu.
-                    // (En alanı bayrakla kapalıysa ekranda hedef alacak BAŞKA
-                    // alan da yok — numpad tamamen ölüydü.)
-                    autoActivate={!compact && manualMode}
-                  />
+                  {/* Üst etiket YOK (2026-11-30 saha isteği: dikey yer) — alanı
+                      kutunun içindeki sabit birim ("m") + yer tutucu anlatır.
+                      Zorunluluk handleSubmit'te doğrulanır (toast). */}
+                  <UnitBox unit="m" large={!compact}>
+                    <NumpadInput
+                      ref={manualQtyRef}
+                      mode="outlined"
+                      value={manualQty}
+                      onChangeText={setManualQty}
+                      numpadLabel="Metraj (mt)"
+                      placeholder="Metraj"
+                      accessibilityLabel="Metraj, metre, zorunlu"
+                      caretHidden={!compact}
+                      placeholderTextColor={colors.textMuted}
+                      outlineStyle={styles.inputOutline}
+                      style={styles.input}
+                      contentStyle={[styles.manualInputContent, !compact && styles.manualInputContentTablet]}
+                      useNativeKeyboard={compact}
+                      // MANUEL MODDA NUMPAD'İN VARSAYILAN HEDEFİ BURASIDIR
+                      // (2026-08-12 saha isteği). Öncesinde hiçbir alan hedef
+                      // almıyordu: `NumpadHost` `disabled = !target` olduğu için
+                      // manuel giriş açılınca tuşlar GRİ ve tıklanamaz kalıyor,
+                      // operatör önce metraj kutusuna dokunmak zorunda kalıyordu.
+                      // (En alanı bayrakla kapalıysa ekranda hedef alacak BAŞKA
+                      // alan da yok — numpad tamamen ölüydü.)
+                      autoActivate={!compact && manualMode}
+                    />
+                  </UnitBox>
                 </View>
                 {/* EN — manuel moddayken BURADA, metrajın yanında (2026-08-17
                     saha isteği: iki input yan yana, aynı genişlik → bir satır
@@ -1810,41 +2033,47 @@ export default function KK1Screen() {
                     çizilmez; En o durumda aşağıdaki kendi satırında kalır. */}
                 {widthFieldEnabled && (
                   <View style={styles.manualField}>
-                    {!compact && (
-                      <Text style={[styles.manualFieldLabel, styles.manualFieldLabelTablet]}>En (cm)</Text>
-                    )}
-                    <NumpadInput
-                      ref={widthRef}
-                      mode="outlined"
-                      value={form.width}
-                      onChangeText={(v) => setForm((f) => ({ ...f, width: v }))}
-                      numpadLabel="En (cm)"
-                      placeholder={compact ? 'En (cm)' : 'örn: 280'}
-                      style={styles.input}
-                      contentStyle={[styles.manualInputContent, !compact && styles.manualInputContentTablet]}
-                      useNativeKeyboard={compact}
-                      // ⚠️ autoActivate YOK: manuel modda numpad'in varsayılan
-                      // hedefi METRAJDIR (yukarıdaki nota bak). İki alan da
-                      // isteseydi kazanan mount sırası olurdu.
-                    />
+                    <UnitBox unit="cm" large={!compact}>
+                      <NumpadInput
+                        ref={widthRef}
+                        mode="outlined"
+                        value={form.width}
+                        onChangeText={(v) => setForm((f) => ({ ...f, width: v }))}
+                        numpadLabel="En (cm)"
+                        placeholder="En"
+                        accessibilityLabel="En, santimetre"
+                        caretHidden={!compact}
+                        placeholderTextColor={colors.textMuted}
+                        outlineStyle={styles.inputOutline}
+                        style={styles.input}
+                        contentStyle={[styles.manualInputContent, !compact && styles.manualInputContentTablet]}
+                        useNativeKeyboard={compact}
+                        // ⚠️ autoActivate YOK: manuel modda numpad'in varsayılan
+                        // hedefi METRAJDIR (yukarıdaki nota bak). İki alan da
+                        // isteseydi kazanan mount sırası olurdu.
+                      />
+                    </UnitBox>
                   </View>
                 )}
                 {weightEntryEnabled && (
                   <View style={styles.manualField}>
-                    {!compact && (
-                      <Text style={[styles.manualFieldLabel, styles.manualFieldLabelTablet]}>Ağırlık (kg)</Text>
-                    )}
-                    <NumpadInput
-                      ref={manualWeightRef}
-                      mode="outlined"
-                      value={manualWeight}
-                      onChangeText={setManualWeight}
-                      numpadLabel="Ağırlık (kg)"
-                      placeholder={compact ? 'Ağırlık (kg)' : '0.0'}
-                      style={styles.input}
-                      contentStyle={[styles.manualInputContent, !compact && styles.manualInputContentTablet]}
-                      useNativeKeyboard={compact}
-                    />
+                    <UnitBox unit="kg" large={!compact}>
+                      <NumpadInput
+                        ref={manualWeightRef}
+                        mode="outlined"
+                        value={manualWeight}
+                        onChangeText={setManualWeight}
+                        numpadLabel="Ağırlık (kg)"
+                        placeholder="Ağırlık"
+                        accessibilityLabel="Ağırlık, kilogram"
+                        caretHidden={!compact}
+                        placeholderTextColor={colors.textMuted}
+                        outlineStyle={styles.inputOutline}
+                        style={styles.input}
+                        contentStyle={[styles.manualInputContent, !compact && styles.manualInputContentTablet]}
+                        useNativeKeyboard={compact}
+                      />
+                    </UnitBox>
                   </View>
                 )}
               </Animated.View>
@@ -1876,7 +2105,7 @@ export default function KK1Screen() {
                   accessibilityLabel="Desen seç"
                 >
                   <View style={styles.productBtnCompactInner}>
-                    <Text style={styles.productBtnCompactLabel}>{'Desen\nSeç'}</Text>
+                    <Text style={styles.productBtnCompactLabel}>Desen</Text>
                   </View>
                 </TouchableRipple>
                 <View
@@ -1907,7 +2136,11 @@ export default function KK1Screen() {
             ) : (
               // Tablet: büyük "Ürün Seç" butonu + yanında seçili ürün adı (saha
               // kullanımı için büyük dokunma hedefi + tek bakışta okunur seçim).
-              <View style={styles.productRowTablet}>
+              <View style={[styles.productRowTablet, styles.productRowGrowTablet]}>
+                <View
+                  style={styles.productBtnSlotTablet}
+                  onLayout={(e) => setProductRowH(Math.round(e.nativeEvent.layout.height))}
+                >
                 <Button
                   mode="contained-tonal"
                   icon="cube-outline"
@@ -1917,13 +2150,15 @@ export default function KK1Screen() {
                     blurAll();
                     setPickerOpen('item');
                   }}
-                  style={styles.productBtnTablet}
-                  contentStyle={styles.productBtnTabletContent}
+                  style={[styles.productBtnTablet, styles.slotFill]}
+                  contentStyle={[styles.productBtnTabletContent, productRowH > 0 && { height: productRowH }]}
                   labelStyle={styles.productBtnTabletLabel}
                   buttonColor={BTN_ITEM_TONE}
+                  accessibilityLabel="Desen seç"
                 >
-                  Desen Seç
+                  Desen
                 </Button>
+                </View>
                 <View
                   style={[
                     styles.productSelectedBox,
@@ -2006,12 +2241,12 @@ export default function KK1Screen() {
                       blurAll();
                       setPickerOpen('color');
                     }}
-                    style={styles.productBtnTablet}
+                    style={[styles.productBtnTablet, styles.productBtnSlotTablet]}
                     contentStyle={styles.productBtnTabletContent}
                     labelStyle={styles.productBtnTabletLabel}
                     buttonColor={BTN_COLOR_TONE}
                   >
-                    Renk Seç
+                    Renk
                   </Button>
                   <View
                     style={[
@@ -2057,26 +2292,31 @@ export default function KK1Screen() {
                 mamulde en girmeyi imkânsız kılardı. */}
             {widthFieldEnabled && !manualMode && (
               <>
-                <Text style={[styles.label, styles.labelSpaced]}>En (cm)</Text>
                 <View style={styles.widthRow}>
-                  <NumpadInput
-                    ref={widthRef}
-                    mode="outlined"
-                    value={form.width}
-                    onChangeText={(v) => setForm((f) => ({ ...f, width: v }))}
-                    numpadLabel="En (cm)"
-                    placeholder="örn: 280 (opsiyonel)"
-                    style={[styles.input, styles.widthInput]}
-                    contentStyle={styles.widthInputContent}
-                    useNativeKeyboard={compact}
-                    // ⚠️ MANUEL MODDA HEDEFİ METRAJA BIRAK. İki alan da
-                    // `autoActivate` olsaydı kazanan MOUNT SIRASI olurdu (En
-                    // sonra mount olduğu için o kazanırdı) ve operatör metraj
-                    // beklerken tuşlar EN'i değiştirirdi — sessiz ve yanlış.
-                    // Otomatik modda metraj kantardan/metreden gelir, operatörün
-                    // gireceği tek sayı En'dir; orada varsayılan yine En.
-                    autoActivate={!compact && !manualMode}
-                  />
+                  <UnitBox unit="cm" large={!compact} style={styles.widthInput}>
+                    <NumpadInput
+                      ref={widthRef}
+                      mode="outlined"
+                      value={form.width}
+                      onChangeText={(v) => setForm((f) => ({ ...f, width: v }))}
+                      numpadLabel="En (cm)"
+                      placeholder="En (opsiyonel)"
+                      accessibilityLabel="En, santimetre, opsiyonel"
+                      caretHidden={!compact}
+                      placeholderTextColor={colors.textMuted}
+                      outlineStyle={styles.inputOutline}
+                      style={styles.input}
+                      contentStyle={styles.widthInputContent}
+                      useNativeKeyboard={compact}
+                      // ⚠️ MANUEL MODDA HEDEFİ METRAJA BIRAK. İki alan da
+                      // `autoActivate` olsaydı kazanan MOUNT SIRASI olurdu (En
+                      // sonra mount olduğu için o kazanırdı) ve operatör metraj
+                      // beklerken tuşlar EN'i değiştirirdi — sessiz ve yanlış.
+                      // Otomatik modda metraj kantardan/metreden gelir, operatörün
+                      // gireceği tek sayı En'dir; orada varsayılan yine En.
+                      autoActivate={!compact && !manualMode}
+                    />
+                  </UnitBox>
                   <IconButton
                     icon="backspace-outline"
                     mode="contained-tonal"
@@ -2121,193 +2361,14 @@ export default function KK1Screen() {
             )}
           </Surface>
 
+          {/* TABLET: Kaydet akışın SON parçası (2026-11-30) — ayrı sabit şerit diğer
+              bölümlerin üstüne biniyordu. Kısa içerikte marginTop:auto ile dibe oturur,
+              uzun içerikte kaydırmayla erişilir; hiçbir bölümün üstüne binmez. */}
+          {!compact && submitBlock}
         </KeyboardAwareScrollView>
 
-        {/* Sticky footer — "Kaydet ve Etiket Bas" forma kaydırmaya gerek
-            kalmadan her zaman en altta görünür.
-            OFFLINE-AWARE: mutation'a disabled binding YOK — paused mutation
-            isPending kalsa da sıradaki kayıt engellenmesin. Yalnız `pulling`
-            (makineden okuma, ~1sn) sırasında çift-tetiklemeyi kilitleriz.
-            RETRY DURUMU (2026-08-03): son deneme düştüyse CTA "Tekrar Dene"ye
-            döner ve AYNI token'ı gönderir. Operatörün refleksi zaten "aynı büyük
-            tuşa basmak" — o refleks artık kopya değil retry üretir. Ayrı bir
-            "tekrar" butonu KOYULMADI: kimse onu aramaz, herkes büyük tuşa basar. */}
-        <Animated.View
-          style={[
-            styles.submitFooter,
-            compact ? styles.submitFooterCompact : styles.submitFooterTablet,
-            // Telefon: footer absolute + yumuşak klavye takibi (bottom animasyonlu).
-            compact && footerAnimStyle,
-          ]}
-        >
-          {/* SCAN-BACK BANDI (yalnız bayrak açıkken): basılan etiket geri
-              okutulmadan yeni top girilemez. İndigo = "sıradaki adım" (kırmızı
-              hata, amber durum bandlarından bilinçli ayrı kutup). Dokununca
-              tarayıcı açılır; Kaydet butonu da aynı yere yönlendirir. */}
-          {verifyPending && (
-            <TouchableRipple
-              borderless
-              onPress={() => setVerifyScanOpen(true)}
-              rippleColor="rgba(79,70,229,0.15)"
-              style={styles.verifyBanner}
-            >
-              <View style={styles.verifyBannerInner}>
-                <Icon source="barcode-scan" size={18} color="#4338ca" />
-                <Text style={styles.verifyText}>
-                  Çıkan etiketi OKUT ({verifies.length}):{' '}
-                  {verifies
-                    .slice(0, 2)
-                    .map((v) => v.barcode)
-                    .join(', ')}
-                  {verifies.length > 2 ? '…' : ''}
-                </Text>
-                {/* KAÇIŞ YOLU (inceleme bulgusu): etiket lekeli/okunmuyor ya da
-                    kayıpsa borç kapıyı SÜRESİZ kilitlerdi (48 sa kalıcı) ve tek
-                    çıkış admin'in bayrağı kapatmasıydı. "Tekrar Bas" bekleyen
-                    borçların etiketini yeniden basar → taze kâğıt okutulur,
-                    borç normal yoldan kapanır. Borcu SİLME yolu bilinçli YOK. */}
-                <Button
-                  mode="outlined"
-                  compact
-                  textColor="#4338ca"
-                  disabled={!isOnline}
-                  onPress={() => {
-                    for (const v of verifies) void printBarcode(v.barcode);
-                  }}
-                  style={{ borderColor: '#4f46e5', borderWidth: 1.5 }}
-                  labelStyle={styles.labelFailBtnLabel}
-                >
-                  Tekrar Bas
-                </Button>
-                <Button
-                  mode="contained"
-                  compact
-                  buttonColor="#4338ca"
-                  textColor="#fff"
-                  onPress={() => setVerifyScanOpen(true)}
-                  labelStyle={styles.labelFailBtnLabel}
-                >
-                  Okut
-                </Button>
-              </View>
-            </TouchableRipple>
-          )}
-          {/* ETİKET ÇIKMADI BANDI (her iki rejimde): köşedeki çip yeterince
-              görünür değildi — operatör etiketi çıkmayan topu sistemde yok
-              sanıp YENİDEN giriyordu (07.08 vakası). Bant operatörün baktığı
-              yerde (Kaydet butonunun üstünde) durur ve iki şeyi söyler:
-              top KAYITLI + tek dokunuşla tekrar bas. Kalıcı store'dan
-              beslendiği için uygulama yeniden başlasa da görünür. */}
-          {failedPrints.length > 0 && (
-            // BANT ARTIK TEK YÜZEY (2026-08-12): header'daki "N ETİKET HATALI"
-            // çipi kaldırıldı, onun tek işi olan detay listesi buraya bağlandı.
-            // Banda dokunmak yazıcı kuyruğunu açar (hangi barkodlar, tek tek
-            // tekrar/sil); "Tekrar Bas" ise hepsini tek dokunuşla dener ve
-            // operatörün %90 durumda isteyeceği şey odur — o yüzden dışarıda.
-            // ⚠️ TouchableRipple TEK element çocuk ister (2.5.0'daki
-            // Children.only çökmesi) — sarılan View bilinçli olarak tek.
-            <TouchableRipple
-              onPress={() => setQueueOpen(true)}
-              rippleColor="rgba(185,28,28,0.15)"
-              style={styles.labelFailBannerTouch}
-              accessibilityRole="button"
-              accessibilityLabel={`Etiket çıkmadı, ${failedPrints.length} top. Listeyi açmak için dokun`}
-            >
-              <View style={styles.labelFailBanner}>
-                <Icon source="printer-off" size={18} color="#b91c1c" />
-                <Text style={styles.labelFailText}>
-                  Etiket çıkmadı — {failedPrints.length} top. Top sistemde KAYITLI,
-                  yeniden girme.
-                </Text>
-                <Button
-                  mode="contained"
-                  compact
-                  buttonColor="#b91c1c"
-                  textColor="#fff"
-                  // Baskı içeriği sunucudan çekilir → çevrimdışıyken denemek
-                  // anlamsız; kilit + (varsa) offline bandı sebebini söyler.
-                  disabled={!isOnline}
-                  onPress={() => usePrintQueue.getState().retryAllFailed()}
-                  labelStyle={styles.labelFailBtnLabel}
-                >
-                  Tekrar Bas
-                </Button>
-                <Icon source="chevron-right" size={20} color="#b91c1c" />
-              </View>
-            </TouchableRipple>
-          )}
-          {/* ONLINE-ONLY: çevrimdışıyken buton kilitli + üstünde sebep bandı.
-              Sebep operatörün yapacağı işi söyler — wifi mi, sunucu mu. */}
-          {onlineOnly && !isOnline && (
-            <View style={styles.offlineLockBanner}>
-              <Icon source="wifi-off" size={18} color="#b45309" />
-              <Text style={styles.offlineLockText}>
-                {offlineWhy === 'server'
-                  ? 'Sunucuya ulaşılamıyor — kayıt girilemez. Sunucu dönünce devam edin; sürerse yetkiliye haber verin.'
-                  : 'Ağ bağlantısı yok — kayıt girilemez. Wifi bağlantısını kontrol edin; toplar bağlantı gelince girilir.'}
-              </Text>
-              {/* ÇIKIŞ KAPISI (2026-08-12): çevrimdışıyken sorgular duraklar,
-                  yani hiçbir gerçek istek çıkmaz ve otomatik yoklama tek
-                  tetikleyicidir. Yoklama bir sebeple tutmazsa ekran kalıcı
-                  kilitlenir (gerçek vaka: yoklama yanlış adresi soruyordu).
-                  Bu tuş operatöre backoff'u beklemeden deneme hakkı verir —
-                  sunucu döndüğünde 10 sn'yi de beklemesin. */}
-              <Button
-                mode="contained"
-                compact
-                buttonColor="#b45309"
-                textColor="#fff"
-                loading={retryingLink}
-                disabled={retryingLink}
-                onPress={handleRetryConnection}
-                labelStyle={styles.labelFailBtnLabel}
-              >
-                Şimdi dene
-              </Button>
-            </View>
-          )}
-          <Button
-            mode="contained"
-            icon={
-              pulling || sending
-                ? undefined
-                : justSaved
-                  ? 'check-bold'
-                  : retrying
-                    ? 'refresh'
-                    : 'package-check'
-            }
-            onPress={handleSubmit}
-            loading={pulling || sending}
-            // `disabled` YALNIZ `pulling` — uçuşta buton BASILABİLİR kalır.
-            // Disabled buton geri bildirim vermez, operatör "dondu" sanıp daha
-            // sert basar; onun yerine aynı yükle gelen basış uçuştaki KİMLİĞİ
-            // yeniden kullanır (entryAttempt: reuse-inflight) → tek kayıt.
-            // İSTİSNA — online-only rejimde çevrimdışı: kayıt alınamayacak,
-            // basılabilir buton yalan söylerdi; kilit + yukarıdaki bant birlikte.
-            disabled={pulling || (onlineOnly && !isOnline)}
-            buttonColor={
-              justSaved ? colors.success : retrying ? colors.warningDark : undefined
-            }
-            style={styles.submitBtn}
-            contentStyle={[styles.submitBtnContent, !compact && styles.submitBtnContentTablet]}
-            labelStyle={[styles.submitBtnLabel, !compact && styles.submitBtnLabelTablet]}
-          >
-            {onlineOnly && !isOnline
-              ? 'Çevrimdışı — kayıt kapalı'
-              : verifyPending
-                ? 'Önce Etiketi OKUT'
-                : pulling
-                  ? 'Makineden okunuyor…'
-                  : justSaved
-                    ? 'Kaydedildi ✓'
-                    : sending
-                      ? 'Kaydediliyor… bekle'
-                      : retrying
-                        ? 'Tekrar Dene (aynı top)'
-                        : 'Kaydet ve Etiket Bas'}
-          </Button>
-        </Animated.View>
+        {/* TELEFON: yüzen footer (klavye takibi) — bugünkü yerinde. */}
+        {compact && submitBlock}
         </View>
 
         {/* ── SAĞ: Üstte son kayıtlar listesi + altta Numpad. Aksiyonlar header'da;
@@ -2347,7 +2408,7 @@ export default function KK1Screen() {
                   // tepeye çıkmıyor"). Dev eşik = her prepend'de NATIVE tepeye kay.
                   maintainVisibleContentPosition={{ autoscrollToTopThreshold: 100000 }}
                   renderItem={({ item }) => (
-                    <RollListItem
+                    <RecentRollRow
                       roll={item}
                       isNew={item.id === flashRollId}
                       onPrint={handlePrintLabel}
@@ -3729,7 +3790,11 @@ const styles = StyleSheet.create({
   // paddingBottom: YÜZEN Kaydet butonunun altında içerik kalmasın (buton ~58 +
   // footer padding + pay).
   formContentCompact: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 80, gap: 8 },
-  formContentTablet: { padding: 16, gap: 16, paddingBottom: 16 },
+  // Tablet: blokların arası eşit dağılır (kalan yükseklik boşluklara); Kaydet en altta.
+  // Tablet: bölümler arası TEK küçük aralık (kenarlarla aynı). Kalan yükseklik boşluğa değil
+  // öğelere gider: kart (Desen + kalite) 2 pay, Kaydet 1 pay; her biri en az kendi taban boyunda.
+  // Yer yetmezse (kısa tablet) taban boylarla kaydırma — taşma yok.
+  formContentTablet: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.md },
   // Sabit alt aksiyon şeridi — ScrollView'in dışında, hep görünür.
   submitFooter: {
     paddingHorizontal: 16,
@@ -3832,17 +3897,21 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     borderTopWidth: 0,
   },
+  // Tablet: Kaydet kaydırma içeriğinin SON parçası — kendi zemini/çizgisi/dolgusu yok
+  // (eskiden ayrı şeritti ve üstteki kartın üstüne biniyordu). formContentTablet
+  // space-between kısa içerikte dibe iter; uzun içerikte doğal akışta kalır.
   submitFooterTablet: {
-    paddingHorizontal: 14,
-    paddingTop: 16,
-    paddingBottom: 16,
+    flexGrow: 1,
+    paddingHorizontal: 0,
+    paddingTop: 0,
+    paddingBottom: 0,
     backgroundColor: 'transparent',
     borderTopWidth: 0,
   },
   // gap 12: telefon kartındaki blok arası (Desen Seç/Seçilen Desen satırı ↔ Fire
   // tuşları) eşit boşlukta olsun (ürün satırı + kalite arası aynı).
   card: { padding: 14, borderRadius: 12, backgroundColor: '#fff', gap: 12 },
-  cardTablet: { padding: 16, gap: 12, borderRadius: 16 },
+  cardTablet: { padding: spacing.md, gap: spacing.md, borderRadius: 16, flexGrow: 2 },
 
   // ── Manuel giriş paneli (üst, açılır-kapanır; amber = "anormal/dikkat") ──
   manualBar: {
@@ -3863,7 +3932,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
-  manualBarInnerTablet: { paddingHorizontal: 16, paddingVertical: 14, gap: 16 },
+  manualBarInnerTablet: { paddingHorizontal: 16, paddingVertical: 10, gap: 16 },
   manualBarTitle: { fontSize: 16, fontWeight: '700', color: colors.warningDark },
   manualBarTitleTablet: { fontSize: 20 },
   manualPanel: {
@@ -3873,24 +3942,24 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
     paddingTop: 2,
   },
-  manualPanelTablet: { gap: 16, paddingHorizontal: 16, paddingBottom: 16, paddingTop: 8 },
+  manualPanelTablet: { gap: 16, paddingHorizontal: 16, paddingBottom: 12, paddingTop: 0 },
   manualField: { flex: 1 },
-  manualFieldLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#92400e',
-    marginBottom: 3,
-  },
-  manualFieldLabelTablet: { fontSize: 18, marginBottom: 8 },
-  manualInputContent: { fontSize: 20, fontWeight: '700', textAlign: 'center', height: 42 },
-  manualInputContentTablet: { fontSize: 36, height: 72 },
+  // Giriş kutusu köşesi = ekrandaki düğmelerin köşesi (Kaydet, kalite, Makine/Sorun: radius.md).
+  inputOutline: { borderRadius: radius.md },
+  // Kutunun SAĞINDA sabit birim (m · cm · kg) — üst etiketin yerini tutar.
+  unitBox: { position: 'absolute', right: 18, top: 0, bottom: 0, justifyContent: 'center' },
+  unitAffix: { fontSize: 16, fontWeight: '700', color: colors.textMuted },
+  unitAffixTablet: { fontSize: 26 },
+  // Sağda birim için yer ayrılır: metin (yer tutucu dahil) birimin altına girmez, kalan alanda ortalanır.
+  manualInputContent: { fontSize: 20, fontWeight: '700', textAlign: 'center', height: 42, paddingLeft: 8, paddingRight: 40 },
+  manualInputContentTablet: { fontSize: 36, height: 72, paddingRight: 56 },
 
   // ── En satırı + tek-tuş temizleme ──
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   persistHint: { fontSize: 12, color: colors.textMuted, fontWeight: '500' },
   widthRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   widthInput: { flex: 1 },
-  widthInputContent: { fontSize: 28, fontWeight: '700', textAlign: 'center' },
+  widthInputContent: { fontSize: 28, fontWeight: '700', textAlign: 'center', paddingLeft: 8, paddingRight: 56 },
   widthClearBtn: { margin: 0 },
 
   // ── Etiket kuyruğu çipi (header, dokununca kuyruk görünümü) ──
@@ -3946,9 +4015,6 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
 
-  label: { fontSize: 14, fontWeight: '600', color: '#334155', marginBottom: 4 },
-  labelSpaced: { marginTop: 8 },
-  required: { color: '#dc2626' },
 
   // ── Telefon ürün seçimi: YAN YANA — "Desen Seç" 1/4 (flex:1), "Seçilen
   //    Desen" 3/4 (flex:3). Dar butona sığsın diye 2-satır ORTALI etiket. ──
@@ -3972,18 +4038,24 @@ const styles = StyleSheet.create({
   productSelectedNameCompact: { fontSize: 20 },
 
   // ── Tablet ürün seçimi: büyük buton + yanında seçili ürün adı ──
-  productRowTablet: { flexDirection: 'row', alignItems: 'stretch', gap: 16 },
+  productRowTablet: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.md },
+  // Desen satırı kartın kalan yüksekliğini kalite satırıyla paylaşır (en az 88).
+  productRowGrowTablet: { flexGrow: 1, minHeight: 88 },
+  // Düğme yuvası: genişlik %21; düğme içinde MUTLAK (içerik boyuna katılmaz → ölçüm döngüsü yok).
+  productBtnSlotTablet: { width: '21%', minWidth: 140 },
+  slotFill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   // ⚠️ SABİT GENİŞLİK: `contained-tonal` butonun genişliği metne göre büyür ve
   // "Desen Seç" ile "Renk Seç" farklı uzunlukta → alt alta iki satırda kutular
   // kayık duruyordu. Sabit genişlik ikisini birebir hizalar.
-  productBtnTablet: { borderRadius: 12, width: 210 },
-  productBtnTabletContent: { height: 96, paddingHorizontal: 24 },
+  // Dar (~%21): ikon + "Desen" rahat sığar; kazanılan yer "Seçilen Desen" kutusuna.
+  productBtnTablet: { borderRadius: 12 },
+  productBtnTabletContent: { height: 88, paddingHorizontal: spacing.sm },
   productBtnTabletLabel: { fontSize: 24, fontWeight: '700' },
   // Seçili ürün gösterimi — "form alanı içinde seçili değer" kalıbı: başlık
   // (caption) + değer; seçiliyken sol aksan çizgi + hafif marka rengi + tik.
   productSelectedBox: {
     flex: 1,
-    height: 96,
+    minHeight: 88,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#e2e8f0',
@@ -4040,7 +4112,8 @@ const styles = StyleSheet.create({
   },
   // Telefon: TEK SATIR, hepsi eşit (flex:1) — sarmaz, taşarsa küçülür.
   segmentRowCompact: { flexWrap: 'nowrap' },
-  segmentRowTablet: { marginTop: 8 },
+  // Tablet: kalite satırı kartın kalan yüksekliğini Desen satırıyla paylaşır; tuşlar satırı doldurur.
+  segmentRowTablet: { marginTop: 0, flexGrow: 1, minHeight: 88, alignContent: 'stretch' },
   segmentLoading: {
     minHeight: 60,
     alignItems: 'center',
@@ -4074,7 +4147,7 @@ const styles = StyleSheet.create({
   },
   // Tablet: saha için daha büyük dokunma hedefi + yazı.
   segmentTablet: {
-    minHeight: 96,
+    minHeight: 88,
     borderRadius: 12,
     paddingVertical: 14,
     paddingHorizontal: 12,
@@ -4102,9 +4175,12 @@ const styles = StyleSheet.create({
   submitBtn: { borderRadius: 12, marginTop: 4 },
   // Telefon boyu (tablet kendi büyük değerini kullanır).
   submitBtnContent: { height: 58 },
-  submitBtnContentTablet: { height: 112 },
+  submitBtnContentTablet: { height: 96 },
+  // Tablet Kaydet sarmalayıcısı: footer'ın kalan yüksekliğini alır (en az 96).
+  submitBtnWrapTablet: { flexGrow: 1, minHeight: 96 },
+  submitBtnTablet: { marginTop: 0 },
   submitBtnLabel: { fontSize: 18, fontWeight: '700' },
-  submitBtnLabelTablet: { fontSize: 30 },
+  submitBtnLabelTablet: { fontSize: 30, lineHeight: 38 },
 
   // Sağ — Son kayıtlar + Numpad
   recentsCol: {
