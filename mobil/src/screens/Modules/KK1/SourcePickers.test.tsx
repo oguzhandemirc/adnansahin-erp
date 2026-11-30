@@ -2,7 +2,7 @@
 //   §1 Sorun türleri doğrudan aç/kapa TUŞU (modal/başlık/yardımcı yazı yok), çoklu seçim;
 //      seçili = dolu kırmızı (sourceTones.defect), değil = açık zemin + kırmızı çerçeve;
 //      tuşlar tek satırlık YATAY kaydırıcıda.
-//   §1b Kalan genişliğe TAM üç tuş; ≤ 3 türde kaydırma kapalı, > 3 türde açık (ok şeridi düşülür).
+//   §1b Kalan genişliğe TAM üç tuş, tür sayısından bağımsız; ok YOK; > 3 türde parmakla yatay kaydırma (iç içe kaydırma açık).
 //   §2 Tavan (5) dolunca seçili olmayan tuşlar kilitli.
 //   §3 Makine: ayrı liste düğmesi YOK; rulete DOKUNUNCA seçim kartı açılır; kartta seçim setMachine'e gider.
 //   §3b Rulet KAYDIRILINCA kart açılmaz, seçim değişir.
@@ -91,23 +91,38 @@ describe('SourcePickers — Sorun tuşları', () => {
     expect(flat(off).height).toBe(SOURCE_ROW_H);
   });
 
-  it('§1b kalan genişliğe tam üç tuş; 3 türde kaydırma yok, 4 türde var', () => {
+  it('§1b kalan genişliğe tam üç tuş; 4 türde de AYNI genişlik, ok yok, parmakla kaydırılır', () => {
     expect(VISIBLE_DEFECTS).toBe(3);
-    // 3 tür: (468 − 2×8) / 3 = 150; 4+ tür: ok şeridi (36) düşülür → (432 − 16) / 3 = 138.
-    expect(defectTileWidth(468, 3)).toBe(150);
-    expect(defectTileWidth(468, 4)).toBe(138);
-    expect(defectTileWidth(0, 3)).toBeUndefined();
+    // (468 − 2×8) / 3 = 150 — tür sayısından bağımsız (ok şeridi düşülmez).
+    expect(defectTileWidth(468)).toBe(150);
+    expect(defectTileWidth(0)).toBeUndefined();
+    const layout = (u: ReturnType<typeof renderWithPaper>) =>
+      fireEvent(u.getByTestId('kk1-kaynak-sorun'), 'layout', { nativeEvent: { layout: { width: 468, height: 64 } } });
+
     const three = fakeSource();
     const u3 = renderWithPaper(<SourcePickers source={three.source} />);
+    layout(u3);
     expect(u3.getByTestId('kk1-sorun-kaydirma').props.scrollEnabled).toBe(false);
-    expect(u3.queryByTestId('kk1-sorun-devami')).toBeNull();
+    const w3 = flat(u3.getByTestId('kk1-sorun-tus-d1')).width;
+    expect(w3).toBe(150);
+    u3.unmount();
+
     const four = fakeSource();
     (four.source as { defects: { id: string; name: string }[] }).defects = [
       ...four.source.defects,
       { id: 'd4', name: 'Kenar bozukluğu' },
     ];
     const u4 = renderWithPaper(<SourcePickers source={four.source} />);
-    expect(u4.getByTestId('kk1-sorun-kaydirma').props.scrollEnabled).toBe(true);
+    layout(u4);
+    const scroller = u4.getByTestId('kk1-sorun-kaydirma');
+    expect(scroller.props.scrollEnabled).toBe(true);
+    // Dikey sayfa kaydırıcısının içinde yatay hareket yutulmasın.
+    expect(scroller.props.nestedScrollEnabled).toBe(true);
+    for (const id of ['d1', 'd2', 'd3', 'd4']) {
+      expect(flat(u4.getByTestId(`kk1-sorun-tus-${id}`)).width).toBe(w3);
+    }
+    expect(u4.queryByTestId('kk1-sorun-devami')).toBeNull();
+    expect(u4.UNSAFE_root.findAll((n: { props: { source?: unknown } }) => n.props.source === 'chevron-right')).toHaveLength(0);
   });
 
   it('§2 tavan dolunca seçili olmayan tuş kilitli, seçili olan bırakılabilir', () => {

@@ -31,17 +31,15 @@ const WHEEL_W = 240;
 /** Ekranda aynı anda görünen sorun tuşu sayısı. */
 export const VISIBLE_DEFECTS = 3;
 const DEFECT_GAP = spacing.sm;
-/** 3'ten fazla türde sağda ok için ayrılan şerit (tuşların ÜSTÜNE binmez). */
-const MORE_W = 36;
 
 /**
- * Sorun tuşu genişliği: kalan genişliğe TAM üç tuş. Fazla tür varsa ok şeridi düşülür.
+ * Sorun tuşu genişliği: kalan genişliğe TAM üç tuş — tür sayısından BAĞIMSIZ (2026-11-30
+ * kullanıcı isteği: ok yok, 4. ve sonrası ekran dışında başlar, parmakla kaydırılır).
  * Ölçüm yokken (ilk çizim) undefined → içerik genişliği.
  */
-export function defectTileWidth(boxW: number, count: number): number | undefined {
+export function defectTileWidth(boxW: number): number | undefined {
   if (boxW <= 0) return undefined;
-  const usable = boxW - (count > VISIBLE_DEFECTS ? MORE_W : 0);
-  return Math.floor((usable - DEFECT_GAP * (VISIBLE_DEFECTS - 1)) / VISIBLE_DEFECTS);
+  return Math.floor((boxW - DEFECT_GAP * (VISIBLE_DEFECTS - 1)) / VISIBLE_DEFECTS);
 }
 
 function useTileWidth(): number {
@@ -146,27 +144,25 @@ function DefectToggle({ label, on, disabled, onPress, testID, width }: {
 }
 
 function DefectRow({ source }: { source: Kk1Source }) {
-  const t = sourceTones.defect;
   const ids = source.state.defectTypeIds;
   const full = ids.length >= MAX_SOURCE_DEFECTS;
   const [boxW, setBoxW] = useState(0);
-  const [contentW, setContentW] = useState(0);
-  const [x, setX] = useState(0);
   const many = source.defects.length > VISIBLE_DEFECTS;
-  const tileW = defectTileWidth(boxW, source.defects.length);
-  const more = many && contentW - (boxW - MORE_W) - x > 4;
+  const tileW = defectTileWidth(boxW);
+  // Ok YOK: fazlası ekran dışında başlar, satırın her yerinden (tuşların üstünden de)
+  // parmakla kaydırılır. Sürükleme dokunuşu ScrollView'a geçer, tuş seçilmez (tap ≠ drag).
+  // nestedScrollEnabled: dikey sayfa kaydırıcısının içinde yatay hareketi yutmasın.
   return (
     <View testID="kk1-kaynak-sorun" style={s.defectBox} onLayout={(e) => setBoxW(e.nativeEvent.layout.width)}>
       <ScrollView
         horizontal
         testID="kk1-sorun-kaydirma"
         scrollEnabled={many}
-        style={many ? { marginRight: MORE_W } : undefined}
+        nestedScrollEnabled
+        keyboardShouldPersistTaps="handled"
+        decelerationRate="normal"
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={s.defectContent}
-        onContentSizeChange={(w) => setContentW(w)}
-        onScroll={(e) => setX(e.nativeEvent.contentOffset.x)}
-        scrollEventThrottle={32}
       >
         {source.defects.map((d) => {
           const on = ids.includes(d.id);
@@ -183,11 +179,6 @@ function DefectRow({ source }: { source: Kk1Source }) {
           );
         })}
       </ScrollView>
-      {more && (
-        <View pointerEvents="none" testID="kk1-sorun-devami" style={s.moreHint}>
-          <Icon source="chevron-right" size={30} color={t.softText} />
-        </View>
-      )}
     </View>
   );
 }
@@ -225,7 +216,6 @@ const s = StyleSheet.create({
   toggleInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
   toggleText: { flexShrink: 1, fontSize: typography.size.xl, fontWeight: typography.weight.bold },
   toggleDisabled: { opacity: 0.4 },
-  moreHint: { position: 'absolute', right: 0, top: 0, bottom: 0, width: MORE_W, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: TILE_GAP },
   tile: {
     minHeight: 64,
