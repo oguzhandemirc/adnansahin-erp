@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { ActivityIndicator, Icon, Switch, Text, TextInput, TouchableRipple } from 'react-native-paper';
+import { ActivityIndicator, Button, Icon, Switch, Text, TextInput, TouchableRipple } from 'react-native-paper';
+import { orderListView, orderSectionTitle } from './sevkKur';
 import { useQuery } from '@tanstack/react-query';
 import { packingService, type OpenOrder } from '../../../services/packing.service';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
@@ -71,6 +72,11 @@ function OrderList({ customerId, branchId, selectedIds, onToggle }: Omit<Props, 
   const orders = useMemo(() => q.data?.data ?? [], [q.data]);
   const visible = new Set(orders.map((o) => o.order.id));
   const hiddenSelected = [...selectedIds].filter((id) => !visible.has(id)).length;
+  // Açık durum aramaya bağlı: yeni arama terimi yine "ilk 3 + devamı" ile başlar.
+  const [expandedFor, setExpandedFor] = useState<string | null>(null);
+  const expanded = expandedFor === term;
+  // Seçililer üstte ve hep görünür; seçilmemişlerden kapalıyken en çok 3 (`orderListView`).
+  const view = orderListView(orders, selectedIds, expanded);
 
   return (
     <View>
@@ -93,7 +99,18 @@ function OrderList({ customerId, branchId, selectedIds, onToggle }: Omit<Props, 
           {term ? `"${term}" ile eşleşen açık sipariş yok — aramayı temizleyin.` : 'Bu müşterinin açık siparişi yok — siparişsiz devam edin.'}
         </Text>
       ) : (
-        orders.map((o) => <OrderRow key={o.order.id} o={o} checked={selectedIds.has(o.order.id)} onToggle={() => onToggle(o.order.id)} />)
+        view.rows.map((o) => <OrderRow key={o.order.id} o={o} checked={selectedIds.has(o.order.id)} onToggle={() => onToggle(o.order.id)} />)
+      )}
+      {!q.isLoading && view.toggleLabel && (
+        <Button
+          mode="text"
+          compact
+          icon={expanded ? 'chevron-up' : 'chevron-down'}
+          onPress={() => setExpandedFor(expanded ? null : term)}
+          testID="orders-toggle"
+        >
+          {view.toggleLabel}
+        </Button>
       )}
       {hiddenSelected > 0 && (
         <Text style={styles.hidden}>{hiddenSelected} seçili sipariş aramanın dışında kaldı — seçim duruyor ve sevkiyata yazılacak.</Text>
@@ -106,7 +123,7 @@ export function SevkKurOrders(p: Props) {
   const requirement = useShippingOrderRequirement();
   return (
     <View style={styles.box}>
-      <Text style={styles.title}>Sipariş</Text>
+      <Text style={styles.title}>{orderSectionTitle(p.selectedIds.size, p.orderless)}</Text>
       <TouchableRipple onPress={() => p.onOrderless(!p.orderless)} accessibilityRole="switch" accessibilityState={{ checked: p.orderless }}>
         <View style={styles.switchRow}>
           <Text style={styles.switchLabel}>Siparişsiz devam et (mal hiçbir siparişe sayılmaz)</Text>

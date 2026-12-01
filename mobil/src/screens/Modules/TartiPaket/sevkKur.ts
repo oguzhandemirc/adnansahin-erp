@@ -196,6 +196,33 @@ export function toggleId(prev: ReadonlySet<string>, id: string): Set<string> {
   return next;
 }
 
+/** Sipariş listesinde varsayılan görünen SEÇİLMEMİŞ satır sayısı (seçililer buna dahil değil). */
+export const ORDER_LIST_LIMIT = 3;
+
+/**
+ * Sipariş listesinin görünür kısmı: seçililer HER ZAMAN üstte ve görünür (sınır dışı),
+ * ardından seçilmemişler — kapalıyken en çok `limit` tanesi. Arama sonucuna da aynı kural.
+ * `toggleLabel`: "N sipariş daha göster" / "Daha az göster" / gizlenecek bir şey yoksa null.
+ */
+export function orderListView<T extends { order: { id: string } }>(
+  orders: readonly T[],
+  selectedIds: ReadonlySet<string>,
+  expanded: boolean,
+  limit: number = ORDER_LIST_LIMIT,
+): { rows: T[]; hiddenCount: number; toggleLabel: string | null } {
+  const selected = orders.filter((o) => selectedIds.has(o.order.id));
+  const rest = orders.filter((o) => !selectedIds.has(o.order.id));
+  const overflow = Math.max(0, rest.length - limit);
+  if (overflow === 0) return { rows: [...selected, ...rest], hiddenCount: 0, toggleLabel: null };
+  if (expanded) return { rows: [...selected, ...rest], hiddenCount: 0, toggleLabel: 'Daha az göster' };
+  return { rows: [...selected, ...rest.slice(0, limit)], hiddenCount: overflow, toggleLabel: `${overflow} sipariş daha göster` };
+}
+
+/** Sipariş bölümü başlığı: "Sipariş · 2 seçili" (siparişsizken ya da seçim yokken yalnız "Sipariş"). */
+export function orderSectionTitle(selectedCount: number, orderless: boolean): string {
+  return !orderless && selectedCount > 0 ? `Sipariş · ${selectedCount} seçili` : 'Sipariş';
+}
+
 /** Tartısız çuval uyarısı — masaüstü koşulu: yurtdışı ya da "tüm çuvallar tartılı" ayarı. */
 export function unweighedWarning(input: {
   destination: ShipmentDestination | null;

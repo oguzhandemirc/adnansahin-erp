@@ -12,6 +12,8 @@ import {
   mismatchSummary,
   notedSacks,
   openSackGroupId,
+  orderListView,
+  orderSectionTitle,
   parseManualSackCount,
   previewOrderIds,
   previewWarnTone,
@@ -146,6 +148,34 @@ describe('POST /shipping/shipments gövdesi', () => {
     const s = toggleId(new Set(['a']), 'b');
     expect([...s]).toEqual(['a', 'b']);
     expect([...toggleId(s, 'a')]).toEqual(['b']);
+  });
+});
+
+describe('sipariş listesi görünümü', () => {
+  const o = (id: string) => ({ order: { id } });
+  const list = ['a', 'b', 'c', 'd', 'e', 'f'].map(o);
+  const ids = (r: { order: { id: string } }[]) => r.map((x) => x.order.id);
+  it('⭐ kapalıyken seçililer üstte + seçilmemişlerden en çok 3', () => {
+    const v = orderListView(list, new Set(['e', 'f']), false);
+    expect(ids(v.rows)).toEqual(['e', 'f', 'a', 'b', 'c']);
+    expect(v.hiddenCount).toBe(1);
+    expect(v.toggleLabel).toBe('1 sipariş daha göster');
+  });
+  it('açıkken tamamı (seçililer yine üstte) + "Daha az göster"', () => {
+    const v = orderListView(list, new Set(['e']), true);
+    expect(ids(v.rows)).toEqual(['e', 'a', 'b', 'c', 'd', 'f']);
+    expect(v.toggleLabel).toBe('Daha az göster');
+  });
+  it('sınır aşılmıyorsa düğme yok', () => {
+    const v = orderListView(list.slice(0, 3), new Set(), false);
+    expect(ids(v.rows)).toEqual(['a', 'b', 'c']);
+    expect(v.toggleLabel).toBeNull();
+    expect(orderListView(list, new Set(), false).toggleLabel).toBe('3 sipariş daha göster');
+  });
+  it('başlık seçim özeti', () => {
+    expect(orderSectionTitle(0, false)).toBe('Sipariş');
+    expect(orderSectionTitle(2, false)).toBe('Sipariş · 2 seçili');
+    expect(orderSectionTitle(2, true)).toBe('Sipariş');
   });
 });
 
