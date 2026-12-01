@@ -12,6 +12,7 @@ import {
 } from '../../../services/packing.service';
 import { getShipmentDispatchHtml } from '../../../services/shipmentDispatchPrint';
 import { ManualSackCountField } from './ManualSackCountField';
+import { DispatchNoteField } from './DispatchNoteField';
 
 const n = (v: number): string => Math.round(Number(v) || 0).toLocaleString('tr-TR');
 
@@ -78,6 +79,9 @@ export default function ShipmentDetailView({ shipmentId }: { shipmentId: string 
         {d.summary.rollCount} top · {d.summary.sackCount} çuval · {n(d.summary.totalMeters)} m ·{' '}
         {n(d.summary.totalKg)} kg
       </Text>
+
+      {/* İrsaliye açıklaması — masaüstü `ShipmentDetailMeta` sırası: açıklama, sonra çuval adedi. */}
+      <DispatchNoteField shipmentId={d.id} />
 
       {/* Araca yüklenen gerçek çuval adedi — bayrak kapalıysa hiç çizilmez (masaüstü
           `ShipmentDetailMeta` ile aynı yer: özetin altında, sistem sayısı yanında). */}
