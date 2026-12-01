@@ -615,10 +615,25 @@ export const packingService = {
       .then((r) => r.data),
 
   /** Carinin CANLI paketleme grupları (havuzda çuvalı olanlar). Yalnız `packingGroupsEnabled` açıkken çağrılır;
-   *  tablet grup KURMAZ/DÜZENLEMEZ (panel işi), yalnız seçer. */
+   *  tablet grup DÜZENLEMEZ (panel işi); yalnız boş sevk partisi açar (`createEmptyPackingLot`). */
   listPackingGroups: (customerId: string): Promise<ApiResponse<PackingGroupSummary[]>> =>
     apiClient
       .get<ApiResponse<PackingGroupSummary[]>>(`/shipping/packing-groups?customerId=${encodeURIComponent(customerId)}`)
+      .then((r) => r.data),
+
+  /**
+   * YENİ (boş) sevk partisi — masaüstü "Sevk Partisi Oluştur" ikizi: çuvalsız, ad sunucuda
+   * otomatik numaralanır (ad/not gönderilmez, masaüstü de göndermez). Yalnız sevk partisi
+   * modunda geçerli (grup modunda sunucu "En az bir çuval seçin" der). `clientToken` mantıksal
+   * deneme başına bir kez (replay tek kayıt).
+   */
+  createEmptyPackingLot: (body: { customerId: string; clientToken: string }): Promise<ApiResponse<PackingGroupSummary>> =>
+    apiClient
+      .post<ApiResponse<PackingGroupSummary>>('/shipping/packing-groups', {
+        customerId: body.customerId,
+        sackIds: [],
+        clientToken: body.clientToken,
+      })
       .then((r) => r.data),
 
   // ── Kartela stoğu (seçerek-ekle picker'ını besler) ──

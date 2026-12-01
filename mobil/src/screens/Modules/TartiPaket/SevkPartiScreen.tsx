@@ -17,12 +17,13 @@ import { colors, palette, radius, spacing, typography } from '../../../theme';
 import { POOL_LOT, lotRowParams, lotTitle, sortLotsNewestFirst } from './sevkGiris';
 import { useSevkScanJump } from './useSevkScanJump';
 import { barActionsFor } from './scanBarUi';
+import { useCreateLot } from './useCreateLot';
 
 // =============================================================================
 // SEVKİYAT — PARTİ ADIMI (yalnız sevk partisi modunda; masaüstü `PackingLotListView` emsali).
 // En üstte SABİT "Partisiz çuvallar (havuz)" satırı — boşsa soluk kalır, KAYBOLMAZ;
 // altında carinin AÇIK sevk partileri (en yeni üstte). Satır → Paketleme, seçilen
-// parti ön seçili. Tablet parti KURMAZ (panel işi); yalnız seçer.
+// parti ön seçili. "Yeni Parti" boş sevk partisi açar (masaüstü "Sevk Partisi Oluştur" ikizi).
 // Liste cari başına TAMDIR (sunucu cursor'suz döner) → istemci sıralaması güvenli.
 // =============================================================================
 
@@ -49,6 +50,8 @@ export default function SevkPartiScreen() {
   const headerRefresh = useManualRefresh([() => lotsQ.refetch(), () => summaryQ.refetch()], 'Liste güncellendi');
 
   const open = (lot: string) => nav.navigate('Paketleme', lotRowParams(customerId, lot));
+  // Yeni (boş) parti oluşunca o partiyle Paketleme açılır; "Yeni Çuval" çuvalı bu partide açar.
+  const createLot = useCreateLot(customerId, (lot) => open(lot.id));
 
   const poolRow = (
     <TouchableRipple
@@ -126,7 +129,7 @@ export default function SevkPartiScreen() {
               <Text style={styles.emptyText}>
                 {lotsQ.isError
                   ? `Partiler alınamadı: ${(lotsQ.error as Error).message}`
-                  : 'Bu carinin açık sevk partisi yok.'}
+                  : 'Bu carinin açık sevk partisi yok — “Yeni Parti” ile başlayın.'}
               </Text>
             )
           }
@@ -144,12 +147,21 @@ export default function SevkPartiScreen() {
               onPress: () => open(POOL_LOT),
               accessibilityLabel: 'Partisiz havuzda çalış, yeni çuval aç',
             },
+            {
+              key: 'yeni-parti',
+              icon: 'folder-plus-outline',
+              label: 'Yeni Parti',
+              disabled: createLot.creating,
+              onPress: createLot.askCreate,
+              accessibilityLabel: 'Yeni sevk partisi oluştur',
+            },
             { key: 'okut', icon: 'barcode-scan', label: 'Okut', onPress: openScan, accessibilityLabel: 'Çuval ya da top okut, carisine git' },
           ],
           hardware,
         )}
       />
       {scanModal}
+      {createLot.dialog}
     </ScreenChrome>
   );
 }
