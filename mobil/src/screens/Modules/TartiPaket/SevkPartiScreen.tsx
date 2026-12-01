@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Text, ActivityIndicator, TouchableRipple, Icon } from 'react-native-paper';
+import { Text, ActivityIndicator, TouchableRipple, Icon, TextInput, Button } from 'react-native-paper';
 import { FlashList } from '@shopify/flash-list';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -14,7 +14,9 @@ import { useDeviceType } from '../../../hooks/useDeviceType';
 import { useManualRefresh } from '../../../hooks/useManualRefresh';
 import type { MainStackParamList } from '../../../navigation/types';
 import { colors, palette, radius, spacing, typography } from '../../../theme';
-import { POOL_LOT, lotNoteLine, lotRowMeta, lotRowParams, lotTitle, poolRowMeta, sortLotsNewestFirst } from './sevkGiris';
+import { POOL_LOT, lotNoteLine, lotRowMeta, lotRowParams, lotTitle, poolRowMeta } from './sevkGiris';
+import { LOT_SEARCH_PLACEHOLDER, LOT_SORT_LABEL, filterLots, nextLotSort, sortLots, type LotSortKey } from './lotList';
+import { LotSummaryBoxes } from './LotSummaryBoxes';
 import { useSevkScanJump } from './useSevkScanJump';
 import { barActionsFor } from './scanBarUi';
 import { useCreateLot } from './useCreateLot';
@@ -24,6 +26,7 @@ import { useCreateLot } from './useCreateLot';
 // En üstte SABİT "Partisiz çuvallar (havuz)" satırı — boşsa soluk kalır, KAYBOLMAZ;
 // altında carinin AÇIK sevk partileri (en yeni üstte). Satır → Paketleme, seçilen
 // parti ön seçili. "Yeni Parti" boş sevk partisi açar (masaüstü "Sevk Partisi Oluştur" ikizi).
+// Üstte cari özeti (dört kutu, `LotSummaryBoxes`); listede arama + sıralama istemcide (`lotList.ts`).
 // Liste cari başına TAMDIR (sunucu cursor'suz döner) → istemci sıralaması güvenli.
 // =============================================================================
 
@@ -44,7 +47,11 @@ export default function SevkPartiScreen() {
     queryFn: () => packingService.packingLotSummary(customerId),
     staleTime: 5_000,
   });
-  const lots = useMemo(() => sortLotsNewestFirst(lotsQ.data?.data ?? []), [lotsQ.data]);
+  // Arama + sıralama İSTEMCİDE (liste cari başına tam; `lotList.ts`). Ararken havuz satırı gizlenir (masaüstü).
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<LotSortKey>('newest');
+  const lots = useMemo(() => sortLots(filterLots(lotsQ.data?.data ?? [], query), sort), [lotsQ.data, query, sort]);
+  const searching = query.trim().length > 0;
   const pool = summaryQ.data?.data.ungrouped;
 
   const headerRefresh = useManualRefresh([() => lotsQ.refetch(), () => summaryQ.refetch()], 'Liste güncellendi');
@@ -126,8 +133,9 @@ export default function SevkPartiScreen() {
           contentContainerStyle={styles.listContent}
           ListHeaderComponent={
             <View>
-              {poolRow}
-              <Text style={styles.section}>Açık sevk partileri</Text>
+              <LotSummaryBoxes customerId={customerId} summary={summaryQ.data?.data} openLots={lotsQ.data?.data} onOpenLot={open} />
+              {searching ? null : poolRow}
+              <LotToolbar query={query} onQuery={setQuery} sort={sort} onSort={() => setSort(nextLotSort)} />
             </View>
           }
           ListEmptyComponent={
@@ -137,7 +145,9 @@ export default function SevkPartiScreen() {
               <Text style={styles.emptyText}>
                 {lotsQ.isError
                   ? `Partiler alınamadı: ${(lotsQ.error as Error).message}`
-                  : 'Bu carinin açık sevk partisi yok — “Yeni Parti” ile başlayın.'}
+                  : searching
+                    ? 'Aramayla eşleşen parti yok.'
+                    : 'Bu carinin açık sevk partisi yok — “Yeni Parti” ile başlayın.'}
               </Text>
             )
           }
@@ -174,6 +184,36 @@ export default function SevkPartiScreen() {
   );
 }
 
+/** Arama kutusu + küçük sıralama tuşu (her dokunuş: En yeni → Ada göre → Çuval sayısı). */
+function LotToolbar(p: { query: string; onQuery: (v: string) => void; sort: LotSortKey; onSort: () => void }) {
+  return (
+    <View style={styles.toolbar}>
+      <TextInput
+        mode="outlined"
+        dense
+        placeholder={LOT_SEARCH_PLACEHOLDER}
+        value={p.query}
+        onChangeText={p.onQuery}
+        left={<TextInput.Icon icon="magnify" />}
+        right={p.query ? <TextInput.Icon icon="close" onPress={() => p.onQuery('')} /> : undefined}
+        style={styles.search}
+        testID="lot-search"
+      />
+      <Button
+        compact
+        mode="outlined"
+        icon="sort"
+        onPress={p.onSort}
+        style={styles.sortBtn}
+        accessibilityLabel={`Sıralama: ${LOT_SORT_LABEL[p.sort]}. Değiştir`}
+        testID="lot-sort"
+      >
+        {LOT_SORT_LABEL[p.sort]}
+      </Button>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   listWrap: { flex: 1 },
   listContent: { padding: spacing.md, paddingBottom: spacing.xxl },
@@ -193,13 +233,9 @@ const styles = StyleSheet.create({
   rowNameDim: { color: colors.textSecondary },
   rowMeta: { fontSize: typography.size.sm, color: colors.textSecondary, marginTop: 2 },
   rowNote: { fontSize: typography.size.xs, color: colors.textMuted, fontStyle: 'italic', marginTop: 2 },
-  section: {
-    fontSize: typography.size.sm,
-    fontWeight: typography.weight.bold,
-    color: colors.textSecondary,
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
-  },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs, marginBottom: spacing.sm },
+  search: { flex: 1 },
+  sortBtn: { borderRadius: radius.md },
   loading: { marginTop: spacing.xxl },
   emptyText: { fontSize: typography.size.sm, color: colors.textMuted, marginVertical: spacing.md, textAlign: 'center' },
 });
