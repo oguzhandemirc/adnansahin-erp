@@ -65,7 +65,7 @@ import { LotPackingBody } from './LotPackingBody';
 import { SackRollLine } from './SackRollLine';
 import { isLotView, lotSubtitle, openSackGroupId, sacksOfLot } from './sevkKur';
 import { canShipSingle } from './lotShip';
-import { assignButtonLabel, lotBarKeys } from './lotManage';
+import { assignButtonLabel, lotBarKeys, rollOpsButtonLabel } from './lotManage';
 import { useLotMenu } from './useLotMenu';
 import { useAssignLot } from './AssignLotSheet';
 import { useSackOps } from './useSackOps';
@@ -641,7 +641,10 @@ export default function PaketlemeScreen() {
   // Seçim varsa yalnız seçili DOLU çuvallar, yoksa partinin tüm dolu çuvalları (`lotShipPlan`).
   const lotShip = lotSel.plan;
   // Seçim varken (sevk partisi modu) "Listeden"/"Kartela" yerine "Partiye Al (n)" (`lotBarKeys`).
-  const barKeys = lotBarKeys({ selecting: lotSel.selected.size > 0, lotMode });
+  // Açık çuvalda top seçimi varsa "Top İşlemleri (k)" de alt menüde (çuval içi çubuk ekran dışında kalabilir).
+  const rollSelSack = sackOps.rollSel ? (groupSacks.find((s) => s.id === sackOps.rollSel?.sackId) ?? null) : null;
+  const rollSelCount = rollSelSack ? (sackOps.rollSel?.ids.size ?? 0) : 0;
+  const barKeys = lotBarKeys({ selecting: lotSel.selected.size > 0, lotMode, rollSelecting: rollSelCount > 0 });
   const allLotActions: BottomAction[] = [
     { key: 'okut', icon: 'barcode-scan', label: 'Top Okut', primary: true, onPress: () => setScanOpen(true), accessibilityLabel: activeLabel ? `Top okut, ${activeLabel} çuvalına` : 'Top okut' },
     { key: 'yeni-cuval', icon: 'plus-box', label: 'Yeni Çuval', disabled: openSackMut.isPending, onPress: () => openSackMut.mutate() },
@@ -654,6 +657,14 @@ export default function PaketlemeScreen() {
       labelLines: 2,
       accessibilityLabel: `Seçili ${lotSel.selected.size} çuvalı partiye al`,
       onPress: () => assignLot.open([...lotSel.selected]),
+    },
+    {
+      key: 'top-islemleri',
+      icon: 'checkbox-multiple-marked-outline',
+      label: rollOpsButtonLabel(rollSelCount),
+      labelLines: 2,
+      accessibilityLabel: `Seçili ${rollSelCount} top için işlemler: depoya çıkar, başka çuvala aktar, yeni çuval`,
+      onPress: () => rollSelSack && sackOps.openRollOps(rollSelSack),
     },
     {
       key: 'islemler',

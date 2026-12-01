@@ -14,6 +14,7 @@ import {
   distributeSummaryText,
   distributeTitle,
   lotBarKeys,
+  rollOpsButtonLabel,
   lotDeletable,
   lotEditDirty,
   lotMenuItems,
@@ -138,6 +139,18 @@ describe('alt menü ve not satırı', () => {
     expect(lotBarKeys({ selecting: false, lotMode: true })).toEqual(['okut', 'yeni-cuval', 'listeden', 'kartela', 'sevk']);
     expect(lotBarKeys({ selecting: true, lotMode: false })).toEqual(['okut', 'yeni-cuval', 'islemler', 'sevk']);
     for (const selecting of [true, false]) for (const lotMode of [true, false]) expect(lotBarKeys({ selecting, lotMode }).length).toBeLessThanOrEqual(5);
+  });
+  it('açık çuvalda top seçimi varken Listeden/Kartela yerine Top İşlemleri; çuval seçimiyle birlikte Partiye Al düşer, en çok 5 tuş', () => {
+    expect(lotBarKeys({ selecting: false, lotMode: true, rollSelecting: true })).toEqual(['okut', 'yeni-cuval', 'top-islemleri', 'sevk']);
+    expect(lotBarKeys({ selecting: false, lotMode: false, rollSelecting: true })).toEqual(['okut', 'yeni-cuval', 'top-islemleri', 'sevk']);
+    expect(lotBarKeys({ selecting: true, lotMode: true, rollSelecting: true })).toEqual(['okut', 'yeni-cuval', 'top-islemleri', 'islemler', 'sevk']);
+    expect(lotBarKeys({ selecting: false, lotMode: true, rollSelecting: false })).toEqual(['okut', 'yeni-cuval', 'listeden', 'kartela', 'sevk']);
+    for (const selecting of [true, false])
+      for (const lotMode of [true, false])
+        for (const rollSelecting of [true, false]) expect(lotBarKeys({ selecting, lotMode, rollSelecting }).length).toBeLessThanOrEqual(5);
+  });
+  it('Top İşlemleri tuş etiketi seçili top sayısını taşır', () => {
+    expect(rollOpsButtonLabel(3)).toBe('Top İşlemleri (3)');
   });
   it('parti notu satırı', () => {
     expect(lotNoteStripText('  cuma\n sabahı ')).toEqual({ text: 'cuma sabahı', empty: false });

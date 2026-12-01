@@ -197,10 +197,18 @@ export function distributeResultText(done: number, skipped: readonly { sackNo: s
  * Alt menünün tuşları. Seçim varken "Listeden" ve "Kartela" yerini seçimin eylemlerine bırakır:
  * "Partiye Al (n)" (yalnız sevk partisi modunda) + "İşlemler (n)" (dağıt · sil · iz — tek sayfa);
  * "Sevk Et" yerinde kalır, tuş sayısı 5'i aşmaz. Donanım modunda "okut" ayrıca düşer (`barActionsFor`).
+ * Açık çuvalda top seçimi varken "Top İşlemleri (k)" de alt menüye çıkar (çuval içi çubuk uzun
+ * çuvalda ekran dışında kalır); çuval seçimiyle birlikte gelirse 5 sınırı için "Partiye Al" düşer.
  */
-export function lotBarKeys(p: { selecting: boolean; lotMode: boolean }): string[] {
+export function lotBarKeys(p: { selecting: boolean; lotMode: boolean; rollSelecting?: boolean }): string[] {
+  if (p.rollSelecting) return ['okut', 'yeni-cuval', 'top-islemleri', ...(p.selecting ? ['islemler'] : []), 'sevk'];
   if (p.selecting) return ['okut', 'yeni-cuval', ...(p.lotMode ? ['partiye-al'] : []), 'islemler', 'sevk'];
   return ['okut', 'yeni-cuval', 'listeden', 'kartela', 'sevk'];
+}
+
+/** Alt menüdeki top seçimi tuşunun etiketi. */
+export function rollOpsButtonLabel(count: number): string {
+  return `Top İşlemleri (${count})`;
 }
 
 /** Parti notu satırı (özet şeridinin altında, tek satır). Notsuz partide düzenlemeye çağrı. */
