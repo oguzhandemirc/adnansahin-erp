@@ -167,7 +167,9 @@ export function splitDistributePreview<T extends PreviewSack>(sacks: readonly T[
   return { uygun: sacks.filter((s) => !s.engel), engelli: sacks.filter((s) => !!s.engel) };
 }
 
-export const DISTRIBUTE_TITLE = 'Topları depoya çek';
+export function distributeTitle(lotName: string): string {
+  return `${lotName}: topları depoya çek`;
+}
 export const DISTRIBUTE_DESCRIPTION =
   'Çuvalların içindeki toplar önce serbest depoya çıkar, sonra çuval kaydı silinir. Toplar kaybolmaz, geri okutulabilir.';
 

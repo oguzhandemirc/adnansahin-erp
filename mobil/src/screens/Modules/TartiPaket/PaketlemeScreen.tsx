@@ -65,6 +65,10 @@ import { LotPackingBody } from './LotPackingBody';
 import { SackRollLine } from './SackRollLine';
 import { isLotView, lotSubtitle, openSackGroupId, sacksOfLot } from './sevkKur';
 import { canShipSingle } from './lotShip';
+import { assignButtonLabel, lotBarKeys } from './lotManage';
+import { useLotMenu } from './useLotMenu';
+import { useAssignLot } from './AssignLotSheet';
+import { POOL_LOT } from './sevkGiris';
 import { useLotSelection } from './useLotSelection';
 import { useSwatchRemove } from './useSwatchRemove';
 import type { BottomAction } from '../../../components/BottomActionBar';
@@ -112,7 +116,8 @@ export default function PaketlemeScreen() {
   const lotParam = route.params.packingGroupId ?? null;
   const lotView = isLotView(lotParam);
   // "Yeni Çuval" / ilk okutmada açılan çuval seçili partide doğar (havuzda partisiz).
-  const newSackGroupId = openSackGroupId({ lotView, lotMode: usePackingLotMode(), packingGroupId: lotParam });
+  const lotMode = usePackingLotMode();
+  const newSackGroupId = openSackGroupId({ lotView, lotMode, packingGroupId: lotParam });
 
   // Sevk yönü cariden/şubeden KİLİTLİ gelir (sunucudan okunur); yalnız zincir boşken
   // operatör bir kez seçer ve seçim sevkiyatla karta yazılır.
@@ -297,6 +302,10 @@ export default function PaketlemeScreen() {
   sacksRef.current = groupSacks;
   // Parti görünümü: çuval seçimi → "Sevk Et (n)" / "Hepsini Sevk Et (N)" (`lotShip.ts`).
   const lotSel = useLotSelection(lotView ? groupSacks : [], lotView ? lotParam : null);
+  // Parti YÖNETİMİ (yalnız sevk partisi modu): başlık ⋮ + not satırı + "Partiye Al" (`lotManage.ts`).
+  const currentLot = lotView && lotParam && lotParam !== POOL_LOT ? (groups.find((g) => g.id === lotParam) ?? null) : null;
+  const lotMenu = useLotMenu({ customerId, lot: currentLot, lotMode, onDeleted: () => nav.goBack() });
+  const assignLot = useAssignLot({ customerId, currentLotId: currentLot?.id ?? null, lots: groups, onDone: lotSel.clear });
   const swatchRemove = useSwatchRemove(refreshPool);
   allSacksRef.current = sacks;
   groupsRef.current = groups;
@@ -618,11 +627,21 @@ export default function PaketlemeScreen() {
   // ── Parti görünümü: alt sabit menü + "Sevk Et (n)" → Sevkiyat Kur ekranı ──
   // Seçim varsa yalnız seçili DOLU çuvallar, yoksa partinin tüm dolu çuvalları (`lotShipPlan`).
   const lotShip = lotSel.plan;
-  const lotActions: BottomAction[] = barActionsFor([
+  // Seçim varken (sevk partisi modu) "Listeden"/"Kartela" yerine "Partiye Al (n)" (`lotBarKeys`).
+  const barKeys = lotBarKeys({ selecting: lotSel.selected.size > 0, lotMode });
+  const allLotActions: BottomAction[] = [
     { key: 'okut', icon: 'barcode-scan', label: 'Top Okut', primary: true, onPress: () => setScanOpen(true), accessibilityLabel: activeLabel ? `Top okut, ${activeLabel} çuvalına` : 'Top okut' },
     { key: 'yeni-cuval', icon: 'plus-box', label: 'Yeni Çuval', disabled: openSackMut.isPending, onPress: () => openSackMut.mutate() },
     { key: 'listeden', icon: 'format-list-bulleted', label: 'Listeden', onPress: () => setListOpen(true) },
     { key: 'kartela', icon: 'layers', label: 'Kartela', onPress: () => setKartelaOpen(true) },
+    {
+      key: 'partiye-al',
+      icon: 'folder-move-outline',
+      label: assignButtonLabel(lotSel.selected.size),
+      labelLines: 2,
+      accessibilityLabel: `Seçili ${lotSel.selected.size} çuvalı partiye al`,
+      onPress: () => assignLot.open([...lotSel.selected]),
+    },
     {
       key: 'sevk',
       icon: 'truck-fast',
@@ -634,7 +653,8 @@ export default function PaketlemeScreen() {
         lotParam &&
         nav.navigate('SevkKur', { customerId, branchId, packingGroupId: lotParam, sackIds: lotShip.sackIds }),
     },
-  ], hardware);
+  ];
+  const lotActions = barActionsFor(allLotActions.filter((a) => barKeys.includes(a.key)), hardware);
   // Top taşıma hedefleri — parti görünümünde yalnız aynı partinin çuvalları (eski görünümde havuzun tamamı).
   const moveTargets = (lotView ? groupSacks : sacks).filter((s) => s.id !== moveTarget?.fromSackId);
   // Donanım modunda "Top Okut" tuşu yok; aktif çuval tetik ipucunda (`lotHintsFor`, scanBarUi.test.ts).
@@ -646,14 +666,17 @@ export default function PaketlemeScreen() {
       subtitle={lotView && lotParam ? lotSubtitle(lotParam, groups) : undefined}
       onStepBack={() => nav.goBack()}
       headerExtras={
-        <RefreshButton
-          headerStyle
-          onPress={refresh.onRefresh}
-          refreshing={refresh.refreshing}
-          isError={refresh.isError}
-          errorMessage={refresh.errorMessage}
-          successMessage={refresh.successMessage}
-        />
+        <>
+          <RefreshButton
+            headerStyle
+            onPress={refresh.onRefresh}
+            refreshing={refresh.refreshing}
+            isError={refresh.isError}
+            errorMessage={refresh.errorMessage}
+            successMessage={refresh.successMessage}
+          />
+          {lotView ? lotMenu.menuButton : null}
+        </>
       }
     >
       {!lotView && (
@@ -693,6 +716,7 @@ export default function PaketlemeScreen() {
           hint={lotHint}
           scanHint={lotScanHint}
           actions={lotActions}
+          lotNote={lotMode && currentLot ? { note: currentLot.note, onPress: lotMenu.openEdit } : null}
         />
       ) : loadingReal ? (
         <View style={styles.loadingBox}>
@@ -1058,6 +1082,8 @@ export default function PaketlemeScreen() {
       />
 
       {swatchRemove.dialog}
+      {lotView ? lotMenu.overlays : null}
+      {lotView ? assignLot.sheet : null}
 
       <SackNoteSheet target={noteTarget} onDismiss={() => setNoteTarget(null)} onSaved={refreshPool} />
 

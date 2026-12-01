@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { ActivityIndicator, Text, TextInput, TouchableRipple } from 'react-native-paper';
+import { ActivityIndicator, Icon, Text, TextInput, TouchableRipple } from 'react-native-paper';
 import { FlashList } from '@shopify/flash-list';
 import BottomActionBar, { type BottomAction } from '../../../components/BottomActionBar';
 import HardwareTriggerHint from '../../../components/HardwareTriggerHint';
@@ -16,6 +16,7 @@ import {
 import { LotSackRow } from './LotSackRow';
 import { lotTotals } from './sevkKur';
 import { lotStripLines } from './lotShip';
+import { lotNoteStripText } from './lotManage';
 
 /** Şeridin 2. satırının sabit yüksekliği (seçim bağlantıları dahil) — liste kaymasın. */
 const STRIP_ROW2_H = 28;
@@ -54,6 +55,30 @@ export interface LotPackingBodyProps {
   actions: BottomAction[];
   /** Donanım okuyucu modunda menünün hemen üstündeki tetik ipucu (kamera modunda null). */
   scanHint?: string | null;
+  /**
+   * Parti notu satırı (yalnız sevk partisi modunda, parti içindeyken): özet şeridinin altında
+   * tek satır, dokununca "Adı / notu düzenle". Satır HEP aynı yerde durur (notsuzken çağrı metni).
+   */
+  lotNote?: { note: string | null; onPress: (() => void) | null } | null;
+}
+
+function LotNoteLine({ note, onPress }: { note: string | null; onPress: (() => void) | null }) {
+  const n = lotNoteStripText(note);
+  const body = (
+    <View style={styles.noteRow}>
+      <Icon source="message-text-outline" size={16} color={colors.textSecondary} />
+      <Text style={[styles.noteText, n.empty && styles.noteEmpty]} numberOfLines={1} ellipsizeMode="tail">
+        {n.text}
+      </Text>
+      {onPress ? <Icon source="pencil-outline" size={16} color={colors.textMuted} /> : null}
+    </View>
+  );
+  if (!onPress) return n.empty ? null : body;
+  return (
+    <TouchableRipple onPress={onPress} style={styles.noteTouch} accessibilityRole="button" accessibilityLabel={n.empty ? 'Parti notu ekle' : `Parti notu: ${n.text}. Düzenle`} testID="lot-note-line">
+      {body}
+    </TouchableRipple>
+  );
 }
 
 function DestinationBadge({ lock }: { lock: DestinationLock | undefined }) {
@@ -119,6 +144,28 @@ function SummaryStrip(p: {
   );
 }
 
+/** Listenin başı: özet şeridi → parti notu satırı → (büyük partide) çuval araması. */
+function BodyHeader({ p, search, onSearch }: { p: LotPackingBodyProps; search: string; onSearch: (v: string) => void }) {
+  return (
+    <View>
+      <SummaryStrip sacks={p.sacks} lock={p.lock} selected={p.selected} onClear={p.onClearSelection} onSelectAll={p.onSelectAll} />
+      {p.lotNote ? <LotNoteLine note={p.lotNote.note} onPress={p.lotNote.onPress} /> : null}
+      {p.sacks.length > SEARCH_THRESHOLD && (
+        <TextInput
+          mode="outlined"
+          dense
+          placeholder="Çuval ara (kod)…"
+          value={search}
+          onChangeText={onSearch}
+          left={<TextInput.Icon icon="magnify" />}
+          right={search ? <TextInput.Icon icon="close" onPress={() => onSearch('')} /> : undefined}
+          style={styles.search}
+        />
+      )}
+    </View>
+  );
+}
+
 export function LotPackingBody(p: LotPackingBodyProps) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [search, setSearch] = useState('');
@@ -135,29 +182,7 @@ export function LotPackingBody(p: LotPackingBodyProps) {
     });
   };
 
-  const header = (
-    <View>
-      <SummaryStrip
-        sacks={p.sacks}
-        lock={p.lock}
-        selected={p.selected}
-        onClear={p.onClearSelection}
-        onSelectAll={p.onSelectAll}
-      />
-      {p.sacks.length > SEARCH_THRESHOLD && (
-        <TextInput
-          mode="outlined"
-          dense
-          placeholder="Çuval ara (kod)…"
-          value={search}
-          onChangeText={setSearch}
-          left={<TextInput.Icon icon="magnify" />}
-          right={search ? <TextInput.Icon icon="close" onPress={() => setSearch('')} /> : undefined}
-          style={styles.search}
-        />
-      )}
-    </View>
-  );
+  const header = <BodyHeader p={p} search={search} onSearch={setSearch} />;
 
   return (
     <View style={styles.root}>
@@ -239,6 +264,10 @@ const styles = StyleSheet.create({
   destChipText: { fontSize: typography.size.xs, fontWeight: '700', color: colors.textOnDark },
   destHint: { fontSize: typography.size.xs, color: colors.textSecondary, fontStyle: 'italic' },
   search: { marginBottom: spacing.sm },
+  noteTouch: { borderRadius: radius.md, marginTop: -spacing.xs, marginBottom: spacing.sm },
+  noteRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 36, paddingHorizontal: spacing.md },
+  noteText: { flex: 1, fontSize: typography.size.sm, color: colors.text, fontStyle: 'italic' },
+  noteEmpty: { color: colors.textMuted },
   empty: { fontSize: typography.size.sm, color: colors.textMuted, textAlign: 'center', marginTop: spacing.lg, paddingHorizontal: spacing.md },
   hint: {
     fontSize: typography.size.xs,

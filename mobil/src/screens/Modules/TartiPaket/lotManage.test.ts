@@ -12,6 +12,7 @@ import {
   distributeConfirmLabel,
   distributeResultText,
   distributeSummaryText,
+  distributeTitle,
   lotBarKeys,
   lotDeletable,
   lotEditDirty,
@@ -113,6 +114,7 @@ describe('havuza çıkar / depoya çek metinleri', () => {
   it('havuza çıkar', () => {
     expect(releaseTitle('P-3')).toBe('P-3: çuvalları havuza çıkar');
     expect(releaseConfirmLabel(5)).toBe('Çıkar (5 çuval)');
+    expect(distributeTitle('P-3')).toBe('P-3: topları depoya çek');
   });
   it('⭐ depoya çek önizlemesi: engelli çuval listeden düşmez, ayrı gösterilir', () => {
     const rows = [
