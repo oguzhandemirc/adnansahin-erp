@@ -39,7 +39,10 @@ export type MainStackParamList = {
   SevkiyatGecmisi: undefined;
   SevkiyatDetay: { shipmentId: string; shipmentNo?: string };
   // Çuval Havuzu: müşteri workspace'i (çuval aç/okut/tart). branchId opsiyonel.
-  Paketleme: { customerId: string; branchId?: string | null };
+  // packingGroupId: açılışta ön seçili parti (`'none'` = partisiz havuz); yoksa seçim boş (bugünkü davranış).
+  Paketleme: { customerId: string; branchId?: string | null; packingGroupId?: string | 'none' };
+  // Sevkiyat girişinin parti adımı (yalnız sevk partisi modunda): cari → havuz / açık partiler.
+  SevkParti: { customerId: string; customerName: string };
   CuvalDuzelt: undefined;
   HizliSiparis: undefined;
   KartelaSevkGecmisi: undefined;

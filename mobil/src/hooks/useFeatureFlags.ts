@@ -234,3 +234,10 @@ export function useCustomerBranchesEnabled(): boolean {
 export function usePackingGroupsEnabled(): boolean {
   return useFeatureFlags().data?.packingGroupsEnabled ?? false;
 }
+
+/** Sevk partisi modu mu (grup bayrağı AÇIK + `packingGroupMode === 'sevk-partisi'`)?
+ *  Fail-closed: bayrak yüklenemediyse false → Sevkiyat girişinde parti adımı atlanır. */
+export function usePackingLotMode(): boolean {
+  const d = useFeatureFlags().data;
+  return (d?.packingGroupsEnabled ?? false) && d?.packingGroupMode === 'sevk-partisi';
+}

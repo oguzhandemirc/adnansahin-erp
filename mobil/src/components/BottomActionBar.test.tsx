@@ -1,0 +1,39 @@
+// BottomActionBar — tuşlar etiketiyle çizilir, dokunuş bildirilir, devre dışı tuş
+// çağırmaz, 5'ten fazlası çizilmez.
+import React from 'react';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { renderWithPaper } from '../test/render';
+import BottomActionBar, { BOTTOM_ACTION_MAX, type BottomAction } from './BottomActionBar';
+
+const act = (key: string, over: Partial<BottomAction> = {}): BottomAction => ({
+  key,
+  icon: 'barcode-scan',
+  label: key.toUpperCase(),
+  onPress: jest.fn(),
+  ...over,
+});
+
+describe('BottomActionBar', () => {
+  it('etiketleri çizer ve dokunuşu bildirir', () => {
+    const okut = act('okut', { label: 'Okut' });
+    renderWithPaper(<BottomActionBar actions={[okut, act('gecmis', { label: 'Geçmiş' })]} />);
+    expect(screen.getByText('Geçmiş')).toBeTruthy();
+    fireEvent.press(screen.getByText('Okut'));
+    expect(okut.onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('devre dışı tuş çağırmaz', () => {
+    const t = act('yeni', { label: 'Yeni Çuval', disabled: true });
+    renderWithPaper(<BottomActionBar actions={[t]} />);
+    fireEvent.press(screen.getByText('Yeni Çuval'));
+    expect(t.onPress).not.toHaveBeenCalled();
+  });
+
+  it(`en çok ${BOTTOM_ACTION_MAX} tuş çizilir`, () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    renderWithPaper(<BottomActionBar actions={['a', 'b', 'c', 'd', 'e', 'f'].map((k) => act(k))} />);
+    expect(screen.getByText('E')).toBeTruthy();
+    expect(screen.queryByText('F')).toBeNull();
+    warn.mockRestore();
+  });
+});

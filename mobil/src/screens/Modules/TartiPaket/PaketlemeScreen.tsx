@@ -3,7 +3,7 @@ import { View, ScrollView, StyleSheet } from 'react-native';
 import { destinationLockQueryKey, invalidateAfterShipment, resolveDestination } from './destinationDefault';
 import { DestinationLockRow } from './DestinationLockRow';
 import { PackingGroupChips } from './PackingGroupChips';
-import { reconcileSelection, sacksInSelection, selectionName, shipButtonLabel, type PackingGroupSelection } from './packingGroupSelection';
+import { initialSelection, reconcileSelection, sacksInSelection, selectionName, shipButtonLabel, type PackingGroupSelection } from './packingGroupSelection';
 import {
   Surface,
   Text,
@@ -179,7 +179,10 @@ export default function PaketlemeScreen() {
   // Paketleme grubu seçimi — bayrak kapalıyken grup ucu HİÇ çağrılmaz, şerit çizilmez,
   // seçim boş kalır ⇒ aşağıdaki süzgeç havuzu aynen geçirir (bayt bayt eski davranış).
   const packingGroupsEnabled = usePackingGroupsEnabled();
-  const [groupSel, setGroupSel] = useState<PackingGroupSelection>(null);
+  // Açılış seçimi Sevkiyat girişinin parti adımından gelir (`packingGroupId`); yoksa null (bugünkü davranış).
+  const [groupSel, setGroupSel] = useState<PackingGroupSelection>(() =>
+    initialSelection(route.params.packingGroupId),
+  );
   const groupsQ = useQuery({
     queryKey: ['packing-groups', customerId],
     queryFn: () => packingService.listPackingGroups(customerId),

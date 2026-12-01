@@ -67,6 +67,10 @@ export interface FeatureFlags {
    *  aynı bayrakla fail-closed kapatır. `packingGroupNumbering` aynalanmadı —
    *  numarayı sunucu üretir, tablet hiç hesaplamaz. */
   packingGroupsEnabled: boolean;
+  /** Paketleme grubu biçimi (`packing.groupMode`): `sevk-partisi` ise Sevkiyat girişinde
+   *  cari → PARTİ adımı çizilir. Opsiyonel: eski backend göndermez → adım atlanır
+   *  (cari doğrudan Paketleme'ye gider = önceki davranış). */
+  packingGroupMode?: 'grup' | 'sevk-partisi';
   /** Simüle kantardan gelen çuval tartısı kaydedilebilsin mi (default false).
    *  Backend ENFORCE eder — kapalıyken SIMULATED beyanlı tartı 400 döner. Elle
    *  giriş (MANUAL) muaftır. Yalnız demo/eğitim kurulumu açar. */

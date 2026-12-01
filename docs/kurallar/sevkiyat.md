@@ -43,6 +43,7 @@ Depodaki bitmiş topun çuvala girip sevkiyatla müşteriye çıkması, iadesi v
 - Grubun/partinin tamamına işlem yapan her uç çuval id'lerini SUNUCUDA çözer (`packingGroupId`); istemci seçiminden kurulan kapsam cursor'lu listede grubun yarısını işler. [bekçi: test_packing_group]
 - Grup sayacı `nextPackingGroupSeqTx`in ilk ifadesi olan advisory 8031 ile, parti kodu 8034 ile, partisiz ambalaj no 8035 ile korunur; çuval bağlama atomik claim'dir (`updateMany WHERE {shipmentId: null, customerId}`). [bekçi: test_packing_group, test_advisory_lock_namespaces]
 - Cari kapısı (`GET /sack-search/customers`) tek toplulaştırma sorgusudur ve sıralama sunucudadır; `scopeWhere` (Prisma) ↔ `scopeSql` (raw) ikizdir, birlikte değişir. [bekçi: test_sack_customer_gate]
+- Tablet Sevkiyat girişi CARİ-ÖNCEdir (masaüstü `SackEntryGate` emsali): cari kapısı `GET /sack-search/customers` (sunucu arama/sayfa) → sevk partisi modunda parti adımı (sabit "Partisiz çuvallar (havuz)" + açık partiler) → Paketleme ön seçili partiyle; havuz/açık sipariş bölümü geri eklenmez, eylemler alt menüdedir (`BottomActionBar`). [bekçi: sevkGiris.test.ts]
 - Çuval listesinde sıralamayı yalnız `Sack`ın skaler kolonlarında yap (`createdAt|sackNo|notes|weightKg`); ilişki ya da sonradan hesaplanan alan keyset cursor'la yarım sayfa üretir. [inceleme]
 
 ### Parti

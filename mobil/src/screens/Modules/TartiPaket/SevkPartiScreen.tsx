@@ -1,0 +1,179 @@
+import React, { useMemo } from 'react';
+import { View, StyleSheet } from 'react-native';
+import { Text, ActivityIndicator, TouchableRipple, Icon } from 'react-native-paper';
+import { FlashList } from '@shopify/flash-list';
+import { useQuery } from '@tanstack/react-query';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import ScreenChrome from '../../../components/ScreenChrome';
+import RefreshButton from '../../../components/RefreshButton';
+import BottomActionBar from '../../../components/BottomActionBar';
+import { packingService, type PackingGroupSummary } from '../../../services/packing.service';
+import { usePortraitLock } from '../../../hooks/usePortraitLock';
+import { useDeviceType } from '../../../hooks/useDeviceType';
+import { useManualRefresh } from '../../../hooks/useManualRefresh';
+import type { MainStackParamList } from '../../../navigation/types';
+import { colors, palette, radius, spacing, typography } from '../../../theme';
+import { POOL_LOT, lotRowParams, lotTitle, sortLotsNewestFirst } from './sevkGiris';
+import { useSevkScanJump } from './useSevkScanJump';
+
+// =============================================================================
+// SEVKİYAT — PARTİ ADIMI (yalnız sevk partisi modunda; masaüstü `PackingLotListView` emsali).
+// En üstte SABİT "Partisiz çuvallar (havuz)" satırı — boşsa soluk kalır, KAYBOLMAZ;
+// altında carinin AÇIK sevk partileri (en yeni üstte). Satır → Paketleme, seçilen
+// parti ön seçili. Tablet parti KURMAZ (panel işi); yalnız seçer.
+// Liste cari başına TAMDIR (sunucu cursor'suz döner) → istemci sıralaması güvenli.
+// =============================================================================
+
+export default function SevkPartiScreen() {
+  usePortraitLock(useDeviceType() === 'phone');
+  const nav = useNavigation<NativeStackNavigationProp<MainStackParamList>>();
+  const { customerId, customerName } = useRoute<RouteProp<MainStackParamList, 'SevkParti'>>().params;
+  const { openScan, scanModal } = useSevkScanJump();
+
+  // Anahtar Paketleme ekranıyla AYNI (`['packing-groups', customerId]`, aynı uç) — önbellek paylaşılır.
+  const lotsQ = useQuery({
+    queryKey: ['packing-groups', customerId],
+    queryFn: () => packingService.listPackingGroups(customerId),
+    staleTime: 5_000,
+  });
+  const summaryQ = useQuery({
+    queryKey: ['packing-lot-summary', customerId],
+    queryFn: () => packingService.packingLotSummary(customerId),
+    staleTime: 5_000,
+  });
+  const lots = useMemo(() => sortLotsNewestFirst(lotsQ.data?.data ?? []), [lotsQ.data]);
+  const pool = summaryQ.data?.data.ungrouped;
+
+  const headerRefresh = useManualRefresh([() => lotsQ.refetch(), () => summaryQ.refetch()], 'Liste güncellendi');
+
+  const open = (lot: string) => nav.navigate('Paketleme', lotRowParams(customerId, lot));
+
+  const poolRow = (
+    <TouchableRipple
+      onPress={() => open(POOL_LOT)}
+      style={[styles.row, styles.poolRow]}
+      accessibilityRole="button"
+      accessibilityLabel="Partisiz çuvallar (havuz)"
+    >
+      <View style={styles.rowInner}>
+        <Icon source="package-variant-closed" size={22} color={colors.textSecondary} />
+        <View style={styles.rowText}>
+          <Text style={[styles.rowName, pool?.sackCount === 0 && styles.rowNameDim]}>Partisiz çuvallar (havuz)</Text>
+          <Text style={styles.rowMeta}>
+            {pool ? `${pool.sackCount} çuval · ${pool.rollCount} top` : summaryQ.isError ? 'Sayı alınamadı' : '…'}
+          </Text>
+        </View>
+        <Icon source="chevron-right" size={24} color={colors.textMuted} />
+      </View>
+    </TouchableRipple>
+  );
+
+  const renderLot = (lot: PackingGroupSummary) => (
+    <TouchableRipple
+      onPress={() => open(lot.id)}
+      style={styles.row}
+      accessibilityRole="button"
+      accessibilityLabel={`${lotTitle(lot)}, ${lot.sackCount} çuval`}
+    >
+      <View style={styles.rowInner}>
+        <View style={styles.rowText}>
+          <Text style={styles.rowName} numberOfLines={1}>
+            {lotTitle(lot)}
+          </Text>
+          <Text style={styles.rowMeta} numberOfLines={1}>
+            {lot.sackCount} çuval · {lot.rollCount} top
+          </Text>
+        </View>
+        <Icon source="chevron-right" size={24} color={colors.textMuted} />
+      </View>
+    </TouchableRipple>
+  );
+
+  return (
+    <ScreenChrome
+      title={customerName}
+      subtitle="Sevk partisi seç"
+      onStepBack={() => nav.goBack()}
+      headerExtras={
+        <RefreshButton
+          headerStyle
+          onPress={headerRefresh.onRefresh}
+          refreshing={headerRefresh.refreshing}
+          isError={headerRefresh.isError}
+          errorMessage={headerRefresh.errorMessage}
+          successMessage={headerRefresh.successMessage}
+        />
+      }
+    >
+      <View style={styles.listWrap}>
+        <FlashList
+          data={lots}
+          keyExtractor={(l) => l.id}
+          renderItem={({ item }) => renderLot(item)}
+          contentContainerStyle={styles.listContent}
+          ListHeaderComponent={
+            <View>
+              {poolRow}
+              <Text style={styles.section}>Açık sevk partileri</Text>
+            </View>
+          }
+          ListEmptyComponent={
+            lotsQ.isLoading ? (
+              <ActivityIndicator style={styles.loading} />
+            ) : (
+              <Text style={styles.emptyText}>
+                {lotsQ.isError
+                  ? `Partiler alınamadı: ${(lotsQ.error as Error).message}`
+                  : 'Bu carinin açık sevk partisi yok.'}
+              </Text>
+            )
+          }
+        />
+      </View>
+
+      <BottomActionBar
+        actions={[
+          {
+            key: 'yeni-cuval',
+            icon: 'plus-box',
+            label: 'Yeni Çuval',
+            onPress: () => open(POOL_LOT),
+            accessibilityLabel: 'Partisiz havuzda çalış, yeni çuval aç',
+          },
+          { key: 'okut', icon: 'barcode-scan', label: 'Okut', onPress: openScan, accessibilityLabel: 'Çuval ya da top okut, carisine git' },
+        ]}
+      />
+      {scanModal}
+    </ScreenChrome>
+  );
+}
+
+const styles = StyleSheet.create({
+  listWrap: { flex: 1 },
+  listContent: { padding: spacing.md, paddingBottom: spacing.xxl },
+  row: {
+    minHeight: 64,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: spacing.sm,
+    justifyContent: 'center',
+  },
+  poolRow: { backgroundColor: palette.amber[50], borderColor: palette.amber[500], borderStyle: 'dashed' },
+  rowInner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  rowText: { flex: 1 },
+  rowName: { fontSize: typography.size.lg, fontWeight: typography.weight.bold, color: colors.text },
+  rowNameDim: { color: colors.textSecondary },
+  rowMeta: { fontSize: typography.size.sm, color: colors.textSecondary, marginTop: 2 },
+  section: {
+    fontSize: typography.size.sm,
+    fontWeight: typography.weight.bold,
+    color: colors.textSecondary,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  loading: { marginTop: spacing.xxl },
+  emptyText: { fontSize: typography.size.sm, color: colors.textMuted, marginVertical: spacing.md, textAlign: 'center' },
+});
