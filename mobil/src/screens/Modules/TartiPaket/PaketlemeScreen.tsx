@@ -28,7 +28,7 @@ import { useHardwareScanMode } from '../../../hooks/useScanMethod';
 import HardwareTriggerHint from '../../../components/HardwareTriggerHint';
 import RollPickerModal from '../../../components/RollPickerModal';
 import { KartelaStockPickerModal } from './KartelaStockPickerModal';
-import { AnimatedEntrance, MarqueeText } from '../../../components/motion';
+import { AnimatedEntrance } from '../../../components/motion';
 import { colors, palette, spacing, radius, shadow, typography } from '../../../theme';
 import {
   packingService,
@@ -62,6 +62,7 @@ import { resolvePoolScan } from './resolvePoolScan';
 import { resolveLotScan, lotSwitchMessage } from './resolveLotScan';
 import { barActionsFor, lotHintsFor } from './scanBarUi';
 import { LotPackingBody } from './LotPackingBody';
+import { SackRollLine } from './SackRollLine';
 import { isLotView, lotSubtitle, openSackGroupId, readySacks, sacksOfLot, shipActionState } from './sevkKur';
 import type { BottomAction } from '../../../components/BottomActionBar';
 
@@ -870,13 +871,7 @@ export default function PaketlemeScreen() {
                           <View style={styles.sackContent}>
                             {s.rolls.map((r) => (
                               <View key={r.id} style={styles.sackRollRow}>
-                                <View style={{ flex: 1 }}>
-                                  <MarqueeText text={r.barcode ?? '—'} style={styles.sackRollBarcode} />
-                                  <Text style={styles.covMeta}>
-                                    {r.item.name}
-                                    {r.color ? ` · ${r.color.name}` : ''} · {mText(r.currentQty)}m
-                                  </Text>
-                                </View>
+                                <SackRollLine roll={r} />
                                 {sacks.length > 1 && (
                                   <IconButton
                                     icon="swap-horizontal"
@@ -1273,7 +1268,6 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   sackRollRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: 2 },
-  sackRollBarcode: { fontFamily: 'monospace', fontSize: typography.size.sm, fontWeight: '700', color: colors.text },
 
   // Boş durum
   empty: { alignItems: 'center', paddingVertical: spacing.lg, gap: spacing.xs },

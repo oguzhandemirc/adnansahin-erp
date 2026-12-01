@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Icon, IconButton, Text, TouchableRipple } from 'react-native-paper';
-import { MarqueeText } from '../../../components/motion';
+import { SackRollLine } from './SackRollLine';
 import { colors, radius, spacing, typography } from '../../../theme';
 import type { PoolSack, PoolSackRoll } from '../../../services/packing.service';
 
@@ -13,7 +13,6 @@ import type { PoolSack, PoolSackRoll } from '../../../services/packing.service';
 // =============================================================================
 
 const kgText = (kg: number | null) => (kg != null ? `${kg.toLocaleString('tr-TR')} kg` : 'tartılmadı');
-const mText = (m: number) => m.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
 
 export interface LotSackRowProps {
   sack: PoolSack;
@@ -38,13 +37,7 @@ function SackContents({ sack, canMove, onMoveRoll, onRemoveRoll }: Pick<LotSackR
     <View style={styles.content}>
       {sack.rolls.map((r) => (
         <View key={r.id} style={styles.rollRow}>
-          <View style={styles.flex}>
-            <MarqueeText text={r.barcode ?? '—'} style={styles.rollBarcode} />
-            <Text style={styles.rollMeta}>
-              {r.item.name}
-              {r.color ? ` · ${r.color.name}` : ''} · {mText(r.currentQty)}m
-            </Text>
-          </View>
+          <SackRollLine roll={r} />
           {canMove && (
             <IconButton icon="swap-horizontal" size={20} iconColor={colors.brand} onPress={() => onMoveRoll(r)} accessibilityLabel="Başka çuvala aktar" />
           )}
@@ -133,7 +126,6 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   rollRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: 2 },
-  rollBarcode: { fontFamily: 'monospace', fontSize: typography.size.sm, fontWeight: '700', color: colors.text },
   rollMeta: { fontSize: typography.size.xs, color: colors.textMuted, marginTop: 2 },
   empty: { fontSize: typography.size.xs, color: colors.textMuted, fontStyle: 'italic', paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
 });
