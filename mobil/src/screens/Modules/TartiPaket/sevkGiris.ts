@@ -22,8 +22,39 @@ export function customerRowSummary(b: Pick<SackCustomerBucket, 'sackCount' | 'ro
   return parts.join(' · ');
 }
 
+// ── Cari kapısı sıralaması — masaüstü `customerGateSort` başlıkları (sıralama SUNUCUDA) ──
+
+/** `default` = sunucu varsayılanı (çuvalı olanlar üstte, sonra ad); sayılar çoktan aza, ad A→Z (masaüstü ilk tık). */
+export const GATE_SORTS = [
+  { key: 'default', short: 'Önerilen', label: 'Önerilen (çuvalı olanlar üstte)' },
+  { key: 'name', short: 'Ad A→Z', label: 'Ada göre (A→Z)', sortBy: 'name', sortOrder: 'asc' },
+  { key: 'name-desc', short: 'Ad Z→A', label: 'Ada göre (Z→A)', sortBy: 'name', sortOrder: 'desc' },
+  { key: 'sack', short: 'Çuval', label: 'Çuval sayısı (çoktan aza)', sortBy: 'sackCount', sortOrder: 'desc' },
+  { key: 'roll', short: 'Top', label: 'Top sayısı (çoktan aza)', sortBy: 'rollCount', sortOrder: 'desc' },
+  { key: 'lot', short: 'Açık parti', label: 'Açık parti (çoktan aza)', sortBy: 'openLotCount', sortOrder: 'desc', lotOnly: true },
+] as const;
+export type GateSortKey = (typeof GATE_SORTS)[number]['key'];
+type GateSortDef = (typeof GATE_SORTS)[number];
+
+/** Seçenekler: "Açık parti" yalnız sevk partisi modunda (masaüstü sütunu da yalnız o modda). */
+export function gateSortOptions(lotMode: boolean): readonly GateSortDef[] {
+  return GATE_SORTS.filter((s) => !('lotOnly' in s) || lotMode);
+}
+
+/** Seçim → sorgu: `default` hiçbir şey göndermez (sunucu varsayılanı); bilinmeyen anahtar da öyle. */
+export function gateSortParams(key: GateSortKey): { sortBy?: 'name' | 'openLotCount' | 'sackCount' | 'rollCount'; sortOrder?: 'asc' | 'desc' } {
+  const s = GATE_SORTS.find((x) => x.key === key);
+  return s && 'sortBy' in s ? { sortBy: s.sortBy, sortOrder: s.sortOrder } : {};
+}
+
+/** Masaüstü kapısının uyarı şeridi: İLK sayfanın `warnings[0]`i (sunucu göndermezse null). */
+export function gateWarning(pages: readonly { warnings?: string[] }[] | undefined): string | null {
+  const w = pages?.[0]?.warnings?.[0];
+  return w && w.trim() ? w : null;
+}
+
 export type GateTarget =
-  /** Müşterisiz kova — tablette carisiz çuval çalışma alanı yok. */
+  /** Müşterisiz kova → "Müşterisiz çuvallar" listesi (`filter[customerId]=none`, masaüstü kapısıyla aynı). */
   | { kind: 'customerless' }
   /** Sevk partisi modu → parti adımı. */
   | { kind: 'lots'; customerId: string; customerName: string }

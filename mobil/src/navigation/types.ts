@@ -36,7 +36,10 @@ type ParameterizedScreenKey = 'FasonSevk';
 export type MainStackParamList = {
   ModuleSelect: undefined;
   // Modül değil — Tartı/Paket & Sevkiyat'tan push edilen alt sayfalar (yetki-bağımsız).
-  SevkiyatGecmisi: undefined;
+  // Cari/parti ekranından açılınca o cariye süzülü başlar (masaüstü "Sevkiyatlar" → `filter[customerId]`).
+  SevkiyatGecmisi: { customerId: string; customerName: string } | undefined;
+  // "Tüm Çuvallar" (masaüstü `SacksListView`); `customerless` = müşterisiz (genel stok) kilitli.
+  SackSearch: { customerless?: boolean } | undefined;
   SevkiyatDetay: { shipmentId: string; shipmentNo?: string };
   // Çuval Havuzu: müşteri workspace'i (çuval aç/okut/tart). branchId opsiyonel.
   // packingGroupId: açılışta ön seçili parti (`'none'` = partisiz havuz); yoksa seçim boş (bugünkü davranış).

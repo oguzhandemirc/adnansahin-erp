@@ -11,7 +11,7 @@ import {
   Chip,
 } from 'react-native-paper';
 import { FlashList } from '@shopify/flash-list';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
@@ -41,8 +41,10 @@ export default function SevkiyatGecmisiScreen() {
   const nav = useNavigation<NativeStackNavigationProp<MainStackParamList>>();
   const [search, setSearch] = useState('');
   const [period, setPeriod] = useState<Period>('all');
-  const [customerFilter, setCustomerFilter] = useState<string | null>(null);
-  const [customerLabel, setCustomerLabel] = useState('Tüm müşteriler');
+  // Cari/parti ekranından açıldıysa o cariye süzülü başlar (değiştirilebilir; süzme sunucuda).
+  const initial = useRoute<RouteProp<MainStackParamList, 'SevkiyatGecmisi'>>().params;
+  const [customerFilter, setCustomerFilter] = useState<string | null>(initial?.customerId ?? null);
+  const [customerLabel, setCustomerLabel] = useState(initial?.customerName ?? 'Tüm müşteriler');
   const [branchFilter, setBranchFilter] = useState<string | null>(null);
   const [custMenuOpen, setCustMenuOpen] = useState(false);
 

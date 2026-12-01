@@ -133,6 +133,21 @@ export interface SackTargetRow {
   swatchCount: number;
 }
 
+/** "Tüm Çuvallar" satırı — `GET /shipping/sack-search` yanıtının kullanılan alt kümesi (`shipment` null = depoda). */
+export interface SackSearchRow {
+  id: string;
+  sackNo: string;
+  weightKg: number | null;
+  hasNote: boolean;
+  tags?: PoolSackTag[];
+  customer: { id: string; name: string } | null;
+  packingGroup: { id: string; name: string } | null;
+  shipment: { id: string; shipmentNo: string; status: ShipmentStatus } | null;
+  rollCount: number;
+  swatchCount: number;
+  totalQty: number;
+}
+
 /** Okutma çözümü için çuval satırı — `GET /shipping/sack-search` yanıtının kullanılan alt kümesi. */
 export interface SackScanRow {
   id: string;
@@ -562,12 +577,17 @@ export const packingService = {
   listSackCustomers: (params: {
     search?: string;
     withSacksOnly?: boolean;
+    /** Sunucu sıralaması (masaüstü kapı başlıkları); verilmezse sunucu varsayılanı (çuvalı olanlar üstte, sonra ad). */
+    sortBy?: 'name' | 'openLotCount' | 'sackCount' | 'rollCount';
+    sortOrder?: 'asc' | 'desc';
     cursor?: string;
     limit?: number;
   }): Promise<ApiResponse<SackCustomerPage>> => {
     const q = new URLSearchParams();
     if (params.search?.trim()) q.set('search', params.search.trim());
     if (params.withSacksOnly) q.set('withSacksOnly', '1');
+    if (params.sortBy) q.set('sortBy', params.sortBy);
+    if (params.sortOrder) q.set('sortOrder', params.sortOrder);
     if (params.cursor) q.set('cursor', params.cursor);
     if (params.limit) q.set('limit', String(params.limit));
     const qs = q.toString();
@@ -838,6 +858,10 @@ export const packingService = {
     if (search.trim()) q.set('search', search.trim());
     return apiClient.get<CursorPaginatedResponse<SackTargetRow>>(`/shipping/sack-search?${q.toString()}`).then((r) => r.data);
   },
+
+  /** "Tüm Çuvallar" listesi — sorguyu `buildSackSearchQuery` kurar (süzme/sıralama/cursor SUNUCUDA). */
+  searchSacks: (query: URLSearchParams): Promise<CursorPaginatedResponse<SackSearchRow>> =>
+    apiClient.get<CursorPaginatedResponse<SackSearchRow>>(`/shipping/sack-search?${query.toString()}`).then((r) => r.data),
 
   /** Carinin sevk edilmemiş TARTISIZ çuvalları (özet kutusunun listesi) — süzme SUNUCUDA. */
   listUnweighedSacks: (customerId: string): Promise<CursorPaginatedResponse<UnweighedSackRow>> => {

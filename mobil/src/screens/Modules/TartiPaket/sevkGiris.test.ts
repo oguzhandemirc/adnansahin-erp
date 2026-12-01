@@ -1,6 +1,9 @@
 import {
   POOL_LOT,
   customerRowSummary,
+  gateSortOptions,
+  gateSortParams,
+  gateWarning,
   gateTarget,
   lotNoteLine,
   lotRowMeta,
@@ -154,5 +157,25 @@ describe('resolveEntryScan — okut → cariye atla', () => {
     const d = deps();
     expect((await resolveEntryScan('   ', d)).kind).toBe('error');
     expect(d.findPoolSacks).not.toHaveBeenCalled();
+  });
+});
+
+describe('cari kapısı sıralaması + uyarı şeridi (masaüstü SackEntryGate)', () => {
+  // Negatif sonda koşuldu: `default` da `sortBy: 'sackCount'` gönderince ilk beklenti kırmızı (sunucu varsayılanı ezilirdi).
+  it('⭐ önerilen = parametre yok; ad A→Z; sayılar çoktan aza', () => {
+    expect(gateSortParams('default')).toEqual({});
+    expect(gateSortParams('name')).toEqual({ sortBy: 'name', sortOrder: 'asc' });
+    expect(gateSortParams('sack')).toEqual({ sortBy: 'sackCount', sortOrder: 'desc' });
+    expect(gateSortParams('lot')).toEqual({ sortBy: 'openLotCount', sortOrder: 'desc' });
+  });
+  it('"Açık parti" sıralaması yalnız sevk partisi modunda', () => {
+    expect(gateSortOptions(true).map((s) => s.key)).toContain('lot');
+    expect(gateSortOptions(false).map((s) => s.key)).not.toContain('lot');
+  });
+  it('uyarı şeridi: ilk sayfanın warnings[0]i; yoksa/boşsa null', () => {
+    expect(gateWarning([{ warnings: ['Kapsam daraltıldı'] }, { warnings: ['ikinci'] }])).toBe('Kapsam daraltıldı');
+    expect(gateWarning([{}])).toBeNull();
+    expect(gateWarning([{ warnings: ['  '] }])).toBeNull();
+    expect(gateWarning(undefined)).toBeNull();
   });
 });

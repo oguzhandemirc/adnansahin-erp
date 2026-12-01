@@ -5,8 +5,8 @@ import { FlashList } from '@shopify/flash-list';
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import Toast from 'react-native-toast-message';
 import ScreenChrome from '../../../components/ScreenChrome';
+import PickerModal from '../../../components/PickerModal';
 import RefreshButton from '../../../components/RefreshButton';
 import BottomActionBar from '../../../components/BottomActionBar';
 import { packingService, type SackCustomerBucket } from '../../../services/packing.service';
@@ -19,7 +19,7 @@ import { usePackingLotMode } from '../../../hooks/useFeatureFlags';
 import { useSessionStore } from '../../../store/sessionStore';
 import type { MainStackParamList } from '../../../navigation/types';
 import { colors, palette, radius, spacing, typography } from '../../../theme';
-import { customerRowSummary, gateTarget } from './sevkGiris';
+import { customerRowSummary, gateSortOptions, gateSortParams, gateTarget, gateWarning, type GateSortKey } from './sevkGiris';
 import { useSevkScanJump } from './useSevkScanJump';
 import { barActionsFor } from './scanBarUi';
 
@@ -51,14 +51,17 @@ export default function TartiPaketScreen() {
   // Varsayılan AÇIK (saha: sevkiyatçı çuvalı olan cariyle çalışır); kapatınca tüm cariler.
   const [withSacksOnly, setWithSacksOnly] = useState(true);
   const terim = useDebouncedValue(search, 300).trim();
+  const [sort, setSort] = useState<GateSortKey>('default');
+  const [sortOpen, setSortOpen] = useState(false);
 
-  // ⚠️ Süzgeç ve terim SORGU ANAHTARINDA — yoksa eski cevap gösterilir.
+  // ⚠️ Süzgeç, terim ve sıralama SORGU ANAHTARINDA — yoksa eski cevap gösterilir. Sıralama SUNUCUDA.
   const customersQ = useInfiniteQuery({
-    queryKey: ['sack-search', 'customers', terim, withSacksOnly],
+    queryKey: ['sack-search', 'customers', terim, withSacksOnly, sort],
     queryFn: ({ pageParam }) =>
       packingService.listSackCustomers({
         search: terim || undefined,
         withSacksOnly,
+        ...gateSortParams(sort),
         cursor: pageParam,
         limit: PAGE_SIZE,
       }),
@@ -87,10 +90,12 @@ export default function TartiPaketScreen() {
     'Liste güncellendi',
   );
 
+  const warning = gateWarning(customersQ.data?.pages);
+
   const openCustomer = (b: SackCustomerBucket) => {
     const t = gateTarget(b, lotMode);
     if (t.kind === 'customerless') {
-      Toast.show({ type: 'info', text1: 'Müşterisiz çuvallar', text2: 'Sevk Çıkışı’ndan sevkiyata ekleyin.' });
+      nav.navigate('SackSearch', { customerless: true });
       return;
     }
     if (t.kind === 'lots') nav.navigate('SevkParti', { customerId: t.customerId, customerName: t.customerName });
@@ -158,18 +163,22 @@ export default function TartiPaketScreen() {
           style={styles.searchBox}
           autoCorrect={false}
         />
-        <TouchableRipple
-          onPress={() => setWithSacksOnly((v) => !v)}
-          style={styles.filterRow}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: withSacksOnly }}
-        >
-          <View style={styles.filterInner}>
-            <Text style={styles.filterText}>Yalnız çuvalı olanlar</Text>
-            <Switch value={withSacksOnly} onValueChange={setWithSacksOnly} />
-          </View>
-        </TouchableRipple>
+        <View style={styles.toolRow}>
+          <TouchableRipple
+            onPress={() => setWithSacksOnly((v) => !v)}
+            style={[styles.filterRow, styles.flex]}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: withSacksOnly }}
+          >
+            <View style={styles.filterInner}>
+              <Text style={styles.filterText} numberOfLines={1}>Yalnız çuvalı olanlar</Text>
+              <Switch value={withSacksOnly} onValueChange={setWithSacksOnly} />
+            </View>
+          </TouchableRipple>
+          <GateSortButton value={sort} open={sortOpen} setOpen={setSortOpen} lotMode={lotMode} onChange={setSort} />
+        </View>
       </View>
+      {warning ? <Text style={styles.warning}>{warning}</Text> : null}
 
       <View style={styles.listWrap}>
         <FlashList
@@ -218,6 +227,7 @@ export default function TartiPaketScreen() {
         actions={barActionsFor(
           [
             { key: 'okut', icon: 'barcode-scan', label: 'Okut', onPress: openScan, accessibilityLabel: 'Çuval ya da top okut, carisine git' },
+            { key: 'tum-cuvallar', icon: 'package-variant-closed', label: 'Tüm Çuvallar', labelLines: 2, onPress: () => nav.navigate('SackSearch') },
             { key: 'cuval-duzelt', icon: 'package-variant', label: 'Çuval Düzelt', onPress: () => nav.navigate('CuvalDuzelt') },
             { key: 'hizli-siparis', icon: 'lightning-bolt', label: 'Hızlı Sipariş', onPress: () => nav.navigate('HizliSiparis') },
             { key: 'gecmis', icon: 'history', label: 'Geçmiş', onPress: () => nav.navigate('SevkiyatGecmisi') },
@@ -230,7 +240,50 @@ export default function TartiPaketScreen() {
   );
 }
 
+/** Cari listesi sıralaması — dokununca doğrudan seçenek modalı (masaüstü kapı başlıkları; sıralama sunucuda). */
+function GateSortButton(p: { value: GateSortKey; open: boolean; setOpen: (o: boolean) => void; lotMode: boolean; onChange: (k: GateSortKey) => void }) {
+  const opts = gateSortOptions(p.lotMode);
+  const cur = opts.find((o) => o.key === p.value) ?? opts[0];
+  return (
+    <>
+      <TouchableRipple onPress={() => p.setOpen(true)} style={styles.sortBtn} accessibilityRole="button" accessibilityLabel={`Sıralama: ${cur?.label ?? ''}`}>
+        <View style={styles.sortInner}>
+          <Icon source="sort" size={18} color={colors.brand} />
+          <Text style={styles.sortText}>{cur?.short}</Text>
+        </View>
+      </TouchableRipple>
+      <PickerModal
+        visible={p.open}
+        title="Carileri sırala"
+        options={opts.map((o) => ({ value: o.key, label: o.label }))}
+        selectedValue={p.value}
+        onSelect={(v) => {
+          p.onChange(v as GateSortKey);
+          p.setOpen(false);
+        }}
+        onDismiss={() => p.setOpen(false)}
+      />
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  toolRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  sortBtn: { minHeight: 48, justifyContent: 'center', borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, marginTop: spacing.xs },
+  sortInner: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.sm },
+  sortText: { fontSize: typography.size.sm, color: colors.brand, fontWeight: '700' },
+  warning: {
+    marginHorizontal: spacing.md,
+    marginTop: spacing.xs,
+    padding: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: palette.amber[500],
+    backgroundColor: palette.amber[50],
+    fontSize: typography.size.xs,
+    color: colors.warningText,
+  },
   row: {
     minHeight: 64,
     borderRadius: radius.md,

@@ -174,6 +174,8 @@ export default function SevkPartiScreen() {
               accessibilityLabel: 'Yeni sevk partisi oluştur',
             },
             { key: 'okut', icon: 'barcode-scan', label: 'Okut', onPress: openScan, accessibilityLabel: 'Çuval ya da top okut, carisine git' },
+            // Masaüstü parti listesi başlığındaki "Sevkiyatlar" — bu cariye süzülü geçmiş.
+            { key: 'sevkiyatlar', icon: 'history', label: 'Sevkiyatlar', onPress: () => nav.navigate('SevkiyatGecmisi', { customerId, customerName }) },
           ],
           hardware,
         )}
