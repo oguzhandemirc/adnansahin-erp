@@ -26,47 +26,27 @@
         {
           "kapsam": "tablet",
           "tip": "yeni",
-          "metin": "Sevkiyat ekranı yenilendi: önce cari seçilir, sonra o carinin partileri ve çuvalları gelir. En çok kullanılan tuşlar ekranın altında sabit durur."
+          "metin": "Sevkiyat yenilendi: önce cari seçilir, sonra partileri ve çuvalları gelir. Sık kullanılan tuşlar altta sabit durur."
         },
         {
           "kapsam": "tablet",
           "tip": "yeni",
-          "metin": "Cari seçildikten sonra yeni parti açılabilir ya da doğrudan çuval açılıp top okutulur ve sevk edilir. Çuvallar kutuyla seçilir; \"Sevk Et\" yalnız seçilenleri, seçim yoksa partinin hepsini gönderir."
+          "metin": "Yeni parti açılır ya da doğrudan çuval açılıp okutulur. Yalnız seçilen çuvallar sevk edilebilir."
         },
         {
           "kapsam": "tablet",
           "tip": "yeni",
-          "metin": "Parti işlemleri tablette: adını ve notunu düzenleme, çuvalları başka partiye alma ya da havuza çıkarma, topları depoya çekme, boş partiyi silme."
+          "metin": "Parti ve çuval işlemleri tablette: partiye alma, havuza çıkarma, dağıtma, cari değiştirme, top aktarma."
         },
         {
           "kapsam": "tablet",
           "tip": "yeni",
-          "metin": "Çuval işlemleri tablette: çuvalı dağıtma, carisini değiştirme, iz bırakma. Çuvalın içinde toplar seçilip depoya çıkarılır, başka çuvala aktarılır ya da yeni çuvala ayrılır."
-        },
-        {
-          "kapsam": "tablet",
-          "tip": "yeni",
-          "metin": "\"Tüm Çuvallar\": cari seçmeden bütün çuvallar listelenir; kumaş, renk, kalite, en, tartı ve tarihe göre süzülür."
-        },
-        {
-          "kapsam": "tablet",
-          "tip": "yeni",
-          "metin": "Müşterisiz çuval açılıp top okutulabilir; sevk ederken müşteri seçilir."
-        },
-        {
-          "kapsam": "tablet",
-          "tip": "yeni",
-          "metin": "Çeki listesi ve parti dökümü tabletten yazdırılır. Sevkiyat detayında irsaliye açıklaması yazılır ve araca yüklenen çuval adedi girilir."
+          "metin": "\"Tüm Çuvallar\" listesi ve filtreler, müşterisiz çuval, çeki listesi, parti dökümü, irsaliye açıklaması."
         },
         {
           "kapsam": "tablet",
           "tip": "iyilestirme",
-          "metin": "Çuvaldaki top satırında önce kumaş, renk, uzunluk ve en yazar; top kodu ve kalitesi alt satırdadır."
-        },
-        {
-          "kapsam": "tablet",
-          "tip": "iyilestirme",
-          "metin": "El terminalinde Sevkiyat ekranlarında tetik tuşuyla doğrudan okutulur; ayrıca \"Okut\" tuşuna basmak gerekmez."
+          "metin": "Top satırında önce kumaş, renk, uzunluk ve en yazar; kod alttadır."
         }
       ]
     },
