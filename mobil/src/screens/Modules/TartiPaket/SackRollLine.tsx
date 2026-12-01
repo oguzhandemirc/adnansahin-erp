@@ -7,10 +7,11 @@ import { rollLineParts } from './rollLine';
 
 /**
  * Çuval içindeki topun iki satırlık metni (parti görünümü + eski Paketleme görünümü ortak).
- * 1. satır: ad · renk (uzunsa kırpılır) + ölçü (uzunluk · en, kırpılmaz, sağda); 2. satır: top kodu.
+ * 1. satır: ad · renk (uzunsa kırpılır) + ölçü (uzunluk · en, kırpılmaz, sağda);
+ * 2. satır: top kodu (+ biliniyorsa kalite).
  */
-export function SackRollLine({ roll }: { roll: PoolSackRoll }) {
-  const p = rollLineParts(roll);
+export function SackRollLine({ roll, quality }: { roll: PoolSackRoll; quality?: string | null }) {
+  const p = rollLineParts(roll, quality);
   return (
     <View style={styles.flex} testID={`sack-roll-line-${roll.id}`}>
       <View style={styles.top}>
@@ -23,7 +24,7 @@ export function SackRollLine({ roll }: { roll: PoolSackRoll }) {
         </Text>
       </View>
       <Text style={styles.code} numberOfLines={1}>
-        {p.code}
+        {p.second}
       </Text>
     </View>
   );

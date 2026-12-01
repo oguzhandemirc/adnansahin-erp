@@ -194,12 +194,12 @@ export function distributeResultText(done: number, skipped: readonly { sackNo: s
 // ── Parti içi alt menü ────────────────────────────────────────────────────────
 
 /**
- * Alt menünün tuşları. Seçim varken (yalnız sevk partisi modunda) "Listeden" ve "Kartela"
- * yerini "Partiye Al (n)"a bırakır — seçimle ilgili eylemler öne gelir, tuş sayısı 5'i aşmaz.
- * Donanım modunda "okut" ayrıca düşer (`barActionsFor`).
+ * Alt menünün tuşları. Seçim varken "Listeden" ve "Kartela" yerini seçimin eylemlerine bırakır:
+ * "Partiye Al (n)" (yalnız sevk partisi modunda) + "İşlemler (n)" (dağıt · sil · iz — tek sayfa);
+ * "Sevk Et" yerinde kalır, tuş sayısı 5'i aşmaz. Donanım modunda "okut" ayrıca düşer (`barActionsFor`).
  */
 export function lotBarKeys(p: { selecting: boolean; lotMode: boolean }): string[] {
-  if (p.selecting && p.lotMode) return ['okut', 'yeni-cuval', 'partiye-al', 'sevk'];
+  if (p.selecting) return ['okut', 'yeni-cuval', ...(p.lotMode ? ['partiye-al'] : []), 'islemler', 'sevk'];
   return ['okut', 'yeni-cuval', 'listeden', 'kartela', 'sevk'];
 }
 

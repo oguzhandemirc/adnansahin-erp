@@ -133,10 +133,11 @@ describe('havuza çıkar / depoya çek metinleri', () => {
 });
 
 describe('alt menü ve not satırı', () => {
-  it('seçim varken (parti modu) Listeden/Kartela yerine Partiye Al', () => {
-    expect(lotBarKeys({ selecting: true, lotMode: true })).toEqual(['okut', 'yeni-cuval', 'partiye-al', 'sevk']);
+  it('seçim varken Listeden/Kartela yerine Partiye Al (parti modu) + İşlemler; Sevk Et yerinde, en çok 5 tuş', () => {
+    expect(lotBarKeys({ selecting: true, lotMode: true })).toEqual(['okut', 'yeni-cuval', 'partiye-al', 'islemler', 'sevk']);
     expect(lotBarKeys({ selecting: false, lotMode: true })).toEqual(['okut', 'yeni-cuval', 'listeden', 'kartela', 'sevk']);
-    expect(lotBarKeys({ selecting: true, lotMode: false })).not.toContain('partiye-al');
+    expect(lotBarKeys({ selecting: true, lotMode: false })).toEqual(['okut', 'yeni-cuval', 'islemler', 'sevk']);
+    for (const selecting of [true, false]) for (const lotMode of [true, false]) expect(lotBarKeys({ selecting, lotMode }).length).toBeLessThanOrEqual(5);
   });
   it('parti notu satırı', () => {
     expect(lotNoteStripText('  cuma\n sabahı ')).toEqual({ text: 'cuma sabahı', empty: false });

@@ -92,7 +92,7 @@ export function LotReleaseSheet({ lot, onDismiss, onDone }: { lot: BulkLot | nul
 }
 
 /** Önizleme + çuval çuval boşalt-sil. Engelli çuval atlanır; tek çuvalın hatası kalanları durdurmaz. */
-async function emptyAndRemove(rows: readonly { sackId: string; sackNo: string }[]) {
+export async function emptyAndRemove(rows: readonly { sackId: string; sackNo: string }[]) {
   const skipped: { sackNo: string; sebep: string }[] = [];
   let done = 0;
   for (const r of rows) {
@@ -157,9 +157,9 @@ export function LotDistributeSheet({ lot, onDismiss, onDone }: { lot: BulkLot | 
   );
 }
 
-type PreviewSack = DistributePreview['sacks'][number];
+export type PreviewSack = DistributePreview['sacks'][number];
 
-function DistributeBody(p: { preview: DistributePreview | undefined; loading: boolean; error: Error | null; uygun: PreviewSack[]; engelli: PreviewSack[] }) {
+export function DistributeBody(p: { preview: DistributePreview | undefined; loading: boolean; error: Error | null; uygun: PreviewSack[]; engelli: PreviewSack[] }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   if (p.loading) return <ActivityIndicator style={styles.loading} color={colors.brand} />;
   if (p.error) return <Text style={styles.error}>Önizleme alınamadı: {p.error.message}</Text>;

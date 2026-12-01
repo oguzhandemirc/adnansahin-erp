@@ -10,13 +10,15 @@ import {
   shipmentDestinationLabels,
   type DestinationLock,
   type PoolSack,
-  type PoolSackRoll,
   type PoolSackSwatch,
 } from '../../../services/packing.service';
 import { LotSackRow } from './LotSackRow';
+import type { RollSelection } from './sackOps';
 import { lotTotals } from './sevkKur';
 import { lotStripLines } from './lotShip';
 import { lotNoteStripText } from './lotManage';
+
+const NO_ROLLS: ReadonlySet<string> = new Set();
 
 /** Şeridin 2. satırının sabit yüksekliği (seçim bağlantıları dahil) — liste kaymasın. */
 const STRIP_ROW2_H = 28;
@@ -41,8 +43,11 @@ export interface LotPackingBodyProps {
   weighBusy: boolean;
   onWeigh: (sack: PoolSack) => void;
   onMenu: (sack: PoolSack) => void;
-  canMove: boolean;
-  onMoveRoll: (sack: PoolSack, roll: PoolSackRoll) => void;
+  /** Açık çuvalda top seçimi (tek çuvalda yaşar; kararlar `sackOps.ts`te). */
+  rollSel: RollSelection;
+  onToggleRoll: (sack: PoolSack, rollId: string) => void;
+  onRollOps: (sack: PoolSack) => void;
+  onClearRolls: () => void;
   onRemoveRoll: (rollId: string) => void;
   onRemoveSwatch: (sack: PoolSack, swatch: PoolSackSwatch) => void;
   /** Çuval seçimi (kısmi sevk) — kararlar `lotShip.ts`te. */
@@ -195,7 +200,7 @@ export function LotPackingBody(p: LotPackingBodyProps) {
         <FlashList
           data={shown}
           keyExtractor={(s) => s.id}
-          extraData={{ expanded, active: p.activeSackId, weighing: p.weighingSackId, busy: p.weighBusy, selected: p.selected }}
+          extraData={{ expanded, active: p.activeSackId, weighing: p.weighingSackId, busy: p.weighBusy, selected: p.selected, rolls: p.rollSel }}
           ListHeaderComponent={header}
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={
@@ -215,8 +220,10 @@ export function LotPackingBody(p: LotPackingBodyProps) {
               weighBusy={p.weighBusy}
               onWeigh={() => p.onWeigh(s)}
               onMenu={() => p.onMenu(s)}
-              canMove={p.canMove}
-              onMoveRoll={(r) => p.onMoveRoll(s, r)}
+              rollSelected={p.rollSel && p.rollSel.sackId === s.id ? p.rollSel.ids : NO_ROLLS}
+              onToggleRoll={(rollId) => p.onToggleRoll(s, rollId)}
+              onRollOps={() => p.onRollOps(s)}
+              onClearRolls={p.onClearRolls}
               onRemoveRoll={p.onRemoveRoll}
               onRemoveSwatch={(sw) => p.onRemoveSwatch(s, sw)}
             />

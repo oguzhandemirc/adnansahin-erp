@@ -16,10 +16,21 @@ export interface RollLineParts {
   measure: string;
   /** Top kodu (ikinci satır). */
   code: string;
+  /** İkinci satır: kod + (varsa) kalite — "T241126F0142 · A1" (masaüstü "Kalite" kolonu). */
+  second: string;
 }
 
-export function rollLineParts(r: Pick<PoolSackRoll, 'barcode' | 'width' | 'currentQty' | 'item' | 'color'>): RollLineParts {
+/**
+ * `quality`: topun kalite kodu (`Roll.qualityGrade`). `/pool/sacks` göndermez; çuval açılınca
+ * `GET /sacks/:id/contents`ten gelir — gelene kadar (ya da boşsa) ikinci satır yalnız koddur.
+ */
+export function rollLineParts(
+  r: Pick<PoolSackRoll, 'barcode' | 'width' | 'currentQty' | 'item' | 'color'>,
+  quality?: string | null,
+): RollLineParts {
   const title = r.color ? `${r.item.name} · ${r.color.name}` : r.item.name;
   const measure = [`${num(r.currentQty, 2)}m`, r.width != null ? `${num(r.width, 1)}cm` : null].filter(Boolean).join(' · ');
-  return { title, measure, code: r.barcode ?? '—' };
+  const code = r.barcode ?? '—';
+  const q = quality?.trim();
+  return { title, measure, code, second: q ? `${code} · ${q}` : code };
 }

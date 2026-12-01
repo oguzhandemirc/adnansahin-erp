@@ -68,6 +68,8 @@ import { canShipSingle } from './lotShip';
 import { assignButtonLabel, lotBarKeys } from './lotManage';
 import { useLotMenu } from './useLotMenu';
 import { useAssignLot } from './AssignLotSheet';
+import { useSackOps } from './useSackOps';
+import { bulkOpsButtonLabel } from './sackOps';
 import { POOL_LOT } from './sevkGiris';
 import { useLotSelection } from './useLotSelection';
 import { useSwatchRemove } from './useSwatchRemove';
@@ -306,6 +308,15 @@ export default function PaketlemeScreen() {
   const currentLot = lotView && lotParam && lotParam !== POOL_LOT ? (groups.find((g) => g.id === lotParam) ?? null) : null;
   const lotMenu = useLotMenu({ customerId, lot: currentLot, lotMode, onDeleted: () => nav.goBack() });
   const assignLot = useAssignLot({ customerId, currentLotId: currentLot?.id ?? null, lots: groups, onDone: lotSel.clear });
+  // Çuval işlemleri (Dilim C, `sackOps.ts`): ⋮ dağıt/cari/iz · seçim "İşlemler (n)" · açık çuvalda top seçimi.
+  const sackOps = useSackOps({
+    customerId,
+    customerName: customer?.name ?? null,
+    sacks: lotView ? groupSacks : [],
+    inLot: currentLot !== null,
+    onChanged: refreshPool,
+    onBulkDone: lotSel.clear,
+  });
   const swatchRemove = useSwatchRemove(refreshPool);
   allSacksRef.current = sacks;
   groupsRef.current = groups;
@@ -581,6 +592,8 @@ export default function PaketlemeScreen() {
           },
         ] as SackAction[])
       : []),
+    // Dilim C: Dağıt (yalnız dolu) · Cariyi değiştir · İz bırak / kaldır — yalnız parti görünümünde.
+    ...(lotView ? sackOps.menuActions(sk) : []),
     // ⚠️ SATIRIN KENDİSİ ÇİZİLMEZ (koşullu spread) — devre dışı bir satır
     // "yetkim olsa çalışırdı" demez, "bozuk" der. Sebep, tartı düğmesinin
     // ipucunda yazılı kalır.
@@ -641,6 +654,14 @@ export default function PaketlemeScreen() {
       labelLines: 2,
       accessibilityLabel: `Seçili ${lotSel.selected.size} çuvalı partiye al`,
       onPress: () => assignLot.open([...lotSel.selected]),
+    },
+    {
+      key: 'islemler',
+      icon: 'dots-horizontal-circle-outline',
+      label: bulkOpsButtonLabel(lotSel.selected.size),
+      labelLines: 2,
+      accessibilityLabel: `Seçili ${lotSel.selected.size} çuval için işlemler: dağıt, sil, iz`,
+      onPress: () => sackOps.openBulk(groupSacks.filter((s) => lotSel.selected.has(s.id))),
     },
     {
       key: 'sevk',
@@ -705,8 +726,10 @@ export default function PaketlemeScreen() {
           weighBusy={sackWeigh.busy}
           onWeigh={(s) => void sackWeigh.weigh({ id: s.id, label: sackCode(s) })}
           onMenu={setActionsTarget}
-          canMove={groupSacks.length > 1}
-          onMoveRoll={(s, r) => setMoveTarget({ rollId: r.id, fromSackId: s.id, label: r.barcode ?? r.item.name })}
+          rollSel={sackOps.rollSel}
+          onToggleRoll={(s, rollId) => sackOps.toggleRoll(s.id, rollId)}
+          onRollOps={sackOps.openRollOps}
+          onClearRolls={sackOps.clearRolls}
           onRemoveRoll={(rollId) => removeRollMut.mutate(rollId)}
           onRemoveSwatch={(s, sw) => swatchRemove.ask({ swatch: sw, sackLabel: sackCode(s) })}
           selected={lotSel.selected}
@@ -1084,6 +1107,7 @@ export default function PaketlemeScreen() {
       {swatchRemove.dialog}
       {lotView ? lotMenu.overlays : null}
       {lotView ? assignLot.sheet : null}
+      {lotView ? sackOps.overlays : null}
 
       <SackNoteSheet target={noteTarget} onDismiss={() => setNoteTarget(null)} onSaved={refreshPool} />
 
