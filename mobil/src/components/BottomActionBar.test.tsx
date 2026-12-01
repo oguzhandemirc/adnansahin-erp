@@ -29,6 +29,21 @@ describe('BottomActionBar', () => {
     expect(t.onPress).not.toHaveBeenCalled();
   });
 
+  it('birincil tuş dolu zeminle çizilir, diğerleri çizilmez; birincil de devre dışı kalabilir', () => {
+    const okut = act('okut', { label: 'Top Okut', primary: true });
+    const sevk = act('sevk', { label: 'Sevk Et', disabled: true });
+    renderWithPaper(<BottomActionBar actions={[okut, act('yeni'), sevk]} />);
+    const bg = (id: string) => {
+      const s = screen.getByTestId(id).props.style;
+      return (Array.isArray(s) ? Object.assign({}, ...s.flat()) : s)?.backgroundColor;
+    };
+    expect(bg('bottom-action-okut')).toBeTruthy();
+    expect(bg('bottom-action-yeni')).toBeUndefined();
+    expect(screen.getByTestId('bottom-action-sevk').props.accessibilityState).toEqual({ disabled: true });
+    fireEvent.press(screen.getByText('Sevk Et'));
+    expect(sevk.onPress).not.toHaveBeenCalled();
+  });
+
   it(`en çok ${BOTTOM_ACTION_MAX} tuş çizilir`, () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     renderWithPaper(<BottomActionBar actions={['a', 'b', 'c', 'd', 'e', 'f'].map((k) => act(k))} />);

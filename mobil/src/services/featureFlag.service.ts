@@ -142,6 +142,13 @@ export interface FeatureFlags {
   /** Elle kg girişi yalnız `shipping:write` taşıyan kimlikte mi serbest (default
    *  false). Backend ENFORCE eder; tablette "Elle kg gir" satırı ÇİZİLMEZ. */
   shippingManualWeightRestrictedEnabled: boolean;
+  /** `shipping.manualSackCountEnabled` — Sevkiyat Kur'da "Araca yüklenen çuval adedi" alanı
+   *  (default false = alan çizilmez; masaüstü `useShipmentManualSackCountEnabled` aynası).
+   *  Opsiyonel: eski backend göndermez. */
+  shipmentManualSackCountEnabled?: boolean;
+  /** `shipping.orderRequirement` niyeti (off|warn|block, default warn). Yalnız ipucu metni;
+   *  kapıyı sunucu uygular. Opsiyonel: eski backend göndermez. */
+  shippingOrderRequirement?: 'off' | 'warn' | 'block';
   /** Müşteri şubeleri (sevk noktaları) kullanılıyor mu (default TRUE). Kapalıysa
    *  sipariş formu şube alanını hiç göstermez. Yalnız UI rehberi — backend
    *  `branchId` gönderilirse yine doğrular. */

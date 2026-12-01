@@ -51,6 +51,7 @@ import {
   useShippingManualWeightRestrictedEnabled,
   useShippingWeighRequiredEnabled,
   usePackingGroupsEnabled,
+  usePackingLotMode,
   FLAGS_KEY,
 } from '../../../hooks/useFeatureFlags';
 import { usePermissions } from '../../../hooks/usePermission';
@@ -58,6 +59,9 @@ import type { MainStackParamList } from '../../../navigation/types';
 import { foldSearchText } from '../../../utils/searchFold';
 import { useScanClassifier } from '../../../hooks/useScanSeries';
 import { resolvePoolScan } from './resolvePoolScan';
+import { LotPackingBody } from './LotPackingBody';
+import { isLotView, lotSubtitle, openSackGroupId, readySacks, sacksOfLot, shipActionState } from './sevkKur';
+import type { BottomAction } from '../../../components/BottomActionBar';
 
 // =============================================================================
 // Paketleme — ÇUVAL DEPO akış (MÜŞTERİ-BAZLI). Param: { customerId, branchId? }.
@@ -70,6 +74,10 @@ import { resolvePoolScan } from './resolvePoolScan';
 // PAKETLEME GRUBU (`packingGroupsEnabled`): grup seçiliyse liste VE sevk kümesi
 // yalnız o grubun çuvalları (`sacksInSelection`, tek yüklem); seçim yoksa ya da
 // bayrak kapalıysa havuzun tamamı = bugünkü davranış. Tablet grup kurmaz, seçer.
+// PARTİ GÖRÜNÜMÜ (rota `packingGroupId` taşıyorsa; Sevkiyat girişinin parti adımı):
+// başlık cari + parti, tek satır parti özeti, kompakt çuval satırları (`LotPackingBody`),
+// alt sabit menü; "Sevk Et (n)" doğrudan kesmez → `SevkKurScreen` (masaüstü
+// "Sevkiyat Kur" penceresi: sipariş/siparişsiz, önizleme, çuval adedi, yön).
 // =============================================================================
 
 const kgText = (kg: number | null) => (kg != null ? `${kg.toLocaleString('tr-TR')} kg` : 'tartılmadı');
@@ -93,6 +101,12 @@ export default function PaketlemeScreen() {
   const route = useRoute<RouteProp<MainStackParamList, 'Paketleme'>>();
   const customerId = route.params.customerId;
   const branchId = route.params.branchId ?? null;
+  // PARTİ GÖRÜNÜMÜ (sade): yalnız rota parti/havuz taşıyorsa. Parametresiz giriş aşağıdaki
+  // eski görünüm ve davranışta kalır (`isLotView` kararı, sevkKur.test.ts).
+  const lotParam = route.params.packingGroupId ?? null;
+  const lotView = isLotView(lotParam);
+  // "Yeni Çuval" / ilk okutmada açılan çuval seçili partide doğar (havuzda partisiz).
+  const newSackGroupId = openSackGroupId({ lotView, lotMode: usePackingLotMode(), packingGroupId: lotParam });
 
   // Sevk yönü cariden/şubeden KİLİTLİ gelir (sunucudan okunur); yalnız zincir boşken
   // operatör bir kez seçer ve seçim sevkiyatla karta yazılır.
@@ -228,7 +242,12 @@ export default function PaketlemeScreen() {
     }
     if (ensureSackRef.current) return ensureSackRef.current;
     const p = packingService
-      .openSack({ customerId, branchId, clientToken: openSackAttempt.token() })
+      .openSack({
+        customerId,
+        branchId,
+        clientToken: openSackAttempt.token(),
+        ...(newSackGroupId ? { packingGroupId: newSackGroupId } : {}),
+      })
       .then((res) => {
         openSackAttempt.onSuccess(); // başarı → sonraki açılış taze token
         const sid = res.data.id;
@@ -260,7 +279,8 @@ export default function PaketlemeScreen() {
   };
 
   // Grup seçimi süzgeci — liste ve sevk kümesi AYNI yüklemden (operatör gördüğünü sevk eder).
-  const groupSacks = sacksInSelection(sacks, groupSel, packingGroupsEnabled);
+  // Parti görünümünde parti SABİT (bayrak/canlı liste bağımsız; `sacksOfLot` gerekçesi).
+  const groupSacks = lotView && lotParam ? sacksOfLot(sacks, lotParam) : sacksInSelection(sacks, groupSel, packingGroupsEnabled);
   const ungroupedCount = sacks.filter((s) => (s.packingGroupId ?? null) === null).length;
   // Dolu (top/kartela içeren) çuvallar — "Hemen Sevk Et" bunları gönderir (grup seçiliyse yalnız o grup).
   const shippableSacks = groupSacks.filter((s) => s.rollCount + s.swatchCount > 0);
@@ -284,7 +304,13 @@ export default function PaketlemeScreen() {
   }, [sackKey]);
 
   const openSackMut = useMutation({
-    mutationFn: () => packingService.openSack({ customerId, branchId, clientToken: openSackAttempt.token() }),
+    mutationFn: () =>
+      packingService.openSack({
+        customerId,
+        branchId,
+        clientToken: openSackAttempt.token(),
+        ...(newSackGroupId ? { packingGroupId: newSackGroupId } : {}),
+      }),
     onSuccess: (res) => {
       openSackAttempt.onSuccess(); // başarı → sonraki açılış taze token
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -544,9 +570,36 @@ export default function PaketlemeScreen() {
 
   const loadingReal = poolQ.isLoading || !pool;
 
+  // ── Parti görünümü: alt sabit menü + "Sevk Et (n)" → Sevkiyat Kur ekranı ──
+  const lotReady = lotView ? readySacks(groupSacks) : [];
+  const lotShip = shipActionState(lotReady.length);
+  const lotActions: BottomAction[] = [
+    { key: 'okut', icon: 'barcode-scan', label: 'Top Okut', primary: true, onPress: () => setScanOpen(true), accessibilityLabel: activeLabel ? `Top okut, ${activeLabel} çuvalına` : 'Top okut' },
+    { key: 'yeni-cuval', icon: 'plus-box', label: 'Yeni Çuval', disabled: openSackMut.isPending, onPress: () => openSackMut.mutate() },
+    { key: 'listeden', icon: 'format-list-bulleted', label: 'Listeden', onPress: () => setListOpen(true) },
+    { key: 'kartela', icon: 'layers', label: 'Kartela', onPress: () => setKartelaOpen(true) },
+    {
+      key: 'sevk',
+      icon: 'truck-fast',
+      label: lotShip.label,
+      disabled: lotShip.disabled || loadingReal,
+      onPress: () =>
+        lotParam &&
+        nav.navigate('SevkKur', { customerId, branchId, packingGroupId: lotParam, sackIds: lotReady.map((s) => s.id) }),
+    },
+  ];
+  // Top taşıma hedefleri — parti görünümünde yalnız aynı partinin çuvalları (eski görünümde havuzun tamamı).
+  const moveTargets = (lotView ? groupSacks : sacks).filter((s) => s.id !== moveTarget?.fromSackId);
+  const lotHint = lotShip.hint
+    ? { text: lotShip.hint, tone: 'warn' as const }
+    : activeLabel
+      ? { text: `Okutma → ${activeLabel}`, tone: 'info' as const }
+      : null;
+
   return (
     <ScreenChrome
-      title=""
+      title={lotView ? (customer?.name ?? '…') : ''}
+      subtitle={lotView && lotParam ? lotSubtitle(lotParam, groups) : undefined}
       onStepBack={() => nav.goBack()}
       headerExtras={
         <RefreshButton
@@ -559,6 +612,7 @@ export default function PaketlemeScreen() {
         />
       }
     >
+      {!lotView && (
       <View style={styles.subBar}>
         <ScrollView
           horizontal
@@ -571,8 +625,26 @@ export default function PaketlemeScreen() {
           <Text style={styles.subBarCode}>{customer?.name ?? '—'}</Text>
         </ScrollView>
       </View>
+      )}
 
-      {loadingReal ? (
+      {lotView ? (
+        <LotPackingBody
+          loading={loadingReal}
+          sacks={groupSacks}
+          activeSackId={activeSackId}
+          onActivate={setActiveSack}
+          lock={lockQ.data}
+          weighingSackId={sackWeigh.weighingSackId}
+          weighBusy={sackWeigh.busy}
+          onWeigh={(s) => void sackWeigh.weigh({ id: s.id, label: sackCode(s) })}
+          onMenu={setActionsTarget}
+          canMove={groupSacks.length > 1}
+          onMoveRoll={(s, r) => setMoveTarget({ rollId: r.id, fromSackId: s.id, label: r.barcode ?? r.item.name })}
+          onRemoveRoll={(rollId) => removeRollMut.mutate(rollId)}
+          hint={lotHint}
+          actions={lotActions}
+        />
+      ) : loadingReal ? (
         <View style={styles.loadingBox}>
           <ActivityIndicator color={colors.brand} />
           <Text style={styles.loadingText}>Çuvallar yükleniyor…</Text>
@@ -963,8 +1035,7 @@ export default function PaketlemeScreen() {
           </Text>
           <Text style={styles.covMeta}>{moveTarget?.label}</Text>
           <ScrollView style={{ maxHeight: 280, marginTop: spacing.sm }}>
-            {sacks
-              .filter((s) => s.id !== moveTarget?.fromSackId)
+            {moveTargets
               .map((s) => (
                 <Button
                   key={s.id}
@@ -979,7 +1050,7 @@ export default function PaketlemeScreen() {
                   {sackCode(s)} · {s.rollCount} top · {kgText(s.weightKg)}
                 </Button>
               ))}
-            {sacks.filter((s) => s.id !== moveTarget?.fromSackId).length === 0 && (
+            {moveTargets.length === 0 && (
               <Text style={styles.emptyHint}>Başka çuval yok — önce yeni çuval aç.</Text>
             )}
           </ScrollView>

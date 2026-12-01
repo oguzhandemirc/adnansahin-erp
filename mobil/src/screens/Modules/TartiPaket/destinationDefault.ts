@@ -19,6 +19,10 @@ export function invalidateDestinationLock(qc: QueryClient): void {
 export function invalidateAfterShipment(qc: QueryClient, customerId: string): void {
   void qc.invalidateQueries({ queryKey: ['pool'] });
   void qc.invalidateQueries({ queryKey: ['pool-sacks', customerId] });
+  // Parti adımı (SevkParti) sayıları — sevkten sonra oraya dönülür, bayat sayı gösterilmesin.
+  void qc.invalidateQueries({ queryKey: ['packing-groups', customerId] });
+  void qc.invalidateQueries({ queryKey: ['packing-lot-summary', customerId] });
+  void qc.invalidateQueries({ queryKey: ['sack-search', 'customers'] });
   void qc.invalidateQueries({ queryKey: ['open-orders'] });
   void qc.invalidateQueries({ queryKey: ['sack-store'] });
   invalidateDestinationLock(qc);

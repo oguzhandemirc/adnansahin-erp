@@ -138,6 +138,18 @@ export function useShippingManualWeightRestrictedEnabled(): boolean {
   return useFeatureFlags().data?.shippingManualWeightRestrictedEnabled ?? false;
 }
 
+/** Sevkiyat Kur'da "Araca yüklenen çuval adedi" alanı çizilsin mi? Default FALSE
+ *  (masaüstüyle aynı): kapalıyken alan hiç çizilmez, backend yazmayı da reddeder. */
+export function useShipmentManualSackCountEnabled(): boolean {
+  return useFeatureFlags().data?.shipmentManualSackCountEnabled ?? false;
+}
+
+/** `shipping.orderRequirement` — tanınmayan/eksik değer backend varsayılanı `warn`e düşer. */
+export function useShippingOrderRequirement(): 'off' | 'warn' | 'block' {
+  const v = useFeatureFlags().data?.shippingOrderRequirement;
+  return v === 'off' || v === 'block' ? v : 'warn';
+}
+
 /** Tambur'da çıkan top metresi kayıtlı metreyi aşabilir mi? Default TRUE (açık →
  *  aşımda operatöre onay diyaloğu gösterilir). Admin kapatırsa aşan giriş engellenir. */
 export function useTamburOverQuantityEnabled(): boolean {

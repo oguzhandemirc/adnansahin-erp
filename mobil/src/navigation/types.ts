@@ -43,6 +43,9 @@ export type MainStackParamList = {
   Paketleme: { customerId: string; branchId?: string | null; packingGroupId?: string | 'none' };
   // Sevkiyat girişinin parti adımı (yalnız sevk partisi modunda): cari → havuz / açık partiler.
   SevkParti: { customerId: string; customerName: string };
+  // Paketleme parti görünümünün "Sevk Et"i (masaüstü "Sevkiyat Kur" penceresi): dokunma anında
+  // görünen DOLU çuvalların id'leri; ayrıntı (not, kg, şube) `['pool-sacks', customerId]` önbelleğinden.
+  SevkKur: { customerId: string; branchId: string | null; packingGroupId: string | 'none'; sackIds: string[] };
   CuvalDuzelt: undefined;
   HizliSiparis: undefined;
   KartelaSevkGecmisi: undefined;

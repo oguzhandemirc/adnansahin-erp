@@ -200,6 +200,30 @@ export interface ShipmentPreview {
   totals: { totalMeters: number; sackCount: number; surplusMeters: number };
 }
 
+/** `GET /shipping/open-orders` satırı — masaüstü `OpenOrder` aynası (yalnız okunan alanlar). */
+export interface OpenOrderLine {
+  lineId: string;
+  item: { id: string; code: string; name: string };
+  color: { id: string; code: string; name: string } | null;
+  width: number | null;
+  requested: number;
+  shipped: number;
+  openQty: number;
+}
+export interface OpenOrder {
+  order: { id: string; orderNumber: string; status: string; deadline: string | null };
+  lines: OpenOrderLine[];
+}
+
+/** `POST /shipping/sacks/mismatch-check` sinyali (masaüstü `ContentMismatchBanner` aynası). */
+export interface SackMismatchSignal {
+  kind: 'LABEL_DIFFERS' | 'OTHER_CUSTOMER' | 'SECOND_QUALITY';
+  severity: 'warning' | 'info';
+  rollId: string;
+  barcode: string | null;
+  message: string;
+}
+
 // ── Sevkiyat detayı ──
 export interface ShipmentDetailLine {
   lineId: string;
@@ -512,6 +536,8 @@ export const packingService = {
     branchId?: string | null;
     weightKg?: number | null;
     clientToken?: string;
+    /** Sevk partisi: çuval bu partide doğar (YALNIZ parti modunda gönderilir; kapalıyken sunucu 400). */
+    packingGroupId?: string;
   }): Promise<ApiResponse<OpenedSack>> =>
     apiClient.post<ApiResponse<OpenedSack>>('/shipping/sacks', body).then((r) => r.data),
 
@@ -624,8 +650,31 @@ export const packingService = {
     carrier?: string | null;
     /** İdempotency — deneme başına bir üretilir, retry aynı token'la (backend replay). */
     clientToken?: string;
+    /** Siparişsiz sevk NİYETİ (masaüstü "Siparişsiz devam et" ile aynı alan) — yalnız `true` anlamlı. */
+    orderless?: true;
   }): Promise<ApiResponse<CreatedShipment>> =>
     apiClient.post<ApiResponse<CreatedShipment>>('/shipping/shipments', body).then((r) => r.data),
+
+  /** Araca yüklenen gerçek çuval adedi beyanı — sevkiyat KURULDUKTAN sonra ayrı uçla (masaüstü emsali). */
+  setManualSackCount: (id: string, manualSackCount: number | null): Promise<ApiResponse<unknown>> =>
+    apiClient
+      .post<ApiResponse<unknown>>(`/shipping/shipments/${id}/manual-sack-count`, { manualSackCount })
+      .then((r) => r.data),
+
+  /** Carinin AÇIK siparişleri (sevkiyat kurma seçicisi) — arama SUNUCUDA (`take` kesmesi istemcide yalan üretir). */
+  listOpenOrders: (params: { customerId: string; branchId?: string | null; search?: string }): Promise<ApiResponse<OpenOrder[]>> => {
+    const q = new URLSearchParams();
+    q.set('customerId', params.customerId);
+    if (params.branchId) q.set('branchId', params.branchId);
+    if (params.search?.trim()) q.set('search', params.search.trim());
+    return apiClient.get<ApiResponse<OpenOrder[]>>(`/shipping/open-orders?${q.toString()}`).then((r) => r.data);
+  },
+
+  /** Çuval içerik uyuşmazlığı (salt-okunur, ENGELLEMEZ) — sackId → sinyaller; boş çuval dönmez. Tavan 200. */
+  checkSackMismatches: (sackIds: string[]): Promise<Record<string, SackMismatchSignal[]>> =>
+    apiClient
+      .post<ApiResponse<Record<string, SackMismatchSignal[]>>>('/shipping/sacks/mismatch-check', { sackIds })
+      .then((r) => r.data.data ?? {}),
 
   /** Sevkiyat kurulum önizlemesi (salt-okunur) — karşılanan sipariş satırları + fazlalık. */
   previewCreateShipment: (body: {

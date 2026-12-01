@@ -24,6 +24,8 @@ export interface BottomAction {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  /** Birincil (vurgulu) tuş — dolu marka zemini, beyaz ikon/yazı. Ekranda en çok bir tane. */
+  primary?: boolean;
   /** Ekran okuyucu için uzun açıklama; verilmezse `label`. */
   accessibilityLabel?: string;
 }
@@ -41,15 +43,15 @@ export default function BottomActionBar({ actions }: { actions: readonly BottomA
           key={a.key}
           onPress={a.onPress}
           disabled={a.disabled}
-          style={styles.item}
+          style={[styles.item, a.primary && styles.itemPrimary]}
           accessibilityRole="button"
           accessibilityLabel={a.accessibilityLabel ?? a.label}
           accessibilityState={{ disabled: !!a.disabled }}
           testID={`bottom-action-${a.key}`}
         >
           <View style={[styles.itemInner, a.disabled && styles.disabled]}>
-            <Icon source={a.icon} size={24} color={colors.brand} />
-            <Text style={styles.label} numberOfLines={1}>
+            <Icon source={a.icon} size={24} color={a.primary ? colors.textOnDark : colors.brand} />
+            <Text style={[styles.label, a.primary && styles.labelPrimary]} numberOfLines={1}>
               {a.label}
             </Text>
           </View>
@@ -67,6 +69,8 @@ const styles = StyleSheet.create({
     borderTopColor: colors.borderStrong,
   },
   item: { flex: 1, minHeight: BOTTOM_ACTION_MIN_HEIGHT + 8 },
+  itemPrimary: { backgroundColor: colors.brand },
+  labelPrimary: { color: colors.textOnDark },
   itemInner: {
     flex: 1,
     minHeight: BOTTOM_ACTION_MIN_HEIGHT + 8,
