@@ -17,6 +17,60 @@
   ],
   "yayinlar": [
     {
+      "id": "2026-12-02",
+      "baslik": "Sevkiyat tablette bilgisayardaki gibi: önce cari, sonra parti ve çuval",
+      "surumler": {
+        "tablet": "1.0.26"
+      },
+      "maddeler": [
+        {
+          "kapsam": "tablet",
+          "tip": "yeni",
+          "metin": "Sevkiyat ekranı yenilendi: önce cari seçilir, sonra o carinin partileri ve çuvalları gelir. En çok kullanılan tuşlar ekranın altında sabit durur."
+        },
+        {
+          "kapsam": "tablet",
+          "tip": "yeni",
+          "metin": "Cari seçildikten sonra yeni parti açılabilir ya da doğrudan çuval açılıp top okutulur ve sevk edilir. Çuvallar kutuyla seçilir; \"Sevk Et\" yalnız seçilenleri, seçim yoksa partinin hepsini gönderir."
+        },
+        {
+          "kapsam": "tablet",
+          "tip": "yeni",
+          "metin": "Parti işlemleri tablette: adını ve notunu düzenleme, çuvalları başka partiye alma ya da havuza çıkarma, topları depoya çekme, boş partiyi silme."
+        },
+        {
+          "kapsam": "tablet",
+          "tip": "yeni",
+          "metin": "Çuval işlemleri tablette: çuvalı dağıtma, carisini değiştirme, iz bırakma. Çuvalın içinde toplar seçilip depoya çıkarılır, başka çuvala aktarılır ya da yeni çuvala ayrılır."
+        },
+        {
+          "kapsam": "tablet",
+          "tip": "yeni",
+          "metin": "\"Tüm Çuvallar\": cari seçmeden bütün çuvallar listelenir; kumaş, renk, kalite, en, tartı ve tarihe göre süzülür."
+        },
+        {
+          "kapsam": "tablet",
+          "tip": "yeni",
+          "metin": "Müşterisiz çuval açılıp top okutulabilir; sevk ederken müşteri seçilir."
+        },
+        {
+          "kapsam": "tablet",
+          "tip": "yeni",
+          "metin": "Çeki listesi ve parti dökümü tabletten yazdırılır. Sevkiyat detayında irsaliye açıklaması yazılır ve araca yüklenen çuval adedi girilir."
+        },
+        {
+          "kapsam": "tablet",
+          "tip": "iyilestirme",
+          "metin": "Çuvaldaki top satırında önce kumaş, renk, uzunluk ve en yazar; top kodu ve kalitesi alt satırdadır."
+        },
+        {
+          "kapsam": "tablet",
+          "tip": "iyilestirme",
+          "metin": "El terminalinde Sevkiyat ekranlarında tetik tuşuyla doğrudan okutulur; ayrıca \"Okut\" tuşuna basmak gerekmez."
+        }
+      ]
+    },
+    {
       "id": "2026-11-30",
       "baslik": "Ham Giriş ekranı sadeleşti, Hatalar ve Sebepler tek yerde",
       "surumler": {
