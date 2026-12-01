@@ -106,6 +106,7 @@ function AssignLotView(p: {
       size="sm"
       title="Partiye Al / Transfer"
       subtitle={assignDescription(count)}
+      subtitleLines={0}
       footer={
         <>
           <Button onPress={p.onClose} disabled={p.busy}>

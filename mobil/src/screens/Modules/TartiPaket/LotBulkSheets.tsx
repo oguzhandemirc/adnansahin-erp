@@ -58,6 +58,7 @@ export function LotReleaseSheet({ lot, onDismiss, onDone }: { lot: BulkLot | nul
       size="sm"
       title={releaseTitle(lot?.name ?? '')}
       subtitle={RELEASE_DESCRIPTION}
+      subtitleLines={0}
       footer={
         <>
           <Button onPress={onDismiss} disabled={mut.isPending}>
@@ -132,6 +133,7 @@ export function LotDistributeSheet({ lot, onDismiss, onDone }: { lot: BulkLot | 
       size="sm"
       title={distributeTitle(lot?.name ?? '')}
       subtitle={DISTRIBUTE_DESCRIPTION}
+      subtitleLines={0}
       footer={
         <>
           <Button onPress={onDismiss} disabled={mut.isPending}>

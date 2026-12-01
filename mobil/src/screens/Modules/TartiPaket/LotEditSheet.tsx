@@ -57,6 +57,7 @@ export default function LotEditSheet({ lot, onDismiss, onSaved }: { lot: EditLot
       size="sm"
       title="Sevk partisini düzenle"
       subtitle={LOT_EDIT_DESCRIPTION}
+      subtitleLines={0}
       footer={
         <>
           <Button onPress={onDismiss} disabled={mut.isPending}>
