@@ -47,6 +47,40 @@ export function lotTitle(lot: Pick<PackingGroupSummary, 'name' | 'code'>): strin
   return lot.code && lot.code !== lot.name ? `${lot.name} · ${lot.code}` : lot.name;
 }
 
+const oneDecimal = (n: number) => n.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
+/** Gün.Ay — masaüstü parti listesinin "Tarih" sütunu (cihaz saatiyle, fabrika İstanbul'da). */
+const dayMonth = (iso: string): string | null => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+
+/**
+ * Parti satırının alt yazısı — masaüstü `PackingLotListView` sütunları (Çuval · Metraj ·
+ * Kg · Tarih) tek satırda: "3 çuval · 12 top · 450 m · 65,6 kg · 28.11". Tartı yoksa kg,
+ * tarih yoksa (eski backend) tarih yazılmaz. Not ayrı satırda (`lotNoteLine`).
+ */
+export function lotRowMeta(lot: Pick<PackingGroupSummary, 'sackCount' | 'rollCount' | 'totalQty' | 'weightKg' | 'createdAt'>): string {
+  const parts = [`${lot.sackCount} çuval`, `${lot.rollCount} top`, `${oneDecimal(lot.totalQty ?? 0)} m`];
+  if (lot.weightKg != null) parts.push(`${oneDecimal(lot.weightKg)} kg`);
+  const date = lot.createdAt ? dayMonth(lot.createdAt) : null;
+  if (date) parts.push(date);
+  return parts.join(' · ');
+}
+
+/** Parti notu satırı (boş/boşluksa null — satır çizilmez). Tek satır, ekranda kırpılır. */
+export function lotNoteLine(lot: Pick<PackingGroupSummary, 'note'>): string | null {
+  const n = lot.note?.replace(/\s+/g, ' ').trim();
+  return n ? n : null;
+}
+
+/** Havuz satırının alt yazısı: "N çuval · N top · N m · N kg" (tartı yoksa kg yazılmaz). */
+export function poolRowMeta(u: { sackCount: number; rollCount: number; totalQty: number; weightKg: number | null }): string {
+  const parts = [`${u.sackCount} çuval`, `${u.rollCount} top`, `${oneDecimal(u.totalQty ?? 0)} m`];
+  if (u.weightKg != null) parts.push(`${oneDecimal(u.weightKg)} kg`);
+  return parts.join(' · ');
+}
+
 /** Açık partiler en yeni üstte (masaüstü varsayılanı); tarihsiz (eski backend) sona. Liste cari başına TAMDIR (cursor yok). */
 export function sortLotsNewestFirst<T extends Pick<PackingGroupSummary, 'createdAt'>>(lots: readonly T[]): T[] {
   const t = (x: T) => (x.createdAt ? Date.parse(x.createdAt) : Number.NEGATIVE_INFINITY);

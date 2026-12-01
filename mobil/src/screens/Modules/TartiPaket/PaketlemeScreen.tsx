@@ -63,7 +63,10 @@ import { resolveLotScan, lotSwitchMessage } from './resolveLotScan';
 import { barActionsFor, lotHintsFor } from './scanBarUi';
 import { LotPackingBody } from './LotPackingBody';
 import { SackRollLine } from './SackRollLine';
-import { isLotView, lotSubtitle, openSackGroupId, readySacks, sacksOfLot, shipActionState } from './sevkKur';
+import { isLotView, lotSubtitle, openSackGroupId, sacksOfLot } from './sevkKur';
+import { canShipSingle } from './lotShip';
+import { useLotSelection } from './useLotSelection';
+import { useSwatchRemove } from './useSwatchRemove';
 import type { BottomAction } from '../../../components/BottomActionBar';
 
 // =============================================================================
@@ -292,6 +295,9 @@ export default function PaketlemeScreen() {
   // Dolu (top/kartela içeren) çuvallar — "Hemen Sevk Et" bunları gönderir (grup seçiliyse yalnız o grup).
   const shippableSacks = groupSacks.filter((s) => s.rollCount + s.swatchCount > 0);
   sacksRef.current = groupSacks;
+  // Parti görünümü: çuval seçimi → "Sevk Et (n)" / "Hepsini Sevk Et (N)" (`lotShip.ts`).
+  const lotSel = useLotSelection(lotView ? groupSacks : [], lotView ? lotParam : null);
+  const swatchRemove = useSwatchRemove(refreshPool);
   allSacksRef.current = sacks;
   groupsRef.current = groups;
   lotScanRef.current = lotView;
@@ -553,6 +559,19 @@ export default function PaketlemeScreen() {
   // ⚖=tart) kartta kalır; gerisi buraya. Silme onayı DEĞİŞMEZ: dolu çuval yine
   // etkilenen topları tek tek listeleyen onaydan geçer (yıkıcı-işlem kuralı).
   const buildSackActions = (sk: PoolSack): SackAction[] => [
+    // Tek çuval sevki (masaüstü satır menüsü "Sevk Et" ikizi) — yalnız parti görünümünde
+    // ve dolu çuvalda; boş çuval sevkiyata girmez, satır hiç çizilmez.
+    ...(lotView && lotParam && canShipSingle(sk)
+      ? ([
+          {
+            key: 'ship',
+            icon: 'truck-fast',
+            label: 'Sevk Et',
+            hint: 'Yalnız bu çuval — Sevkiyat Kur açılır',
+            onPress: () => nav.navigate('SevkKur', { customerId, branchId, packingGroupId: lotParam, sackIds: [sk.id] }),
+          },
+        ] as SackAction[])
+      : []),
     // ⚠️ SATIRIN KENDİSİ ÇİZİLMEZ (koşullu spread) — devre dışı bir satır
     // "yetkim olsa çalışırdı" demez, "bozuk" der. Sebep, tartı düğmesinin
     // ipucunda yazılı kalır.
@@ -597,8 +616,8 @@ export default function PaketlemeScreen() {
   const loadingReal = poolQ.isLoading || !pool;
 
   // ── Parti görünümü: alt sabit menü + "Sevk Et (n)" → Sevkiyat Kur ekranı ──
-  const lotReady = lotView ? readySacks(groupSacks) : [];
-  const lotShip = shipActionState(lotReady.length);
+  // Seçim varsa yalnız seçili DOLU çuvallar, yoksa partinin tüm dolu çuvalları (`lotShipPlan`).
+  const lotShip = lotSel.plan;
   const lotActions: BottomAction[] = barActionsFor([
     { key: 'okut', icon: 'barcode-scan', label: 'Top Okut', primary: true, onPress: () => setScanOpen(true), accessibilityLabel: activeLabel ? `Top okut, ${activeLabel} çuvalına` : 'Top okut' },
     { key: 'yeni-cuval', icon: 'plus-box', label: 'Yeni Çuval', disabled: openSackMut.isPending, onPress: () => openSackMut.mutate() },
@@ -608,10 +627,12 @@ export default function PaketlemeScreen() {
       key: 'sevk',
       icon: 'truck-fast',
       label: lotShip.label,
+      labelLines: 2,
       disabled: lotShip.disabled || loadingReal,
+      accessibilityLabel: lotShip.mode === 'selected' ? `${lotShip.label}: yalnız seçili dolu çuvallar` : lotShip.label,
       onPress: () =>
         lotParam &&
-        nav.navigate('SevkKur', { customerId, branchId, packingGroupId: lotParam, sackIds: lotReady.map((s) => s.id) }),
+        nav.navigate('SevkKur', { customerId, branchId, packingGroupId: lotParam, sackIds: lotShip.sackIds }),
     },
   ], hardware);
   // Top taşıma hedefleri — parti görünümünde yalnız aynı partinin çuvalları (eski görünümde havuzun tamamı).
@@ -664,6 +685,11 @@ export default function PaketlemeScreen() {
           canMove={groupSacks.length > 1}
           onMoveRoll={(s, r) => setMoveTarget({ rollId: r.id, fromSackId: s.id, label: r.barcode ?? r.item.name })}
           onRemoveRoll={(rollId) => removeRollMut.mutate(rollId)}
+          onRemoveSwatch={(s, sw) => swatchRemove.ask({ swatch: sw, sackLabel: sackCode(s) })}
+          selected={lotSel.selected}
+          onToggleSelect={lotSel.toggle}
+          onClearSelection={lotSel.clear}
+          onSelectAll={lotSel.selectAll}
           hint={lotHint}
           scanHint={lotScanHint}
           actions={lotActions}
@@ -1030,6 +1056,8 @@ export default function PaketlemeScreen() {
         actions={actionsTarget ? buildSackActions(actionsTarget) : []}
         onDismiss={() => setActionsTarget(null)}
       />
+
+      {swatchRemove.dialog}
 
       <SackNoteSheet target={noteTarget} onDismiss={() => setNoteTarget(null)} onSaved={refreshPool} />
 

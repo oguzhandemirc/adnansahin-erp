@@ -1,19 +1,27 @@
 import React, { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { ActivityIndicator, Icon, Text, TextInput } from 'react-native-paper';
+import { ActivityIndicator, Button, Icon, Text, TextInput } from 'react-native-paper';
 import { FlashList } from '@shopify/flash-list';
 import BottomActionBar, { type BottomAction } from '../../../components/BottomActionBar';
 import HardwareTriggerHint from '../../../components/HardwareTriggerHint';
 import { colors, radius, spacing, typography } from '../../../theme';
 import { foldSearchText } from '../../../utils/searchFold';
-import { shipmentDestinationLabels, type DestinationLock, type PoolSack, type PoolSackRoll } from '../../../services/packing.service';
+import {
+  shipmentDestinationLabels,
+  type DestinationLock,
+  type PoolSack,
+  type PoolSackRoll,
+  type PoolSackSwatch,
+} from '../../../services/packing.service';
 import { LotSackRow } from './LotSackRow';
 import { lotTotals, lotTotalsText } from './sevkKur';
+import { selectionBarText } from './lotShip';
 
 // =============================================================================
 // Paketleme PARTİ görünümünün gövdesi: tek satır özet şeridi (seçili partinin
-// toplamı + yön rozeti) → kompakt çuval listesi (varsayılan kapalı) → ipucu →
-// alt sabit menü. Bayrak/sorgu/mutasyon ekranda; burası yalnız çizer.
+// toplamı + metraj + yön rozeti) → seçim satırı (seçim varken) → kompakt çuval
+// listesi (varsayılan kapalı, satır başında seçim kutusu) → ipucu → alt sabit menü.
+// Bayrak/sorgu/mutasyon/seçim durumu ekranda; burası yalnız çizer.
 // =============================================================================
 
 /** Büyük partide arama kutusu (eski görünümdeki pencere eşiğiyle aynı). */
@@ -32,6 +40,12 @@ export interface LotPackingBodyProps {
   canMove: boolean;
   onMoveRoll: (sack: PoolSack, roll: PoolSackRoll) => void;
   onRemoveRoll: (rollId: string) => void;
+  onRemoveSwatch: (sack: PoolSack, swatch: PoolSackSwatch) => void;
+  /** Çuval seçimi (kısmi sevk) — kararlar `lotShip.ts`te. */
+  selected: ReadonlySet<string>;
+  onToggleSelect: (sackId: string) => void;
+  onClearSelection: () => void;
+  onSelectAll: () => void;
   /** Alt menünün üstündeki tek satır: `warn` = sevk engelinin nedeni, `info` = aktif çuval. */
   hint: { text: string; tone: 'warn' | 'info' } | null;
   actions: BottomAction[];
@@ -60,6 +74,24 @@ function SummaryStrip({ sacks, lock }: { sacks: PoolSack[]; lock: DestinationLoc
   );
 }
 
+/** Seçim varken özet şeridinin altındaki küçük satır: "3 seçili · Temizle · Tümünü seç". */
+function SelectionBar({ count, total, onClear, onSelectAll }: { count: number; total: number; onClear: () => void; onSelectAll: () => void }) {
+  return (
+    <View style={styles.selBar} testID="lot-selection-bar">
+      <Icon source="checkbox-multiple-marked" size={16} color={colors.brand} />
+      <Text style={styles.selText}>{selectionBarText(count)}</Text>
+      <Button compact mode="text" onPress={onClear} labelStyle={styles.selBtn} testID="lot-selection-clear">
+        Temizle
+      </Button>
+      {count < total && (
+        <Button compact mode="text" onPress={onSelectAll} labelStyle={styles.selBtn} testID="lot-selection-all">
+          Tümünü seç
+        </Button>
+      )}
+    </View>
+  );
+}
+
 export function LotPackingBody(p: LotPackingBodyProps) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [search, setSearch] = useState('');
@@ -79,6 +111,9 @@ export function LotPackingBody(p: LotPackingBodyProps) {
   const header = (
     <View>
       <SummaryStrip sacks={p.sacks} lock={p.lock} />
+      {p.selected.size > 0 && (
+        <SelectionBar count={p.selected.size} total={p.sacks.length} onClear={p.onClearSelection} onSelectAll={p.onSelectAll} />
+      )}
       {p.sacks.length > SEARCH_THRESHOLD && (
         <TextInput
           mode="outlined"
@@ -105,7 +140,7 @@ export function LotPackingBody(p: LotPackingBodyProps) {
         <FlashList
           data={shown}
           keyExtractor={(s) => s.id}
-          extraData={{ expanded, active: p.activeSackId, weighing: p.weighingSackId, busy: p.weighBusy }}
+          extraData={{ expanded, active: p.activeSackId, weighing: p.weighingSackId, busy: p.weighBusy, selected: p.selected }}
           ListHeaderComponent={header}
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={
@@ -118,6 +153,8 @@ export function LotPackingBody(p: LotPackingBodyProps) {
               sack={s}
               active={s.id === p.activeSackId}
               expanded={expanded.has(s.id)}
+              selected={p.selected.has(s.id)}
+              onToggleSelect={() => p.onToggleSelect(s.id)}
               onPress={() => press(s.id)}
               weighing={p.weighingSackId === s.id}
               weighBusy={p.weighBusy}
@@ -126,6 +163,7 @@ export function LotPackingBody(p: LotPackingBodyProps) {
               canMove={p.canMove}
               onMoveRoll={(r) => p.onMoveRoll(s, r)}
               onRemoveRoll={p.onRemoveRoll}
+              onRemoveSwatch={(sw) => p.onRemoveSwatch(s, sw)}
             />
           )}
         />
@@ -165,6 +203,16 @@ const styles = StyleSheet.create({
   destChipExport: { backgroundColor: colors.info },
   destChipText: { fontSize: typography.size.xs, fontWeight: '700', color: colors.textOnDark },
   destHint: { fontSize: typography.size.xs, color: colors.textSecondary, fontStyle: 'italic' },
+  selBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    marginTop: -spacing.xs,
+    marginBottom: spacing.xs,
+  },
+  selText: { flex: 1, fontSize: typography.size.sm, fontWeight: '700', color: colors.brand },
+  selBtn: { fontSize: typography.size.sm, marginHorizontal: spacing.sm, marginVertical: spacing.xs },
   search: { marginBottom: spacing.sm },
   empty: { fontSize: typography.size.sm, color: colors.textMuted, textAlign: 'center', marginTop: spacing.lg, paddingHorizontal: spacing.md },
   hint: {

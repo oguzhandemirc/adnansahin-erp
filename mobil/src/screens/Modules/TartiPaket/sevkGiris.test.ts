@@ -2,13 +2,36 @@ import {
   POOL_LOT,
   customerRowSummary,
   gateTarget,
+  lotNoteLine,
+  lotRowMeta,
   lotRowParams,
   lotTitle,
+  poolRowMeta,
   resolveEntryScan,
   sortLotsNewestFirst,
   type EntryScanDeps,
 } from './sevkGiris';
 import type { SackScanRow } from '../../../services/packing.service';
+
+describe('parti / havuz satırı alt yazısı (masaüstü PackingLotListView sütunları)', () => {
+  // Öğle saati: hangi saat diliminde koşarsa koşsun gün kaymaz.
+  const iso = new Date(2026, 10, 28, 12, 0).toISOString();
+  it('⭐ parti: çuval · top · metraj · kg · tarih', () => {
+    expect(lotRowMeta({ sackCount: 3, rollCount: 12, totalQty: 450.25, weightKg: 65.64, createdAt: iso })).toBe('3 çuval · 12 top · 450,3 m · 65,6 kg · 28.11');
+  });
+  it('tartı ve tarih yoksa yazılmaz', () => {
+    expect(lotRowMeta({ sackCount: 0, rollCount: 0, totalQty: 0, weightKg: null })).toBe('0 çuval · 0 top · 0 m');
+  });
+  it('parti notu tek satır, boşsa yok', () => {
+    expect(lotNoteLine({ note: '  Acil\n  önce bu  ' })).toBe('Acil önce bu');
+    expect(lotNoteLine({ note: '   ' })).toBeNull();
+    expect(lotNoteLine({ note: null })).toBeNull();
+  });
+  it('havuz: çuval · top · metraj · kg', () => {
+    expect(poolRowMeta({ sackCount: 2, rollCount: 7, totalQty: 1234.5, weightKg: 40 })).toBe('2 çuval · 7 top · 1.234,5 m · 40 kg');
+    expect(poolRowMeta({ sackCount: 1, rollCount: 1, totalQty: 50, weightKg: null })).toBe('1 çuval · 1 top · 50 m');
+  });
+});
 
 describe('customerRowSummary — cari satırı alt yazısı', () => {
   it('parti modu: "N açık parti · N çuval · N top"', () => {

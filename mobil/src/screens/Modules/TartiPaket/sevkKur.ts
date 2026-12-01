@@ -50,52 +50,57 @@ export function sacksOfLot<T extends { packingGroupId?: string | null }>(sacks: 
   return sacks.filter((s) => s.packingGroupId === packingGroupId);
 }
 
-type SackLike = Pick<PoolSack, 'rollCount' | 'swatchCount' | 'weightKg'>;
-
 /** Sevke hazır çuval = içinde top ya da kartela olan (boş çuval sevkiyata girmez). */
-export function readySacks<T extends SackLike>(sacks: readonly T[]): T[] {
+export function readySacks<T extends Pick<PoolSack, 'rollCount' | 'swatchCount'>>(sacks: readonly T[]): T[] {
   return sacks.filter((s) => s.rollCount + s.swatchCount > 0);
 }
+
+type TotalsSack = Pick<PoolSack, 'rollCount' | 'swatchCount' | 'weightKg' | 'totalQty'>;
 
 export interface LotTotals {
   sackCount: number;
   rollCount: number;
   swatchCount: number;
+  /** Çuvallardaki topların metrajı (m). */
+  totalQty: number;
   /** Tartılı çuvalların toplamı; hiç tartı yoksa null ("tartılmadı"). */
   totalKg: number | null;
 }
 
 /** Seçili partinin (görünür kümenin) toplamı — carinin tamamı DEĞİL. */
-export function lotTotals(sacks: readonly SackLike[]): LotTotals {
+export function lotTotals(sacks: readonly TotalsSack[]): LotTotals {
   let rollCount = 0;
   let swatchCount = 0;
+  let qty = 0;
   let kg = 0;
   let anyKg = false;
   for (const s of sacks) {
     rollCount += s.rollCount;
     swatchCount += s.swatchCount;
+    qty += s.totalQty ?? 0;
     if (s.weightKg != null) {
       kg += s.weightKg;
       anyKg = true;
     }
   }
-  return { sackCount: sacks.length, rollCount, swatchCount, totalKg: anyKg ? Math.round(kg * 10) / 10 : null };
+  return {
+    sackCount: sacks.length,
+    rollCount,
+    swatchCount,
+    totalQty: Math.round(qty * 100) / 100,
+    totalKg: anyKg ? Math.round(kg * 10) / 10 : null,
+  };
 }
 
-/** Şerit metni: "N çuval · N top · N kg" (kartela varsa eklenir, tartı yoksa "tartılmadı"). */
+const oneDecimal = (n: number) => n.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
+
+/** Şerit metni: "N çuval · N top · N m · N kg" (kartela varsa eklenir, tartı yoksa "tartılmadı"). */
 export function lotTotalsText(t: LotTotals): string {
   const parts = [`${t.sackCount} çuval`, `${t.rollCount} top`];
   if (t.swatchCount > 0) parts.push(`${t.swatchCount} kartela`);
-  parts.push(t.totalKg != null ? `${t.totalKg.toLocaleString('tr-TR')} kg` : 'tartılmadı');
+  parts.push(`${oneDecimal(t.totalQty)} m`);
+  parts.push(t.totalKg != null ? `${oneDecimal(t.totalKg)} kg` : 'tartılmadı');
   return parts.join(' · ');
-}
-
-/** Alt menüdeki "Sevk Et (n)" tuşu: hazır çuval yoksa pasif ve nedeni ipucunda. */
-export function shipActionState(readyCount: number): { label: string; disabled: boolean; hint: string | null } {
-  if (readyCount <= 0) {
-    return { label: 'Sevk Et', disabled: true, hint: 'Dolu çuval yok — sevk için çuvala top okutun.' };
-  }
-  return { label: `Sevk Et (${readyCount})`, disabled: false, hint: null };
 }
 
 // ── Sevkiyat Kur ekranı ──────────────────────────────────────────────────────

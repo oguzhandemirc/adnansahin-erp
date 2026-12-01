@@ -21,14 +21,14 @@ import {
   resolveBranch,
   returnTarget,
   sacksOfLot,
-  shipActionState,
   toggleId,
   unweighedWarning,
 } from './sevkKur';
 
-const sack = (over: Partial<{ rollCount: number; swatchCount: number; weightKg: number | null; notes: string | null; branch: { id: string; name: string } | null }> = {}) => ({
+const sack = (over: Partial<{ rollCount: number; swatchCount: number; totalQty: number; weightKg: number | null; notes: string | null; branch: { id: string; name: string } | null }> = {}) => ({
   rollCount: 0,
   swatchCount: 0,
+  totalQty: 0,
   weightKg: null as number | null,
   notes: null as string | null,
   branch: null as { id: string; name: string } | null,
@@ -78,24 +78,20 @@ describe('Yeni Çuval partisi', () => {
 
 describe('parti toplamı ve hazır çuval', () => {
   const sacks = [
-    sack({ rollCount: 3, weightKg: 12.25 }),
+    sack({ rollCount: 3, totalQty: 112.5, weightKg: 12.25 }),
     sack({ rollCount: 0 }),
     sack({ swatchCount: 2 }),
-    sack({ rollCount: 5, weightKg: 20 }),
+    sack({ rollCount: 5, totalQty: 75, weightKg: 20 }),
   ];
-  it('⭐ toplam yalnız verilen kümenin (seçili partinin) toplamıdır', () => {
-    expect(lotTotals(sacks)).toEqual({ sackCount: 4, rollCount: 8, swatchCount: 2, totalKg: 32.3 });
-    expect(lotTotalsText(lotTotals(sacks))).toBe('4 çuval · 8 top · 2 kartela · 32,3 kg');
+  it('⭐ toplam yalnız verilen kümenin (seçili partinin) toplamıdır — metraj dahil', () => {
+    expect(lotTotals(sacks)).toEqual({ sackCount: 4, rollCount: 8, swatchCount: 2, totalQty: 187.5, totalKg: 32.3 });
+    expect(lotTotalsText(lotTotals(sacks))).toBe('4 çuval · 8 top · 2 kartela · 187,5 m · 32,3 kg');
   });
   it('hiç tartı yoksa "tartılmadı"', () => {
-    expect(lotTotalsText(lotTotals([sack({ rollCount: 1 })]))).toBe('1 çuval · 1 top · tartılmadı');
+    expect(lotTotalsText(lotTotals([sack({ rollCount: 1, totalQty: 40 })]))).toBe('1 çuval · 1 top · 40 m · tartılmadı');
   });
   it('⭐ hazır çuval = topu ya da kartelası olan', () => {
     expect(readySacks(sacks)).toHaveLength(3);
-  });
-  it('Sevk Et tuşu: hazır yoksa pasif + neden; varsa sayılı', () => {
-    expect(shipActionState(0)).toEqual({ label: 'Sevk Et', disabled: true, hint: 'Dolu çuval yok — sevk için çuvala top okutun.' });
-    expect(shipActionState(3)).toEqual({ label: 'Sevk Et (3)', disabled: false, hint: null });
   });
 });
 

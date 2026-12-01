@@ -20,8 +20,10 @@ export interface BottomAction {
   key: string;
   /** MaterialCommunityIcons adı. */
   icon: string;
-  /** Kısa yazı (tek satır; uzunsa kesilir). */
+  /** Kısa yazı (tek satır; uzunsa kesilir — `labelLines: 2` ile iki satıra kırılır). */
   label: string;
+  /** Yazı satır sınırı (varsayılan 1). Sayı taşıyan uzun etiket ("Hepsini Sevk Et (12)") için 2. */
+  labelLines?: 1 | 2;
   onPress: () => void;
   disabled?: boolean;
   /** Birincil (vurgulu) tuş — dolu marka zemini, beyaz ikon/yazı. Ekranda en çok bir tane. */
@@ -72,7 +74,7 @@ function renderItem(a: BottomAction) {
     >
       <View style={[styles.itemInner, a.disabled && styles.disabled]}>
         <Icon source={a.icon} size={24} color={a.primary ? colors.textOnDark : colors.brand} />
-        <Text style={[styles.label, a.primary && styles.labelPrimary]} numberOfLines={1}>
+        <Text style={[styles.label, a.primary && styles.labelPrimary]} numberOfLines={a.labelLines ?? 1}>
           {a.label}
         </Text>
       </View>
@@ -110,5 +112,6 @@ const styles = StyleSheet.create({
     fontSize: typography.size.xs,
     fontWeight: typography.weight.semibold,
     color: colors.text,
+    textAlign: 'center',
   },
 });

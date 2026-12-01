@@ -14,7 +14,7 @@ import { useDeviceType } from '../../../hooks/useDeviceType';
 import { useManualRefresh } from '../../../hooks/useManualRefresh';
 import type { MainStackParamList } from '../../../navigation/types';
 import { colors, palette, radius, spacing, typography } from '../../../theme';
-import { POOL_LOT, lotRowParams, lotTitle, sortLotsNewestFirst } from './sevkGiris';
+import { POOL_LOT, lotNoteLine, lotRowMeta, lotRowParams, lotTitle, poolRowMeta, sortLotsNewestFirst } from './sevkGiris';
 import { useSevkScanJump } from './useSevkScanJump';
 import { barActionsFor } from './scanBarUi';
 import { useCreateLot } from './useCreateLot';
@@ -65,7 +65,7 @@ export default function SevkPartiScreen() {
         <View style={styles.rowText}>
           <Text style={[styles.rowName, pool?.sackCount === 0 && styles.rowNameDim]}>Partisiz çuvallar (havuz)</Text>
           <Text style={styles.rowMeta}>
-            {pool ? `${pool.sackCount} çuval · ${pool.rollCount} top` : summaryQ.isError ? 'Sayı alınamadı' : '…'}
+            {pool ? poolRowMeta(pool) : summaryQ.isError ? 'Sayı alınamadı' : '…'}
           </Text>
         </View>
         <Icon source="chevron-right" size={24} color={colors.textMuted} />
@@ -73,12 +73,14 @@ export default function SevkPartiScreen() {
     </TouchableRipple>
   );
 
-  const renderLot = (lot: PackingGroupSummary) => (
+  const renderLot = (lot: PackingGroupSummary) => {
+    const note = lotNoteLine(lot);
+    return (
     <TouchableRipple
       onPress={() => open(lot.id)}
       style={styles.row}
       accessibilityRole="button"
-      accessibilityLabel={`${lotTitle(lot)}, ${lot.sackCount} çuval`}
+      accessibilityLabel={`${lotTitle(lot)}, ${lotRowMeta(lot)}${note ? `, not: ${note}` : ''}`}
     >
       <View style={styles.rowInner}>
         <View style={styles.rowText}>
@@ -86,13 +88,19 @@ export default function SevkPartiScreen() {
             {lotTitle(lot)}
           </Text>
           <Text style={styles.rowMeta} numberOfLines={1}>
-            {lot.sackCount} çuval · {lot.rollCount} top
+            {lotRowMeta(lot)}
           </Text>
+          {note ? (
+            <Text style={styles.rowNote} numberOfLines={1} ellipsizeMode="tail">
+              {note}
+            </Text>
+          ) : null}
         </View>
         <Icon source="chevron-right" size={24} color={colors.textMuted} />
       </View>
     </TouchableRipple>
-  );
+    );
+  };
 
   return (
     <ScreenChrome
@@ -184,6 +192,7 @@ const styles = StyleSheet.create({
   rowName: { fontSize: typography.size.lg, fontWeight: typography.weight.bold, color: colors.text },
   rowNameDim: { color: colors.textSecondary },
   rowMeta: { fontSize: typography.size.sm, color: colors.textSecondary, marginTop: 2 },
+  rowNote: { fontSize: typography.size.xs, color: colors.textMuted, fontStyle: 'italic', marginTop: 2 },
   section: {
     fontSize: typography.size.sm,
     fontWeight: typography.weight.bold,

@@ -45,6 +45,14 @@ describe('BottomActionBar', () => {
     expect(sevk.onPress).not.toHaveBeenCalled();
   });
 
+  it('etiket varsayılan tek satır; labelLines: 2 uzun sayılı etiketi iki satıra kırar', () => {
+    renderWithPaper(
+      <BottomActionBar actions={[act('yeni', { label: 'Yeni Çuval' }), act('sevk', { label: 'Hepsini Sevk Et (12)', labelLines: 2 })]} />,
+    );
+    expect(screen.getByText('Yeni Çuval').props.numberOfLines).toBe(1);
+    expect(screen.getByText('Hepsini Sevk Et (12)').props.numberOfLines).toBe(2);
+  });
+
   it('üst satır (above) tuşların üstünde çizilir; tuş yoksa yalnız o kalır', () => {
     const { rerender } = renderWithPaper(
       <BottomActionBar actions={[act('yeni', { label: 'Yeni Çuval' })]} above={<Text>Tetik ipucu</Text>} />,
