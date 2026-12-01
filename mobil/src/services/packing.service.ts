@@ -329,6 +329,11 @@ export interface ShipmentDetail {
   status: ShipmentStatus;
   destination: ShipmentDestination;
   procedureCode: string | null;
+  /**
+   * Araca yüklenen çuval adedi beyanı (annotation; null = beyan yok). Eski backend
+   * göndermeyebilir → opsiyonel, `?? null` ile okunur.
+   */
+  manualSackCount?: number | null;
   plateNumber: string | null;
   driverName: string | null;
   carrier: string | null;

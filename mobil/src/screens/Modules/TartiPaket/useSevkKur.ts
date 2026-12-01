@@ -106,7 +106,7 @@ function useCreateShipment(o: {
         try {
           await packingService.setManualSackCount(res.data.id, o.manualSackCount);
         } catch {
-          Toast.show({ type: 'info', text1: 'Çuval adedi yazılamadı', text2: 'Sevkiyat kuruldu — adedi sevkiyat detayından girebilirsiniz.', visibilityTime: 6000 });
+          Toast.show({ type: 'info', text1: 'Çuval adedi yazılamadı', text2: 'Sevkiyat kuruldu — adedi sevkiyat detayındaki "Araca yüklenen çuval adedi" alanından girebilirsiniz.', visibilityTime: 6000 });
         }
       }
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
