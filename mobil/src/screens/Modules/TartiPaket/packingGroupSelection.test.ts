@@ -1,4 +1,4 @@
-import { UNGROUPED, reconcileSelection, sacksInSelection, selectionName, shipButtonLabel } from './packingGroupSelection';
+import { UNGROUPED, initialSelection, reconcileSelection, sacksInSelection, selectionName, shipButtonLabel } from './packingGroupSelection';
 
 const havuz = [
   { id: 'a', packingGroupId: 'g1' },
@@ -40,6 +40,25 @@ describe('reconcileSelection — seçili grup canlıdan düşünce seçim sıfı
   it('"Gruplanmamış" ve null seçim canlı listeden bağımsız', () => {
     expect(reconcileSelection(UNGROUPED, new Set())).toBe(UNGROUPED);
     expect(reconcileSelection(null, new Set())).toBeNull();
+  });
+});
+
+describe('initialSelection — Sevkiyat girişinden gelen ön seçim', () => {
+  it('parametre yok → null (bugünkü davranış: "Tümü")', () => {
+    expect(initialSelection(undefined)).toBeNull();
+    expect(initialSelection(null)).toBeNull();
+    expect(initialSelection('')).toBeNull();
+  });
+  it('"none" → partisiz havuz; id → o parti', () => {
+    expect(initialSelection('none')).toBe(UNGROUPED);
+    expect(initialSelection('g1')).toEqual({ kind: 'GROUP', id: 'g1' });
+  });
+  it('ölü parti ön seçilirse liste yüklenince seçim sıfırlanır', () => {
+    expect(reconcileSelection(initialSelection('g9'), new Set(['g1']))).toBeNull();
+  });
+  it('bayrak kapalıyken ön seçim süzgeci etkilemez', () => {
+    const havuz = [{ id: 'a', packingGroupId: 'g1' }, { id: 'b', packingGroupId: null }];
+    expect(sacksInSelection(havuz, initialSelection('none'), false)).toBe(havuz);
   });
 });
 

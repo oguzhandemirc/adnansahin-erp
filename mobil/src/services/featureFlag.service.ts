@@ -67,6 +67,10 @@ export interface FeatureFlags {
    *  aynı bayrakla fail-closed kapatır. `packingGroupNumbering` aynalanmadı —
    *  numarayı sunucu üretir, tablet hiç hesaplamaz. */
   packingGroupsEnabled: boolean;
+  /** Paketleme grubu biçimi (`packing.groupMode`): `sevk-partisi` ise Sevkiyat girişinde
+   *  cari → PARTİ adımı çizilir. Opsiyonel: eski backend göndermez → adım atlanır
+   *  (cari doğrudan Paketleme'ye gider = önceki davranış). */
+  packingGroupMode?: 'grup' | 'sevk-partisi';
   /** Simüle kantardan gelen çuval tartısı kaydedilebilsin mi (default false).
    *  Backend ENFORCE eder — kapalıyken SIMULATED beyanlı tartı 400 döner. Elle
    *  giriş (MANUAL) muaftır. Yalnız demo/eğitim kurulumu açar. */
@@ -138,6 +142,16 @@ export interface FeatureFlags {
   /** Elle kg girişi yalnız `shipping:write` taşıyan kimlikte mi serbest (default
    *  false). Backend ENFORCE eder; tablette "Elle kg gir" satırı ÇİZİLMEZ. */
   shippingManualWeightRestrictedEnabled: boolean;
+  /** `shipping.manualSackCountEnabled` — Sevkiyat Kur'da "Araca yüklenen çuval adedi" alanı
+   *  (default false = alan çizilmez; masaüstü `useShipmentManualSackCountEnabled` aynası).
+   *  Opsiyonel: eski backend göndermez. */
+  shipmentManualSackCountEnabled?: boolean;
+  /** `shipping.sackDumpNameMode` — içerik dökümünde kumaş+renk adı rejimi (varsayılan `ikisi`;
+   *  masaüstü `useSackDumpNameMode` aynası). Opsiyonel: eski backend göndermez. */
+  sackDumpNameMode?: 'ikisi' | 'bizdeki' | 'musterideki';
+  /** `shipping.orderRequirement` niyeti (off|warn|block, default warn). Yalnız ipucu metni;
+   *  kapıyı sunucu uygular. Opsiyonel: eski backend göndermez. */
+  shippingOrderRequirement?: 'off' | 'warn' | 'block';
   /** Müşteri şubeleri (sevk noktaları) kullanılıyor mu (default TRUE). Kapalıysa
    *  sipariş formu şube alanını hiç göstermez. Yalnız UI rehberi — backend
    *  `branchId` gönderilirse yine doğrular. */

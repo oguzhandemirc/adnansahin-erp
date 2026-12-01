@@ -18,6 +18,17 @@ describe('packingService.createShipmentFromSacks gövdesi', () => {
     expect(govde().destinationChosen).toBe(true);
     expect(govde().destination).toBe('EXPORT');
   });
+  it('siparişsiz niyet (`orderless`) ve sipariş kümesi gövdeye girer', async () => {
+    await packingService.createShipmentFromSacks({ sackIds: ['k1'], customerId: 'c1', orderless: true });
+    expect(govde().orderless).toBe(true);
+    await packingService.createShipmentFromSacks({ sackIds: ['k1'], customerId: 'c1', orderIds: ['o1'] });
+    expect(govde().orderIds).toEqual(['o1']);
+  });
+  it('çuval adedi beyanı ayrı uçtan yazılır', async () => {
+    await packingService.setManualSackCount('s1', 7);
+    expect(post.mock.calls.at(-1)?.[0]).toBe('/shipping/shipments/s1/manual-sack-count');
+    expect(govde()).toEqual({ manualSackCount: 7 });
+  });
   it('niyet yoksa anahtar gitmez', async () => {
     await packingService.createShipmentFromSacks({ sackIds: ['k1'], customerId: 'c1', destination: 'DOMESTIC' });
     expect(govde().destinationChosen).toBeUndefined();

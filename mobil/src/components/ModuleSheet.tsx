@@ -31,6 +31,11 @@ export interface ModuleSheetProps extends Pick<AppModalProps, 'visible' | 'onDis
   title: string;
   /** Başlığın altındaki tek satır bağlam (kart kodu · tel · köken …). */
   subtitle?: string;
+  /**
+   * Alt satırın satır sınırı (varsayılan 2 — kısa bağlam satırı). `0` = sınırsız: alt satır bir
+   * AÇIKLAMA/uyarı taşıyorsa ("eski numarası boşluk olarak kalır", "geri okutulabilir") kesilmez.
+   */
+  subtitleLines?: number;
   /** Başlık şeridinin altına ek — sayfalı kipte adım göstergesi. */
   header?: React.ReactNode;
   size?: ModuleSheetSize;
@@ -44,7 +49,7 @@ export interface ModuleSheetProps extends Pick<AppModalProps, 'visible' | 'onDis
   scrollRef?: React.Ref<ScrollView>;
 }
 
-export default function ModuleSheet({ visible, onDismiss, dismissable, title, subtitle, header, size = 'md', footer, overlays, children, bodyStyle, scrollRef }: ModuleSheetProps) {
+export default function ModuleSheet({ visible, onDismiss, dismissable, title, subtitle, subtitleLines = 2, header, size = 'md', footer, overlays, children, bodyStyle, scrollRef }: ModuleSheetProps) {
   const { width, height } = useWindowDimensions();
   return (
     <AppModal
@@ -56,7 +61,11 @@ export default function ModuleSheet({ visible, onDismiss, dismissable, title, su
     >
       <View style={sheet.header}>
         <Text style={sheet.title} numberOfLines={2}>{title}</Text>
-        {subtitle ? <Text style={sheet.subtitle} numberOfLines={2}>{subtitle}</Text> : null}
+        {subtitle ? (
+          <Text style={sheet.subtitle} numberOfLines={subtitleLines > 0 ? subtitleLines : undefined} testID="module-sheet-subtitle">
+            {subtitle}
+          </Text>
+        ) : null}
         {header}
       </View>
       <ScrollView ref={scrollRef} style={sheet.body} contentContainerStyle={[sheet.bodyContent, bodyStyle]} keyboardShouldPersistTaps="handled">

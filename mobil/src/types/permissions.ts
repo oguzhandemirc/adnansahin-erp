@@ -64,6 +64,13 @@ export type LabelPermission =
   | 'label-template:read'
   | 'label-template:write';
 
+/**
+ * Sevkiyat web izinlerinden mobilin UI kapısında okuduğu dar küme (backend
+ * `shipping.routes.ts`). `shipping:packing-lot` = sevk partisi YÖNETİMİ (sil ·
+ * ambalaj no ez): belgeye basılan kimliği değiştirir, çuval açan herkesin işi değil.
+ */
+export type ShippingPermission = 'shipping:write' | 'shipping:packing-lot';
+
 export type MobileScreenKey =
   | 'KK1'
   | 'KursunQc'

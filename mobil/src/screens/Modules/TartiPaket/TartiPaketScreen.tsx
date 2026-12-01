@@ -1,80 +1,46 @@
 import React, { useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import {
-  Text,
-  TextInput,
-  Button,
-  ActivityIndicator,
-  TouchableRipple,
-  Divider,
-  Appbar,
-  Icon,
-} from 'react-native-paper';
+import { Text, TextInput, ActivityIndicator, TouchableRipple, Icon, Switch, Button } from 'react-native-paper';
 import { FlashList } from '@shopify/flash-list';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import Toast from 'react-native-toast-message';
 import ScreenChrome from '../../../components/ScreenChrome';
+import PickerModal from '../../../components/PickerModal';
 import RefreshButton from '../../../components/RefreshButton';
-import PickerModal, { type PickerOption } from '../../../components/PickerModal';
-import { packingService, type OpenOrder } from '../../../services/packing.service';
-import { customerService } from '../../../services/customer.service';
+import BottomActionBar from '../../../components/BottomActionBar';
+import { packingService, type SackCustomerBucket } from '../../../services/packing.service';
 import { usePermissions } from '../../../hooks/usePermission';
 import { usePortraitLock } from '../../../hooks/usePortraitLock';
 import { useDeviceType } from '../../../hooks/useDeviceType';
 import { useManualRefresh } from '../../../hooks/useManualRefresh';
-import { useTruncationWarning } from '../../../hooks/useTruncationWarning';
+import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
+import { usePackingLotMode } from '../../../hooks/useFeatureFlags';
 import { useSessionStore } from '../../../store/sessionStore';
 import type { MainStackParamList } from '../../../navigation/types';
-import { foldSearchText } from '../../../utils/searchFold';
-
-// Koyu header'a uygun translucent etiketli aksiyon pill'i — KK1/Kurşun/Tambur
-// ile aynı stil. Telefonda header'ın 2. katında (secondRow) kullanılır.
-function HeaderChip({
-  icon,
-  label,
-  onPress,
-}: {
-  icon: string;
-  label: string;
-  onPress: () => void;
-}) {
-  return (
-    <TouchableRipple
-      onPress={onPress}
-      style={styles.headerChip}
-      borderless
-      rippleColor="rgba(255,255,255,0.2)"
-      accessibilityLabel={label}
-    >
-      <View style={styles.headerChipInner}>
-        <Icon source={icon} size={18} color="#fff" />
-        <Text style={styles.headerChipText} numberOfLines={1}>{label}</Text>
-      </View>
-    </TouchableRipple>
-  );
-}
+import { colors, palette, radius, spacing, typography } from '../../../theme';
+import {
+  customerRowSummary,
+  gateSortOptions,
+  gateSortParams,
+  gateTarget,
+  gateWarning,
+  withoutCustomerless,
+  type GateSortKey,
+} from './sevkGiris';
+import { useSevkScanJump } from './useSevkScanJump';
+import { CustomerlessEntry } from './CustomerlessEntry';
+import { barActionsFor } from './scanBarUi';
 
 // =============================================================================
-// Tartı / Paket — GİRİŞ ekranı (push: Paketleme). Çuval Depo modeli:
-//   • "Sürdür": havuzda çuvalı olan müşteriler (/pool) → Paketleme.
-//   • "Müşteriye Çuvalla": doğrudan müşteri seç → Paketleme.
-//   • Açık siparişler: tek müşteri+şube seç → türetilen müşteriyle Paketleme.
-// Paketleme müşteri workspace'idir (çuval aç/okut/tart); sevkiyat orada kurulur.
+// SEVKİYAT — GİRİŞ = CARİ SEÇİMİ (masaüstü `SackEntryGate` → `CustomerStep` emsali).
+//   cari → [sevk partisi modunda] parti adımı (`SevkParti`) → Paketleme.
+// Arama, "Yalnız çuvalı olanlar" süzgeci, sıralama ve sayfalama SUNUCUDA
+// (`GET /shipping/sack-search/customers`). "Müşterisiz çuvallar" başta SABİT giriş
+// (`CustomerlessEntry`; süzgeç/aramadan bağımsız). Eylemler altta sabit menüde.
 // =============================================================================
 
-const groupKey = (customerId: string, branchId: string | null) => `${customerId}|${branchId ?? ''}`;
-
-// "Sürdür" başta en fazla bu kadar; fazlası aç-kapa ile açılır.
-const POOL_CAP = 5;
-
-// Bizdeki ad + etiketli müşteri adı — alias farklıysa "(Müşteride: X)".
-// Çıplak parantez ürün varyantı/kod sanılabiliyordu; Electron'la aynı konvansiyon.
-const dualName = (ourName: string, custName?: string | null) =>
-  custName && custName.trim() && custName !== ourName
-    ? `${ourName} (Müşteride: ${custName})`
-    : ourName;
+const PAGE_SIZE = 50;
 
 export default function TartiPaketScreen() {
   const compact = useDeviceType() === 'phone';
@@ -82,37 +48,44 @@ export default function TartiPaketScreen() {
   const nav = useNavigation<NativeStackNavigationProp<MainStackParamList>>();
   const { has } = usePermissions();
   const canShip = has('mobile:sevkiyat');
+  const lotMode = usePackingLotMode();
+  const { openScan, scanModal, hardware, triggerHint } = useSevkScanJump();
 
-  // Bulunulan makine adı — telefonda başlık subtitle'ı olarak gösterilir (Ham
-  // Giriş/Kurşun/Tambur ile aynı desen); tablette PlaceChip başlığın yanında kalır.
+  // Bulunulan makine adı — telefonda başlık subtitle'ı (Ham Giriş/Kurşun/Tambur ile aynı desen).
   const activeSession = useSessionStore((s) => s.active);
   const machineName =
-    activeSession?.machine?.name ||
-    activeSession?.machine?.code ||
-    activeSession?.station?.name ||
-    undefined;
+    activeSession?.machine?.name || activeSession?.machine?.code || activeSession?.station?.name || undefined;
 
-  const [selected, setSelected] = useState<string[]>([]);
-  const [selGroup, setSelGroup] = useState<string | null>(null);
-  const [showAllPool, setShowAllPool] = useState(false);
-  const [custPickerOpen, setCustPickerOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  // Varsayılan AÇIK (saha: sevkiyatçı çuvalı olan cariyle çalışır); kapatınca tüm cariler.
+  const [withSacksOnly, setWithSacksOnly] = useState(true);
+  const terim = useDebouncedValue(search, 300).trim();
+  const [sort, setSort] = useState<GateSortKey>('default');
+  const [sortOpen, setSortOpen] = useState(false);
 
-  const openOrdersQ = useQuery({
-    queryKey: ['open-orders'],
-    queryFn: () => packingService.listOpenOrders(),
+  // ⚠️ Süzgeç, terim ve sıralama SORGU ANAHTARINDA — yoksa eski cevap gösterilir. Sıralama SUNUCUDA.
+  const customersQ = useInfiniteQuery({
+    queryKey: ['sack-search', 'customers', terim, withSacksOnly, sort],
+    queryFn: ({ pageParam }) =>
+      packingService.listSackCustomers({
+        search: terim || undefined,
+        withSacksOnly,
+        ...gateSortParams(sort),
+        cursor: pageParam,
+        limit: PAGE_SIZE,
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.data?.nextCursor ?? undefined,
+    placeholderData: keepPreviousData,
     staleTime: 10_000,
   });
-  const openOrders = openOrdersQ.data?.data ?? [];
+  // Müşterisiz kova listede DEĞİL, başta sabit giriştir (`CustomerlessEntry`).
+  const rows = useMemo(
+    () => withoutCustomerless((customersQ.data?.pages ?? []).flatMap((p) => p.data?.items ?? [])),
+    [customersQ.data],
+  );
 
-  // Çuval havuzu — çuvalı olan müşteriler ("Sürdür"). Müşterisiz grup da olabilir.
-  const poolQ = useQuery({
-    queryKey: ['pool'],
-    queryFn: () => packingService.listPool(),
-    staleTime: 10_000,
-  });
-  const pool = poolQ.data?.data ?? [];
-
-  // Sevk kapısı sayacı (PLANNED) — köprü kartı.
+  // Sevk kapısı sayacı (PLANNED) — köprü kartı (koşullu, listenin üstünde).
   const boardQ = useQuery({
     queryKey: ['sack-store', 'board', 'bridge'],
     queryFn: () => packingService.listSackStoreBoard({ limit: 30 }),
@@ -122,145 +95,52 @@ export default function TartiPaketScreen() {
   const doorCount = boardQ.data?.data.length ?? 0;
   const doorMore = boardQ.data?.pagination.hasMore ?? false;
 
-  // Müşteri picker (Müşteriye Çuvalla) — açılınca lazy.
-  const custQ = useQuery({
-    queryKey: ['customers', 'picker'],
-    queryFn: () => customerService.getAll({ page: 1, pageSize: 300, sortBy: 'name', sortOrder: 'asc' }),
-    enabled: custPickerOpen,
-    staleTime: 60_000,
-  });
-  useTruncationWarning(custQ.data?.pagination, 'Müşteri');
-  const custOptions: PickerOption[] = (custQ.data?.data ?? []).map((c) => ({
-    value: c.id,
-    label: c.name,
-    sublabel: c.code,
-  }));
-
   const headerRefresh = useManualRefresh(
-    [() => openOrdersQ.refetch(), () => poolQ.refetch(), () => boardQ.refetch()],
+    [() => customersQ.refetch(), () => boardQ.refetch()],
     'Liste güncellendi',
   );
 
-  // ── Sipariş seçimi (tek müşteri + şube) ──
-  const toggleOrder = (o: OpenOrder) => {
-    const key = groupKey(o.order.customer.id, o.order.branch?.id ?? null);
-    if (selected.includes(o.order.id)) {
-      const next = selected.filter((id) => id !== o.order.id);
-      setSelected(next);
-      if (next.length === 0) setSelGroup(null);
+  const warning = gateWarning(customersQ.data?.pages);
+
+  const openCustomer = (b: SackCustomerBucket) => {
+    const t = gateTarget(b, lotMode);
+    if (t.kind === 'customerless') {
+      nav.navigate('SackSearch', { customerless: true });
       return;
     }
-    if (selected.length > 0 && selGroup !== key) {
-      Toast.show({ type: 'info', text1: 'Tek müşteri + şube', text2: 'Önce farklı müşteriyi kaldır.' });
-      return;
-    }
-    setSelGroup(key);
-    setSelected((s) => [...s, o.order.id]);
+    if (t.kind === 'lots') nav.navigate('SevkParti', { customerId: t.customerId, customerName: t.customerName });
+    else nav.navigate('Paketleme', t.params);
   };
 
-  const startPacking = () => {
-    const first = openOrders.find((o) => selected.includes(o.order.id));
-    if (!first) return;
-    const customerId = first.order.customer.id;
-    const bId = first.order.branch?.id ?? null;
-    setSelected([]);
-    setSelGroup(null);
-    nav.navigate('Paketleme', { customerId, branchId: bId });
-  };
-
-  const inSelGroup = (o: OpenOrder) =>
-    selGroup === groupKey(o.order.customer.id, o.order.branch?.id ?? null);
-  const displayOrders = useMemo(() => {
-    const base = [...openOrders].sort((a, b) => {
-      const ad = a.order.deadline ? new Date(a.order.deadline).getTime() : Infinity;
-      const bd = b.order.deadline ? new Date(b.order.deadline).getTime() : Infinity;
-      return ad - bd;
-    });
-    if (!selGroup) return base;
-    return [...base.filter((o) => inSelGroup(o)), ...base.filter((o) => !inSelGroup(o))];
-  }, [openOrders, selGroup]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const [orderSearch, setOrderSearch] = useState('');
-  const filteredOrders = useMemo(() => {
-    const q = foldSearchText(orderSearch);
-    if (!q) return displayOrders;
-    return displayOrders.filter(
-      (o) =>
-        foldSearchText(o.order.orderNumber).includes(q) ||
-        foldSearchText(o.order.customer.name).includes(q) ||
-        foldSearchText(o.order.branch?.name ?? '').includes(q),
-    );
-  }, [displayOrders, orderSearch]);
-
-  type OrderRow = { kind: 'order'; o: OpenOrder } | { kind: 'sep' };
-  const orderRows = useMemo<OrderRow[]>(() => {
-    if (!selGroup) return filteredOrders.map((o) => ({ kind: 'order' as const, o }));
-    const inG = filteredOrders.filter((o) => inSelGroup(o));
-    const outG = filteredOrders.filter((o) => !inSelGroup(o));
-    return [
-      ...inG.map((o) => ({ kind: 'order' as const, o })),
-      ...(outG.length > 0 ? [{ kind: 'sep' as const }] : []),
-      ...outG.map((o) => ({ kind: 'order' as const, o })),
-    ];
-  }, [filteredOrders, selGroup]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const renderOrderCard = (o: OpenOrder) => {
-    const isSel = selected.includes(o.order.id);
-    const key = groupKey(o.order.customer.id, o.order.branch?.id ?? null);
-    const disabled = selected.length > 0 && selGroup !== key && !isSel;
+  const renderRow = (b: SackCustomerBucket) => {
+    const bos = b.sackCount === 0;
     return (
       <TouchableRipple
-        key={o.order.id}
-        onPress={() => toggleOrder(o)}
-        disabled={disabled}
-        style={[styles.orderCard, isSel && styles.orderCardSel, disabled && styles.orderCardDim]}
+        onPress={() => openCustomer(b)}
+        style={styles.row}
+        accessibilityRole="button"
+        accessibilityLabel={`${b.name}, ${customerRowSummary(b)}`}
       >
-        <View>
-          <View style={styles.cardHead}>
-            <Text style={styles.rollBarcode}>
-              {isSel ? '✓ ' : ''}
-              {o.order.orderNumber}
+        <View style={styles.rowInner}>
+          <View style={styles.rowText}>
+            <Text style={[styles.rowName, bos && styles.rowNameDim]} numberOfLines={2}>
+              {b.name}
             </Text>
-            <Text style={styles.covMeta}>
-              {o.order.customer.name}
-              {o.order.branch ? ` · ${o.order.branch.name}` : ''}
+            <Text style={styles.rowMeta} numberOfLines={1}>
+              {customerRowSummary(b)}
             </Text>
           </View>
-          {o.lines.map((l) => (
-            <View key={l.lineId} style={styles.covRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.covSpec} numberOfLines={2}>
-                  {dualName(l.item.name, l.customerItemName)}
-                  {l.color ? ` · ${dualName(l.color.name, l.customerColorName)}` : ''}
-                </Text>
-                <Text style={styles.covMeta}>
-                  {l.width ? `${l.width}cm · ` : ''}
-                  {Math.round(l.openQty)}m
-                </Text>
-              </View>
-              <Text style={[styles.covTag, l.covered ? styles.covOk : styles.covShort]}>
-                {l.covered
-                  ? 'depo ✓'
-                  : `${Math.round(Math.max(0, l.openQty - l.warehouseAvailable))}m eksik`}
-              </Text>
-            </View>
-          ))}
+          <Icon source="chevron-right" size={24} color={colors.textMuted} />
         </View>
       </TouchableRipple>
     );
   };
 
-  // Telefonda 4 aksiyon ikonu header'a sığmıyor — Ham Giriş/Kurşun/Tambur ile
-  // aynı desende, başlığın ALTINDAKİ 2. katta etiketli chip'lere taşınır.
-  // Tablette mevcut Appbar.Action satırı DEĞİŞMEDEN kalır.
-  const phoneSecondRow = (
-    <>
-      <HeaderChip icon="account-plus" label="Çuvalla" onPress={() => setCustPickerOpen(true)} />
-      <HeaderChip icon="lightning-bolt" label="Hızlı Sipariş" onPress={() => nav.navigate('HizliSiparis')} />
-      <HeaderChip icon="package-variant" label="Çuval Düzelt" onPress={() => nav.navigate('CuvalDuzelt')} />
-      <HeaderChip icon="history" label="Geçmiş" onPress={() => nav.navigate('SevkiyatGecmisi')} />
-    </>
-  );
+  const emptyText = terim
+    ? 'Aramayla eşleşen cari yok.'
+    : withSacksOnly
+      ? 'Depoda çuvalı olan cari yok. Tüm carileri görmek için “Yalnız çuvalı olanlar”ı kapatın.'
+      : 'Cari yok.';
 
   return (
     <ScreenChrome
@@ -268,226 +148,179 @@ export default function TartiPaketScreen() {
       subtitle={compact ? machineName : undefined}
       hidePlaceChip={compact}
       headerExtras={
-        <>
-          <RefreshButton
-            headerStyle
-            onPress={headerRefresh.onRefresh}
-            refreshing={headerRefresh.refreshing}
-            isError={headerRefresh.isError}
-            errorMessage={headerRefresh.errorMessage}
-            successMessage={headerRefresh.successMessage}
-          />
-          {!compact && (
-            <>
-              <Appbar.Action
-                icon="account-plus"
-                color="#fff"
-                onPress={() => setCustPickerOpen(true)}
-                accessibilityLabel="Müşteriye çuvalla — doğrudan müşteri seç"
-              />
-              <Appbar.Action
-                icon="lightning-bolt"
-                color="#fff"
-                onPress={() => nav.navigate('HizliSiparis')}
-                accessibilityLabel="Hızlı sipariş — ham top okut → sipariş"
-              />
-              <Appbar.Action
-                icon="package-variant"
-                color="#fff"
-                onPress={() => nav.navigate('CuvalDuzelt')}
-                accessibilityLabel="Çuval düzeltme — top çıkar / taşı"
-              />
-              <Appbar.Action
-                icon="history"
-                color="#fff"
-                onPress={() => nav.navigate('SevkiyatGecmisi')}
-                accessibilityLabel="Sevkiyat geçmişi"
-              />
-            </>
-          )}
-        </>
+        <RefreshButton
+          headerStyle
+          onPress={headerRefresh.onRefresh}
+          refreshing={headerRefresh.refreshing}
+          isError={headerRefresh.isError}
+          errorMessage={headerRefresh.errorMessage}
+          successMessage={headerRefresh.successMessage}
+        />
       }
-      secondRow={compact ? phoneSecondRow : undefined}
     >
-      {/* Arama çubuğu FlashList başlığından ÇIKARILDI: havuz kartları dolunca
-          liste-içi başlıktaki arama kutusu klavye çizgisinin altına iniyordu
-          (kör giriş). Sabit üst çubuk olarak hep klavyenin üstünde kalır. */}
+      {/* Arama + süzgeç sabit üst şerit: liste dolunca klavyenin altına inmez. */}
       <View style={styles.searchBar}>
         <TextInput
           mode="outlined"
           dense
-          value={orderSearch}
-          onChangeText={setOrderSearch}
-          placeholder="Müşteri, sipariş no veya şube ara…"
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Cari ara (ad ya da kod)…"
           left={<TextInput.Icon icon="magnify" />}
-          right={
-            orderSearch ? <TextInput.Icon icon="close" onPress={() => setOrderSearch('')} /> : null
-          }
+          right={search ? <TextInput.Icon icon="close" onPress={() => setSearch('')} /> : null}
           style={styles.searchBox}
+          autoCorrect={false}
+        />
+        <View style={styles.toolRow}>
+          <TouchableRipple
+            onPress={() => setWithSacksOnly((v) => !v)}
+            style={[styles.filterRow, styles.flex]}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: withSacksOnly }}
+          >
+            <View style={styles.filterInner}>
+              <Text style={styles.filterText} numberOfLines={1}>Yalnız çuvalı olanlar</Text>
+              <Switch value={withSacksOnly} onValueChange={setWithSacksOnly} />
+            </View>
+          </TouchableRipple>
+          <GateSortButton value={sort} open={sortOpen} setOpen={setSortOpen} lotMode={lotMode} onChange={setSort} />
+        </View>
+      </View>
+      {warning ? <Text style={styles.warning}>{warning}</Text> : null}
+
+      <View style={styles.listWrap}>
+        <FlashList
+          data={rows}
+          keyExtractor={(b) => b.customerId ?? '__customerless'}
+          renderItem={({ item }) => renderRow(item)}
+          contentContainerStyle={styles.listContent}
+          keyboardShouldPersistTaps="handled"
+          onEndReachedThreshold={0.5}
+          onEndReached={() => {
+            if (customersQ.hasNextPage && !customersQ.isFetchingNextPage) void customersQ.fetchNextPage();
+          }}
+          ListHeaderComponent={
+            <>
+              {canShip && doorCount > 0 ? (
+                <TouchableRipple onPress={() => nav.navigate('Sevkiyat')} style={styles.bridge}>
+                  <View style={styles.bridgeInner}>
+                    <Text style={styles.bridgeText}>
+                      {doorCount}
+                      {doorMore ? '+' : ''} sevkiyat kapıda (kamyon bekliyor)
+                    </Text>
+                    <Text style={styles.bridgeCta}>Sevk Çıkışı →</Text>
+                  </View>
+                </TouchableRipple>
+              ) : null}
+              <CustomerlessEntry onPress={() => nav.navigate('SackSearch', { customerless: true })} />
+            </>
+          }
+          ListEmptyComponent={
+            customersQ.isLoading ? (
+              <ActivityIndicator style={styles.loading} />
+            ) : customersQ.isError ? (
+              <View style={styles.errorBox}>
+                <Text style={styles.emptyText}>Cari listesi alınamadı: {(customersQ.error as Error).message}</Text>
+                <Button mode="outlined" onPress={() => void customersQ.refetch()}>
+                  Tekrar dene
+                </Button>
+              </View>
+            ) : (
+              <Text style={styles.emptyText}>{emptyText}</Text>
+            )
+          }
+          ListFooterComponent={customersQ.isFetchingNextPage ? <ActivityIndicator style={styles.loading} /> : null}
         />
       </View>
-      <View style={{ flex: 1 }}>
-      <FlashList
-        data={orderRows}
-        keyExtractor={(r) => (r.kind === 'order' ? r.o.order.id : 'group-sep')}
-        renderItem={({ item }) =>
-          item.kind === 'order' ? (
-            renderOrderCard(item.o)
-          ) : (
-            <View style={styles.otherSep}>
-              <Divider style={{ flex: 1 }} />
-              <Text style={styles.otherSepText}>Diğer (farklı müşteri/şube)</Text>
-              <Divider style={{ flex: 1 }} />
-            </View>
-          )
-        }
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        ListHeaderComponent={
-          <View>
-            {canShip && doorCount > 0 && (
-              <TouchableRipple onPress={() => nav.navigate('Sevkiyat')} style={styles.bridge}>
-                <View style={styles.bridgeInner}>
-                  <Text style={styles.bridgeText}>
-                    {doorCount}
-                    {doorMore ? '+' : ''} sevkiyat kapıda (kamyon bekliyor)
-                  </Text>
-                  <Text style={styles.bridgeCta}>Sevk Çıkışı →</Text>
-                </View>
-              </TouchableRipple>
-            )}
 
-            {/* Çuval havuzunda çuvalı olan müşteriler ("Sürdür") */}
-            {pool.length > 0 && (
-              <>
-                <Text variant="titleSmall" style={styles.section}>
-                  Çuval Havuzu ({pool.length})
-                </Text>
-                {(showAllPool ? pool : pool.slice(0, POOL_CAP)).map((g) => (
-                  <TouchableRipple
-                    key={g.customer?.id ?? 'no-customer'}
-                    onPress={() =>
-                      g.customer
-                        ? nav.navigate('Paketleme', { customerId: g.customer.id })
-                        : Toast.show({
-                            type: 'info',
-                            text1: 'Müşterisiz çuvallar',
-                            text2: 'Sevk Çıkışı’ndan sevkiyata ekleyin.',
-                          })
-                    }
-                    style={styles.resumeCard}
-                  >
-                    <View style={styles.bridgeInner}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.rollBarcode}>{g.customer?.name ?? 'Müşterisiz'}</Text>
-                        <Text style={styles.covMeta}>
-                          {g.sackCount} çuval · {g.rollCount} top
-                          {g.totalKg > 0 ? ` · ${g.totalKg.toLocaleString('tr-TR')} kg` : ''}
-                        </Text>
-                      </View>
-                      <Text style={styles.bridgeCta}>{g.customer ? 'Sürdür →' : 'Sevk Çıkışı →'}</Text>
-                    </View>
-                  </TouchableRipple>
-                ))}
-                {pool.length > POOL_CAP && (
-                  <TouchableRipple onPress={() => setShowAllPool((v) => !v)} style={styles.morePreparing}>
-                    <Text style={styles.morePreparingText}>
-                      {showAllPool
-                        ? 'Daha az göster ▴'
-                        : `+${pool.length - POOL_CAP} müşteri daha göster ▾`}
-                    </Text>
-                  </TouchableRipple>
-                )}
-                <Divider style={{ marginVertical: 12 }} />
-              </>
-            )}
-
-            <Text variant="titleSmall" style={styles.section}>
-              Açık Siparişler
-            </Text>
-            <Text style={styles.hint}>Tek müşteri + şube seç. Depo karşılaması satırda görünür.</Text>
-            {openOrdersQ.isLoading && <ActivityIndicator style={{ marginTop: 24 }} />}
-          </View>
-        }
-        ListEmptyComponent={
-          openOrdersQ.isLoading ? null : (
-            <Text style={styles.emptySub}>
-              {orderSearch ? 'Aramayla eşleşen açık sipariş yok.' : 'Açık sipariş yok.'}
-            </Text>
-          )
-        }
+      <BottomActionBar
+        above={triggerHint}
+        actions={barActionsFor(
+          [
+            { key: 'okut', icon: 'barcode-scan', label: 'Okut', onPress: openScan, accessibilityLabel: 'Çuval ya da top okut, carisine git' },
+            { key: 'tum-cuvallar', icon: 'package-variant-closed', label: 'Tüm Çuvallar', labelLines: 2, onPress: () => nav.navigate('SackSearch') },
+            { key: 'cuval-duzelt', icon: 'package-variant', label: 'Çuval Düzelt', onPress: () => nav.navigate('CuvalDuzelt') },
+            { key: 'hizli-siparis', icon: 'lightning-bolt', label: 'Hızlı Sipariş', onPress: () => nav.navigate('HizliSiparis') },
+            { key: 'gecmis', icon: 'history', label: 'Geçmiş', onPress: () => nav.navigate('SevkiyatGecmisi') },
+          ],
+          hardware,
+        )}
       />
-      </View>
-
-      {selected.length > 0 && (
-        <View style={styles.footer}>
-          <Button mode="contained" icon="arrow-right" contentStyle={{ height: 52 }} onPress={startPacking}>
-            Paketlemeye Geç ({selected.length} sipariş)
-          </Button>
-        </View>
-      )}
-
-      {/* Müşteriye Çuvalla — doğrudan müşteri seç → Paketleme */}
-      <PickerModal
-        visible={custPickerOpen}
-        title="Müşteriye Çuvalla"
-        options={custOptions}
-        loading={custQ.isLoading}
-        onSelect={(value) => {
-          setCustPickerOpen(false);
-          nav.navigate('Paketleme', { customerId: value });
-        }}
-        onDismiss={() => setCustPickerOpen(false)}
-        emptyText="Müşteri bulunamadı"
-      />
+      {scanModal}
     </ScreenChrome>
   );
 }
 
+/** Cari listesi sıralaması — dokununca doğrudan seçenek modalı (masaüstü kapı başlıkları; sıralama sunucuda). */
+function GateSortButton(p: { value: GateSortKey; open: boolean; setOpen: (o: boolean) => void; lotMode: boolean; onChange: (k: GateSortKey) => void }) {
+  const opts = gateSortOptions(p.lotMode);
+  const cur = opts.find((o) => o.key === p.value) ?? opts[0];
+  return (
+    <>
+      <TouchableRipple onPress={() => p.setOpen(true)} style={styles.sortBtn} accessibilityRole="button" accessibilityLabel={`Sıralama: ${cur?.label ?? ''}`}>
+        <View style={styles.sortInner}>
+          <Icon source="sort" size={18} color={colors.brand} />
+          <Text style={styles.sortText}>{cur?.short}</Text>
+        </View>
+      </TouchableRipple>
+      <PickerModal
+        visible={p.open}
+        title="Carileri sırala"
+        options={opts.map((o) => ({ value: o.key, label: o.label }))}
+        selectedValue={p.value}
+        onSelect={(v) => {
+          p.onChange(v as GateSortKey);
+          p.setOpen(false);
+        }}
+        onDismiss={() => p.setOpen(false)}
+      />
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  // Koyu header'a uygun translucent etiketli aksiyon pill'i (KK1/Kurşun/Tambur ile aynı).
-  headerChip: {
-    borderRadius: 10,
-    marginLeft: 4,
-    backgroundColor: 'rgba(255,255,255,0.14)',
+  flex: { flex: 1 },
+  toolRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  sortBtn: { minHeight: 48, justifyContent: 'center', borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, marginTop: spacing.xs },
+  sortInner: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.sm },
+  sortText: { fontSize: typography.size.sm, color: colors.brand, fontWeight: '700' },
+  warning: {
+    marginHorizontal: spacing.md,
+    marginTop: spacing.xs,
+    padding: spacing.sm,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)',
-    overflow: 'hidden',
+    borderColor: palette.amber[500],
+    backgroundColor: palette.amber[50],
+    fontSize: typography.size.xs,
+    color: colors.warningText,
   },
-  headerChipInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+  row: {
+    minHeight: 64,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: spacing.sm,
+    justifyContent: 'center',
   },
-  headerChipText: { color: '#fff', fontWeight: '700', fontSize: 13 },
-  scrollContent: { padding: 12, paddingBottom: 32 },
-  searchBar: { paddingHorizontal: 12, paddingTop: 8 },
-  searchBox: { marginBottom: 10, backgroundColor: '#fff' },
-  bridge: { borderRadius: 10, backgroundColor: '#1e40af', marginBottom: 10 },
-  bridgeInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12 },
-  bridgeText: { color: '#fff', fontWeight: '600' },
-  bridgeCta: { color: '#bfdbfe', fontWeight: '700' },
-  resumeCard: { borderRadius: 10, backgroundColor: '#f1f5f9', marginBottom: 8 },
-  morePreparing: { borderRadius: 8, backgroundColor: '#eef2ff', paddingVertical: 9, alignItems: 'center', marginBottom: 8 },
-  morePreparingText: { fontSize: 13, color: '#4338ca', fontWeight: '700' },
-  section: { fontWeight: '700', color: '#0f172a', marginTop: 8, marginBottom: 4 },
-  hint: { fontSize: 12, color: '#94a3b8', marginBottom: 6 },
-  covRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, gap: 8 },
-  covSpec: { flex: 1, fontSize: 13, color: '#334155' },
-  covMeta: { fontSize: 12, color: '#64748b' },
-  covTag: { fontSize: 12, fontWeight: '700' },
-  covOk: { color: '#059669' },
-  covShort: { color: '#b45309' },
-  rollBarcode: { fontSize: 14, fontWeight: '700', color: '#0f172a', fontFamily: 'monospace' },
-  emptySub: { fontSize: 13, color: '#94a3b8', marginVertical: 8 },
-  orderCard: { borderRadius: 12, padding: 12, backgroundColor: '#fff', marginBottom: 8, borderWidth: 1, borderColor: '#e2e8f0' },
-  orderCardSel: { borderColor: '#059669', backgroundColor: '#ecfdf5' },
-  orderCardDim: { opacity: 0.45 },
-  otherSep: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 10 },
-  otherSepText: { fontSize: 11, color: '#94a3b8' },
-  cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
-  footer: { padding: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#e2e8f0', backgroundColor: '#fff' },
+  rowInner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  rowText: { flex: 1 },
+  rowName: { fontSize: typography.size.lg, fontWeight: typography.weight.bold, color: colors.text },
+  rowNameDim: { color: colors.textSecondary },
+  rowMeta: { fontSize: typography.size.sm, color: colors.textSecondary, marginTop: 2 },
+  listWrap: { flex: 1 },
+  listContent: { padding: spacing.md, paddingBottom: spacing.xxl },
+  loading: { marginTop: spacing.xxl },
+  emptyText: { fontSize: typography.size.sm, color: colors.textMuted, marginVertical: spacing.md, textAlign: 'center' },
+  searchBar: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, backgroundColor: colors.appBg },
+  searchBox: { backgroundColor: colors.surface },
+  filterRow: { borderRadius: radius.sm, marginTop: spacing.xs },
+  filterInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, paddingHorizontal: spacing.xs },
+  filterText: { fontSize: typography.size.base, color: colors.text },
+  bridge: { borderRadius: radius.md, backgroundColor: palette.blue[800], marginBottom: spacing.sm },
+  bridgeInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing.md },
+  bridgeText: { color: colors.textOnDark, fontWeight: typography.weight.semibold, flexShrink: 1 },
+  bridgeCta: { color: palette.blue[100], fontWeight: typography.weight.bold },
+  errorBox: { alignItems: 'center', gap: spacing.sm, marginTop: spacing.lg },
 });

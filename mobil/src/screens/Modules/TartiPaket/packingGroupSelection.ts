@@ -21,6 +21,20 @@ export function sacksInSelection<T extends { packingGroupId?: string | null }>(
 }
 
 /**
+ * Açılıştaki seçim — Sevkiyat girişinin parti adımından gelen rota parametresi
+ * (`packingGroupId`: parti id'si ya da `'none'` = partisiz havuz). Parametre yok →
+ * `null` = bugünkü davranış ("Tümü"). Bayrağa burada BAKILMAZ: bayrak ilk karede
+ * henüz yüklenmemiş olabilir ve seçim kaybolurdu; kapalı bayrakta `sacksInSelection`
+ * / `selectionName` seçimi zaten yok sayar. Ölü parti id'si gelirse
+ * `reconcileSelection` liste yüklenince seçimi sıfırlar.
+ */
+export function initialSelection(param: string | undefined | null): PackingGroupSelection {
+  if (!param) return null;
+  if (param === 'none') return UNGROUPED;
+  return { kind: 'GROUP', id: param };
+}
+
+/**
  * Seçili grup canlı listeden DÜŞTÜYSE (son çuvalı sevk edildi / dağıtıldı) seçim
  * sıfırlanır — ölü gruba kilitli kalan buton "0 çuval" ile donup kalırdı.
  */

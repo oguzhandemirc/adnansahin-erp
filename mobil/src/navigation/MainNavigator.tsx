@@ -134,6 +134,26 @@ export default function MainNavigator() {
         getComponent={() => require('../screens/Modules/TartiPaket/PaketlemeScreen').default}
       />
       <Stack.Screen
+        name="SevkParti"
+        // eslint-disable-next-line @typescript-eslint/no-require-imports -- alt sayfalarla aynı lazy kalıp; tavan sabit kalsın
+        getComponent={() => require('../screens/Modules/TartiPaket/SevkPartiScreen').default}
+      />
+      <Stack.Screen
+        name="SevkKur"
+        // eslint-disable-next-line @typescript-eslint/no-require-imports -- alt sayfalarla aynı lazy kalıp; tavan sabit kalsın
+        getComponent={() => require('../screens/Modules/TartiPaket/SevkKurScreen').default}
+      />
+      <Stack.Screen
+        name="SackSearch"
+        // eslint-disable-next-line @typescript-eslint/no-require-imports -- alt sayfalarla aynı lazy kalıp; tavan sabit kalsın
+        getComponent={() => require('../screens/Modules/TartiPaket/SackSearchScreen').default}
+      />
+      <Stack.Screen
+        name="MusterisizCuval"
+        // eslint-disable-next-line @typescript-eslint/no-require-imports -- alt sayfalarla aynı lazy kalıp; tavan sabit kalsın
+        getComponent={() => require('../screens/Modules/TartiPaket/MusterisizCuvalScreen').default}
+      />
+      <Stack.Screen
         name="CuvalDuzelt"
         getComponent={() => require('../screens/Modules/TartiPaket/CuvalDuzeltScreen').default}
       />

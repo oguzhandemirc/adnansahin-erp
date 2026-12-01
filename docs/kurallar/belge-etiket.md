@@ -60,6 +60,7 @@ Müşteriye ve sahaya giden her kâğıt: sevk irsaliyesi ve muhasebe fişi, iad
 - Toplu belgede atlanan her belge (yok, alınamadı, birleştirilemedi) kullanıcıya ayrı ayrı raporlanır. [inceleme]
 - Baskı ve önizleme iframe'leri `sandbox="allow-same-origin allow-modals"` taşır; `allow-scripts` ekleme. [inceleme]
 - Salt okuma iznindeki tasarım ekranında yazma aksiyonları hiç çizilmez. [inceleme]
+- Tablet Çeki Listesi / İçerik Dökümü masaüstü `PickListPrintDialog` / `sackDump` kâğıdının ikizidir: satırlar ve CL numarası sunucu ucundan (`pick-list/print` snapshot'ı, `content-dump`; parti dökümünün kapsamı `packingGroupId` ile sunucuda), kâğıt yalnız `printHtml`den (yazıcı ya da PDF); not ve iz ayrı opt-in, müşterideki ad yoksa hücre boş kalır. [bekçi: sackDocPaper.test.ts, sackDocs.test.ts]
 
 ## Tuzaklar
 - Sayfa A5 seçili, yazıcıda A4 kâğıt varsa çıktı küçük basılır (Chromium `@page`'i büyütmez); çare tek seferlik `?pageSize=` seçicisidir.

@@ -1,5 +1,16 @@
 import type { MobileScreenKey } from '../types/permissions';
 
+/** Sevkiyat Kur'un okuduğu çuval alanları (masaüstü `ShipmentDialogSack` aynası). */
+export interface SevkKurSack {
+  id: string;
+  sackNo: string;
+  weightKg: number | null;
+  /** Çuval notu (liste yolunda 80 karakterlik önizleme). */
+  notes: string | null;
+  branch: { id: string; name: string } | null;
+  customer: { id: string; name: string } | null;
+}
+
 export type RootStackParamList = {
   Pairing: undefined;
   Login: undefined;
@@ -36,10 +47,24 @@ type ParameterizedScreenKey = 'FasonSevk';
 export type MainStackParamList = {
   ModuleSelect: undefined;
   // Modül değil — Tartı/Paket & Sevkiyat'tan push edilen alt sayfalar (yetki-bağımsız).
-  SevkiyatGecmisi: undefined;
+  // Cari/parti ekranından açılınca o cariye süzülü başlar (masaüstü "Sevkiyatlar" → `filter[customerId]`).
+  SevkiyatGecmisi: { customerId: string; customerName: string } | undefined;
+  // "Tüm Çuvallar" (masaüstü `SacksListView`); `customerless` = müşterisiz (genel stok) kilitli.
+  SackSearch: { customerless?: boolean } | undefined;
+  // Müşterisiz (genel stok) tek çuval çalışma alanı: içerik · top okut · tart · etiket · cari ata.
+  MusterisizCuval: { sackId: string; sackNo: string };
   SevkiyatDetay: { shipmentId: string; shipmentNo?: string };
   // Çuval Havuzu: müşteri workspace'i (çuval aç/okut/tart). branchId opsiyonel.
-  Paketleme: { customerId: string; branchId?: string | null };
+  // packingGroupId: açılışta ön seçili parti (`'none'` = partisiz havuz); yoksa seçim boş (bugünkü davranış).
+  Paketleme: { customerId: string; branchId?: string | null; packingGroupId?: string | 'none' };
+  // Sevkiyat girişinin parti adımı (yalnız sevk partisi modunda): cari → havuz / açık partiler.
+  SevkParti: { customerId: string; customerName: string };
+  // Paketleme parti görünümünün "Sevk Et"i (masaüstü "Sevkiyat Kur" penceresi): dokunma anında
+  // görünen DOLU çuvalların id'leri; ayrıntı (not, kg, şube) `['pool-sacks', customerId]` önbelleğinden.
+  // "Tüm Çuvallar"dan (çok carili / müşterisiz seçim) açılınca `sacks` = dokunma anındaki liste
+  // satırlarının anlık görüntüsü (masaüstü `CreateShipmentDialog` de satırları alır); `customerId`
+  // null, müşteri çuvallardan tekse kilitli, değilse ekranda seçilir; `packingGroupId` null.
+  SevkKur: { customerId: string | null; branchId: string | null; packingGroupId: string | 'none' | null; sackIds: string[]; sacks?: SevkKurSack[] };
   CuvalDuzelt: undefined;
   HizliSiparis: undefined;
   KartelaSevkGecmisi: undefined;
