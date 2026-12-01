@@ -66,6 +66,34 @@ export interface PackingLotCustomerSummary {
   ungrouped: { sackCount: number; rollCount: number; totalQty: number; weightKg: number | null };
   openLotCount: number;
   closedLotCount: number;
+  /** Carinin sevk edilmemiş (havuz + açık parti) tartısız çuvalları (opsiyonel: eski backend göndermez). */
+  unweighedSackCount?: number;
+}
+
+/** Tartılmamış çuval listesi satırı — `GET /shipping/sack-search` (`filter[weighed]=false`) alt kümesi. */
+export interface UnweighedSackRow {
+  id: string;
+  sackNo: string;
+  packingGroup: { id: string; name: string } | null;
+  rollCount: number;
+  swatchCount: number;
+  totalQty: number;
+}
+
+/** Toplu dağıtma önizlemesi — `POST /shipping/sacks/distribute/preview` (yazma yok; etkilenen her top). */
+export interface DistributePreview {
+  sacks: {
+    sackId: string;
+    sackNo: string;
+    rollCount: number;
+    swatchCount: number;
+    totalMeters: number;
+    /** Dolu ise çuval dağıtılamaz (sevkiyata atanmış) — sebebiyle listelenir. */
+    engel: string | null;
+    rolls: { id: string; barcode: string | null; item: string | null; color: string | null; meters: number }[];
+  }[];
+  bulunamayan: string[];
+  ozet: { secilen: number; dagitilacak: number; engelli: number; toplamTop: number; toplamMetraj: number };
 }
 
 /** Okutma çözümü için çuval satırı — `GET /shipping/sack-search` yanıtının kullanılan alt kümesi. */
@@ -149,6 +177,10 @@ export interface PackingGroupSummary {
   swatchCount: number;
   totalQty: number;
   weightKg: number | null;
+  /** Sevk partisi durumu (opsiyonel: eski backend göndermez; liste varsayılanı OPEN). */
+  status?: 'OPEN' | 'CLOSED';
+  /** Sevkiyata bağlanmış (partide numarasıyla kalan) çuval sayısı — "Sil" yalnız 0 iken. */
+  shippedSackCount?: number;
 }
 export interface CustomerPoolSacks {
   /** `defaultDestination`: sevk hedefi VARSAYILANI (kilit değil) — paketleme ekranı seçiciyi buradan başlatır. */
@@ -619,8 +651,8 @@ export const packingService = {
       .get<ApiResponse<CustomerPoolSacks>>(`/shipping/pool/sacks?customerId=${encodeURIComponent(customerId)}`)
       .then((r) => r.data),
 
-  /** Carinin CANLI paketleme grupları (havuzda çuvalı olanlar). Yalnız `packingGroupsEnabled` açıkken çağrılır;
-   *  tablet grup DÜZENLEMEZ (panel işi); yalnız boş sevk partisi açar (`createEmptyPackingLot`). */
+  /** Carinin CANLI paketleme grupları (sevk partisi modunda: AÇIK partiler — sunucu varsayılanı OPEN).
+   *  Yalnız `packingGroupsEnabled` açıkken çağrılır; parti yönetimi aşağıda (yalnız sevk partisi modunda). */
   listPackingGroups: (customerId: string): Promise<ApiResponse<PackingGroupSummary[]>> =>
     apiClient
       .get<ApiResponse<PackingGroupSummary[]>>(`/shipping/packing-groups?customerId=${encodeURIComponent(customerId)}`)
@@ -640,6 +672,82 @@ export const packingService = {
         clientToken: body.clientToken,
       })
       .then((r) => r.data),
+
+  // ── Sevk partisi YÖNETİMİ — masaüstü `sackHubService` ile AYNI uçlar ve gövdeler ──
+
+  /** Ad (override) ve/veya not. Ad elle değişirse sunucu `seq`i düşürür. `note: null` = temizle. */
+  updatePackingGroup: (groupId: string, body: { name?: string; note: string | null }): Promise<ApiResponse<PackingGroupSummary>> =>
+    apiClient.patch<ApiResponse<PackingGroupSummary>>(`/shipping/packing-groups/${groupId}`, body).then((r) => r.data),
+
+  /** "Partiye Al" → yeni parti: seçili çuvallarla doğar, ad sunucuda numaralanır; token deneme başına. */
+  createPackingGroupWithSacks: (body: {
+    customerId: string;
+    sackIds: string[];
+    note?: string;
+    clientToken: string;
+  }): Promise<ApiResponse<PackingGroupSummary>> =>
+    apiClient.post<ApiResponse<PackingGroupSummary>>('/shipping/packing-groups', body).then((r) => r.data),
+
+  /** "Partiye Al" → var olan açık parti (hedefte yeni ambalaj no). */
+  addSacksToPackingGroup: (groupId: string, sackIds: string[]): Promise<ApiResponse<PackingGroupSummary>> =>
+    apiClient.post<ApiResponse<PackingGroupSummary>>(`/shipping/packing-groups/${groupId}/sacks`, { sackIds }).then((r) => r.data),
+
+  /** "Partiye Al" → havuz: seçili çuvalların parti bağı (ve ambalaj no) düşer, cari kalır. */
+  removeSacksFromPackingGroup: (sackIds: string[]): Promise<ApiResponse<{ count: number }>> =>
+    apiClient.post<ApiResponse<{ count: number }>>('/shipping/packing-groups/remove-sacks', { sackIds }).then((r) => r.data),
+
+  /** Partinin havuzdaki TÜM çuvallarını çıkar — kapsam SUNUCUDA (`:id`), gövde yalnız hedef. */
+  releasePackingGroupSacks: (
+    groupId: string,
+    target: 'CUSTOMER' | 'GENERAL',
+  ): Promise<ApiResponse<{ released: number; skippedPlanned: number; target: 'CUSTOMER' | 'GENERAL' }>> =>
+    apiClient
+      .post<ApiResponse<{ released: number; skippedPlanned: number; target: 'CUSTOMER' | 'GENERAL' }>>(
+        `/shipping/packing-groups/${groupId}/release`,
+        { target },
+      )
+      .then((r) => r.data),
+
+  /** Hiç çuvalı olmamış partiyi sil — `shipping:packing-lot` ister (sunucu 403/409 ile de korur). */
+  deletePackingGroup: (groupId: string): Promise<ApiResponse<{ id: string }>> =>
+    apiClient.delete<ApiResponse<{ id: string }>>(`/shipping/packing-groups/${groupId}`).then((r) => r.data),
+
+  /**
+   * Partinin DEPODAKİ çuval id'leri — sunucudan cursor sonuna kadar (masaüstü
+   * `fetchLotWarehouseSacks` ikizi): "Topları depoya çek" kapsamı ekrandaki liste değil.
+   */
+  fetchLotWarehouseSackIds: async (groupId: string): Promise<string[]> => {
+    const ids: string[] = [];
+    let cursor: string | null = null;
+    for (let guard = 0; guard < 100; guard++) {
+      const q = new URLSearchParams();
+      q.set('filter[packingGroupId]', groupId);
+      q.set('filter[scope]', 'POOL');
+      q.set('limit', '500');
+      if (cursor) q.set('cursor', cursor);
+      const page: CursorPaginatedResponse<{ id: string }> = await apiClient
+        .get<CursorPaginatedResponse<{ id: string }>>(`/shipping/sack-search?${q.toString()}`)
+        .then((r) => r.data);
+      ids.push(...page.data.map((s) => s.id));
+      cursor = page.pagination.nextCursor;
+      if (!cursor) break;
+    }
+    return ids;
+  },
+
+  /** Toplu dağıtma önizlemesi (yazma yok) — etkilenen her çuval ve top. Tavan 200 çuval. */
+  previewDistributeSacks: (sackIds: string[]): Promise<ApiResponse<DistributePreview>> =>
+    apiClient.post<ApiResponse<DistributePreview>>('/shipping/sacks/distribute/preview', { sackIds }).then((r) => r.data),
+
+  /** Carinin sevk edilmemiş TARTISIZ çuvalları (özet kutusunun listesi) — süzme SUNUCUDA. */
+  listUnweighedSacks: (customerId: string): Promise<CursorPaginatedResponse<UnweighedSackRow>> => {
+    const q = new URLSearchParams();
+    q.set('filter[customerId]', customerId);
+    q.set('filter[weighed]', 'false');
+    q.set('filter[scope]', 'POOL');
+    q.set('limit', '200');
+    return apiClient.get<CursorPaginatedResponse<UnweighedSackRow>>(`/shipping/sack-search?${q.toString()}`).then((r) => r.data);
+  },
 
   // ── Kartela stoğu (seçerek-ekle picker'ını besler) ──
   listKartelaStock: (search?: string): Promise<ApiResponse<KartelaStockGroup[]>> =>
