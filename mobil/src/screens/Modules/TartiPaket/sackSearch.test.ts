@@ -9,6 +9,7 @@ import {
   removeChip,
   sackRowTarget,
   sackRowWhere,
+  sackTotalText,
   type SackFilters,
 } from './sackSearch';
 
@@ -113,5 +114,18 @@ describe('satır → hedef', () => {
     expect(sackRowWhere({ ...row, packingGroup: { id: 'p1', name: 'P-1' } })).toBe('Metro · P-1');
     expect(sackRowWhere({ ...row, customer: null })).toBe('Müşterisiz');
     expect(sackRowWhere({ ...row, shipment: { id: 'sh1', shipmentNo: 'SVK-9' } })).toBe('Metro · SVK-9');
+  });
+});
+
+describe('toplam satırı — yalnız sunucunun adedi', () => {
+  // Negatif sonda koşuldu: `q.set('withTotal', ...)` satırı silinince bu test kırmızı.
+  it('⭐ ilk sayfa withTotal=true ister, sonraki sayfa istemez', () => {
+    expect(buildSackSearchQuery({ ...base, withTotal: true }).get('withTotal')).toBe('true');
+    expect(buildSackSearchQuery({ ...base, cursor: 'c1' }).get('withTotal')).toBeNull();
+  });
+  it('adet varsa "N çuval"; gelmediyse satır yok (metraj/kg uydurulmaz)', () => {
+    expect(sackTotalText(1234)).toBe('1.234 çuval');
+    expect(sackTotalText(0)).toBe('0 çuval');
+    expect(sackTotalText(undefined)).toBeNull();
   });
 });

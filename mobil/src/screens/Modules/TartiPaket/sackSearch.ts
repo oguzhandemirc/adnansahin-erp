@@ -90,6 +90,8 @@ export interface SackQueryInput {
   sort: SackSortKey;
   cursor?: string | null;
   limit: number;
+  /** İlk sayfada toplam adet iste (`withTotal=true` → `pagination.totalEstimate`; masaüstü `useDataTable` gibi). */
+  withTotal?: boolean;
 }
 
 /** Süzgeç durumu → `GET /shipping/sack-search` sorgusu. Boş alan GÖNDERİLMEZ (sunucu varsayılanı geçerli kalır). */
@@ -121,7 +123,17 @@ export function buildSackSearchQuery(i: SackQueryInput): URLSearchParams {
   q.set('sortOrder', s.sortOrder);
   q.set('limit', String(i.limit));
   if (i.cursor) q.set('cursor', i.cursor);
+  if (i.withTotal) q.set('withTotal', 'true');
   return q;
+}
+
+/**
+ * Liste üstündeki toplam satırı. Sunucu yalnız ADET verir (`totalEstimate`, masaüstü tablo
+ * altbilgisi de yalnız adet basar); metraj/kg toplamı uçta yok → uydurulmaz. Adet gelmediyse null.
+ */
+export function sackTotalText(totalEstimate: number | undefined | null): string | null {
+  if (totalEstimate == null || !Number.isFinite(totalEstimate)) return null;
+  return `${totalEstimate.toLocaleString('tr-TR')} çuval`;
 }
 
 export type ChipKey =

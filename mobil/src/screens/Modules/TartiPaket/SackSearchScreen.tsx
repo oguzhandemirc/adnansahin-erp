@@ -28,6 +28,7 @@ import {
   filterChips,
   removeChip,
   sackRowTarget,
+  sackTotalText,
   type SackFilters,
   type SackSortKey,
 } from './sackSearch';
@@ -46,14 +47,18 @@ function useSackList(filters: SackFilters, customerId: string | null, search: st
   const q = useInfiniteQuery({
     queryKey: ['sack-search', 'list', filters, customerId, search, sort],
     queryFn: ({ pageParam }) =>
-      packingService.searchSacks(buildSackSearchQuery({ filters, customerId, search, sort, cursor: pageParam, limit: PAGE_SIZE })),
+      packingService.searchSacks(
+        buildSackSearchQuery({ filters, customerId, search, sort, cursor: pageParam, limit: PAGE_SIZE, withTotal: pageParam === null }),
+      ),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => (last.pagination.hasMore ? last.pagination.nextCursor : null),
     placeholderData: keepPreviousData,
     staleTime: 10_000,
   });
   const rows = useMemo(() => (q.data?.pages ?? []).flatMap((p) => p.data), [q.data]);
-  return { q, rows };
+  // Toplam yalnız İLK sayfada gelir (sonraki sayfalar sayım sorgusu atmaz).
+  const totalText = sackTotalText(q.data?.pages[0]?.pagination.totalEstimate);
+  return { q, rows, totalText };
 }
 
 export default function SackSearchScreen() {
@@ -69,7 +74,7 @@ export default function SackSearchScreen() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
   const [reassign, setReassign] = useState<ReassignJob | null>(null);
-  const { q, rows } = useSackList(filters, customerId, terim, sort);
+  const { q, rows, totalText } = useSackList(filters, customerId, terim, sort);
   const n = activeFilterCount(filters);
   const sortLabel = SACK_SORTS.find((s) => s.key === sort)?.label ?? '';
 
@@ -81,7 +86,12 @@ export default function SackSearchScreen() {
   };
 
   return (
-    <ScreenChrome title={customerless ? 'Müşterisiz çuvallar' : 'Tüm Çuvallar'} subtitle={customerless ? 'Genel stok' : undefined} hidePlaceChip>
+    <ScreenChrome
+      title={customerless ? 'Müşterisiz çuvallar' : 'Tüm Çuvallar'}
+      subtitle={customerless ? 'Genel stok' : undefined}
+      hidePlaceChip
+      onStepBack={() => nav.goBack()}
+    >
       <View style={styles.top}>
         <TextInput
           mode="outlined"
@@ -95,6 +105,11 @@ export default function SackSearchScreen() {
           autoCorrect={false}
         />
         <FilterChips filters={filters} onRemove={(k) => setFilters((f) => removeChip(f, k))} />
+        {totalText ? (
+          <Text style={styles.total} testID="sack-search-total">
+            {totalText}
+          </Text>
+        ) : null}
       </View>
       <SackListBody q={q} rows={rows} terim={terim} filters={filters} onRow={openRow} onDispatchedScope={() => setFilters((f) => ({ ...f, scope: 'DISPATCHED' }))} />
       <BottomActionBar
@@ -193,6 +208,7 @@ const styles = StyleSheet.create({
   chip: { minHeight: 48, justifyContent: 'center', borderRadius: radius.full, borderWidth: 1, borderColor: colors.brand, backgroundColor: colors.brandSoft },
   chipInner: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.md },
   chipText: { fontSize: typography.size.sm, color: colors.brand, fontWeight: '700' },
+  total: { fontSize: typography.size.sm, fontWeight: '700', color: colors.textSecondary, paddingTop: spacing.xs, fontVariant: ['tabular-nums'] },
   listWrap: { flex: 1 },
   listContent: { padding: spacing.md, paddingBottom: spacing.xxl },
   loading: { marginTop: spacing.xxl },
