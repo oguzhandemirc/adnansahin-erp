@@ -1,5 +1,16 @@
 import type { MobileScreenKey } from '../types/permissions';
 
+/** Sevkiyat Kur'un okuduğu çuval alanları (masaüstü `ShipmentDialogSack` aynası). */
+export interface SevkKurSack {
+  id: string;
+  sackNo: string;
+  weightKg: number | null;
+  /** Çuval notu (liste yolunda 80 karakterlik önizleme). */
+  notes: string | null;
+  branch: { id: string; name: string } | null;
+  customer: { id: string; name: string } | null;
+}
+
 export type RootStackParamList = {
   Pairing: undefined;
   Login: undefined;
@@ -48,7 +59,10 @@ export type MainStackParamList = {
   SevkParti: { customerId: string; customerName: string };
   // Paketleme parti görünümünün "Sevk Et"i (masaüstü "Sevkiyat Kur" penceresi): dokunma anında
   // görünen DOLU çuvalların id'leri; ayrıntı (not, kg, şube) `['pool-sacks', customerId]` önbelleğinden.
-  SevkKur: { customerId: string; branchId: string | null; packingGroupId: string | 'none'; sackIds: string[] };
+  // "Tüm Çuvallar"dan (çok carili / müşterisiz seçim) açılınca `sacks` = dokunma anındaki liste
+  // satırlarının anlık görüntüsü (masaüstü `CreateShipmentDialog` de satırları alır); `customerId`
+  // null, müşteri çuvallardan tekse kilitli, değilse ekranda seçilir; `packingGroupId` null.
+  SevkKur: { customerId: string | null; branchId: string | null; packingGroupId: string | 'none' | null; sackIds: string[]; sacks?: SevkKurSack[] };
   CuvalDuzelt: undefined;
   HizliSiparis: undefined;
   KartelaSevkGecmisi: undefined;

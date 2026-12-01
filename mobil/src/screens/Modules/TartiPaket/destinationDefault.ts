@@ -23,6 +23,8 @@ export function invalidateAfterShipment(qc: QueryClient, customerId: string): vo
   void qc.invalidateQueries({ queryKey: ['packing-groups', customerId] });
   void qc.invalidateQueries({ queryKey: ['packing-lot-summary', customerId] });
   void qc.invalidateQueries({ queryKey: ['sack-search', 'customers'] });
+  // "Tüm Çuvallar" listesi — oradan sevk edilince listeye dönülür.
+  void qc.invalidateQueries({ queryKey: ['sack-search', 'list'] });
   void qc.invalidateQueries({ queryKey: ['open-orders'] });
   void qc.invalidateQueries({ queryKey: ['sack-store'] });
   invalidateDestinationLock(qc);

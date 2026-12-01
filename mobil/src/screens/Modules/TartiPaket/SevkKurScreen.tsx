@@ -9,7 +9,9 @@ import { useShipmentManualSackCountEnabled } from '../../../hooks/useFeatureFlag
 import { colors, spacing, typography } from '../../../theme';
 import { DestinationLockRow } from './DestinationLockRow';
 import { SevkKurOrders } from './SevkKurOrders';
-import { CustomerCard, Notice, NoticeLine, PreviewPanel, SackCountField } from './SevkKurParts';
+import { Notice, NoticeLine, PreviewPanel, SackCountField } from './SevkKurParts';
+import { KurCustomerCard } from './SevkKurCustomer';
+import { CUSTOMER_CONFLICT_TEXT } from './sevkKur';
 import { useSevkKur, type SevkKurState } from './useSevkKur';
 
 // =============================================================================
@@ -22,7 +24,12 @@ import { useSevkKur, type SevkKurState } from './useSevkKur';
 function Warnings({ s }: { s: SevkKurState }) {
   return (
     <>
-      {s.branch.conflict && (
+      {s.customer.conflict && (
+        <Notice tone="danger" title="Seçim düzeltilmeli" testID="sevk-kur-customer-conflict">
+          {CUSTOMER_CONFLICT_TEXT}
+        </Notice>
+      )}
+      {!s.customer.conflict && s.branch.conflict && (
         <Notice tone="danger" title="Seçim düzeltilmeli">
           Çuvallar farklı şubelere ait — bir sevkiyat tek şubeye kurulur.
         </Notice>
@@ -78,6 +85,26 @@ function Footer({ s }: { s: SevkKurState }) {
   );
 }
 
+/** Müşteriye bağlı bölümler — sipariş · önizleme · sevk yönü (müşteri yokken çizilmez). */
+function CustomerSections({ s, customerId }: { s: SevkKurState; customerId: string }) {
+  return (
+    <>
+      <SevkKurOrders
+        customerId={customerId}
+        branchId={s.branch.branchId}
+        orderless={s.orderless}
+        onOrderless={s.setOrderless}
+        selectedIds={s.orderIds}
+        onToggle={s.toggleOrder}
+      />
+      <Text style={styles.section}>Önizleme</Text>
+      <PreviewPanel preview={s.preview.data?.data} loading={s.preview.isLoading} error={s.preview.error} />
+      <Text style={styles.section}>Sevk yönü</Text>
+      <DestinationLockRow lock={s.lock} picked={s.picked} onPick={s.setPicked} hasBranch={!!s.branch.branchId} />
+    </>
+  );
+}
+
 export default function SevkKurScreen() {
   usePortraitLock(useDeviceType() === 'phone');
   const s = useSevkKur();
@@ -91,22 +118,17 @@ export default function SevkKurScreen() {
       ) : (
         <ScrollView style={styles.root} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Warnings s={s} />
-          <CustomerCard customerName={s.customerName} lotName={s.lotName} branchName={s.branch.branchName} />
+          <KurCustomerCard
+            customerName={s.customerName}
+            pickable={s.customer.pickable}
+            onPick={s.customer.pick}
+            lotName={s.lotName}
+            branchName={s.branch.branchName}
+          />
           {manualEnabled && (
             <SackCountField value={s.manualText} onChange={s.setManualText} systemCount={s.sacks.length} invalid={s.manualInvalid} />
           )}
-          <SevkKurOrders
-            customerId={s.params.customerId}
-            branchId={s.branch.branchId}
-            orderless={s.orderless}
-            onOrderless={s.setOrderless}
-            selectedIds={s.orderIds}
-            onToggle={s.toggleOrder}
-          />
-          <Text style={styles.section}>Önizleme</Text>
-          <PreviewPanel preview={s.preview.data?.data} loading={s.preview.isLoading} error={s.preview.error} />
-          <Text style={styles.section}>Sevk yönü</Text>
-          <DestinationLockRow lock={s.lock} picked={s.picked} onPick={s.setPicked} hasBranch={!!s.branch.branchId} />
+          {s.customerId ? <CustomerSections s={s} customerId={s.customerId} /> : <Text style={styles.muted}>Sipariş seçmek için önce müşteri seçin.</Text>}
           {s.postWarnings.length > 0 && (
             <Notice tone="warning" title="Sevkiyat kuruldu — dikkat" testID="sevk-kur-post-warnings">
               {s.postWarnings.map((w) => (
@@ -126,6 +148,7 @@ const styles = StyleSheet.create({
   content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xxl },
   loading: { marginTop: spacing.xxl },
   section: { fontSize: typography.size.sm, fontWeight: '700', color: colors.textSecondary, marginBottom: -spacing.xs },
+  muted: { fontSize: typography.size.sm, color: colors.textMuted, textAlign: 'center', paddingVertical: spacing.sm },
   postWarn: { fontSize: typography.size.sm, color: colors.warningText, marginTop: 2 },
   footer: {
     paddingHorizontal: spacing.md,

@@ -6,7 +6,7 @@ import { colors, radius, spacing, typography } from '../../../theme';
 import { previewWarnTone } from './sevkKur';
 
 // =============================================================================
-// Sevkiyat Kur ekranının küçük parçaları: uyarı kutusu, müşteri/parti kartı,
+// Sevkiyat Kur ekranının küçük parçaları: uyarı kutusu (müşteri kartı `SevkKurCustomer`),
 // "Araca yüklenen çuval adedi" alanı ve canlı önizleme (masaüstü
 // `ShipmentSackCountField` + `ShipmentPreviewPanel` aynaları, telefon için kompakt).
 // =============================================================================
@@ -36,20 +36,6 @@ export function NoticeLine({ mono, text }: { mono: string; text: string }) {
     <Text style={styles.noticeText} numberOfLines={2}>
       <Text style={styles.mono}>{mono}</Text> — {text}
     </Text>
-  );
-}
-
-export function CustomerCard({ customerName, lotName, branchName }: { customerName: string | null; lotName: string; branchName: string | null }) {
-  return (
-    <View style={styles.box} testID="sevk-kur-customer">
-      <View style={styles.kv}>
-        <Icon source="account" size={18} color={colors.brand} />
-        <Text style={styles.kvValue} numberOfLines={1}>{customerName ?? '…'}</Text>
-        <Text style={styles.kvTag}>çuvaldan · kilitli</Text>
-      </View>
-      {branchName ? <Text style={styles.kvSub}>Şube: {branchName}</Text> : null}
-      <Text style={styles.kvSub}>Parti: {lotName}</Text>
-    </View>
   );
 }
 
@@ -128,10 +114,6 @@ const styles = StyleSheet.create({
   help: { fontSize: typography.size.xs, color: colors.textMuted, marginTop: spacing.xs },
   error: { fontSize: typography.size.xs, color: colors.dangerDark, marginTop: spacing.xs },
   countInput: { marginTop: spacing.sm, width: 160 },
-  kv: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  kvValue: { flex: 1, fontSize: typography.size.base, fontWeight: '700', color: colors.text },
-  kvTag: { fontSize: typography.size.xs, color: colors.textMuted },
-  kvSub: { fontSize: typography.size.sm, color: colors.textSecondary, marginTop: spacing.xs },
   loading: { marginVertical: spacing.md },
   previewWrap: { gap: spacing.sm },
   totals: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.surfaceMuted },

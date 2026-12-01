@@ -5,6 +5,7 @@
 // yalnız çizer; "ne gönderilir / düğme ne zaman açılır" burada ve `sevkKur.test.ts`te.
 // =============================================================================
 import type { PackingGroupSummary, PoolSack, SackMismatchSignal, ShipmentDestination } from '../../../services/packing.service';
+import type { SevkKurSack } from '../../../navigation/types';
 import { POOL_LOT } from './sevkGiris';
 
 /**
@@ -132,6 +133,33 @@ export function resolveBranch(
   return { branchId: routeBranchId, branchName: null, conflict: false };
 }
 
+/** Masaüstü `CreateShipmentDialog` çakışma metni (aynen). */
+export const CUSTOMER_CONFLICT_TEXT = 'Seçili çuvallar farklı müşterilere ait — bir sevkiyat tek müşteriye kurulur.';
+
+/**
+ * Sevkiyatın müşterisi — masaüstü gibi ÇUVALDAN kilitlenir: müşterili çuvallarda tek cari
+ * varsa o (müşterisiz çuvallar ona katılır), hiç yoksa operatör seçer, birden çok cari =
+ * çakışma (sevkiyat tek müşteriye kurulur; seçici çizilmez).
+ */
+export function kurCustomerLock(sacks: readonly Pick<SevkKurSack, 'customer'>[]): {
+  lockedId: string | null;
+  lockedName: string | null;
+  conflict: boolean;
+} {
+  const ids = [...new Set(sacks.filter((s) => s.customer).map((s) => s.customer!.id))];
+  if (ids.length > 1) return { lockedId: null, lockedName: null, conflict: true };
+  if (ids.length === 1) return { lockedId: ids[0], lockedName: sacks.find((s) => s.customer?.id === ids[0])!.customer!.name, conflict: false };
+  return { lockedId: null, lockedName: null, conflict: false };
+}
+
+/** Cari havuzu (`/pool/sacks`) çuvalı → Sevkiyat Kur çuvalı (carisi rotanın carisi). */
+export function poolToKurSacks(
+  sacks: readonly Pick<PoolSack, 'id' | 'sackNo' | 'weightKg' | 'notes' | 'branch'>[],
+  customer: { id: string; name: string } | null,
+): SevkKurSack[] {
+  return sacks.map((s) => ({ id: s.id, sackNo: s.sackNo, weightKg: s.weightKg, notes: s.notes, branch: s.branch, customer }));
+}
+
 /**
  * "Sevk Et" açılma koşulu — masaüstü `canCreate` ile AYNI: müşteri var, çakışma yok,
  * istek uçuşta değil, yön belli. Uyarılar (not, uyuşmazlık, tartısız) ENGELLEMEZ;
@@ -146,10 +174,17 @@ export function createGate(input: {
   destinationLoading: boolean;
   pending: boolean;
   created: boolean;
+  /** Çuvallar farklı carilere ait (liste yolu). */
+  customerConflict?: boolean;
+  /** Müşteri ekranda seçilebilir (çuvallar müşterisiz). */
+  customerPickable?: boolean;
 }): { enabled: boolean; reason: string | null } {
   if (input.created) return { enabled: false, reason: 'Sevkiyat kuruldu.' };
   if (input.pending) return { enabled: false, reason: 'İşleniyor…' };
-  if (!input.customerId) return { enabled: false, reason: 'Müşteri yok — çuval bir cariye bağlı olmalı.' };
+  if (input.customerConflict) return { enabled: false, reason: CUSTOMER_CONFLICT_TEXT };
+  if (!input.customerId) {
+    return { enabled: false, reason: input.customerPickable ? 'Hedef müşteriyi seçin.' : 'Müşteri yok — çuval bir cariye bağlı olmalı.' };
+  }
   if (input.branchConflict) return { enabled: false, reason: 'Çuvallar farklı şubelere ait — bir sevkiyat tek şubeye kurulur.' };
   if (input.sackCount <= 0) return { enabled: false, reason: 'Sevk edilecek dolu çuval yok.' };
   if (input.destination == null) {
@@ -280,5 +315,7 @@ export function previewWarnTone(text: string): 'danger' | 'warning' {
  * altındaki ekrana (iki adım geri) dönülür.
  */
 export function returnTarget(routeNames: readonly string[]): { kind: 'lots' } | { kind: 'pop'; count: number } {
+  // "Tüm Çuvallar"dan açıldıysa listeye (bir adım) dönülür.
+  if (routeNames[routeNames.length - 2] === 'SackSearch') return { kind: 'pop', count: 1 };
   return routeNames.includes('SevkParti') ? { kind: 'lots' } : { kind: 'pop', count: 2 };
 }
