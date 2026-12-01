@@ -93,6 +93,18 @@ export function assignTargets(p: {
   return [{ kind: 'new' }, ...lots, ...(p.currentLotId ? [{ kind: 'pool' } as const] : [])];
 }
 
+/**
+ * Seçimin carisi + engel — masaüstü `useAssignGroup` metinleri AYNEN: parti cariye özeldir.
+ * Parti içi görünümde küme hep tek caridedir (engel doğmaz); "Tüm Çuvallar"da doğabilir.
+ */
+export function assignBlock(rows: readonly { customer: { id: string } | null }[]): { customerId: string | null; block: string | null } {
+  const ids = [...new Set(rows.map((r) => r.customer?.id).filter((v): v is string => !!v))];
+  const customerId = ids.length === 1 ? ids[0] : null;
+  if (rows.some((r) => !r.customer)) return { customerId, block: 'Seçimde müşterisiz çuval var — grup cariye özeldir.' };
+  if (!customerId) return { customerId: null, block: 'Seçimde birden çok cari var — grup cariye özeldir, tek cari seçin.' };
+  return { customerId, block: null };
+}
+
 export function assignTargetKey(t: AssignTarget): string {
   return t.kind === 'lot' ? t.id : t.kind;
 }

@@ -6,7 +6,7 @@ import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import ScreenChrome from '../../../components/ScreenChrome';
-import BottomActionBar from '../../../components/BottomActionBar';
+import BottomActionBar, { type BottomAction } from '../../../components/BottomActionBar';
 import PickerModal from '../../../components/PickerModal';
 import { packingService, type SackSearchRow } from '../../../services/packing.service';
 import { usePortraitLock } from '../../../hooks/usePortraitLock';
@@ -19,6 +19,7 @@ import { barActionsFor } from './scanBarUi';
 import { SackFilterSheet } from './SackFilterSheet';
 import { SackSearchRowView } from './SackSearchRowView';
 import { ReassignCustomerSheet, type ReassignJob } from './ReassignCustomerSheet';
+import { useSackSearchBulk } from './useSackSearchBulk';
 import {
   CUSTOMERLESS,
   EMPTY_FILTERS,
@@ -26,8 +27,10 @@ import {
   activeFilterCount,
   buildSackSearchQuery,
   filterChips,
+  isSelectableRow,
   removeChip,
   sackRowTarget,
+  searchBarKeys,
   sackTotalText,
   type SackFilters,
   type SackSortKey,
@@ -75,8 +78,17 @@ export default function SackSearchScreen() {
   const [sortOpen, setSortOpen] = useState(false);
   const [reassign, setReassign] = useState<ReassignJob | null>(null);
   const { q, rows, totalText } = useSackList(filters, customerId, terim, sort);
+  // Seçim süzgeç/arama/sıralama değişince sıfırlanır; listeden düşen çuval seçimden de düşer.
+  const bulk = useSackSearchBulk({ rows, selKey: JSON.stringify([filters, terim, sort, customerId]), onChanged: () => void q.refetch() });
   const n = activeFilterCount(filters);
   const sortLabel = SACK_SORTS.find((s) => s.key === sort)?.label ?? '';
+  const barKeys = searchBarKeys({ selecting: bulk.selecting, lotMode: bulk.lotMode });
+  const allActions: BottomAction[] = [
+    { key: 'okut', icon: 'barcode-scan', label: 'Okut', onPress: openScan, accessibilityLabel: 'Çuval ya da top okut, carisine git' },
+    { key: 'filtre', icon: 'filter-variant', label: n > 0 ? `Filtre (${n})` : 'Filtre', onPress: () => setFilterOpen(true) },
+    { key: 'sirala', icon: 'sort', label: sortLabel, accessibilityLabel: `Sıralama: ${sortLabel}`, onPress: () => setSortOpen(true) },
+    ...bulk.actions,
+  ];
 
   const openRow = (s: SackSearchRow) => {
     const t = sackRowTarget(s);
@@ -105,25 +117,15 @@ export default function SackSearchScreen() {
           autoCorrect={false}
         />
         <FilterChips filters={filters} onRemove={(k) => setFilters((f) => removeChip(f, k))} />
-        {totalText ? (
-          <Text style={styles.total} testID="sack-search-total">
-            {totalText}
-          </Text>
-        ) : null}
+        <CountRow totalText={totalText} bulk={bulk} />
       </View>
-      <SackListBody q={q} rows={rows} terim={terim} filters={filters} onRow={openRow} onDispatchedScope={() => setFilters((f) => ({ ...f, scope: 'DISPATCHED' }))} />
+      <SackListBody q={q} rows={rows} bulk={bulk} terim={terim} filters={filters} onRow={openRow} onDispatchedScope={() => setFilters((f) => ({ ...f, scope: 'DISPATCHED' }))} />
       <BottomActionBar
-        above={triggerHint}
-        actions={barActionsFor(
-          [
-            { key: 'okut', icon: 'barcode-scan', label: 'Okut', onPress: openScan, accessibilityLabel: 'Çuval ya da top okut, carisine git' },
-            { key: 'filtre', icon: 'filter-variant', label: n > 0 ? `Filtre (${n})` : 'Filtre', onPress: () => setFilterOpen(true) },
-            { key: 'sirala', icon: 'sort', label: sortLabel, accessibilityLabel: `Sıralama: ${sortLabel}`, onPress: () => setSortOpen(true) },
-          ],
-          hardware,
-        )}
+        above={bulk.hint ? <Text style={styles.barHint}>{bulk.hint}</Text> : triggerHint}
+        actions={barActionsFor(allActions.filter((a) => barKeys.includes(a.key)), hardware)}
       />
       {scanModal}
+      {bulk.overlays}
       <SackFilterSheet visible={filterOpen} value={filters} onDismiss={() => setFilterOpen(false)} onApply={(f) => { setFilters(f); setFilterOpen(false); }} />
       <PickerModal
         visible={sortOpen}
@@ -155,9 +157,36 @@ function FilterChips({ filters, onRemove }: { filters: SackFilters; onRemove: (k
   );
 }
 
+type Bulk = ReturnType<typeof useSackSearchBulk>;
+
+/**
+ * Sabit yükseklikli sayı satırı (liste kaymaz): seçim yokken sunucunun toplamı "N çuval", seçim
+ * varken AYNI satır "3 seçili · 612,4 m · 172 kg" + Temizle · Tümünü seç (parti içi şerit kalıbı).
+ */
+function CountRow({ totalText, bulk }: { totalText: string | null; bulk: Bulk }) {
+  const text = bulk.stripText ?? totalText;
+  if (!text) return null;
+  return (
+    <View style={styles.countRow}>
+      <Text style={[styles.total, bulk.selecting && styles.totalSel]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} testID="sack-search-total">
+        {text}
+      </Text>
+      {bulk.selecting ? (
+        <>
+          <Button compact onPress={bulk.clear} style={styles.link} testID="sack-search-clear">Temizle</Button>
+          {!bulk.allSelected ? (
+            <Button compact onPress={bulk.selectAll} style={styles.link} testID="sack-search-all">Tümünü seç</Button>
+          ) : null}
+        </>
+      ) : null}
+    </View>
+  );
+}
+
 function SackListBody(p: {
   q: ReturnType<typeof useSackList>['q'];
   rows: SackSearchRow[];
+  bulk: Bulk;
   terim: string;
   filters: SackFilters;
   onRow: (s: SackSearchRow) => void;
@@ -187,7 +216,14 @@ function SackListBody(p: {
       <FlashList
         data={rows}
         keyExtractor={(s) => s.id}
-        renderItem={({ item }) => <SackSearchRowView sack={item} onPress={() => p.onRow(item)} />}
+        extraData={p.bulk.selected}
+        renderItem={({ item }) => (
+          <SackSearchRowView
+            sack={item}
+            onPress={() => p.onRow(item)}
+            select={isSelectableRow(item) ? { selected: p.bulk.selected.has(item.id), onToggle: () => p.bulk.toggle(item.id) } : null}
+          />
+        )}
         contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"
         onEndReachedThreshold={0.5}
@@ -208,7 +244,11 @@ const styles = StyleSheet.create({
   chip: { minHeight: 48, justifyContent: 'center', borderRadius: radius.full, borderWidth: 1, borderColor: colors.brand, backgroundColor: colors.brandSoft },
   chipInner: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.md },
   chipText: { fontSize: typography.size.sm, color: colors.brand, fontWeight: '700' },
-  total: { fontSize: typography.size.sm, fontWeight: '700', color: colors.textSecondary, paddingTop: spacing.xs, fontVariant: ['tabular-nums'] },
+  countRow: { height: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  total: { flex: 1, fontSize: typography.size.sm, fontWeight: '700', color: colors.textSecondary, fontVariant: ['tabular-nums'] },
+  totalSel: { color: colors.brand },
+  link: { minHeight: 48, justifyContent: 'center' },
+  barHint: { fontSize: typography.size.sm, fontWeight: '700', color: colors.warningText, textAlign: 'center', paddingVertical: spacing.xs },
   listWrap: { flex: 1 },
   listContent: { padding: spacing.md, paddingBottom: spacing.xxl },
   loading: { marginTop: spacing.xxl },

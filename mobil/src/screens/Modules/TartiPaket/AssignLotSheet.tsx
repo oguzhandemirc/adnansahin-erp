@@ -27,8 +27,8 @@ import { invalidateLotViews } from './useLotMenu';
 // "Partiye Al (n)" — seçili çuvalları bir partiye alır (masaüstü `AssignPackingGroupDialog`,
 // lot=true ikizi): yeni parti (numarayı sistem verir; not opsiyonel) · carinin açık bir
 // partisi · (parti içindeysen) havuz. Hedefte YENİ ambalaj no; kaynakta boşluk kalır.
-// Ekrandaki çuvallar tek caridedir (Paketleme cari başına) → masaüstünün "tek cari" engeli
-// burada doğmaz. Token mantıksal deneme başına: sayfanın her açılışı yeni deneme.
+// Paketleme'de çuvallar tek caridedir → engel doğmaz; "Tüm Çuvallar"da masaüstünün "tek cari"
+// engeli `block` ile gelir (`assignBlock`, aynı metin). Token mantıksal deneme başına: her açılış yeni deneme.
 // =============================================================================
 
 function send(req: AssignRequest): Promise<{ name: string | null }> {
@@ -37,7 +37,14 @@ function send(req: AssignRequest): Promise<{ name: string | null }> {
   return packingService.removeSacksFromPackingGroup(req.sackIds).then(() => ({ name: null }));
 }
 
-export function useAssignLot(p: { customerId: string; currentLotId: string | null; lots: readonly PackingGroupSummary[]; onDone: () => void }) {
+export function useAssignLot(p: {
+  customerId: string | null;
+  currentLotId: string | null;
+  lots: readonly PackingGroupSummary[];
+  onDone: () => void;
+  /** Seçim engeli ("Tüm Çuvallar": müşterisiz / çok cari — `assignBlock`); varsa pencere nedeni söyler, düğme pasif. */
+  block?: string | null;
+}) {
   const qc = useQueryClient();
   const attempt = useAttemptToken();
   const [sackIds, setSackIds] = useState<string[] | null>(null);
@@ -55,12 +62,12 @@ export function useAssignLot(p: { customerId: string; currentLotId: string | nul
   const close = () => setSackIds(null);
 
   const mut = useMutation({
-    mutationFn: () => send(buildAssignRequest(target, { customerId: p.customerId, sackIds: sackIds ?? [], note, clientToken: attempt.token() })),
+    mutationFn: () => send(buildAssignRequest(target, { customerId: p.customerId ?? '', sackIds: sackIds ?? [], note, clientToken: attempt.token() })),
     onSuccess: ({ name }) => {
       attempt.onSuccess();
       Toast.show({ type: 'success', text1: assignSuccessText(sackIds?.length ?? 0, target, name) });
       close();
-      invalidateLotViews(qc, p.customerId);
+      if (p.customerId) invalidateLotViews(qc, p.customerId);
       p.onDone();
     },
     onError: (e: Error) => {
@@ -74,6 +81,7 @@ export function useAssignLot(p: { customerId: string; currentLotId: string | nul
     <AssignLotView
       count={sackIds === null ? null : sackIds.length}
       busy={mut.isPending}
+      block={p.block ?? null}
       onClose={close}
       onConfirm={() => mut.mutate()}
       targets={targets}
@@ -90,6 +98,7 @@ function AssignLotView(p: {
   /** null = kapalı. */
   count: number | null;
   busy: boolean;
+  block: string | null;
   onClose: () => void;
   onConfirm: () => void;
   targets: AssignTarget[];
@@ -112,12 +121,17 @@ function AssignLotView(p: {
           <Button onPress={p.onClose} disabled={p.busy}>
             Vazgeç
           </Button>
-          <Button mode="contained" loading={p.busy} disabled={p.busy || count === 0} onPress={p.onConfirm} testID="assign-lot-confirm">
+          <Button mode="contained" loading={p.busy} disabled={p.busy || count === 0 || !!p.block} onPress={p.onConfirm} testID="assign-lot-confirm">
             {p.busy ? 'Atanıyor…' : assignButtonLabel(count)}
           </Button>
         </>
       }
     >
+      {p.block ? (
+        <Text style={styles.block} testID="assign-lot-block">
+          {p.block}
+        </Text>
+      ) : null}
       <Text style={sheet.label}>Hedef</Text>
       {p.targets.map((t) => (
         <TargetRow key={assignTargetKey(t)} t={t} on={assignTargetKey(t) === assignTargetKey(p.target)} onPress={() => p.onTarget(t)} />
@@ -157,4 +171,5 @@ const styles = StyleSheet.create({
   rowInner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   rowText: { flex: 1, fontSize: typography.size.base, color: colors.text },
   rowTextSpecial: { fontWeight: '700' },
+  block: { fontSize: typography.size.sm, fontWeight: '700', color: colors.dangerText, backgroundColor: colors.dangerContainer, borderRadius: radius.sm, padding: spacing.sm },
 });

@@ -139,8 +139,11 @@ export interface SackSearchRow {
   sackNo: string;
   weightKg: number | null;
   hasNote: boolean;
+  /** Notun ilk 80 karakteri (Sevkiyat Kur not uyarısı). */
+  notePreview?: string | null;
   tags?: PoolSackTag[];
   customer: { id: string; name: string } | null;
+  branch?: { id: string; code?: string | null; name: string } | null;
   packingGroup: { id: string; name: string } | null;
   shipment: { id: string; shipmentNo: string; status: ShipmentStatus } | null;
   rollCount: number;

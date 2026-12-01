@@ -5,7 +5,7 @@
 // Parametre adları masaüstü FilterBar'ın URL'ye yazdığıyla AYNI (`filter[<key>]`,
 // sayı aralığı `filter[widthMin|widthMax]`, tarih `dateField/dateFrom/dateTo` çıplak).
 // =============================================================================
-import type { MainStackParamList } from '../../../navigation/types';
+import type { MainStackParamList, SevkKurSack } from '../../../navigation/types';
 import { POOL_LOT } from './sevkGiris';
 
 export type SackScope = 'POOL' | 'PLANNED' | 'DISPATCHED' | 'ALL';
@@ -238,6 +238,34 @@ export function sackRowTarget(s: SackSearchRowLite): SackRowTarget {
   if (s.shipment) return { kind: 'shipment', shipmentId: s.shipment.id, shipmentNo: s.shipment.shipmentNo };
   if (!s.customer) return { kind: 'customerless', sackId: s.id, sackNo: s.sackNo };
   return { kind: 'packing', params: { customerId: s.customer.id, packingGroupId: s.packingGroup?.id ?? POOL_LOT } };
+}
+
+// ── Seçim + toplu işlem (masaüstü `SacksListView` `enableSelection` + `SackBulkActions`) ──
+
+/** Yalnız DEPODAKİ (sevkiyata atanmamış) çuval seçilebilir — planlı/sevk edilmiş satırda kutu yok. */
+export const isSelectableRow = (s: Pick<SackSearchRowLite, 'shipment'>): boolean => s.shipment === null;
+
+/**
+ * Alt menü tuşları (en çok 5). Seçim yokken Okut · Filtre · Sırala; seçim varken toplu işlemler
+ * Okut · [Partiye Al — yalnız sevk partisi modunda] · İşlemler (Dağıt/Sil/İz) · Sevk Et.
+ */
+export function searchBarKeys(p: { selecting: boolean; lotMode: boolean }): string[] {
+  if (!p.selecting) return ['okut', 'filtre', 'sirala'];
+  return ['okut', ...(p.lotMode ? ['partiye-al'] : []), 'islemler', 'sevk'];
+}
+
+/** Liste satırı → Sevkiyat Kur çuvalı (masaüstü `ShipmentDialogSack`: not = 80 karakter önizleme). */
+export function toKurSacks(
+  rows: readonly (SackSearchRowLite & { weightKg: number | null; notePreview?: string | null; branch?: { id: string; name: string } | null })[],
+): SevkKurSack[] {
+  return rows.map((s) => ({
+    id: s.id,
+    sackNo: s.sackNo,
+    weightKg: s.weightKg,
+    notes: s.notePreview ?? null,
+    branch: s.branch ? { id: s.branch.id, name: s.branch.name } : null,
+    customer: s.customer,
+  }));
 }
 
 /** Satırın ikinci yazısı: cari (yoksa "Müşterisiz") · parti/sevkiyat. */

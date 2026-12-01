@@ -45,7 +45,7 @@ function useBulkTagsMutation(payload: ReturnType<typeof buildBulkTagPayload>, on
   });
 }
 
-export function SackTagsSheet({ sacks, onDismiss, onDone }: { sacks: PoolSack[] | null; onDismiss: () => void; onDone: () => void }) {
+export function SackTagsSheet({ sacks, onDismiss, onDone }: { sacks: Pick<PoolSack, 'id' | 'sackNo' | 'tags'>[] | null; onDismiss: () => void; onDone: () => void }) {
   const [intents, setIntents] = useState<Record<string, TagIntent>>({});
   const [removeAll, setRemoveAll] = useState(false);
   useEffect(() => {
