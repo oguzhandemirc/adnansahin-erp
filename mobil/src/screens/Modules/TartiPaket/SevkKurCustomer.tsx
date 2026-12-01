@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import PickerModal, { type PickerOption } from '../../../components/PickerModal';
 import { customerService } from '../../../services/customer.service';
 import { colors, radius, spacing, typography } from '../../../theme';
+import { kurCustomerView } from './sevkKur';
 
 // =============================================================================
 // Sevkiyat Kur müşteri kartı — masaüstü `CreateShipmentDialog` "Müşteri" alanı: çuvallar bir
@@ -17,6 +18,8 @@ export interface KurCustomerProps {
   customerName: string | null;
   /** Müşteri ekranda seçilebilir (kilitli değil). */
   pickable: boolean;
+  /** Çuvallar farklı carilere ait (masaüstü çakışması). */
+  conflict: boolean;
   onPick: (c: { id: string; name: string }) => void;
   lotName: string | null;
   branchName: string | null;
@@ -35,7 +38,14 @@ export function KurCustomerCard(p: KurCustomerProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const { options, loading } = useCustomerOptions(open, search);
-  const head = p.pickable ? (
+  const v = kurCustomerView({ conflict: p.conflict, pickable: p.pickable, customerName: p.customerName, customerId: null });
+  const head = v.head === 'conflict' ? (
+    <View style={styles.kv}>
+      <Icon source="account-multiple-remove" size={18} color={colors.danger} />
+      <Text style={[styles.kvValue, styles.conflict]} numberOfLines={1}>{v.label}</Text>
+      <Text style={styles.kvTag}>{v.tag}</Text>
+    </View>
+  ) : v.head === 'pick' ? (
     <TouchableRipple
       onPress={() => setOpen(true)}
       style={styles.pick}
@@ -46,7 +56,7 @@ export function KurCustomerCard(p: KurCustomerProps) {
       <View style={styles.kv}>
         <Icon source="account-search" size={20} color={colors.brand} />
         <Text style={[styles.kvValue, !p.customerName && styles.placeholder]} numberOfLines={1}>
-          {p.customerName ?? 'Hedef müşteri ara/seç…'}
+          {v.label}
         </Text>
         <Icon source="chevron-right" size={22} color={colors.textMuted} />
       </View>
@@ -54,8 +64,8 @@ export function KurCustomerCard(p: KurCustomerProps) {
   ) : (
     <View style={styles.kv}>
       <Icon source="account" size={18} color={colors.brand} />
-      <Text style={styles.kvValue} numberOfLines={1}>{p.customerName ?? '…'}</Text>
-      <Text style={styles.kvTag}>çuvaldan · kilitli</Text>
+      <Text style={styles.kvValue} numberOfLines={1}>{v.label}</Text>
+      <Text style={styles.kvTag}>{v.tag}</Text>
     </View>
   );
   return (
@@ -89,6 +99,7 @@ const styles = StyleSheet.create({
   kv: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   kvValue: { flex: 1, fontSize: typography.size.base, fontWeight: '700', color: colors.text },
   placeholder: { color: colors.brand },
+  conflict: { color: colors.danger },
   kvTag: { fontSize: typography.size.xs, color: colors.textMuted },
   kvSub: { fontSize: typography.size.sm, color: colors.textSecondary, marginTop: spacing.xs },
 });

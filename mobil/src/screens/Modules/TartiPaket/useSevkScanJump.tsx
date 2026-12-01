@@ -55,6 +55,11 @@ export function useSevkScanJump(): {
         return;
       }
       signalScan('accept');
+      if (r.kind === 'customerless') {
+        Toast.show({ type: 'success', text1: 'Müşterisiz çuval', text2: `${r.sackNo} bulundu` });
+        nav.navigate('MusterisizCuval', { sackId: r.sackId, sackNo: r.sackNo });
+        return;
+      }
       Toast.show({ type: 'success', text1: r.customerName, text2: `${r.sackNo} bulundu` });
       nav.navigate('Paketleme', r.params);
     } catch (e) {
@@ -73,7 +78,7 @@ export function useSevkScanJump(): {
       onDismiss={() => setOpen(false)}
       onScan={onScan}
       title="Çuval ya da top okut"
-      notice="Okutulan çuvalın carisi açılır."
+      notice="Okutulan çuvalın carisi (müşterisizse çuval ekranı) açılır."
     />
   );
   const triggerHint = hardware ? <HardwareTriggerHint compact busy={busyUi} label={ENTRY_TRIGGER_HINT} /> : null;

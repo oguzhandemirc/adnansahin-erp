@@ -152,6 +152,22 @@ export function kurCustomerLock(sacks: readonly Pick<SevkKurSack, 'customer'>[])
   return { lockedId: null, lockedName: null, conflict: false };
 }
 
+/**
+ * Müşteri kartının başı + sipariş ipucu. Çakışmada kart "Farklı müşteriler" der (kilitli
+ * cari adı yok, "çuvaldan · kilitli" yanlış olurdu) ve "önce müşteri seçin" ipucu çizilmez —
+ * çare seçim değil, çuval kümesini düzeltmektir (üstteki kırmızı uyarı).
+ */
+export function kurCustomerView(i: { conflict: boolean; pickable: boolean; customerName: string | null; customerId: string | null }): {
+  head: 'conflict' | 'pick' | 'locked';
+  label: string;
+  tag: string | null;
+  orderHint: boolean;
+} {
+  if (i.conflict) return { head: 'conflict', label: 'Farklı müşteriler', tag: 'tek müşteriye kurulur', orderHint: false };
+  if (i.pickable) return { head: 'pick', label: i.customerName ?? 'Hedef müşteri ara/seç…', tag: null, orderHint: !i.customerId };
+  return { head: 'locked', label: i.customerName ?? '…', tag: 'çuvaldan · kilitli', orderHint: !i.customerId };
+}
+
 /** Cari havuzu (`/pool/sacks`) çuvalı → Sevkiyat Kur çuvalı (carisi rotanın carisi). */
 export function poolToKurSacks(
   sacks: readonly Pick<PoolSack, 'id' | 'sackNo' | 'weightKg' | 'notes' | 'branch'>[],

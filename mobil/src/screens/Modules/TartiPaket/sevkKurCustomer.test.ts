@@ -3,7 +3,7 @@
 // masaüstü metniyle ret; "Tüm Çuvallar"dan açılan ekran başarıda listeye (bir adım) döner.
 // Negatif sonda koşuldu: `kurCustomerLock` çok caride ilk cariyi kilitledi → "⭐ çok cari" kırmızı;
 // `returnTarget`in SackSearch dalı silindi → "⭐ Tüm Çuvallar" kırmızı.
-import { CUSTOMER_CONFLICT_TEXT, createGate, kurCustomerLock, poolToKurSacks, returnTarget } from './sevkKur';
+import { CUSTOMER_CONFLICT_TEXT, createGate, kurCustomerLock, kurCustomerView, poolToKurSacks, returnTarget } from './sevkKur';
 
 const c = (id: string, name = id) => ({ customer: { id, name } });
 const none = { customer: null };
@@ -17,6 +17,20 @@ describe('kurCustomerLock — müşteri çuvaldan kilitlenir', () => {
   });
   it('⭐ çok cari → çakışma, kilit YOK', () => {
     expect(kurCustomerLock([c('m1'), c('m2'), none])).toEqual({ lockedId: null, lockedName: null, conflict: true });
+  });
+});
+
+// Negatif sonda koşuldu: çakışma dalı silindi (kilitli dala düştü) → "⭐ çakışma" kırmızı.
+describe('kurCustomerView — müşteri kartı ve sipariş ipucu', () => {
+  it('⭐ çakışma → "Farklı müşteriler", "kilitli" yazmaz, sipariş ipucu gizli', () => {
+    const v = kurCustomerView({ conflict: true, pickable: false, customerName: null, customerId: null });
+    expect(v).toEqual({ head: 'conflict', label: 'Farklı müşteriler', tag: 'tek müşteriye kurulur', orderHint: false });
+  });
+  it('kilitli tek cari → ad + "çuvaldan · kilitli"', () => {
+    expect(kurCustomerView({ conflict: false, pickable: false, customerName: 'Metro', customerId: 'm1' })).toMatchObject({ head: 'locked', label: 'Metro', tag: 'çuvaldan · kilitli', orderHint: false });
+  });
+  it('seçilebilir, seçilmemiş → seçici + ipucu', () => {
+    expect(kurCustomerView({ conflict: false, pickable: true, customerName: null, customerId: null })).toMatchObject({ head: 'pick', label: 'Hedef müşteri ara/seç…', orderHint: true });
   });
 });
 

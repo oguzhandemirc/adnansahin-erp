@@ -19,16 +19,25 @@ import { usePackingLotMode } from '../../../hooks/useFeatureFlags';
 import { useSessionStore } from '../../../store/sessionStore';
 import type { MainStackParamList } from '../../../navigation/types';
 import { colors, palette, radius, spacing, typography } from '../../../theme';
-import { customerRowSummary, gateSortOptions, gateSortParams, gateTarget, gateWarning, type GateSortKey } from './sevkGiris';
+import {
+  customerRowSummary,
+  gateSortOptions,
+  gateSortParams,
+  gateTarget,
+  gateWarning,
+  withoutCustomerless,
+  type GateSortKey,
+} from './sevkGiris';
 import { useSevkScanJump } from './useSevkScanJump';
+import { CustomerlessEntry } from './CustomerlessEntry';
 import { barActionsFor } from './scanBarUi';
 
 // =============================================================================
 // SEVKİYAT — GİRİŞ = CARİ SEÇİMİ (masaüstü `SackEntryGate` → `CustomerStep` emsali).
 //   cari → [sevk partisi modunda] parti adımı (`SevkParti`) → Paketleme.
 // Arama, "Yalnız çuvalı olanlar" süzgeci, sıralama ve sayfalama SUNUCUDA
-// (`GET /shipping/sack-search/customers`). Müşterisiz çuvallar ayrı satır (ilk
-// sayfada, aramasızken sunucu ekler). Eylemler altta sabit menüde (telefon + tablet tek akış).
+// (`GET /shipping/sack-search/customers`). "Müşterisiz çuvallar" başta SABİT giriş
+// (`CustomerlessEntry`; süzgeç/aramadan bağımsız). Eylemler altta sabit menüde.
 // =============================================================================
 
 const PAGE_SIZE = 50;
@@ -70,8 +79,9 @@ export default function TartiPaketScreen() {
     placeholderData: keepPreviousData,
     staleTime: 10_000,
   });
+  // Müşterisiz kova listede DEĞİL, başta sabit giriştir (`CustomerlessEntry`).
   const rows = useMemo(
-    () => (customersQ.data?.pages ?? []).flatMap((p) => p.data?.items ?? []),
+    () => withoutCustomerless((customersQ.data?.pages ?? []).flatMap((p) => p.data?.items ?? [])),
     [customersQ.data],
   );
 
@@ -103,17 +113,15 @@ export default function TartiPaketScreen() {
   };
 
   const renderRow = (b: SackCustomerBucket) => {
-    const sahipsiz = b.customerId === null;
     const bos = b.sackCount === 0;
     return (
       <TouchableRipple
         onPress={() => openCustomer(b)}
-        style={[styles.row, sahipsiz && styles.rowCustomerless]}
+        style={styles.row}
         accessibilityRole="button"
         accessibilityLabel={`${b.name}, ${customerRowSummary(b)}`}
       >
         <View style={styles.rowInner}>
-          {sahipsiz && <Icon source="package-variant-closed" size={22} color={colors.textSecondary} />}
           <View style={styles.rowText}>
             <Text style={[styles.rowName, bos && styles.rowNameDim]} numberOfLines={2}>
               {b.name}
@@ -192,17 +200,20 @@ export default function TartiPaketScreen() {
             if (customersQ.hasNextPage && !customersQ.isFetchingNextPage) void customersQ.fetchNextPage();
           }}
           ListHeaderComponent={
-            canShip && doorCount > 0 ? (
-              <TouchableRipple onPress={() => nav.navigate('Sevkiyat')} style={styles.bridge}>
-                <View style={styles.bridgeInner}>
-                  <Text style={styles.bridgeText}>
-                    {doorCount}
-                    {doorMore ? '+' : ''} sevkiyat kapıda (kamyon bekliyor)
-                  </Text>
-                  <Text style={styles.bridgeCta}>Sevk Çıkışı →</Text>
-                </View>
-              </TouchableRipple>
-            ) : null
+            <>
+              {canShip && doorCount > 0 ? (
+                <TouchableRipple onPress={() => nav.navigate('Sevkiyat')} style={styles.bridge}>
+                  <View style={styles.bridgeInner}>
+                    <Text style={styles.bridgeText}>
+                      {doorCount}
+                      {doorMore ? '+' : ''} sevkiyat kapıda (kamyon bekliyor)
+                    </Text>
+                    <Text style={styles.bridgeCta}>Sevk Çıkışı →</Text>
+                  </View>
+                </TouchableRipple>
+              ) : null}
+              <CustomerlessEntry onPress={() => nav.navigate('SackSearch', { customerless: true })} />
+            </>
           }
           ListEmptyComponent={
             customersQ.isLoading ? (
@@ -302,7 +313,6 @@ const styles = StyleSheet.create({
   listContent: { padding: spacing.md, paddingBottom: spacing.xxl },
   loading: { marginTop: spacing.xxl },
   emptyText: { fontSize: typography.size.sm, color: colors.textMuted, marginVertical: spacing.md, textAlign: 'center' },
-  rowCustomerless: { backgroundColor: palette.amber[50], borderColor: palette.amber[500], borderStyle: 'dashed' },
   searchBar: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, backgroundColor: colors.appBg },
   searchBox: { backgroundColor: colors.surface },
   filterRow: { borderRadius: radius.sm, marginTop: spacing.xs },

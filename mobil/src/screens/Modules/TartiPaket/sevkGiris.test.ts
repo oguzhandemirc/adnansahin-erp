@@ -1,6 +1,8 @@
 import {
   POOL_LOT,
   customerRowSummary,
+  customerlessEntryMeta,
+  withoutCustomerless,
   gateSortOptions,
   gateSortParams,
   gateWarning,
@@ -46,6 +48,24 @@ describe('customerRowSummary — cari satırı alt yazısı', () => {
   });
   it('sıfır açık parti yine yazılır (bilgidir)', () => {
     expect(customerRowSummary({ sackCount: 0, rollCount: 0, openLotCount: 0 })).toBe('0 açık parti · 0 çuval · 0 top');
+  });
+});
+
+// Negatif sonda koşuldu: `customerlessEntryMeta` kova yokken null döndürdü → "⭐ kova yok" kırmızı;
+// `withoutCustomerless` süzmedi → "⭐ çift satır" kırmızı; `toCustomer` eski hatayı döndürdü → "⭐ müşterisiz çuval" kırmızı.
+describe('sabit "Müşterisiz çuvallar" girişi', () => {
+  it('⭐ kova yok (hiç müşterisiz çuval yok) → giriş yine var, "çuval yok — yeni açılabilir"', () => {
+    expect(customerlessEntryMeta([{ customerId: 'c1', sackCount: 3, rollCount: 9 }])).toBe('çuval yok — yeni açılabilir');
+    expect(customerlessEntryMeta([])).toBe('çuval yok — yeni açılabilir');
+  });
+  it('kova varsa sayısıyla', () => {
+    expect(customerlessEntryMeta([{ customerId: null, sackCount: 2, rollCount: 7 }])).toBe('2 çuval · 7 top');
+  });
+  it('sayı henüz yok (yükleniyor / hata) → null (ekran "…" basar, giriş yine dokunulur)', () => {
+    expect(customerlessEntryMeta(undefined)).toBeNull();
+  });
+  it('⭐ çift satır olmaz: sunucunun kovası listeden çıkar', () => {
+    expect(withoutCustomerless([{ customerId: null }, { customerId: 'c1' }])).toEqual([{ customerId: 'c1' }]);
   });
 });
 
@@ -120,9 +140,18 @@ describe('resolveEntryScan — okut → cariye atla', () => {
     expect(r.kind === 'customer' && r.params.packingGroupId).toBe('none');
   });
 
-  it('müşterisiz çuval → hata, gezinme yok', async () => {
+  it('⭐ müşterisiz çuval → müşterisiz çuval ekranı (hata DEĞİL)', async () => {
     const d = deps({ findPoolSacks: jest.fn(async () => [sack({ id: 's1', sackNo: 'CV-9', customer: null })]) });
-    expect((await resolveEntryScan('CV-9', d)).kind).toBe('error');
+    expect(await resolveEntryScan('CV-9', d)).toEqual({ kind: 'customerless', sackId: 's1', sackNo: 'CV-9' });
+  });
+
+  it('müşterisiz çuvaldaki top okutulunca da çuval ekranı açılır', async () => {
+    const d = deps({
+      isSackKind: () => false,
+      findPoolSacks: jest.fn(async (c: string) => (c === 'CV-9' ? [sack({ id: 's1', sackNo: 'CV-9', customer: null })] : [])),
+      locateRoll: jest.fn(async () => ({ sack: { id: 's1', sackNo: 'CV-9' }, shipment: null })),
+    });
+    expect(await resolveEntryScan('T-77', d)).toEqual({ kind: 'customerless', sackId: 's1', sackNo: 'CV-9' });
   });
 
   it('çuval biçimli ama depoda yok → "Çuval depoda değil", top araması YAPILMAZ', async () => {

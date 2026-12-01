@@ -53,6 +53,28 @@ export function gateWarning(pages: readonly { warnings?: string[] }[] | undefine
   return w && w.trim() ? w : null;
 }
 
+// ── Sabit "Müşterisiz çuvallar" girişi ────────────────────────────────────────
+// Sunucu müşterisiz kovayı yalnız ilk sayfada, aramasızken VE çuval varken ekler; hiç
+// müşterisiz çuval yokken operatör yeni müşterisiz çuval açamıyordu. Giriş artık listenin
+// başında sabittir: sayı ayrı (aramasız, `withSacksOnly` bağımsız) ilk sayfa sorgusundan.
+
+export const CUSTOMERLESS_ENTRY_TITLE = 'Müşterisiz çuvallar (genel stok)';
+
+/** Sabit girişin alt yazısı: kova varsa sayısı, yoksa "çuval yok — yeni açılabilir"; sayı bilinmiyorsa (yükleniyor/hata) null. */
+export function customerlessEntryMeta(
+  items: readonly Pick<SackCustomerBucket, 'customerId' | 'sackCount' | 'rollCount'>[] | undefined,
+): string | null {
+  if (!items) return null;
+  const b = items.find((x) => x.customerId === null);
+  if (!b || b.sackCount === 0) return 'çuval yok — yeni açılabilir';
+  return customerRowSummary({ sackCount: b.sackCount, rollCount: b.rollCount });
+}
+
+/** Cari listesinden sunucunun müşterisiz kovasını çıkarır (sabit giriş zaten başta; çift satır olmaz). */
+export function withoutCustomerless<T extends Pick<SackCustomerBucket, 'customerId'>>(rows: readonly T[]): T[] {
+  return rows.filter((r) => r.customerId !== null);
+}
+
 export type GateTarget =
   /** Müşterisiz kova → "Müşterisiz çuvallar" listesi (`filter[customerId]=none`, masaüstü kapısıyla aynı). */
   | { kind: 'customerless' }
@@ -122,6 +144,8 @@ export function sortLotsNewestFirst<T extends Pick<PackingGroupSummary, 'created
 
 export type EntryScanResult =
   | { kind: 'customer'; params: PaketlemeParams; customerName: string; sackNo: string }
+  /** Müşterisiz depo çuvalı → müşterisiz çuval çalışma alanı (`MusterisizCuval`). */
+  | { kind: 'customerless'; sackId: string; sackNo: string }
   | { kind: 'error'; title: string; message: string };
 
 export interface EntryScanDeps {
@@ -137,13 +161,7 @@ export interface EntryScanDeps {
 }
 
 function toCustomer(sack: SackScanRow): EntryScanResult {
-  if (!sack.customer) {
-    return {
-      kind: 'error',
-      title: 'Müşterisiz çuval',
-      message: `${sack.sackNo} bir cariye bağlı değil — Sevk Çıkışı’ndan sevkiyata ekleyin.`,
-    };
-  }
+  if (!sack.customer) return { kind: 'customerless', sackId: sack.id, sackNo: sack.sackNo };
   return {
     kind: 'customer',
     customerName: sack.customer.name,

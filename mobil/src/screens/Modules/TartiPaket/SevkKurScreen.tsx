@@ -11,7 +11,7 @@ import { DestinationLockRow } from './DestinationLockRow';
 import { SevkKurOrders } from './SevkKurOrders';
 import { Notice, NoticeLine, PreviewPanel, SackCountField } from './SevkKurParts';
 import { KurCustomerCard } from './SevkKurCustomer';
-import { CUSTOMER_CONFLICT_TEXT } from './sevkKur';
+import { CUSTOMER_CONFLICT_TEXT, kurCustomerView } from './sevkKur';
 import { useSevkKur, type SevkKurState } from './useSevkKur';
 
 // =============================================================================
@@ -121,6 +121,7 @@ export default function SevkKurScreen() {
           <KurCustomerCard
             customerName={s.customerName}
             pickable={s.customer.pickable}
+            conflict={s.customer.conflict}
             onPick={s.customer.pick}
             lotName={s.lotName}
             branchName={s.branch.branchName}
@@ -128,7 +129,11 @@ export default function SevkKurScreen() {
           {manualEnabled && (
             <SackCountField value={s.manualText} onChange={s.setManualText} systemCount={s.sacks.length} invalid={s.manualInvalid} />
           )}
-          {s.customerId ? <CustomerSections s={s} customerId={s.customerId} /> : <Text style={styles.muted}>Sipariş seçmek için önce müşteri seçin.</Text>}
+          {s.customerId ? (
+            <CustomerSections s={s} customerId={s.customerId} />
+          ) : kurCustomerView({ ...s.customer, customerName: s.customerName, customerId: s.customerId }).orderHint ? (
+            <Text style={styles.muted}>Sipariş seçmek için önce müşteri seçin.</Text>
+          ) : null}
           {s.postWarnings.length > 0 && (
             <Notice tone="warning" title="Sevkiyat kuruldu — dikkat" testID="sevk-kur-post-warnings">
               {s.postWarnings.map((w) => (
