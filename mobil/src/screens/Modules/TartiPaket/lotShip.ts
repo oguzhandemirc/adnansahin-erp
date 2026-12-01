@@ -26,9 +26,46 @@ export function selectAllIds(sacks: readonly Pick<PoolSack, 'id'>[]): Set<string
   return new Set(sacks.map((s) => s.id));
 }
 
-/** Üst şeritteki seçim satırının sayısı: "3 seçili". */
-export function selectionBarText(count: number): string {
-  return `${count} seçili`;
+/**
+ * Özet şeridinin 1. satırının dar ekran tavanı (karakter). 411 dp telefonda 14 sp
+ * kalın yazıyla bu kadarı kırpılmadan sığar; en uzun gerçekçi metin (3 haneli çuval,
+ * 4 haneli top, 5 haneli metraj, 4 haneli kg) bunun altında kalmalı (`lotShip.test.ts`).
+ */
+export const STRIP_PRIMARY_MAX = 46;
+
+export interface StripLines {
+  /** 1. satır — sayılar; asla kırpılmaz (kartela 2. satıra düşer). */
+  primary: string;
+  /** 2. satırın sol metni (kartela sayısı) — seçim varken ya da kartela yokken null. */
+  secondary: string | null;
+}
+
+/**
+ * Parti içi özet şeridi — İKİ SABİT SATIR (saha 2026-12-01: seçim satırı belirince
+ * liste ~68 dp kayıyor, operatör yanlış satıra basıyordu). Seçim yokken parti toplamı
+ * "53 çuval · 290 top · 10.356,1 m · 3.264,4 kg"; seçim varken AYNI satır seçimin
+ * toplamına döner "3 seçili · 612,4 m · 172 kg". Kutunun yüksekliği iki durumda aynı.
+ */
+export function lotStripLines(
+  t: Pick<LotTotalsLike, 'sackCount' | 'rollCount' | 'swatchCount' | 'totalQty' | 'totalKg'>,
+  sel: Pick<LotTotalsLike, 'sackCount' | 'totalQty' | 'totalKg'> | null,
+): StripLines {
+  const kg = (v: number | null) => (v != null ? fmtKg(v) : 'tartılmadı');
+  if (sel && sel.sackCount > 0) {
+    return { primary: `${sel.sackCount} seçili · ${fmtMeters(sel.totalQty)} · ${kg(sel.totalKg)}`, secondary: null };
+  }
+  return {
+    primary: `${t.sackCount} çuval · ${t.rollCount} top · ${fmtMeters(t.totalQty)} · ${kg(t.totalKg)}`,
+    secondary: t.swatchCount > 0 ? `${t.swatchCount} kartela` : null,
+  };
+}
+
+interface LotTotalsLike {
+  sackCount: number;
+  rollCount: number;
+  swatchCount: number;
+  totalQty: number;
+  totalKg: number | null;
 }
 
 export interface LotShipPlan {

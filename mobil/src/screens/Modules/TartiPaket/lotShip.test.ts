@@ -10,7 +10,8 @@ import {
   sackRowMetaLead,
   sackRowMetaText,
   selectAllIds,
-  selectionBarText,
+  lotStripLines,
+  STRIP_PRIMARY_MAX,
 } from './lotShip';
 
 const sk = (id: string, rollCount: number, swatchCount = 0) => ({ id, rollCount, swatchCount, weightKg: null });
@@ -60,13 +61,33 @@ describe('seçim yardımcıları', () => {
   it('selectAllIds: görünen bütün çuvallar', () => {
     expect(selectAllIds(sacks).size).toBe(5);
   });
-  it('seçim satırı metni', () => {
-    expect(selectionBarText(3)).toBe('3 seçili');
-  });
   it('tek çuval sevki yalnız dolu çuvalda', () => {
     expect(canShipSingle(sk('a', 1))).toBe(true);
     expect(canShipSingle(sk('c', 0, 1))).toBe(true);
     expect(canShipSingle(sk('b', 0))).toBe(false);
+  });
+});
+
+describe('özet şeridi — iki sabit satır (liste kaymaz, sayılar kırpılmaz)', () => {
+  const t = { sackCount: 53, rollCount: 290, swatchCount: 0, totalQty: 10356.1, totalKg: 3264.4 };
+  it('seçimsiz: parti toplamı tek satırda, kg dahil', () => {
+    expect(lotStripLines(t, null)).toEqual({ primary: '53 çuval · 290 top · 10.356,1 m · 3.264,4 kg', secondary: null });
+  });
+  it('⭐ seçim varken AYNI satır seçimin toplamına döner', () => {
+    const l = lotStripLines(t, { sackCount: 3, totalQty: 612.4, totalKg: 172 });
+    expect(l).toEqual({ primary: '3 seçili · 612,4 m · 172 kg', secondary: null });
+  });
+  it('kartela 2. satıra düşer; tartısız "tartılmadı"', () => {
+    const l = lotStripLines({ ...t, swatchCount: 4, totalKg: null }, null);
+    expect(l.primary).toBe('53 çuval · 290 top · 10.356,1 m · tartılmadı');
+    expect(l.secondary).toBe('4 kartela');
+  });
+  it('⭐ dar ekran: en uzun gerçekçi metin tavanın altında', () => {
+    const uzun = lotStripLines({ sackCount: 999, rollCount: 9999, swatchCount: 99, totalQty: 99999.9, totalKg: 9999.9 }, null);
+    expect(uzun.primary).toBe('999 çuval · 9999 top · 99.999,9 m · 9.999,9 kg');
+    expect(uzun.primary.length).toBeLessThanOrEqual(STRIP_PRIMARY_MAX);
+    const sel = lotStripLines(t, { sackCount: 999, totalQty: 99999.9, totalKg: 9999.9 });
+    expect(sel.primary.length).toBeLessThanOrEqual(STRIP_PRIMARY_MAX);
   });
 });
 

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { ActivityIndicator, Button, Icon, Text, TextInput } from 'react-native-paper';
+import { ActivityIndicator, Text, TextInput, TouchableRipple } from 'react-native-paper';
 import { FlashList } from '@shopify/flash-list';
 import BottomActionBar, { type BottomAction } from '../../../components/BottomActionBar';
 import HardwareTriggerHint from '../../../components/HardwareTriggerHint';
@@ -14,12 +14,15 @@ import {
   type PoolSackSwatch,
 } from '../../../services/packing.service';
 import { LotSackRow } from './LotSackRow';
-import { lotTotals, lotTotalsText } from './sevkKur';
-import { selectionBarText } from './lotShip';
+import { lotTotals } from './sevkKur';
+import { lotStripLines } from './lotShip';
+
+/** Şeridin 2. satırının sabit yüksekliği (seçim bağlantıları dahil) — liste kaymasın. */
+const STRIP_ROW2_H = 28;
 
 // =============================================================================
-// Paketleme PARTİ görünümünün gövdesi: tek satır özet şeridi (seçili partinin
-// toplamı + metraj + yön rozeti) → seçim satırı (seçim varken) → kompakt çuval
+// Paketleme PARTİ görünümünün gövdesi: iki sabit satırlı özet şeridi (parti
+// toplamı ya da seçimin toplamı + yön rozeti + seçim bağlantıları) → kompakt çuval
 // listesi (varsayılan kapalı, satır başında seçim kutusu) → ipucu → alt sabit menü.
 // Bayrak/sorgu/mutasyon/seçim durumu ekranda; burası yalnız çizer.
 // =============================================================================
@@ -59,35 +62,59 @@ function DestinationBadge({ lock }: { lock: DestinationLock | undefined }) {
   const exp = lock.destination === 'EXPORT';
   return (
     <View style={[styles.destChip, exp && styles.destChipExport]} testID="lot-destination-badge">
-      <Text style={styles.destChipText}>🔒 {shipmentDestinationLabels[lock.destination]}{exp ? ' · tartı zorunlu' : ''}</Text>
+      <Text style={styles.destChipText} numberOfLines={1}>🔒 {shipmentDestinationLabels[lock.destination]}{exp ? ' · tartı zorunlu' : ''}</Text>
     </View>
   );
 }
 
-function SummaryStrip({ sacks, lock }: { sacks: PoolSack[]; lock: DestinationLock | undefined }) {
+function StripLink({ label, onPress, testID }: { label: string; onPress: () => void; testID: string }) {
   return (
-    <View style={styles.strip} testID="lot-summary-strip">
-      <Icon source="sack" size={18} color={colors.brand} />
-      <Text style={styles.stripText} numberOfLines={1}>{lotTotalsText(lotTotals(sacks))}</Text>
-      <DestinationBadge lock={lock} />
-    </View>
+    <TouchableRipple onPress={onPress} hitSlop={8} style={styles.stripLink} accessibilityRole="button" testID={testID}>
+      <Text style={styles.stripLinkText}>{label}</Text>
+    </TouchableRipple>
   );
 }
 
-/** Seçim varken özet şeridinin altındaki küçük satır: "3 seçili · Temizle · Tümünü seç". */
-function SelectionBar({ count, total, onClear, onSelectAll }: { count: number; total: number; onClear: () => void; onSelectAll: () => void }) {
+/**
+ * Özet şeridi — İKİ SABİT SATIR, yüksekliği seçimden bağımsız (liste kaymaz):
+ * 1. satır sayılar (seçim varken seçimin toplamı), 2. satır kartela/yön rozeti +
+ * seçim varken "Temizle · Tümünü seç". Metin kararları `lotStripLines`ta.
+ */
+function SummaryStrip(p: {
+  sacks: PoolSack[];
+  lock: DestinationLock | undefined;
+  selected: ReadonlySet<string>;
+  onClear: () => void;
+  onSelectAll: () => void;
+}) {
+  const picked = p.selected.size > 0 ? p.sacks.filter((s) => p.selected.has(s.id)) : [];
+  const lines = lotStripLines(lotTotals(p.sacks), picked.length > 0 ? lotTotals(picked) : null);
+  const selecting = picked.length > 0;
   return (
-    <View style={styles.selBar} testID="lot-selection-bar">
-      <Icon source="checkbox-multiple-marked" size={16} color={colors.brand} />
-      <Text style={styles.selText}>{selectionBarText(count)}</Text>
-      <Button compact mode="text" onPress={onClear} labelStyle={styles.selBtn} testID="lot-selection-clear">
-        Temizle
-      </Button>
-      {count < total && (
-        <Button compact mode="text" onPress={onSelectAll} labelStyle={styles.selBtn} testID="lot-selection-all">
-          Tümünü seç
-        </Button>
-      )}
+    <View style={[styles.strip, selecting && styles.stripSelecting]} testID="lot-summary-strip">
+      <Text
+        style={[styles.stripText, selecting && styles.stripTextSel]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+        testID={selecting ? 'lot-selection-bar' : undefined}
+      >
+        {lines.primary}
+      </Text>
+      <View style={styles.stripRow2}>
+        {lines.secondary ? <Text style={styles.stripSecondary}>{lines.secondary}</Text> : null}
+        <View style={styles.badgeWrap}>
+          <DestinationBadge lock={p.lock} />
+        </View>
+        {selecting ? (
+          <>
+            <StripLink label="Temizle" onPress={p.onClear} testID="lot-selection-clear" />
+            {picked.length < p.sacks.length ? (
+              <StripLink label="Tümünü seç" onPress={p.onSelectAll} testID="lot-selection-all" />
+            ) : null}
+          </>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -110,10 +137,13 @@ export function LotPackingBody(p: LotPackingBodyProps) {
 
   const header = (
     <View>
-      <SummaryStrip sacks={p.sacks} lock={p.lock} />
-      {p.selected.size > 0 && (
-        <SelectionBar count={p.selected.size} total={p.sacks.length} onClear={p.onClearSelection} onSelectAll={p.onSelectAll} />
-      )}
+      <SummaryStrip
+        sacks={p.sacks}
+        lock={p.lock}
+        selected={p.selected}
+        onClear={p.onClearSelection}
+        onSelectAll={p.onSelectAll}
+      />
       {p.sacks.length > SEARCH_THRESHOLD && (
         <TextInput
           mode="outlined"
@@ -187,32 +217,27 @@ const styles = StyleSheet.create({
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   muted: { fontSize: typography.size.sm, color: colors.textMuted },
   strip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.xs,
     marginBottom: spacing.sm,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  stripText: { flex: 1, fontSize: typography.size.sm, fontWeight: '700', color: colors.text },
-  destChip: { borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: 2, backgroundColor: colors.brand },
+  stripSelecting: { borderColor: colors.brand },
+  stripText: { fontSize: typography.size.sm, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
+  stripTextSel: { color: colors.brand },
+  // Sabit yükseklik: seçim bağlantıları belirince/kaybolunca şerit (ve liste) kaymaz.
+  stripRow2: { height: STRIP_ROW2_H, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  stripSecondary: { fontSize: typography.size.xs, color: colors.textSecondary },
+  badgeWrap: { flex: 1, flexDirection: 'row', minWidth: 0 },
+  stripLink: { height: STRIP_ROW2_H, justifyContent: 'center', paddingHorizontal: spacing.xs },
+  stripLinkText: { fontSize: typography.size.sm, fontWeight: '700', color: colors.brand },
+  destChip: { flexShrink: 1, borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: 2, backgroundColor: colors.brand },
   destChipExport: { backgroundColor: colors.info },
   destChipText: { fontSize: typography.size.xs, fontWeight: '700', color: colors.textOnDark },
   destHint: { fontSize: typography.size.xs, color: colors.textSecondary, fontStyle: 'italic' },
-  selBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    marginTop: -spacing.xs,
-    marginBottom: spacing.xs,
-  },
-  selText: { flex: 1, fontSize: typography.size.sm, fontWeight: '700', color: colors.brand },
-  selBtn: { fontSize: typography.size.sm, marginHorizontal: spacing.sm, marginVertical: spacing.xs },
   search: { marginBottom: spacing.sm },
   empty: { fontSize: typography.size.sm, color: colors.textMuted, textAlign: 'center', marginTop: spacing.lg, paddingHorizontal: spacing.md },
   hint: {
