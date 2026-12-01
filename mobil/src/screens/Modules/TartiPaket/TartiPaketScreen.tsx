@@ -21,6 +21,7 @@ import type { MainStackParamList } from '../../../navigation/types';
 import { colors, palette, radius, spacing, typography } from '../../../theme';
 import { customerRowSummary, gateTarget } from './sevkGiris';
 import { useSevkScanJump } from './useSevkScanJump';
+import { barActionsFor } from './scanBarUi';
 
 // =============================================================================
 // SEVKİYAT — GİRİŞ = CARİ SEÇİMİ (masaüstü `SackEntryGate` → `CustomerStep` emsali).
@@ -39,7 +40,7 @@ export default function TartiPaketScreen() {
   const { has } = usePermissions();
   const canShip = has('mobile:sevkiyat');
   const lotMode = usePackingLotMode();
-  const { openScan, scanModal } = useSevkScanJump();
+  const { openScan, scanModal, hardware, triggerHint } = useSevkScanJump();
 
   // Bulunulan makine adı — telefonda başlık subtitle'ı (Ham Giriş/Kurşun/Tambur ile aynı desen).
   const activeSession = useSessionStore((s) => s.active);
@@ -213,12 +214,16 @@ export default function TartiPaketScreen() {
       </View>
 
       <BottomActionBar
-        actions={[
-          { key: 'okut', icon: 'barcode-scan', label: 'Okut', onPress: openScan, accessibilityLabel: 'Çuval ya da top okut, carisine git' },
-          { key: 'cuval-duzelt', icon: 'package-variant', label: 'Çuval Düzelt', onPress: () => nav.navigate('CuvalDuzelt') },
-          { key: 'hizli-siparis', icon: 'lightning-bolt', label: 'Hızlı Sipariş', onPress: () => nav.navigate('HizliSiparis') },
-          { key: 'gecmis', icon: 'history', label: 'Geçmiş', onPress: () => nav.navigate('SevkiyatGecmisi') },
-        ]}
+        above={triggerHint}
+        actions={barActionsFor(
+          [
+            { key: 'okut', icon: 'barcode-scan', label: 'Okut', onPress: openScan, accessibilityLabel: 'Çuval ya da top okut, carisine git' },
+            { key: 'cuval-duzelt', icon: 'package-variant', label: 'Çuval Düzelt', onPress: () => nav.navigate('CuvalDuzelt') },
+            { key: 'hizli-siparis', icon: 'lightning-bolt', label: 'Hızlı Sipariş', onPress: () => nav.navigate('HizliSiparis') },
+            { key: 'gecmis', icon: 'history', label: 'Geçmiş', onPress: () => nav.navigate('SevkiyatGecmisi') },
+          ],
+          hardware,
+        )}
       />
       {scanModal}
     </ScreenChrome>

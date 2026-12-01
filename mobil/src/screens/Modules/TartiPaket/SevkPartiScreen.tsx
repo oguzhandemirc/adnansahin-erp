@@ -16,6 +16,7 @@ import type { MainStackParamList } from '../../../navigation/types';
 import { colors, palette, radius, spacing, typography } from '../../../theme';
 import { POOL_LOT, lotRowParams, lotTitle, sortLotsNewestFirst } from './sevkGiris';
 import { useSevkScanJump } from './useSevkScanJump';
+import { barActionsFor } from './scanBarUi';
 
 // =============================================================================
 // SEVKİYAT — PARTİ ADIMI (yalnız sevk partisi modunda; masaüstü `PackingLotListView` emsali).
@@ -29,7 +30,7 @@ export default function SevkPartiScreen() {
   usePortraitLock(useDeviceType() === 'phone');
   const nav = useNavigation<NativeStackNavigationProp<MainStackParamList>>();
   const { customerId, customerName } = useRoute<RouteProp<MainStackParamList, 'SevkParti'>>().params;
-  const { openScan, scanModal } = useSevkScanJump();
+  const { openScan, scanModal, hardware, triggerHint } = useSevkScanJump();
 
   // Anahtar Paketleme ekranıyla AYNI (`['packing-groups', customerId]`, aynı uç) — önbellek paylaşılır.
   const lotsQ = useQuery({
@@ -133,16 +134,20 @@ export default function SevkPartiScreen() {
       </View>
 
       <BottomActionBar
-        actions={[
-          {
-            key: 'yeni-cuval',
-            icon: 'plus-box',
-            label: 'Yeni Çuval',
-            onPress: () => open(POOL_LOT),
-            accessibilityLabel: 'Partisiz havuzda çalış, yeni çuval aç',
-          },
-          { key: 'okut', icon: 'barcode-scan', label: 'Okut', onPress: openScan, accessibilityLabel: 'Çuval ya da top okut, carisine git' },
-        ]}
+        above={triggerHint}
+        actions={barActionsFor(
+          [
+            {
+              key: 'yeni-cuval',
+              icon: 'plus-box',
+              label: 'Yeni Çuval',
+              onPress: () => open(POOL_LOT),
+              accessibilityLabel: 'Partisiz havuzda çalış, yeni çuval aç',
+            },
+            { key: 'okut', icon: 'barcode-scan', label: 'Okut', onPress: openScan, accessibilityLabel: 'Çuval ya da top okut, carisine git' },
+          ],
+          hardware,
+        )}
       />
       {scanModal}
     </ScreenChrome>

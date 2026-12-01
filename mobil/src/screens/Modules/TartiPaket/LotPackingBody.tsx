@@ -3,6 +3,7 @@ import { View, StyleSheet } from 'react-native';
 import { ActivityIndicator, Icon, Text, TextInput } from 'react-native-paper';
 import { FlashList } from '@shopify/flash-list';
 import BottomActionBar, { type BottomAction } from '../../../components/BottomActionBar';
+import HardwareTriggerHint from '../../../components/HardwareTriggerHint';
 import { colors, radius, spacing, typography } from '../../../theme';
 import { foldSearchText } from '../../../utils/searchFold';
 import { shipmentDestinationLabels, type DestinationLock, type PoolSack, type PoolSackRoll } from '../../../services/packing.service';
@@ -34,6 +35,8 @@ export interface LotPackingBodyProps {
   /** Alt menünün üstündeki tek satır: `warn` = sevk engelinin nedeni, `info` = aktif çuval. */
   hint: { text: string; tone: 'warn' | 'info' } | null;
   actions: BottomAction[];
+  /** Donanım okuyucu modunda menünün hemen üstündeki tetik ipucu (kamera modunda null). */
+  scanHint?: string | null;
 }
 
 function DestinationBadge({ lock }: { lock: DestinationLock | undefined }) {
@@ -107,7 +110,7 @@ export function LotPackingBody(p: LotPackingBodyProps) {
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={
             <Text style={styles.empty}>
-              {q ? `“${search}” ile eşleşen çuval yok.` : 'Bu partide çuval yok — “Yeni Çuval” aç ya da “Top Okut” (ilk çuval otomatik açılır).'}
+              {q ? `“${search}” ile eşleşen çuval yok.` : p.scanHint ? 'Bu partide çuval yok — “Yeni Çuval” aç ya da tetik tuşuyla top okut (ilk çuval otomatik açılır).' : 'Bu partide çuval yok — “Yeni Çuval” aç ya da “Top Okut” (ilk çuval otomatik açılır).'}
             </Text>
           }
           renderItem={({ item: s }) => (
@@ -132,7 +135,10 @@ export function LotPackingBody(p: LotPackingBodyProps) {
           {p.hint.text}
         </Text>
       ) : null}
-      <BottomActionBar actions={p.actions} />
+      <BottomActionBar
+        actions={p.actions}
+        above={p.scanHint ? <HardwareTriggerHint compact label={p.scanHint} /> : undefined}
+      />
     </View>
   );
 }

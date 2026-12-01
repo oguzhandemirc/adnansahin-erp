@@ -1,6 +1,7 @@
 // BottomActionBar — tuşlar etiketiyle çizilir, dokunuş bildirilir, devre dışı tuş
 // çağırmaz, 5'ten fazlası çizilmez.
 import React from 'react';
+import { Text } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { renderWithPaper } from '../test/render';
 import BottomActionBar, { BOTTOM_ACTION_MAX, type BottomAction } from './BottomActionBar';
@@ -42,6 +43,17 @@ describe('BottomActionBar', () => {
     expect(screen.getByTestId('bottom-action-sevk').props.accessibilityState).toEqual({ disabled: true });
     fireEvent.press(screen.getByText('Sevk Et'));
     expect(sevk.onPress).not.toHaveBeenCalled();
+  });
+
+  it('üst satır (above) tuşların üstünde çizilir; tuş yoksa yalnız o kalır', () => {
+    const { rerender } = renderWithPaper(
+      <BottomActionBar actions={[act('yeni', { label: 'Yeni Çuval' })]} above={<Text>Tetik ipucu</Text>} />,
+    );
+    expect(screen.getByText('Tetik ipucu')).toBeTruthy();
+    expect(screen.getByText('Yeni Çuval')).toBeTruthy();
+    rerender(<BottomActionBar actions={[]} above={<Text>Tetik ipucu</Text>} />);
+    expect(screen.getByText('Tetik ipucu')).toBeTruthy();
+    expect(screen.queryByTestId('bottom-action-yeni')).toBeNull();
   });
 
   it(`en çok ${BOTTOM_ACTION_MAX} tuş çizilir`, () => {

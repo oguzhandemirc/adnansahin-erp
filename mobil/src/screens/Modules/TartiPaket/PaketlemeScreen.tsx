@@ -59,6 +59,8 @@ import type { MainStackParamList } from '../../../navigation/types';
 import { foldSearchText } from '../../../utils/searchFold';
 import { useScanClassifier } from '../../../hooks/useScanSeries';
 import { resolvePoolScan } from './resolvePoolScan';
+import { resolveLotScan, lotSwitchMessage } from './resolveLotScan';
+import { barActionsFor, lotHintsFor } from './scanBarUi';
 import { LotPackingBody } from './LotPackingBody';
 import { isLotView, lotSubtitle, openSackGroupId, readySacks, sacksOfLot, shipActionState } from './sevkKur';
 import type { BottomAction } from '../../../components/BottomActionBar';
@@ -184,6 +186,10 @@ export default function PaketlemeScreen() {
   // Render'dan bağımsız güncel çuval listesi (scan callback stale closure önlemi).
   // Grup seçiliyse okutma hedefi de o grubun çuvalları (aşağıda `groupSacks` atanır).
   const sacksRef = useRef<PoolSack[]>([]);
+  // Parti görünümünün okuma kararı için carinin TÜM çuvalları + parti adları (aynı stale-closure gerekçesi).
+  const allSacksRef = useRef<PoolSack[]>([]);
+  const groupsRef = useRef<readonly { id: string; name: string }[]>([]);
+  const lotScanRef = useRef(false);
 
   const refreshPool = () => {
     void qc.invalidateQueries({ queryKey: ['pool-sacks', customerId] });
@@ -285,6 +291,9 @@ export default function PaketlemeScreen() {
   // Dolu (top/kartela içeren) çuvallar — "Hemen Sevk Et" bunları gönderir (grup seçiliyse yalnız o grup).
   const shippableSacks = groupSacks.filter((s) => s.rollCount + s.swatchCount > 0);
   sacksRef.current = groupSacks;
+  allSacksRef.current = sacks;
+  groupsRef.current = groups;
+  lotScanRef.current = lotView;
   const rollCount = sacks.reduce((a, s) => a + s.rollCount, 0);
   const swatchCount = sacks.reduce((a, s) => a + s.swatchCount, 0);
   const totalKg = sacks.reduce((a, s) => a + (s.weightKg ?? 0), 0);
@@ -436,7 +445,23 @@ export default function PaketlemeScreen() {
       // sonra sınıflandırmaya bakılır — elle kod verilmiş çuval (`manualSackNo`,
       // ör. "A-17") seri biçiminin dışındadır ve hiçbir sınıflandırıcı onu
       // tanıyamaz; arama önce koştuğu için yine de bulunur.
-      const karar = resolvePoolScan(code, sacksRef.current, isSackKind);
+      // Parti görünümünde carinin BAŞKA partisindeki (ya da havuzdaki) çuval görünmeyen
+      // çuvalı aktif yapmaz → o partiye geçilir (`resolveLotScan`, resolveLotScan.test.ts).
+      // Parametresiz (eski) görünüm bugünkü `resolvePoolScan` kararında kalır.
+      const karar = lotScanRef.current
+        ? resolveLotScan(code, sacksRef.current, allSacksRef.current, isSackKind)
+        : resolvePoolScan(code, sacksRef.current, isSackKind);
+      if (karar.action === 'switch-lot') {
+        setActiveSack(karar.sack.id);
+        nav.setParams({ packingGroupId: karar.packingGroupId });
+        signalScan('accept');
+        Toast.show({
+          type: 'success',
+          text1: lotSwitchMessage(karar.sack.sackNo, karar.packingGroupId, groupsRef.current),
+          text2: `${karar.sack.sackNo} artık aktif`,
+        });
+        return;
+      }
       if (karar.action === 'select-sack') {
         setActiveSack(karar.sack.id);
         signalScan('accept');
@@ -573,7 +598,7 @@ export default function PaketlemeScreen() {
   // ── Parti görünümü: alt sabit menü + "Sevk Et (n)" → Sevkiyat Kur ekranı ──
   const lotReady = lotView ? readySacks(groupSacks) : [];
   const lotShip = shipActionState(lotReady.length);
-  const lotActions: BottomAction[] = [
+  const lotActions: BottomAction[] = barActionsFor([
     { key: 'okut', icon: 'barcode-scan', label: 'Top Okut', primary: true, onPress: () => setScanOpen(true), accessibilityLabel: activeLabel ? `Top okut, ${activeLabel} çuvalına` : 'Top okut' },
     { key: 'yeni-cuval', icon: 'plus-box', label: 'Yeni Çuval', disabled: openSackMut.isPending, onPress: () => openSackMut.mutate() },
     { key: 'listeden', icon: 'format-list-bulleted', label: 'Listeden', onPress: () => setListOpen(true) },
@@ -587,14 +612,11 @@ export default function PaketlemeScreen() {
         lotParam &&
         nav.navigate('SevkKur', { customerId, branchId, packingGroupId: lotParam, sackIds: lotReady.map((s) => s.id) }),
     },
-  ];
+  ], hardware);
   // Top taşıma hedefleri — parti görünümünde yalnız aynı partinin çuvalları (eski görünümde havuzun tamamı).
   const moveTargets = (lotView ? groupSacks : sacks).filter((s) => s.id !== moveTarget?.fromSackId);
-  const lotHint = lotShip.hint
-    ? { text: lotShip.hint, tone: 'warn' as const }
-    : activeLabel
-      ? { text: `Okutma → ${activeLabel}`, tone: 'info' as const }
-      : null;
+  // Donanım modunda "Top Okut" tuşu yok; aktif çuval tetik ipucunda (`lotHintsFor`, scanBarUi.test.ts).
+  const { hint: lotHint, scanHint: lotScanHint } = lotHintsFor({ shipHint: lotShip.hint, activeLabel, hardware });
 
   return (
     <ScreenChrome
@@ -642,6 +664,7 @@ export default function PaketlemeScreen() {
           onMoveRoll={(s, r) => setMoveTarget({ rollId: r.id, fromSackId: s.id, label: r.barcode ?? r.item.name })}
           onRemoveRoll={(rollId) => removeRollMut.mutate(rollId)}
           hint={lotHint}
+          scanHint={lotScanHint}
           actions={lotActions}
         />
       ) : loadingReal ? (

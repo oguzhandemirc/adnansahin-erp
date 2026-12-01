@@ -30,34 +30,53 @@ export interface BottomAction {
   accessibilityLabel?: string;
 }
 
-export default function BottomActionBar({ actions }: { actions: readonly BottomAction[] }) {
+export default function BottomActionBar({
+  actions,
+  above,
+}: {
+  actions: readonly BottomAction[];
+  /** Tuş satırının HEMEN üstündeki tek satır (ör. donanım okuyucu tetik ipucu). Tuş yoksa yalnız bu çizilir. */
+  above?: React.ReactNode;
+}) {
   const insets = useSafeAreaInsets();
   if (__DEV__ && actions.length > BOTTOM_ACTION_MAX) {
     console.warn(`BottomActionBar: en çok ${BOTTOM_ACTION_MAX} tuş (${actions.length} verildi, fazlası çizilmez)`);
   }
   const shown = actions.slice(0, BOTTOM_ACTION_MAX);
+  if (above != null) {
+    return (
+      <View style={[styles.wrap, { paddingBottom: insets.bottom }]} testID="bottom-action-bar">
+        {above}
+        {shown.length > 0 ? <View style={styles.row}>{shown.map(renderItem)}</View> : null}
+      </View>
+    );
+  }
   return (
     <View style={[styles.bar, { paddingBottom: insets.bottom }]} testID="bottom-action-bar">
-      {shown.map((a) => (
-        <TouchableRipple
-          key={a.key}
-          onPress={a.onPress}
-          disabled={a.disabled}
-          style={[styles.item, a.primary && styles.itemPrimary]}
-          accessibilityRole="button"
-          accessibilityLabel={a.accessibilityLabel ?? a.label}
-          accessibilityState={{ disabled: !!a.disabled }}
-          testID={`bottom-action-${a.key}`}
-        >
-          <View style={[styles.itemInner, a.disabled && styles.disabled]}>
-            <Icon source={a.icon} size={24} color={a.primary ? colors.textOnDark : colors.brand} />
-            <Text style={[styles.label, a.primary && styles.labelPrimary]} numberOfLines={1}>
-              {a.label}
-            </Text>
-          </View>
-        </TouchableRipple>
-      ))}
+      {shown.map(renderItem)}
     </View>
+  );
+}
+
+function renderItem(a: BottomAction) {
+  return (
+    <TouchableRipple
+      key={a.key}
+      onPress={a.onPress}
+      disabled={a.disabled}
+      style={[styles.item, a.primary && styles.itemPrimary]}
+      accessibilityRole="button"
+      accessibilityLabel={a.accessibilityLabel ?? a.label}
+      accessibilityState={{ disabled: !!a.disabled }}
+      testID={`bottom-action-${a.key}`}
+    >
+      <View style={[styles.itemInner, a.disabled && styles.disabled]}>
+        <Icon source={a.icon} size={24} color={a.primary ? colors.textOnDark : colors.brand} />
+        <Text style={[styles.label, a.primary && styles.labelPrimary]} numberOfLines={1}>
+          {a.label}
+        </Text>
+      </View>
+    </TouchableRipple>
   );
 }
 
@@ -68,6 +87,12 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.borderStrong,
   },
+  wrap: {
+    backgroundColor: colors.surface,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.borderStrong,
+  },
+  row: { flexDirection: 'row' },
   item: { flex: 1, minHeight: BOTTOM_ACTION_MIN_HEIGHT + 8 },
   itemPrimary: { backgroundColor: colors.brand },
   labelPrimary: { color: colors.textOnDark },
