@@ -9,6 +9,7 @@ import { SingleDistributeSheet } from './SackDistributeSheets';
 import { MoveRollsSheet, type MoveRollsJob } from './MoveRollsSheet';
 import { ReassignCustomerSheet, type ReassignJob } from './ReassignCustomerSheet';
 import { useBulkSackOps, type BulkSack } from './useBulkSackOps';
+import { singleDocItem } from './sackDocs';
 import {
   SACK_OP_LABEL,
   pruneRollSelection,
@@ -182,7 +183,11 @@ export function useSackOps(p: SackOpsParams) {
   );
 
   return {
-    menuActions: (sk: PoolSack): SackAction[] => buildMenuActions(sk, p, st, bulk.openTags),
+    menuActions: (sk: PoolSack): SackAction[] => {
+      // Tek çuval "İçerik dökümü" (masaüstü çuval editörü `SackContentDumpMenu`).
+      const doc = singleDocItem(sk);
+      return [...buildMenuActions(sk, p, st, bulk.openTags), { key: doc.key, icon: doc.icon, label: doc.label, hint: doc.hint, onPress: () => bulk.openDoc(doc.job) }];
+    },
     openBulk: bulk.openBulk,
     rollSel,
     toggleRoll: (sackId: string, rollId: string) => st.setRawRollSel((prev) => toggleRoll(pruneRollSelection(prev, p.sacks), sackId, rollId)),

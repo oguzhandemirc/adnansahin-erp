@@ -146,6 +146,9 @@ export interface FeatureFlags {
    *  (default false = alan çizilmez; masaüstü `useShipmentManualSackCountEnabled` aynası).
    *  Opsiyonel: eski backend göndermez. */
   shipmentManualSackCountEnabled?: boolean;
+  /** `shipping.sackDumpNameMode` — içerik dökümünde kumaş+renk adı rejimi (varsayılan `ikisi`;
+   *  masaüstü `useSackDumpNameMode` aynası). Opsiyonel: eski backend göndermez. */
+  sackDumpNameMode?: 'ikisi' | 'bizdeki' | 'musterideki';
   /** `shipping.orderRequirement` niyeti (off|warn|block, default warn). Yalnız ipucu metni;
    *  kapıyı sunucu uygular. Opsiyonel: eski backend göndermez. */
   shippingOrderRequirement?: 'off' | 'warn' | 'block';

@@ -4,6 +4,8 @@ import SackActionsSheet, { type SackAction } from './SackActionsSheet';
 import { BulkSacksDistributeSheet } from './SackDistributeSheets';
 import { SackTagsSheet } from './SackTagsSheet';
 import { bulkOps, bulkOpsTitle, type BulkMode, type BulkOpKey } from './sackOps';
+import { bulkDocItems } from './sackDocs';
+import { useSackDocs } from './SackDocSheet';
 
 // =============================================================================
 // Seçili çuvallar için TOPLU işlemler (masaüstü `SackBulkActions` ③ + İz): "İşlemler (n)" →
@@ -22,6 +24,7 @@ export function useBulkSackOps(p: { onChanged: () => void; onBulkDone: () => voi
   const [bulkJob, setBulkJob] = useState<{ mode: BulkMode; sackIds: string[] } | null>(null);
   const [tagSacks, setTagSacks] = useState<BulkSack[] | null>(null);
   const [tagsFromBulk, setTagsFromBulk] = useState(false);
+  const docs = useSackDocs();
 
   const openTags = (sacks: BulkSack[], fromBulk: boolean) => {
     setTagsFromBulk(fromBulk);
@@ -41,10 +44,15 @@ export function useBulkSackOps(p: { onChanged: () => void; onBulkDone: () => voi
         },
       }))
     : [];
+  // ② ÇIKTI (masaüstü `SackBulkActions`): Çeki listesi · İçerik dökümü — seçimden sonra, yıkıcılardan önce.
+  const docActions: SackAction[] = bulkMenu
+    ? bulkDocItems(bulkMenu).map((d) => ({ key: d.key, icon: d.icon, label: d.label, hint: d.hint, onPress: () => docs.open(d.job) }))
+    : [];
 
   const overlays = (
     <>
-      <SackActionsSheet target={bulkMenu ? { id: 'bulk', label: bulkOpsTitle(bulkMenu.length) } : null} actions={actions} onDismiss={() => setBulkMenu(null)} />
+      <SackActionsSheet target={bulkMenu ? { id: 'bulk', label: bulkOpsTitle(bulkMenu.length) } : null} actions={[...docActions, ...actions]} onDismiss={() => setBulkMenu(null)} />
+      {docs.sheet}
       <BulkSacksDistributeSheet
         job={bulkJob}
         onDismiss={() => setBulkJob(null)}
@@ -67,6 +75,8 @@ export function useBulkSackOps(p: { onChanged: () => void; onBulkDone: () => voi
   return {
     openBulk: (selected: BulkSack[]) => selected.length > 0 && setBulkMenu(selected),
     openTags,
+    /** Tek çuval ⋮ "İçerik dökümü" de aynı belge penceresini açar. */
+    openDoc: docs.open,
     overlays,
   };
 }

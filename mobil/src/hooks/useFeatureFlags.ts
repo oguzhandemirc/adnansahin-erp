@@ -144,6 +144,12 @@ export function useShipmentManualSackCountEnabled(): boolean {
   return useFeatureFlags().data?.shipmentManualSackCountEnabled ?? false;
 }
 
+/** `shipping.sackDumpNameMode` — içerik dökümü ad rejimi; tanınmayan/eksik → `ikisi` (masaüstü aynası). */
+export function useSackDumpNameMode(): 'ikisi' | 'bizdeki' | 'musterideki' {
+  const v = useFeatureFlags().data?.sackDumpNameMode;
+  return v === 'bizdeki' || v === 'musterideki' ? v : 'ikisi';
+}
+
 /** `shipping.orderRequirement` — tanınmayan/eksik değer backend varsayılanı `warn`e düşer. */
 export function useShippingOrderRequirement(): 'off' | 'warn' | 'block' {
   const v = useFeatureFlags().data?.shippingOrderRequirement;

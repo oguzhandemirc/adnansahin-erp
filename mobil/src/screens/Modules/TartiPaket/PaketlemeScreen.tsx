@@ -306,7 +306,7 @@ export default function PaketlemeScreen() {
   const lotSel = useLotSelection(lotView ? groupSacks : [], lotView ? lotParam : null);
   // Parti YÖNETİMİ (yalnız sevk partisi modu): başlık ⋮ + not satırı + "Partiye Al" (`lotManage.ts`).
   const currentLot = lotView && lotParam && lotParam !== POOL_LOT ? (groups.find((g) => g.id === lotParam) ?? null) : null;
-  const lotMenu = useLotMenu({ customerId, lot: currentLot, lotMode, onDeleted: () => nav.goBack() });
+  const lotMenu = useLotMenu({ customerId, lot: currentLot, lotMode, sackIds: currentLot ? groupSacks.map((s) => s.id) : [], onDeleted: () => nav.goBack() });
   const assignLot = useAssignLot({ customerId, currentLotId: currentLot?.id ?? null, lots: groups, onDone: lotSel.clear });
   // Çuval işlemleri (Dilim C, `sackOps.ts`): ⋮ dağıt/cari/iz · seçim "İşlemler (n)" · açık çuvalda top seçimi.
   const sackOps = useSackOps({
