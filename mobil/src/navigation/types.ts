@@ -51,6 +51,8 @@ export type MainStackParamList = {
   SevkiyatGecmisi: { customerId: string; customerName: string } | undefined;
   // "Tüm Çuvallar" (masaüstü `SacksListView`); `customerless` = müşterisiz (genel stok) kilitli.
   SackSearch: { customerless?: boolean } | undefined;
+  // Müşterisiz (genel stok) tek çuval çalışma alanı: içerik · top okut · tart · etiket · cari ata.
+  MusterisizCuval: { sackId: string; sackNo: string };
   SevkiyatDetay: { shipmentId: string; shipmentNo?: string };
   // Çuval Havuzu: müşteri workspace'i (çuval aç/okut/tart). branchId opsiyonel.
   // packingGroupId: açılışta ön seçili parti (`'none'` = partisiz havuz); yoksa seçim boş (bugünkü davranış).

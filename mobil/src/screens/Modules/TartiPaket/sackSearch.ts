@@ -229,8 +229,8 @@ export type SackRowTarget =
   /** Sevkiyattaki çuval → sevkiyat detayı (masaüstü: salt-okunur detay). */
   | { kind: 'shipment'; shipmentId: string; shipmentNo: string }
   /**
-   * Depodaki müşterisiz çuval — tablette carisiz Paketleme yok (`/pool/sacks` cari UUID'i ister);
-   * ekran "Cariyi değiştir" sayfasını açar (masaüstü `ReassignCustomerDialog`), atanınca satır Paketleme'ye gider.
+   * Depodaki müşterisiz çuval — carisiz Paketleme yok (`/pool/sacks` cari UUID'i ister); ekran
+   * müşterisiz çuval çalışma alanını açar (`MusterisizCuval`: içerik · okut · tart · etiket · cari ata).
    */
   | { kind: 'customerless'; sackId: string; sackNo: string };
 

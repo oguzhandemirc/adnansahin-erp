@@ -123,6 +123,27 @@ export interface SackContentsLite {
   rolls: { id: string; qualityGrade: string | null }[];
 }
 
+/** `GET /shipping/sacks/:id/contents` — tek çuval çalışma alanı (müşterisiz çuval ekranı) için alt küme. */
+export interface SackDetail {
+  id: string;
+  sackNo: string;
+  /** Prisma Decimal — metin gelebilir; `musterisizCuval.ts` sayıya çevirir. */
+  weightKg: number | string | null;
+  customer: { id: string; name: string } | null;
+  notes: string | null;
+  shipment: { id: string; shipmentNo: string; status: ShipmentStatus } | null;
+  rolls: {
+    id: string;
+    barcode: string | null;
+    currentQty: number | string;
+    width: number | string | null;
+    qualityGrade: string | null;
+    item: { id: string; name: string };
+    color: { id: string; name: string; hex: string | null } | null;
+  }[];
+  swatches: { id: string; barcode: string | null; item: { id: string; name: string }; color: { id: string; name: string } | null }[];
+}
+
 /** Top aktarma hedefi — `GET /shipping/sack-search` (scope=POOL) satırının kullanılan alt kümesi. */
 export interface SackTargetRow {
   id: string;
@@ -850,6 +871,10 @@ export const packingService = {
   /** Tek çuvalın içeriği (top başına kalite dahil) — açık çuval satırı ve içerik uyarısı için. */
   getSackContents: (sackId: string): Promise<ApiResponse<SackContentsLite>> =>
     apiClient.get<ApiResponse<SackContentsLite>>(`/shipping/sacks/${sackId}/contents`).then((r) => r.data),
+
+  /** Aynı uç, tam başlık + içerik (müşterisiz çuval ekranı: `/pool/sacks` cari UUID'i ister). */
+  getSackDetail: (sackId: string): Promise<ApiResponse<SackDetail>> =>
+    apiClient.get<ApiResponse<SackDetail>>(`/shipping/sacks/${sackId}/contents`).then((r) => r.data),
 
   /** Top aktarma HEDEFLERİ: depodaki (POOL) çuvallar, sunucu araması, en yeni üstte (masaüstü `MoveRollsDialog`). */
   searchPoolSackTargets: (search: string): Promise<CursorPaginatedResponse<SackTargetRow>> => {

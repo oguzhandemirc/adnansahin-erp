@@ -18,7 +18,8 @@ import { useSevkScanJump } from './useSevkScanJump';
 import { barActionsFor } from './scanBarUi';
 import { SackFilterSheet } from './SackFilterSheet';
 import { SackSearchRowView } from './SackSearchRowView';
-import { ReassignCustomerSheet, type ReassignJob } from './ReassignCustomerSheet';
+import { useOpenCustomerlessSack } from './MusterisizCuvalScreen';
+import { customerlessListKeys } from './musterisizCuval';
 import { useSackSearchBulk } from './useSackSearchBulk';
 import {
   CUSTOMERLESS,
@@ -41,7 +42,7 @@ import {
 // bütün çuvallar; `customerless` parametresiyle açılınca "Müşterisiz çuvallar (genel stok)"
 // (`filter[customerId]=none`, kilitli). Süzme + sıralama + cursor SUNUCUDA; süzgeçler tek
 // "Filtre (n)" sayfasında, etkinler liste üstünde çip (dokun → kalkar). Satır → çuvalın carisi +
-// partisi içindeki Paketleme; sevkiyattaki çuval → sevkiyat detayı; müşterisiz → cari ata.
+// partisi içindeki Paketleme; sevkiyattaki çuval → sevkiyat detayı; müşterisiz → müşterisiz çuval çalışma alanı.
 // =============================================================================
 
 const PAGE_SIZE = 50;
@@ -76,17 +77,20 @@ export default function SackSearchScreen() {
   const [sort, setSort] = useState<SackSortKey>('new');
   const [filterOpen, setFilterOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
-  const [reassign, setReassign] = useState<ReassignJob | null>(null);
+  const openSack = useOpenCustomerlessSack();
   const { q, rows, totalText } = useSackList(filters, customerId, terim, sort);
   // Seçim süzgeç/arama/sıralama değişince sıfırlanır; listeden düşen çuval seçimden de düşer.
   const bulk = useSackSearchBulk({ rows, selKey: JSON.stringify([filters, terim, sort, customerId]), onChanged: () => void q.refetch() });
   const n = activeFilterCount(filters);
   const sortLabel = SACK_SORTS.find((s) => s.key === sort)?.label ?? '';
-  const barKeys = searchBarKeys({ selecting: bulk.selecting, lotMode: bulk.lotMode });
+  const baseKeys = searchBarKeys({ selecting: bulk.selecting, lotMode: bulk.lotMode });
+  // Müşterisiz kovada seçim yokken "Yeni Çuval" (müşterisiz çuval açılır, çalışma alanına geçilir).
+  const barKeys = customerless ? customerlessListKeys(bulk.selecting, baseKeys) : baseKeys;
   const allActions: BottomAction[] = [
     { key: 'okut', icon: 'barcode-scan', label: 'Okut', onPress: openScan, accessibilityLabel: 'Çuval ya da top okut, carisine git' },
     { key: 'filtre', icon: 'filter-variant', label: n > 0 ? `Filtre (${n})` : 'Filtre', onPress: () => setFilterOpen(true) },
     { key: 'sirala', icon: 'sort', label: sortLabel, accessibilityLabel: `Sıralama: ${sortLabel}`, onPress: () => setSortOpen(true) },
+    { key: 'yeni-cuval', icon: 'plus-box', label: 'Yeni Çuval', disabled: openSack.isPending, onPress: () => openSack.mutate() },
     ...bulk.actions,
   ];
 
@@ -94,7 +98,7 @@ export default function SackSearchScreen() {
     const t = sackRowTarget(s);
     if (t.kind === 'packing') nav.navigate('Paketleme', t.params);
     else if (t.kind === 'shipment') nav.navigate('SevkiyatDetay', { shipmentId: t.shipmentId, shipmentNo: t.shipmentNo });
-    else setReassign({ sackId: t.sackId, sackNo: t.sackNo, customerId: null, customerName: null, branchId: null });
+    else nav.navigate('MusterisizCuval', { sackId: t.sackId, sackNo: t.sackNo });
   };
 
   return (
@@ -135,7 +139,6 @@ export default function SackSearchScreen() {
         onSelect={(v) => { setSort(v as SackSortKey); setSortOpen(false); }}
         onDismiss={() => setSortOpen(false)}
       />
-      <ReassignCustomerSheet job={reassign} onDismiss={() => setReassign(null)} onDone={() => void q.refetch()} />
     </ScreenChrome>
   );
 }
