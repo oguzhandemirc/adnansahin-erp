@@ -117,11 +117,9 @@ export function lotNoteLine(lot: Pick<PackingGroupSummary, 'note'>): string | nu
   return n ? n : null;
 }
 
-/** Havuz satırının alt yazısı: "N çuval · N top · N m · N kg" (tartı yoksa kg yazılmaz). */
-export function poolRowMeta(u: { sackCount: number; rollCount: number; totalQty: number; weightKg: number | null }): string {
-  const parts = [`${u.sackCount} çuval`, `${u.rollCount} top`, `${oneDecimal(u.totalQty ?? 0)} m`];
-  if (u.weightKg != null) parts.push(`${oneDecimal(u.weightKg)} kg`);
-  return parts.join(' · ');
+/** Kompakt havuz satırının sayısı: "N çuval · N top" (metraj/kg yok — 2026-12-02 kullanıcı kararı). */
+export function poolRowMeta(u: { sackCount: number; rollCount: number }): string {
+  return `${u.sackCount} çuval · ${u.rollCount} top`;
 }
 
 /** Açık partiler en yeni üstte (masaüstü varsayılanı); tarihsiz (eski backend) sona. Liste cari başına TAMDIR (cursor yok). */

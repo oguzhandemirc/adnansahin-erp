@@ -1,15 +1,13 @@
-// BEKÇİ — tablet parti listesi arama/sıralama + özet kutuları (masaüstü `packingLotList` /
-// `PackingLotSummaryCards` ikizi).
-// Negatif sonda: `filterLots` kodu aramadı → "⭐ kodla bulunur" kırmızı; ad sıralaması
-// sözlüksel oldu → "⭐ sayı-duyarlı" kırmızı.
-import { filterLots, nextLotSort, sortLots, summaryBoxes, unweighedRowLot, unweighedRowMeta } from './lotList';
+// BEKÇİ — tablet parti listesi: arama (masaüstü `packingLotList` ikizi), arama kutusu eşiği ve
+// üst özet sütunları (2026-12-02 kullanıcı kararı: tek sıra, en çok 4 sütun, metraj/kg/tartısız yok).
+// Negatif sonda koşuldu: `filterLots` kodu aramadı → "⭐ kodla bulunur" kırmızı; `lotSummaryColumns`
+// "Kalem"i eşitken de ekledi → "⭐ kalem yalnız farklıysa" kırmızı; eşik `> 6` yazıldı → "⭐ 6+ partide" kırmızı.
+import { LOT_SEARCH_MIN, filterLots, lotSummaryColumns, showLotSearch } from './lotList';
 
-const L = (name: string, over: Partial<{ code: string; note: string | null; createdAt: string; sackCount: number }> = {}) => ({
+const L = (name: string, over: Partial<{ code: string; note: string | null }> = {}) => ({
   name,
   code: `PRT-2612-${name}`,
   note: null as string | null,
-  createdAt: '2026-12-01T08:00:00Z',
-  sackCount: 1,
   ...over,
 });
 
@@ -25,65 +23,51 @@ describe('parti arama (istemcide)', () => {
   });
 });
 
-describe('parti sıralaması', () => {
-  const rows = [
-    L('P-10', { createdAt: '2026-12-01T10:00:00Z', sackCount: 2 }),
-    L('P-2', { createdAt: '2026-12-01T09:00:00Z', sackCount: 5 }),
-    L('P-1', { createdAt: '2026-12-01T11:00:00Z', sackCount: 2 }),
-  ];
-  it('en yeni üstte', () => {
-    expect(sortLots(rows, 'newest').map((r) => r.name)).toEqual(['P-1', 'P-10', 'P-2']);
+describe('arama kutusu eşiği', () => {
+  it('⭐ 6+ partide görünür, azında çizilmez', () => {
+    expect(LOT_SEARCH_MIN).toBe(6);
+    expect(showLotSearch(5, '')).toBe(false);
+    expect(showLotSearch(6, '')).toBe(true);
+    expect(showLotSearch(0, '')).toBe(false);
   });
-  it('⭐ ada göre sayı-duyarlı (P-2 < P-10)', () => {
-    expect(sortLots(rows, 'name').map((r) => r.name)).toEqual(['P-1', 'P-2', 'P-10']);
-  });
-  it('çuval sayısı çoktan aza, eşitlikte en yeni', () => {
-    expect(sortLots(rows, 'sackCount').map((r) => r.name)).toEqual(['P-2', 'P-1', 'P-10']);
-  });
-  it('tuş döngüsü', () => {
-    expect(nextLotSort('newest')).toBe('name');
-    expect(nextLotSort('name')).toBe('sackCount');
-    expect(nextLotSort('sackCount')).toBe('newest');
+  it('yazılmış arama varken kutu kaybolmaz (silinebilsin)', () => {
+    expect(showLotSearch(2, 'P-')).toBe(true);
+    expect(showLotSearch(2, '   ')).toBe(false);
   });
 });
 
-describe('özet kutuları', () => {
-  const s = { ungrouped: { sackCount: 2, rollCount: 6, totalQty: 250.5, weightKg: 40 }, openLotCount: 3, unweighedSackCount: 4 };
-  const lots = [
-    { sackCount: 5, totalQty: 1000, weightKg: 300.2 },
-    { sackCount: 0, totalQty: 0, weightKg: null },
-  ];
-  const orders = [{ lines: [{ openQty: 120.5 }, { openQty: 0 }] }, { lines: [{ openQty: 80 }] }] as never;
-  it('dört kutunun metinleri', () => {
-    const b = summaryBoxes(s, lots, orders);
-    expect(b.map((x) => [x.title, x.value, x.hint])).toEqual([
-      ['Açık parti', '3', '5 çuval partilerde · 1 boş'],
-      ['Bekleyen mal', '1.250,5 m', '7 çuval · 340,2 kg'],
-      ['Tartılmamış çuval', '4', 'dokun, listele'],
-      ['Açık sipariş', '200,5 m', '2 sipariş · 2 satır'],
+describe('üst özet sütunları', () => {
+  const s = { ungrouped: { sackCount: 2, rollCount: 6, totalQty: 250.5, weightKg: 40 }, openLotCount: 3 };
+  const lots = [{ sackCount: 5 }, { sackCount: 0 }];
+  const ord = (...open: number[]) => ({ lines: open.map((openQty) => ({ openQty })) });
+  const view = (c: ReturnType<typeof lotSummaryColumns>) => c.map((x) => [x.label, x.value]);
+
+  it('⭐ kalem yalnız sipariş sayısından FARKLIYSA (4 sütun)', () => {
+    const c = lotSummaryColumns(s, lots, [ord(120.5, 0, 30), ord(80)] as never);
+    expect(view(c)).toEqual([
+      ['Açık parti', '3'],
+      ['Çuval', '7'],
+      ['Sipariş', '2'],
+      ['Kalem', '3'],
     ]);
   });
-  it('⭐ yalnız tartısız çuval varken "Tartılmamış" dokunulur; sipariş dokunulmaz', () => {
-    const b = summaryBoxes(s, lots, orders);
-    expect(b.filter((x) => x.tappable).map((x) => x.key)).toEqual(['unweighed']);
-    const none = summaryBoxes({ ...s, unweighedSackCount: 0 }, lots, orders);
-    expect(none.find((x) => x.key === 'unweighed')).toMatchObject({ hint: 'hepsi tartılı', tappable: false });
+  it('⭐ kalem = sipariş → "Kalem" sütunu YOK (3 sütun)', () => {
+    const c = lotSummaryColumns(s, lots, [ord(10), ord(20, 0)] as never);
+    expect(c.map((x) => x.key)).toEqual(['lots', 'sacks', 'orders']);
   });
-  it('veri yokken "…", tartı yoksa "kg yok", eski backend sayıyı göndermezse dokunulmaz', () => {
-    expect(summaryBoxes(undefined, undefined, undefined).map((x) => x.value)).toEqual(['…', '…', '…', '…']);
-    const noKg = summaryBoxes({ ...s, ungrouped: { ...s.ungrouped, weightKg: null } }, [lots[1]], []);
-    expect(noKg[1].hint).toBe('2 çuval · kg yok');
-    expect(noKg[3].hint).toBe('açık satır yok');
-    expect(summaryBoxes({ ...s, unweighedSackCount: undefined }, lots, orders)[2].tappable).toBe(false);
+  it('sıfırlar: sipariş yok → 3 sütun, değerler 0', () => {
+    const c = lotSummaryColumns({ ...s, ungrouped: { ...s.ungrouped, sackCount: 0 }, openLotCount: 0 }, [], []);
+    expect(view(c)).toEqual([
+      ['Açık parti', '0'],
+      ['Çuval', '0'],
+      ['Sipariş', '0'],
+    ]);
   });
-});
-
-describe('tartısız çuval satırı', () => {
-  it('parti adı / havuz + top + metraj; dokununca çuvalın partisi', () => {
-    const r = { packingGroup: { id: 'g1', name: 'P-3' }, rollCount: 5, swatchCount: 0, totalQty: 187.5 };
-    expect(unweighedRowMeta(r)).toBe('P-3 · 5 top · 187,5 m');
-    expect(unweighedRowLot(r)).toBe('g1');
-    expect(unweighedRowMeta({ ...r, packingGroup: null, rollCount: 0, swatchCount: 0 })).toBe('Havuz · 0 top');
-    expect(unweighedRowLot({ packingGroup: null })).toBe('none');
+  it('veri gelmediyse "…" ve kalem sütunu çizilmez', () => {
+    expect(view(lotSummaryColumns(undefined, undefined, undefined))).toEqual([
+      ['Açık parti', '…'],
+      ['Çuval', '…'],
+      ['Sipariş', '…'],
+    ]);
   });
 });

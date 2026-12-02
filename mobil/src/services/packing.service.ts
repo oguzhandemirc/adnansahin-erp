@@ -66,18 +66,6 @@ export interface PackingLotCustomerSummary {
   ungrouped: { sackCount: number; rollCount: number; totalQty: number; weightKg: number | null };
   openLotCount: number;
   closedLotCount: number;
-  /** Carinin sevk edilmemiş (havuz + açık parti) tartısız çuvalları (opsiyonel: eski backend göndermez). */
-  unweighedSackCount?: number;
-}
-
-/** Tartılmamış çuval listesi satırı — `GET /shipping/sack-search` (`filter[weighed]=false`) alt kümesi. */
-export interface UnweighedSackRow {
-  id: string;
-  sackNo: string;
-  packingGroup: { id: string; name: string } | null;
-  rollCount: number;
-  swatchCount: number;
-  totalQty: number;
 }
 
 /** Toplu dağıtma önizlemesi — `POST /shipping/sacks/distribute/preview` (yazma yok; etkilenen her top). */
@@ -886,16 +874,6 @@ export const packingService = {
   /** "Tüm Çuvallar" listesi — sorguyu `buildSackSearchQuery` kurar (süzme/sıralama/cursor SUNUCUDA). */
   searchSacks: (query: URLSearchParams): Promise<CursorPaginatedResponse<SackSearchRow>> =>
     apiClient.get<CursorPaginatedResponse<SackSearchRow>>(`/shipping/sack-search?${query.toString()}`).then((r) => r.data),
-
-  /** Carinin sevk edilmemiş TARTISIZ çuvalları (özet kutusunun listesi) — süzme SUNUCUDA. */
-  listUnweighedSacks: (customerId: string): Promise<CursorPaginatedResponse<UnweighedSackRow>> => {
-    const q = new URLSearchParams();
-    q.set('filter[customerId]', customerId);
-    q.set('filter[weighed]', 'false');
-    q.set('filter[scope]', 'POOL');
-    q.set('limit', '200');
-    return apiClient.get<CursorPaginatedResponse<UnweighedSackRow>>(`/shipping/sack-search?${q.toString()}`).then((r) => r.data);
-  },
 
   // ── Kartela stoğu (seçerek-ekle picker'ını besler) ──
   listKartelaStock: (search?: string): Promise<ApiResponse<KartelaStockGroup[]>> =>

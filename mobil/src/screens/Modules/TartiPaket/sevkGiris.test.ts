@@ -30,9 +30,9 @@ describe('parti / havuz satırı alt yazısı (masaüstü PackingLotListView sü
     expect(lotNoteLine({ note: '   ' })).toBeNull();
     expect(lotNoteLine({ note: null })).toBeNull();
   });
-  it('havuz: çuval · top · metraj · kg', () => {
-    expect(poolRowMeta({ sackCount: 2, rollCount: 7, totalQty: 1234.5, weightKg: 40 })).toBe('2 çuval · 7 top · 1.234,5 m · 40 kg');
-    expect(poolRowMeta({ sackCount: 1, rollCount: 1, totalQty: 50, weightKg: null })).toBe('1 çuval · 1 top · 50 m');
+  it('kompakt havuz satırı: yalnız çuval · top (metraj/kg yok)', () => {
+    expect(poolRowMeta({ sackCount: 2, rollCount: 7 })).toBe('2 çuval · 7 top');
+    expect(poolRowMeta({ sackCount: 0, rollCount: 0 })).toBe('0 çuval · 0 top');
   });
 });
 
