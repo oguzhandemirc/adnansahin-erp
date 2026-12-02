@@ -1,7 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Text, TextInput, ActivityIndicator, TouchableRipple, Icon, Button } from 'react-native-paper';
-import { FlashList } from '@shopify/flash-list';
+import { Text, TextInput, ActivityIndicator, TouchableRipple, Button } from 'react-native-paper';
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -22,6 +21,8 @@ import { gateQueryParams, gateTarget, gateWarning, withoutCustomerless } from '.
 import { useSevkScanJump } from './useSevkScanJump';
 import { CustomerlessEntry } from './CustomerlessEntry';
 import { barActionsFor } from './scanBarUi';
+import { CustomerGateList } from './CustomerGateList';
+import { wantsFullList } from './alphaIndex';
 
 // =============================================================================
 // SEVKİYAT — GİRİŞ = CARİ SEÇİMİ (masaüstü `SackEntryGate` → `CustomerStep` emsali).
@@ -29,10 +30,12 @@ import { barActionsFor } from './scanBarUi';
 // TÜM cariler; arama, sıralama (TEK sıra: ada göre A→Z, Türkçe harmanlama) ve
 // sayfalama SUNUCUDA (`GET /shipping/sack-search/customers`, `gateQueryParams`). Satırda
 // yalnız cari adı. "Müşterisiz çuvallar" başta SABİT giriş (`CustomerlessEntry`; aramadan
-// bağımsız). Eylemler altta sabit menüde.
+// bağımsız). Eylemler altta sabit menüde. Sağ kenarda alfabe şeridi (`CustomerGateList`):
+// aramasızken sayfalar arka arkaya SONUNA kadar çekilir (≤ 500 cari; üstünde şerit yok).
 // =============================================================================
 
-const PAGE_SIZE = 50;
+/** Sunucunun `/sack-search/customers` sayfa tavanı (`limit` ≤ 200): tam liste en az turda gelir. */
+const PAGE_SIZE = 200;
 
 export default function TartiPaketScreen() {
   const compact = useDeviceType() === 'phone';
@@ -60,6 +63,13 @@ export default function TartiPaketScreen() {
     () => withoutCustomerless((customersQ.data?.pages ?? []).flatMap((p) => p.data?.items ?? [])),
     [customersQ.data],
   );
+  // Alfabe şeridi tam liste ister: aramasızken sayfalar arka arkaya (hata olursa durur, kaydırma yine çeker).
+  // (Yer tutucu veri — önceki aramanın cevabı — ve süren çekim beklenir.)
+  const { hasNextPage, isFetching, isPlaceholderData, isFetchNextPageError, fetchNextPage } = customersQ;
+  const fullList = wantsFullList({ searching: terim !== '', count: rows.length, hasMore: hasNextPage });
+  useEffect(() => {
+    if (fullList && !isFetching && !isPlaceholderData && !isFetchNextPageError) void fetchNextPage();
+  }, [fullList, isFetching, isPlaceholderData, isFetchNextPageError, fetchNextPage, rows.length]);
 
   // Sevk kapısı sayacı (PLANNED) — köprü kartı (koşullu, listenin üstünde).
   const boardQ = useQuery({
@@ -87,18 +97,6 @@ export default function TartiPaketScreen() {
     if (t.kind === 'lots') nav.navigate('SevkParti', { customerId: t.customerId, customerName: t.customerName });
     else nav.navigate('Paketleme', t.params);
   };
-
-  // Satırda YALNIZ cari adı (sayılar parti ekranında); bekleyen çuvalı olmayan cari soluk yazılır.
-  const renderRow = (b: SackCustomerBucket) => (
-    <TouchableRipple onPress={() => openCustomer(b)} style={styles.row} accessibilityRole="button" accessibilityLabel={b.name}>
-      <View style={styles.rowInner}>
-        <Text style={[styles.rowName, b.sackCount === 0 && styles.rowNameDim]} numberOfLines={2}>
-          {b.name}
-        </Text>
-        <Icon source="chevron-right" size={22} color={colors.textMuted} />
-      </View>
-    </TouchableRipple>
-  );
 
   const emptyText = terim ? 'Aramayla eşleşen cari yok.' : 'Cari yok.';
 
@@ -135,18 +133,15 @@ export default function TartiPaketScreen() {
       </View>
       {warning ? <Text style={styles.warning}>{warning}</Text> : null}
 
-      <View style={styles.listWrap}>
-        <FlashList
-          data={rows}
-          keyExtractor={(b) => b.customerId ?? '__customerless'}
-          renderItem={({ item }) => renderRow(item)}
-          contentContainerStyle={styles.listContent}
-          keyboardShouldPersistTaps="handled"
-          onEndReachedThreshold={0.5}
+      <CustomerGateList
+          rows={rows}
+          searching={terim !== ''}
+          hasMore={hasNextPage}
+          onPress={openCustomer}
           onEndReached={() => {
             if (customersQ.hasNextPage && !customersQ.isFetchingNextPage) void customersQ.fetchNextPage();
           }}
-          ListHeaderComponent={
+          header={
             <>
               {canShip && doorCount > 0 ? (
                 <TouchableRipple onPress={() => nav.navigate('Sevkiyat')} style={styles.bridge}>
@@ -162,7 +157,7 @@ export default function TartiPaketScreen() {
               <CustomerlessEntry onPress={() => nav.navigate('SackSearch', { customerless: true })} />
             </>
           }
-          ListEmptyComponent={
+          empty={
             customersQ.isLoading ? (
               <ActivityIndicator style={styles.loading} />
             ) : customersQ.isError ? (
@@ -176,9 +171,8 @@ export default function TartiPaketScreen() {
               <Text style={styles.emptyText}>{emptyText}</Text>
             )
           }
-          ListFooterComponent={customersQ.isFetchingNextPage ? <ActivityIndicator style={styles.loading} /> : null}
-        />
-      </View>
+          footer={customersQ.isFetchingNextPage ? <ActivityIndicator style={styles.loading} /> : null}
+      />
 
       <BottomActionBar
         above={triggerHint}
@@ -210,21 +204,6 @@ const styles = StyleSheet.create({
     fontSize: typography.size.xs,
     color: colors.warningText,
   },
-  // Sıkı liste: tek satırlık ad ile 56 dp (dokunma hedefi ≥ 48); uzun ad 2 satıra iner.
-  row: {
-    minHeight: 56,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: spacing.xs + 2,
-    justifyContent: 'center',
-  },
-  rowInner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
-  rowName: { flex: 1, fontSize: typography.size.base + 1, fontWeight: typography.weight.bold, color: colors.text },
-  rowNameDim: { color: colors.textSecondary },
-  listWrap: { flex: 1 },
-  listContent: { padding: spacing.md, paddingBottom: spacing.xxl },
   loading: { marginTop: spacing.xxl },
   emptyText: { fontSize: typography.size.sm, color: colors.textMuted, marginVertical: spacing.md, textAlign: 'center' },
   searchBar: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, backgroundColor: colors.appBg },
