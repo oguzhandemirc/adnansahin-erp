@@ -16,16 +16,19 @@ type PaketlemeParams = MainStackParamList['Paketleme'];
 // ── Cari kapısı sorgusu (kullanıcı kararı 2026-12-02: süzgeç ve sıralama tuşu yok) ──
 
 /**
- * Cari listesi sorgusu: TÜM cariler, sıralama SUNUCU varsayılanı — `withSacksOnly` ve
- * `sortBy`/`sortOrder` GÖNDERİLMEZ. Sunucu bunlar yokken `sackCount desc, ad, id` sıralar
- * (`sack-search.service.ts` `listSackCustomers`): bekleyen çuvalı olanlar üstte, sonra ada göre.
+ * Cari listesi sorgusu: TÜM cariler (`withSacksOnly` GÖNDERİLMEZ), TEK sıra ALFABETİK —
+ * `sortBy=name&sortOrder=asc` SUNUCUDA (`sack-search.service.ts` `listSackCustomers`:
+ * `ORDER BY t.name ASC, t.id`; `customers.name` `COLLATE public.tr_sort` = ICU Türkçe:
+ * C<Ç, G<Ğ, I(ı)<İ, O<Ö, S<Ş, U<Ü, sayı-duyarlı). İstemci yeniden sıralamaz.
  */
 export function gateQueryParams(terim: string, cursor: string | undefined, limit: number): {
   search?: string;
+  sortBy: 'name';
+  sortOrder: 'asc';
   cursor?: string;
   limit: number;
 } {
-  return { search: terim || undefined, cursor, limit };
+  return { search: terim || undefined, sortBy: 'name', sortOrder: 'asc', cursor, limit };
 }
 
 /** Masaüstü kapısının uyarı şeridi: İLK sayfanın `warnings[0]`i (sunucu göndermezse null). */

@@ -175,18 +175,16 @@ describe('resolveEntryScan — okut → cariye atla', () => {
 });
 
 describe('cari kapısı sorgusu + uyarı şeridi (masaüstü SackEntryGate)', () => {
-  // Kullanıcı kararı 2026-12-02: tüm cariler, sıralama tuşu yok → sıra sunucu varsayılanı
-  // (çuvalı olanlar üstte, sonra ad). Negatif sonda koşuldu: `gateQueryParams` `withSacksOnly: true`
-  // ekleyince "⭐ tüm cariler" kırmızı.
-  it('⭐ tüm cariler, sunucu varsayılan sırası: withSacksOnly / sortBy / sortOrder GÖNDERİLMEZ', () => {
+  // Kullanıcı kararı 2026-12-02: tüm cariler, süzgeç/sıralama tuşu yok, TEK sıra alfabetik (sunucuda
+  // `sortBy=name&sortOrder=asc`). Negatif sonda koşuldu: `gateQueryParams` `withSacksOnly: true` ekleyince
+  // "⭐ tüm cariler" kırmızı; `sortBy` kaldırılınca (sunucu varsayılanı çuvalı-üstte) yine kırmızı.
+  it('⭐ tüm cariler, alfabetik (A→Z) sıra sunucudan; withSacksOnly GÖNDERİLMEZ', () => {
     const p = gateQueryParams('', undefined, 50);
-    expect(p).toEqual({ search: undefined, cursor: undefined, limit: 50 });
+    expect(p).toEqual({ search: undefined, sortBy: 'name', sortOrder: 'asc', cursor: undefined, limit: 50 });
     expect(p).not.toHaveProperty('withSacksOnly');
-    expect(p).not.toHaveProperty('sortBy');
-    expect(p).not.toHaveProperty('sortOrder');
   });
-  it('arama terimi ve cursor sunucuya gider', () => {
-    expect(gateQueryParams('ali', 'c2', 50)).toEqual({ search: 'ali', cursor: 'c2', limit: 50 });
+  it('arama terimi ve cursor sunucuya gider (sıra aramada da alfabetik)', () => {
+    expect(gateQueryParams('ali', 'c2', 50)).toEqual({ search: 'ali', sortBy: 'name', sortOrder: 'asc', cursor: 'c2', limit: 50 });
   });
   it('müşterisiz giriş sayısı: "N çuval · N top"', () => {
     expect(customerlessEntryMeta([{ customerId: null, sackCount: 2, rollCount: 9 }])).toBe('2 çuval · 9 top');

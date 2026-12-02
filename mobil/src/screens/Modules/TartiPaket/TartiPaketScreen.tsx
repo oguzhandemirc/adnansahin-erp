@@ -16,7 +16,6 @@ import { useDeviceType } from '../../../hooks/useDeviceType';
 import { useManualRefresh } from '../../../hooks/useManualRefresh';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
 import { usePackingLotMode } from '../../../hooks/useFeatureFlags';
-import { useSessionStore } from '../../../store/sessionStore';
 import type { MainStackParamList } from '../../../navigation/types';
 import { colors, palette, radius, spacing, typography } from '../../../theme';
 import { gateQueryParams, gateTarget, gateWarning, withoutCustomerless } from './sevkGiris';
@@ -27,7 +26,7 @@ import { barActionsFor } from './scanBarUi';
 // =============================================================================
 // SEVKİYAT — GİRİŞ = CARİ SEÇİMİ (masaüstü `SackEntryGate` → `CustomerStep` emsali).
 //   cari → [sevk partisi modunda] parti adımı (`SevkParti`) → Paketleme.
-// TÜM cariler; arama, sıralama (sunucu varsayılanı: çuvalı olanlar üstte, sonra ad) ve
+// TÜM cariler; arama, sıralama (TEK sıra: ada göre A→Z, Türkçe harmanlama) ve
 // sayfalama SUNUCUDA (`GET /shipping/sack-search/customers`, `gateQueryParams`). Satırda
 // yalnız cari adı. "Müşterisiz çuvallar" başta SABİT giriş (`CustomerlessEntry`; aramadan
 // bağımsız). Eylemler altta sabit menüde.
@@ -44,15 +43,10 @@ export default function TartiPaketScreen() {
   const lotMode = usePackingLotMode();
   const { openScan, scanModal, hardware, triggerHint } = useSevkScanJump();
 
-  // Bulunulan makine adı — telefonda başlık subtitle'ı (Ham Giriş/Kurşun/Tambur ile aynı desen).
-  const activeSession = useSessionStore((s) => s.active);
-  const machineName =
-    activeSession?.machine?.name || activeSession?.machine?.code || activeSession?.station?.name || undefined;
-
   const [search, setSearch] = useState('');
   const terim = useDebouncedValue(search, 300).trim();
 
-  // ⚠️ Terim SORGU ANAHTARINDA — yoksa eski cevap gösterilir. Tüm cariler; sıra sunucu varsayılanı.
+  // ⚠️ Terim SORGU ANAHTARINDA — yoksa eski cevap gösterilir. Tüm cariler; sıra ada göre (sunucuda).
   const customersQ = useInfiniteQuery({
     queryKey: ['sack-search', 'customers', terim],
     queryFn: ({ pageParam }) => packingService.listSackCustomers(gateQueryParams(terim, pageParam, PAGE_SIZE)),
@@ -111,8 +105,8 @@ export default function TartiPaketScreen() {
   return (
     <ScreenChrome
       title="Sevkiyat"
-      subtitle={compact ? machineName : undefined}
-      hidePlaceChip={compact}
+      // Başlık tek satır "Sevkiyat": oturumun yer adı (ör. "Sevkiyat / Paketleme") YALNIZ bu ekranda gizli.
+      hidePlaceChip
       headerExtras={
         <RefreshButton
           headerStyle
