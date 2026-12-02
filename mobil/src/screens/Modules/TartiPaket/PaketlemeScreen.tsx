@@ -45,17 +45,17 @@ import { useDeviceType } from '../../../hooks/useDeviceType';
 import { useSackWeigh } from '../../../hooks/useSackWeigh';
 import SackActionsSheet, { type SackAction } from './SackActionsSheet';
 import SackNoteSheet from './SackNoteSheet';
-import SackManualWeightSheet from './SackManualWeightSheet';
+import SackManualWeightSheet, { type ManualWeighTarget } from './SackManualWeightSheet';
 import { SackLabelPrinter, type SackLabelJob } from '../../../components/labels/SackLabelPrinter';
 import {
   useShipmentConfirmationEnabled,
-  useShippingManualWeightRestrictedEnabled,
   useShippingWeighRequiredEnabled,
   usePackingGroupsEnabled,
   usePackingLotMode,
   FLAGS_KEY,
 } from '../../../hooks/useFeatureFlags';
-import { usePermissions } from '../../../hooks/usePermission';
+import { useCanEnterManualWeight } from '../../../hooks/useCanEnterManualWeight';
+import { SCALE_OFFLINE_NOTE } from '../../../hooks/sackWeighFallback';
 import type { MainStackParamList } from '../../../navigation/types';
 import { foldSearchText } from '../../../utils/searchFold';
 import { useScanClassifier } from '../../../hooks/useScanSeries';
@@ -159,7 +159,7 @@ export default function PaketlemeScreen() {
   // ⋮ taşan aksiyonlar + yorum + elle kg sheet'leri.
   const [actionsTarget, setActionsTarget] = useState<PoolSack | null>(null);
   const [noteTarget, setNoteTarget] = useState<{ id: string; label: string; notes: string | null } | null>(null);
-  const [manualWeighTarget, setManualWeighTarget] = useState<{ id: string; label: string; weightKg: number | null } | null>(null);
+  const [manualWeighTarget, setManualWeighTarget] = useState<ManualWeighTarget | null>(null);
   const [printJob, setPrintJob] = useState<SackLabelJob | null>(null);
 
   const [moveTarget, setMoveTarget] = useState<{ rollId: string; fromSackId: string; label: string } | null>(null);
@@ -171,13 +171,10 @@ export default function PaketlemeScreen() {
   const confirmationEnabled = useShipmentConfirmationEnabled();
   // Tartı rejimi — kapalıyken (varsayılan) yalnız yurtdışı sevk tartı ister.
   const weighRequiredFlag = useShippingWeighRequiredEnabled();
-  // Elle kg kısıtı. ⚠️ Otorite SUNUCUDA; burada yalnız menü satırı çizilmez
-  // (gri/çalışmayan bir satır olmayan yolu vaat eder). Mobil `has()` domain
-  // joker'ini (`shipping:*`) tanımaz — sapma FAIL-CLOSED yönde ve zararsız:
-  // sunucu isteği yine kabul eder, kullanıcı yalnız kısayolu görmez.
-  const { has } = usePermissions();
-  const manualWeightRestricted = useShippingManualWeightRestrictedEnabled();
-  const canEnterManualWeight = !manualWeightRestricted || has('shipping:write');
+  // Elle kg kısıtı (`useCanEnterManualWeight`). ⚠️ Otorite SUNUCUDA; burada yalnız menü
+  // satırı çizilmez (gri/çalışmayan bir satır olmayan yolu vaat eder) ve kantar bağlı
+  // değilken elle giriş açılmaz (bugünkü bildirim).
+  const canEnterManualWeight = useCanEnterManualWeight();
 
   const scanBusy = useRef(false);
   const ensureSackRef = useRef<Promise<string> | null>(null);
@@ -227,6 +224,12 @@ export default function PaketlemeScreen() {
 
   // Tartı: TEK DOKUNUŞ (oku → doğrudan kaydet). Modal yok; elle giriş ⋮ menüsünde.
   const sackWeigh = useSackWeigh(refreshPool);
+  // ⚖: kantar BAĞLI DEĞİLSE (ve elle kg yetkisi varsa) bildirim yerine elle giriş, üstünde not.
+  const weighSack = (s: PoolSack) => {
+    const t = { id: s.id, label: sackCode(s) };
+    const onScaleUnavailable = () => setManualWeighTarget({ ...t, weightKg: s.weightKg, note: SCALE_OFFLINE_NOTE });
+    void sackWeigh.weigh(t, canEnterManualWeight ? { onScaleUnavailable } : undefined);
+  };
 
   const refresh = useManualRefresh(
     () => {
@@ -714,7 +717,7 @@ export default function PaketlemeScreen() {
           lock={lockQ.data}
           weighingSackId={sackWeigh.weighingSackId}
           weighBusy={sackWeigh.busy}
-          onWeigh={(s) => void sackWeigh.weigh({ id: s.id, label: sackCode(s) })}
+          onWeigh={weighSack}
           onMenu={setActionsTarget}
           rollSel={sackOps.rollSel}
           onToggleRoll={(s, rollId) => sackOps.toggleRoll(s.id, rollId)}
@@ -911,7 +914,7 @@ export default function PaketlemeScreen() {
                             size={22}
                             iconColor={colors.textSecondary}
                             disabled={sackWeigh.busy}
-                            onPress={() => void sackWeigh.weigh({ id: s.id, label: sackCode(s) })}
+                            onPress={() => weighSack(s)}
                             accessibilityLabel="Çuvalı tart (kantardan oku ve kaydet)"
                           />
                           <IconButton

@@ -4,9 +4,11 @@ import * as Haptics from 'expo-haptics';
 import { useMutation } from '@tanstack/react-query';
 import { packingService } from '../services/packing.service';
 import { isWorkSessionLost } from '../services/api';
+import type { DevicePeripheral } from '../services/peripheral.service';
 import { useMachinePeripherals, primaryScaleFor } from './useMachinePeripherals';
 import { buildIoFromPeripheral } from './usePeripheralIO';
 import { isBonded, pairByMac } from '../services/hal/btClassic.transport';
+import { weighFailureRoute, type ScaleFailureKind } from './sackWeighFallback';
 
 // =============================================================================
 // Çuval tartısı — TEK DOKUNUŞ. "Tart" (⚖) tuşuna basılınca kantardan okunur ve
@@ -18,8 +20,10 @@ import { isBonded, pairByMac } from '../services/hal/btClassic.transport';
 // iki çuvalı aynı anda kantarda tutamaz; kuyruk yalnızca "hangi ağırlık hangi
 // çuvala gitti" karışıklığı üretirdi.
 //
-// Fail-closed: kantar tanımsız / eşleşemedi / okunamadı / değer <= 0 →
-// NET Türkçe hata + weighSack HİÇ ÇAĞRILMAZ (sessiz sahte değer yok).
+// Fail-closed: kantar tanımsız / eşleşemedi / bağlanamadı / okunamadı / değer <= 0 →
+// weighSack HİÇ ÇAĞRILMAZ (sessiz sahte değer yok). Kantara ULAŞILAMADIYSA ve ekran
+// elle kg yolunu veriyorsa (`onScaleUnavailable`) bildirim yerine elle giriş açılır
+// (2026-12-02, `sackWeighFallback.ts`); bağlı kantarın geçersiz okuması hep bildirimdir.
 // =============================================================================
 
 interface SackWeighTarget {
@@ -36,6 +40,79 @@ interface SackWeighTarget {
  */
 export type WeighSource = 'SCALE' | 'MANUAL' | 'SIMULATED';
 
+type ToastText = { text1: string; text2: string };
+type ScaleRead = { ok: true; kg: number; source: WeighSource } | { ok: false; kind: ScaleFailureKind; toast: ToastText };
+
+const unavailable = (text1: string, text2: string): ScaleRead => ({ ok: false, kind: 'unavailable', toast: { text1, text2 } });
+const errText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
+
+/** BT kantarı eşleşmemişse eşleştir (PIN diyaloğu). Hata = kantara ulaşılamadı. */
+async function ensurePaired(address: string): Promise<ScaleRead | null> {
+  try {
+    if (!(await isBonded(address))) {
+      Toast.show({
+        type: 'info',
+        text1: 'Kantar ilk kez eşleştiriliyor',
+        text2: 'PIN sorulursa girin (ör. 1234) — sonraki tartılarda otomatik bağlanır.',
+        visibilityTime: 8000,
+      });
+      await pairByMac(address);
+    }
+    return null;
+  } catch (e) {
+    return unavailable('Kantar eşleştirilemedi', errText(e, 'Kantar açık ve menzilde mi? PIN girildi mi?'));
+  }
+}
+
+/**
+ * Kantardan brüt kg oku (toast yalnız bilgi amaçlı: eşleştirme / simülasyon; hata DÖNER).
+ * Bağlantı (`transport.test`) okumadan ÖNCE ayrı denenir ki "ulaşılamadı" ile "bağlı ama
+ * okunamadı" ayrışsın. Simüle cihazın değeri SIMULATED beyan edilir (bayrak kapalıysa 400).
+ */
+async function readScale(p: DevicePeripheral | null): Promise<ScaleRead> {
+  if (!p) return unavailable('Kantar tanımlı değil', 'Admin → Cihaz Kaydı’ndan bu yere SCALE ekleyin (veya ⋮ → “Elle kg gir”).');
+  if (p.simulate) {
+    const v = Math.round((10 + Math.random() * 90) * 10) / 10;
+    Toast.show({ type: 'info', text1: 'SİMÜLASYON tartısı', text2: `${v} kg gerçek ölçüm DEĞİL — cihaz kaydında “simulate” açık.`, visibilityTime: 6000 });
+    return { ok: true, kg: v, source: 'SIMULATED' };
+  }
+  const io = buildIoFromPeripheral(p);
+  if (!io.supported || !io.transport || !io.codec) {
+    return unavailable('Kantar okunamıyor', 'Bu derlemede/bağlantı türünde desteklenmiyor (native build / connectionType).');
+  }
+  if (p.connectionType === 'BLUETOOTH_SPP' && p.address) {
+    const pairFail = await ensurePaired(p.address);
+    if (pairFail) return pairFail;
+  }
+  try {
+    await io.transport.test();
+  } catch (e) {
+    return unavailable('Kantara bağlanılamadı', errText(e, 'Kantar açık ve menzilde mi?'));
+  }
+  try {
+    const raw = await io.transport.read({
+      readMode: p.readMode,
+      pollCommand: p.pollCommand ?? undefined,
+      terminator: p.terminator ?? undefined,
+      timeoutMs: p.timeoutMs ?? undefined,
+      framePattern: p.identifyPattern ?? undefined,
+    });
+    const v = io.codec.decode(raw);
+    if (v != null && v > 0) return { ok: true, kg: v, source: 'SCALE' };
+    throw new Error('Geçerli tartı gelmedi');
+  } catch (e) {
+    return { ok: false, kind: 'invalid', toast: { text1: 'Kantar okunamadı', text2: errText(e, 'Kantar kapalı/menzil dışı veya komut yanlış olabilir') } };
+  }
+}
+
+export interface WeighOptions {
+  /**
+   * Kantara ulaşılamadığında (bağlı değil) bildirim yerine çağrılır — ekran elle kg
+   * penceresini açar. YALNIZ elle kg yetkisi olana verilir; verilmezse bugünkü bildirim.
+   */
+  onScaleUnavailable?: () => void;
+}
+
 export function useSackWeigh(onSaved: () => void) {
   // Bu telefonun atandığı oturumun (makine/istasyon) SCALE cihaz(lar)ı.
   const scalePeripherals = useMachinePeripherals('SCALE');
@@ -43,90 +120,6 @@ export function useSackWeigh(onSaved: () => void) {
   const [weighingSackId, setWeighingSackId] = useState<string | null>(null);
   // Render'dan bağımsız meşgul bayrağı — hızlı çift dokunuşu state gecikmeden önce yakalar.
   const busyRef = useRef(false);
-
-  /**
-   * Kantardan brüt kg oku. Cihaz yoksa/okunamazsa NET Türkçe hata + null.
-   * `source` de döner: simüle cihazın ürettiği değer backend'e SIMULATED olarak
-   * beyan edilir ve (bayrak kapalıysa) 400 ile reddedilir — istemci sahte değeri
-   * "gerçek ölçüm" gibi göndermez.
-   */
-  const readFromScale = async (): Promise<{ kg: number; source: WeighSource } | null> => {
-    const p = primaryScaleFor(scalePeripherals);
-    if (!p) {
-      Toast.show({
-        type: 'error',
-        text1: 'Kantar tanımlı değil',
-        text2: 'Admin → Cihaz Kaydı’ndan bu yere SCALE ekleyin (veya ⋮ → “Elle kg gir”).',
-        visibilityTime: 6000,
-      });
-      return null;
-    }
-    if (p.simulate) {
-      // Simülasyon cihazı: değer UYDURULUR → backend'e SIMULATED olarak BEYAN edilir
-      // ve `shipping.simulatedWeightEnabled` kapalıyken (default) 400 ile reddedilir.
-      // Yani bu değer artık canlı veriye SESSİZCE girmez; yalnız demo/eğitim
-      // kurulumunda (bayrak açık) kaydedilir. Toast operatöre durumu söyler.
-      const v = Math.round((10 + Math.random() * 90) * 10) / 10;
-      Toast.show({
-        type: 'info',
-        text1: 'SİMÜLASYON tartısı',
-        text2: `${v} kg gerçek ölçüm DEĞİL — cihaz kaydında “simulate” açık.`,
-        visibilityTime: 6000,
-      });
-      return { kg: v, source: 'SIMULATED' };
-    }
-    const io = buildIoFromPeripheral(p);
-    if (!io.supported || !io.transport || !io.codec) {
-      Toast.show({
-        type: 'error',
-        text1: 'Kantar okunamıyor',
-        text2: 'Bu derlemede/bağlantı türünde desteklenmiyor (native build / connectionType).',
-        visibilityTime: 6000,
-      });
-      return null;
-    }
-    if (p.connectionType === 'BLUETOOTH_SPP' && p.address) {
-      try {
-        if (!(await isBonded(p.address))) {
-          Toast.show({
-            type: 'info',
-            text1: 'Kantar ilk kez eşleştiriliyor',
-            text2: 'PIN sorulursa girin (ör. 1234) — sonraki tartılarda otomatik bağlanır.',
-            visibilityTime: 8000,
-          });
-          await pairByMac(p.address);
-        }
-      } catch (e) {
-        Toast.show({
-          type: 'error',
-          text1: 'Kantar eşleştirilemedi',
-          text2: e instanceof Error ? e.message : 'Kantar açık ve menzilde mi? PIN girildi mi?',
-          visibilityTime: 6000,
-        });
-        return null;
-      }
-    }
-    try {
-      const raw = await io.transport.read({
-        readMode: p.readMode,
-        pollCommand: p.pollCommand ?? undefined,
-        terminator: p.terminator ?? undefined,
-        timeoutMs: p.timeoutMs ?? undefined,
-        framePattern: p.identifyPattern ?? undefined,
-      });
-      const v = io.codec.decode(raw);
-      if (v != null && v > 0) return { kg: v, source: 'SCALE' };
-      throw new Error('Geçerli tartı gelmedi');
-    } catch (e) {
-      Toast.show({
-        type: 'error',
-        text1: 'Kantar okunamadı',
-        text2: e instanceof Error ? e.message : 'Kantar kapalı/menzil dışı veya komut yanlış olabilir',
-        visibilityTime: 6000,
-      });
-      return null;
-    }
-  };
 
   const saveMut = useMutation({
     // `source`: tartının KAYNAĞI — backend simüle kantar korumasının girdisi
@@ -145,28 +138,42 @@ export function useSackWeigh(onSaved: () => void) {
     },
   });
 
-  /** ⚖ tek dokunuş: oku → doğrudan kaydet → listeyi tazele. */
-  const weigh = async (sack: SackWeighTarget): Promise<void> => {
-    if (busyRef.current) return; // kantar meşgul — sessizce yok say
-    busyRef.current = true;
-    setWeighingSackId(sack.id);
+  /** Oku → kaydet. `true` = kantara ulaşılamadı ve elle giriş açılmalı (bildirim verilmedi). */
+  const readAndSave = async (sack: SackWeighTarget, manualAvailable: boolean): Promise<boolean> => {
     try {
-      const read = await readFromScale();
-      if (read == null) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        return; // hata toast'ı readFromScale içinde verildi; DB'ye HİÇ gitmedik
+      const read = await readScale(primaryScaleFor(scalePeripherals));
+      if (!read.ok) {
+        // DB'ye HİÇ gitmedik. Ulaşılamayan kantar + elle yol → pencere (bildirim yok).
+        if (weighFailureRoute(read.kind, manualAvailable) === 'manual') return true;
+        Toast.show({ type: 'error', ...read.toast, visibilityTime: 6000 });
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        return false;
       }
       await saveMut.mutateAsync({ sackId: sack.id, kg: read.kg, source: read.source });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       Toast.show({ type: 'success', text1: `${read.kg.toLocaleString('tr-TR')} kg`, text2: sack.label });
       onSaved();
     } catch {
       // saveMut.onError toast'ladı; burada yutuyoruz (mutateAsync reject eder).
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    }
+    return false;
+  };
+
+  /** ⚖ tek dokunuş: oku → doğrudan kaydet → listeyi tazele. */
+  const weigh = async (sack: SackWeighTarget, opts?: WeighOptions): Promise<void> => {
+    if (busyRef.current) return; // kantar meşgul — sessizce yok say
+    busyRef.current = true;
+    setWeighingSackId(sack.id);
+    let openManual = false;
+    try {
+      openManual = await readAndSave(sack, !!opts?.onScaleUnavailable);
     } finally {
       busyRef.current = false;
       setWeighingSackId(null);
     }
+    // Meşgul bayrağı düştükten SONRA: elle kaydet (`saveManual`) "okuma sürüyor" demesin.
+    if (openManual) opts?.onScaleUnavailable?.();
   };
 
   /**

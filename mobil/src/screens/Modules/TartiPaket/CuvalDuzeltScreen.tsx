@@ -21,8 +21,10 @@ import { rollService } from '../../../services/roll.service';
 import { colorService } from '../../../services/color.service';
 import PickerModal, { type PickerOption } from '../../../components/PickerModal';
 import SackNoteSheet from './SackNoteSheet';
-import SackManualWeightSheet from './SackManualWeightSheet';
+import SackManualWeightSheet, { type ManualWeighTarget } from './SackManualWeightSheet';
 import { useSackWeigh } from '../../../hooks/useSackWeigh';
+import { useCanEnterManualWeight } from '../../../hooks/useCanEnterManualWeight';
+import { SCALE_OFFLINE_NOTE } from '../../../hooks/sackWeighFallback';
 import { LabelPrinter } from '../../../components/LabelPrinter';
 import type { Roll } from '../../../types/models';
 import { usePortraitLock } from '../../../hooks/usePortraitLock';
@@ -51,11 +53,7 @@ export default function CuvalDuzeltScreen() {
   const hardware = useHardwareScanMode();
   // Taşıma: hedef çuvaldan bir top okutma modu.
   const [moveScanOpen, setMoveScanOpen] = useState(false);
-  const [manualWeighTarget, setManualWeighTarget] = useState<{
-    id: string;
-    label: string;
-    weightKg: number | null;
-  } | null>(null);
+  const [manualWeighTarget, setManualWeighTarget] = useState<ManualWeighTarget | null>(null);
   const [noteTarget, setNoteTarget] = useState<{ id: string; label: string; notes: string | null } | null>(null);
   const [confirm, setConfirm] = useState<{ title: string; desc: string; run: () => void } | null>(null);
   // Saha #4: etiket değiştirme
@@ -113,6 +111,13 @@ export default function CuvalDuzeltScreen() {
     invalidate();
     relocate();
   });
+  // Kantar BAĞLI DEĞİLSE (ve elle kg yetkisi varsa) bildirim yerine elle giriş — Paketleme ile aynı.
+  const canEnterManualWeight = useCanEnterManualWeight();
+  const weighSack = (sack: { id: string; sackNo: string; weightKg: number | null }) => {
+    const t = { id: sack.id, label: sackLabel(sack) };
+    const onScaleUnavailable = () => setManualWeighTarget({ ...t, weightKg: sack.weightKg, note: SCALE_OFFLINE_NOTE });
+    void sackWeigh.weigh(t, canEnterManualWeight ? { onScaleUnavailable } : undefined);
+  };
 
   // Saha #4: etiket (renk/en/kalite) değiştir — başarınca yeniden etiket bas.
   const colorsQ = useQuery({
@@ -286,9 +291,7 @@ export default function CuvalDuzeltScreen() {
                   mode={roll.sack?.weightKg == null ? 'contained' : 'contained-tonal'}
                   icon={sackWeigh.busy ? 'progress-clock' : 'scale'}
                   disabled={sackWeigh.busy}
-                  onPress={() =>
-                    roll.sack && void sackWeigh.weigh({ id: roll.sack.id, label: sackLabel(roll.sack) })
-                  }
+                  onPress={() => roll.sack && weighSack(roll.sack)}
                   style={styles.actionBtn}
                 >
                   {sackWeigh.busy ? 'Tartılıyor…' : 'Çuvalı Tart'}
