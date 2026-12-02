@@ -18,7 +18,7 @@ import { SUCCESS_ANIM, autoCloseMs, successView, type ShipmentSuccess } from './
 // kendiliğinden kapanma iptal. Kararlar `sevkBasari.ts`.
 // =============================================================================
 
-const CIRCLE = 132;
+const CIRCLE = 168;
 const back = Easing.out(Easing.back(1.7));
 
 function useSuccessAnimation() {
@@ -99,7 +99,7 @@ export function SevkBasari({ result, onDone }: { result: ShipmentSuccess; onDone
           <Animated.View style={[styles.circle, styles.ring, anim.ring]} />
           <Animated.View style={[styles.circle, anim.circle]} />
           <Animated.View style={[styles.check, anim.check]}>
-            <Icon source="check-bold" size={72} color={colors.textOnDark} />
+            <Icon source="check-bold" size={92} color={colors.textOnDark} />
           </Animated.View>
         </View>
         <Animated.View style={[styles.texts, anim.text]}>

@@ -103,7 +103,7 @@ export default function SackManualWeightSheet({ target, onDismiss, onSave }: Pro
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignSelf: 'center', marginBottom: spacing.md },
+  wrap: { alignSelf: 'center', width: '100%', marginBottom: spacing.md },
   sheet: { width: '100%', borderRadius: radius.lg, padding: spacing.lg, backgroundColor: colors.surface },
   title: { fontWeight: '700', marginBottom: spacing.xs, color: colors.text },
   hint: { color: colors.textSecondary, fontSize: 12, lineHeight: 17, marginBottom: spacing.sm },
