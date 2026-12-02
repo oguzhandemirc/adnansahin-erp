@@ -20,7 +20,8 @@ import expo.modules.kotlin.modules.ModuleDefinition
  * (`src/services/playGuncelleme.ts`, OTA ile düzeltilebilir). Burada yalnız: kurulum kaynağı, durum
  * sorgusu, akış başlatma, indirileni kurma. Hiçbir çağrı fırlatmaz — hata "hata" durumu olarak döner
  * (fail-open: Play yok / çevrimdışı / yan yükleme işi engellemez).
- * Bilerek YOK: indirme bitince kendiliğinden kurma — yeniden başlatma operatörün dokunuşuyla olur.
+ * Burada kendiliğinden kurma YOK: indirme bitince `complete` çağrısını JS kararı verir — operatörün
+ * dokunuşu ya da yalnız boşta + kuyruk boşken 10 sn görünür geri sayım (`usePlayUpdate`, 2026-12-02).
  */
 class TeksErpPlayGuncellemeModule : Module() {
   private var yonetici: AppUpdateManager? = null
@@ -37,7 +38,17 @@ class TeksErpPlayGuncellemeModule : Module() {
       InstallStatus.CANCELED -> "iptal"
       else -> null
     }
-    if (durum != null) sendEvent("onState", mapOf("state" to durum))
+    // İlerleme baytları "iniyor… %N" içindir; Double — köprü Long'u her sürümde taşımayabilir.
+    if (durum != null) {
+      sendEvent(
+        "onState",
+        mapOf(
+          "state" to durum,
+          "downloaded" to s.bytesDownloaded().toDouble(),
+          "total" to s.totalBytesToDownload().toDouble(),
+        ),
+      )
+    }
   }
 
   private fun yoneticiAl(): AppUpdateManager? {
@@ -70,6 +81,8 @@ class TeksErpPlayGuncellemeModule : Module() {
       "versionCode" to i.availableVersionCode(),
       "priority" to i.updatePriority(),
       "stalenessDays" to i.clientVersionStalenessDays(),
+      "downloaded" to i.bytesDownloaded().toDouble(),
+      "total" to i.totalBytesToDownload().toDouble(),
     )
   }
 
