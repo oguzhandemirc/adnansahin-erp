@@ -297,8 +297,8 @@ export default function PaketlemeScreen() {
   // Dolu (top/kartela içeren) çuvallar — "Hemen Sevk Et" bunları gönderir (grup seçiliyse yalnız o grup).
   const shippableSacks = groupSacks.filter((s) => s.rollCount + s.swatchCount > 0);
   sacksRef.current = groupSacks;
-  // Parti görünümü: çuval seçimi → "Sevk Et (n)" / "Hepsini Sevk Et (N)" (`lotShip.ts`).
-  const lotSel = useLotSelection(lotView ? groupSacks : [], lotView ? lotParam : null);
+  // Parti görünümü: çuval seçimi → "Sevk Et (n)"; seçim yoksa aktif çuval "Sevk Et · CV…" (`lotShip.ts`).
+  const lotSel = useLotSelection(lotView ? groupSacks : [], lotView ? lotParam : null, activeSackId);
   // Parti YÖNETİMİ (yalnız sevk partisi modu): başlık ⋮ + not satırı + "Partiye Al" (`lotManage.ts`).
   const currentLot = lotView && lotParam && lotParam !== POOL_LOT ? (groups.find((g) => g.id === lotParam) ?? null) : null;
   const lotMenu = useLotMenu({ customerId, lot: currentLot, lotMode, sackIds: currentLot ? groupSacks.map((s) => s.id) : [], onDeleted: () => nav.goBack() });
@@ -611,7 +611,7 @@ export default function PaketlemeScreen() {
   const loadingReal = poolQ.isLoading || !pool;
 
   // ── Parti görünümü: alt sabit menü + "Sevk Et (n)" → Sevkiyat Kur ekranı ──
-  // Seçim varsa yalnız seçili DOLU çuvallar, yoksa partinin tüm dolu çuvalları (`lotShipPlan`).
+  // Seçim varsa yalnız seçili DOLU çuvallar, yoksa yalnız AKTİF çuval (`lotShipPlan`).
   const lotShip = lotSel.plan;
   // Seçim varken (sevk partisi modu) "Listeden"/"Kartela" yerine "Partiye Al (n)" (`lotBarKeys`).
   // Açık çuvalda top seçimi varsa "Top İşlemleri (k)" de alt menüde (çuval içi çubuk ekran dışında kalabilir).
@@ -653,7 +653,7 @@ export default function PaketlemeScreen() {
       label: lotShip.label,
       labelLines: 2,
       disabled: lotShip.disabled || loadingReal,
-      accessibilityLabel: lotShip.mode === 'selected' ? `${lotShip.label}: yalnız seçili dolu çuvallar` : lotShip.label,
+      accessibilityLabel: lotShip.mode === 'selected' ? `${lotShip.label}: yalnız seçili dolu çuvallar` : `${lotShip.label}: yalnız aktif çuval`,
       onPress: () =>
         lotParam &&
         nav.navigate('SevkKur', { customerId, branchId, packingGroupId: lotParam, sackIds: lotShip.sackIds }),

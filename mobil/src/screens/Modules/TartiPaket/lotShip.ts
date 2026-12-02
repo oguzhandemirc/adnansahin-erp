@@ -2,13 +2,14 @@
 // Parti görünümü: çuval SEÇİMİ + kısmi sevk + satır metni (saf; `lotShip.test.ts`).
 // Masaüstü emsali: `SacksListView` (depodaki çuval seçilir), `SackBulkActions`
 // ("Sevk Et (n)" = seçimin yalnız DOLU çuvalları; boş çuval seçilebilir ama sevke
-// girmez), `PackingLotHeader` ("Hepsini Sevk Et (N)"). Tablet parti görünümündeki
-// her çuval depodadır (`/pool/sacks` = shipmentId NULL) → hepsi seçilebilir.
+// girmez). Tablet parti görünümündeki her çuval depodadır (`/pool/sacks` =
+// shipmentId NULL) → hepsi seçilebilir. Seçimsiz tuş AKTİF çuvalı gönderir
+// (2026-12-02 kullanıcı kararı; masaüstündeki "Hepsini Sevk Et" tablette yok).
 // =============================================================================
 import type { PoolSack } from '../../../services/packing.service';
 import { readySacks } from './sevkKur';
 
-type ShipSack = Pick<PoolSack, 'id' | 'rollCount' | 'swatchCount' | 'weightKg'>;
+type ShipSack = Pick<PoolSack, 'id' | 'rollCount' | 'swatchCount' | 'weightKg'> & Partial<Pick<PoolSack, 'sackNo'>>;
 
 /** Metraj biçimi — masaüstü `fmtQty` ile aynı (en çok 1 ondalık): "187,5 m". */
 export const fmtMeters = (m: number): string => `${m.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} m`;
@@ -140,8 +141,8 @@ interface LotTotalsLike {
 }
 
 export interface LotShipPlan {
-  /** `selected` = seçimin dolu çuvalları; `all` = partinin tüm dolu çuvalları. */
-  mode: 'selected' | 'all';
+  /** `selected` = seçimin dolu çuvalları; `active` = seçim yokken aktif (son okutulan) çuval. */
+  mode: 'selected' | 'active';
   label: string;
   disabled: boolean;
   /** Alt menünün üstündeki uyarı satırı (null = yok). */
@@ -152,10 +153,11 @@ export interface LotShipPlan {
 
 /**
  * Alt menüdeki sevk tuşu. Seçim varsa "Sevk Et (n)" = seçili DOLU çuvallar (boşlar
- * sevke girmez, kaç tane olduğu ipucunda); seçim yoksa "Hepsini Sevk Et (N)" =
- * partinin tüm dolu çuvalları (bugünkü davranış). Dolu çuval yoksa pasif + neden.
+ * sevke girmez, kaç tane olduğu ipucunda); seçim yoksa AKTİF (son okutulan) çuval
+ * doluysa yalnız o: "Sevk Et · CV…0004" (2026-12-02: birden çok dolu çuvalda yanlışlıkla
+ * hepsi gitmesin; hepsi için işaretle → "Tümünü seç"). Gönderilecek yoksa pasif + neden.
  */
-export function lotShipPlan(sacks: readonly ShipSack[], selected: ReadonlySet<string>): LotShipPlan {
+export function lotShipPlan(sacks: readonly ShipSack[], selected: ReadonlySet<string>, activeId: string | null = null): LotShipPlan {
   const picked = sacks.filter((s) => selected.has(s.id));
   if (picked.length > 0) {
     const dolu = readySacks(picked);
@@ -171,11 +173,17 @@ export function lotShipPlan(sacks: readonly ShipSack[], selected: ReadonlySet<st
       sackIds: dolu.map((s) => s.id),
     };
   }
-  const ready = readySacks(sacks);
-  if (ready.length === 0) {
-    return { mode: 'all', label: 'Sevk Et', disabled: true, hint: 'Dolu çuval yok — sevk için çuvala top okutun.', sackIds: [] };
-  }
-  return { mode: 'all', label: `Hepsini Sevk Et (${ready.length})`, disabled: false, hint: null, sackIds: ready.map((s) => s.id) };
+  return activeShipPlan(sacks, activeId);
+}
+
+/** Seçimsiz tuş: yalnız aktif çuval (dolu ise). Boş/aktif yoksa pasif; partinin tamamına DÜŞMEZ. */
+function activeShipPlan(sacks: readonly ShipSack[], activeId: string | null): LotShipPlan {
+  const off = (hint: string): LotShipPlan => ({ mode: 'active', label: 'Sevk Et', disabled: true, hint, sackIds: [] });
+  if (readySacks(sacks).length === 0) return off('Dolu çuval yok — sevk için çuvala top okutun.');
+  const active = activeId ? sacks.find((s) => s.id === activeId) : undefined;
+  if (!active) return off('Sevk edilecek çuvalları işaretleyin.');
+  if (!canShipSingle(active)) return off('Aktif çuval boş — top okutun ya da sevk edilecekleri işaretleyin.');
+  return { mode: 'active', label: active.sackNo ? `Sevk Et · ${active.sackNo}` : 'Sevk Et', disabled: false, hint: null, sackIds: [active.id] };
 }
 
 /** ⋮ menüsündeki tek çuval "Sevk Et" — yalnız dolu çuvalda çizilir (boş çuval sevkiyata girmez). */

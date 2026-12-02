@@ -9,13 +9,18 @@ import { toggleId } from './sevkKur';
 // seçimden de düşer (`pruneSelection`). Sevkiyat Kur'dan geri dönülürse seçim kalır.
 // =============================================================================
 
-export function useLotSelection<T extends Pick<PoolSack, 'id' | 'rollCount' | 'swatchCount' | 'weightKg'>>(sacks: readonly T[], lotKey: string | null) {
+export function useLotSelection<T extends Pick<PoolSack, 'id' | 'rollCount' | 'swatchCount' | 'weightKg'> & Partial<Pick<PoolSack, 'sackNo'>>>(
+  sacks: readonly T[],
+  lotKey: string | null,
+  /** Seçim yokken sevk tuşunun göndereceği aktif çuval (`lotShipPlan`); arama ekranında yok. */
+  activeId: string | null = null,
+) {
   const [raw, setRaw] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     setRaw(new Set());
   }, [lotKey]);
   const selected = useMemo(() => pruneSelection(raw, sacks), [raw, sacks]);
-  const plan = lotShipPlan(sacks, selected);
+  const plan = lotShipPlan(sacks, selected, activeId);
   return {
     selected,
     plan,

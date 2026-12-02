@@ -1,7 +1,8 @@
 // BEKÇİ — tablet parti görünümü çuval seçimi + kısmi sevk (masaüstü `SackBulkActions` /
 // `PackingLotHeader` ikizi) ve çuval satırı metni.
 // Negatif sonda: `lotShipPlan` seçimde boş çuvalı `sackIds`e koydu → "⭐ boş çuval" kırmızı;
-// seçim varken partinin tamamını gönderdi → "⭐ yalnız seçili" kırmızı.
+// seçim varken partinin tamamını gönderdi → "⭐ yalnız seçili" kırmızı; seçimsizken eski
+// "Hepsini Sevk Et" kümesine düştü → "⭐ partinin tamamına DÜŞMEZ" kırmızı.
 import {
   canShipSingle,
   fmtMeters,
@@ -24,13 +25,27 @@ import {
 const sk = (id: string, rollCount: number, swatchCount = 0) => ({ id, rollCount, swatchCount, weightKg: null });
 const sacks = [sk('a', 3), sk('b', 0), sk('c', 0, 2), sk('d', 5), sk('e', 0)];
 
-describe('sevk tuşu — seçimsiz', () => {
-  it('"Hepsini Sevk Et (N)" = partinin tüm dolu çuvalları (bugünkü davranış)', () => {
-    const p = lotShipPlan(sacks, new Set());
-    expect(p).toEqual({ mode: 'all', label: 'Hepsini Sevk Et (3)', disabled: false, hint: null, sackIds: ['a', 'c', 'd'] });
+describe('sevk tuşu — seçimsiz (2026-12-02: aktif çuval)', () => {
+  const named = sacks.map((s) => ({ ...s, sackNo: `CV-${s.id}` }));
+  it('⭐ aktif çuval doluysa YALNIZ o gider, tuş adını söyler', () => {
+    const p = lotShipPlan(named, new Set(), 'd');
+    expect(p).toEqual({ mode: 'active', label: 'Sevk Et · CV-d', disabled: false, hint: null, sackIds: ['d'] });
+  });
+  it('⭐ birden çok dolu çuval varken partinin tamamına DÜŞMEZ (aktif boş → pasif + neden)', () => {
+    const p = lotShipPlan(named, new Set(), 'b');
+    expect(p.disabled).toBe(true);
+    expect(p.sackIds).toEqual([]);
+    expect(p.hint).toBe('Aktif çuval boş — top okutun ya da sevk edilecekleri işaretleyin.');
+  });
+  it('aktif çuval yok / listede değil → pasif, işaretleme ister', () => {
+    expect(lotShipPlan(named, new Set(), null)).toMatchObject({ disabled: true, sackIds: [], hint: 'Sevk edilecek çuvalları işaretleyin.' });
+    expect(lotShipPlan(named, new Set(), 'zz').sackIds).toEqual([]);
+  });
+  it('kartelalı (topsuz) aktif çuval da doludur', () => {
+    expect(lotShipPlan(named, new Set(), 'c').sackIds).toEqual(['c']);
   });
   it('dolu çuval yoksa pasif + neden', () => {
-    const p = lotShipPlan([sk('b', 0)], new Set());
+    const p = lotShipPlan([sk('b', 0)], new Set(), 'b');
     expect(p.disabled).toBe(true);
     expect(p.label).toBe('Sevk Et');
     expect(p.hint).toBe('Dolu çuval yok — sevk için çuvala top okutun.');
@@ -40,7 +55,8 @@ describe('sevk tuşu — seçimsiz', () => {
 
 describe('sevk tuşu — seçimli', () => {
   it('⭐ yalnız seçili: "Sevk Et (n)" ve küme yalnız seçili dolu çuvallar', () => {
-    const p = lotShipPlan(sacks, new Set(['a', 'd']));
+    // Aktif çuval başka olsa da seçim kazanır (bugünkü seçimli davranış aynen).
+    const p = lotShipPlan(sacks, new Set(['a', 'd']), 'c');
     expect(p).toEqual({ mode: 'selected', label: 'Sevk Et (2)', disabled: false, hint: null, sackIds: ['a', 'd'] });
   });
   it('⭐ boş çuval seçilebilir ama sevke girmez; kaç tanesinin girmediği ipucunda', () => {
@@ -57,7 +73,7 @@ describe('sevk tuşu — seçimli', () => {
     expect(p.hint).toBe('Boş çuval sevk edilemez — önce içine top okutun.');
   });
   it('listede olmayan id seçimi yok sayılır (sevk edilmiş çuval)', () => {
-    expect(lotShipPlan(sacks, new Set(['zz'])).mode).toBe('all');
+    expect(lotShipPlan(sacks, new Set(['zz'])).mode).toBe('active');
   });
 });
 
