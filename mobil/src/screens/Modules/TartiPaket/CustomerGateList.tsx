@@ -6,7 +6,7 @@ import type { ManualRefresh } from '../../../hooks/useManualRefresh';
 import type { SackCustomerBucket } from '../../../services/packing.service';
 import { colors, radius, spacing, typography } from '../../../theme';
 import { AlphaStrip, ALPHA_STRIP_WIDTH } from './AlphaStrip';
-import { alphaSections, alphaStripMode } from './alphaIndex';
+import { alphaSections, alphaStripMode, jumpOffset, rowOffset } from './alphaIndex';
 
 // =============================================================================
 // Sevkiyat girişi CARİ LİSTESİ + sağ kenar alfabe şeridi. Satır yüksekliği SABİT
@@ -16,8 +16,8 @@ import { alphaSections, alphaStripMode } from './alphaIndex';
 
 const ROW_HEIGHT = 56;
 const ROW_GAP = spacing.xs + 2;
-const ROW_STRIDE = ROW_HEIGHT + ROW_GAP;
 const LIST_PAD = spacing.md;
+const GEOM = { pad: LIST_PAD, stride: ROW_HEIGHT + ROW_GAP };
 
 interface Props {
   rows: SackCustomerBucket[];
@@ -56,14 +56,15 @@ export function CustomerGateList(p: Props) {
 
   const getItemLayout = useCallback(
     (_: ArrayLike<SackCustomerBucket> | null | undefined, index: number) => ({
-      length: ROW_STRIDE,
-      offset: LIST_PAD + headerH.current + ROW_STRIDE * index,
+      length: GEOM.stride,
+      offset: rowOffset(index, headerH.current, GEOM),
       index,
     }),
     [],
   );
+  // Hedef satırın üstünde listenin üst iç boşluğu kadar pay kalır (satır arama kutusunun altında kırpılmasın).
   const jump = useCallback((index: number) => {
-    listRef.current?.scrollToOffset({ offset: LIST_PAD + headerH.current + ROW_STRIDE * index, animated: false });
+    listRef.current?.scrollToOffset({ offset: jumpOffset(index, headerH.current, GEOM), animated: false });
   }, []);
 
   return (

@@ -14,10 +14,11 @@ import { usePortraitLock } from '../../../hooks/usePortraitLock';
 import { useDeviceType } from '../../../hooks/useDeviceType';
 import { useManualRefresh } from '../../../hooks/useManualRefresh';
 import type { MainStackParamList } from '../../../navigation/types';
-import { colors, palette, radius, spacing, typography } from '../../../theme';
+import { colors, radius, spacing, typography } from '../../../theme';
 import { POOL_LOT, lotNoteLine, lotRowMeta, lotRowParams, lotTitle, newSackParams, poolRowMeta, sortLotsNewestFirst } from './sevkGiris';
 import { LOT_SEARCH_PLACEHOLDER, filterLots, showLotSearch } from './lotList';
 import { LotSummaryColumns } from './LotSummaryColumns';
+import { PoolEntryRow } from './PoolEntryRow';
 import { useSevkScanJump } from './useSevkScanJump';
 import { barActionsFor } from './scanBarUi';
 import { useCreateLot } from './useCreateLot';
@@ -76,24 +77,9 @@ export default function SevkPartiScreen() {
 
   // Havuz satırı KOMPAKT: tek satır (≈ 56 dp) — başlık + yanında "N çuval · N top" (metraj yok).
   const poolMeta = pool ? poolRowMeta(pool) : summaryQ.isError ? 'Sayı alınamadı' : '…';
+  // Biçim girişteki "Müşterisiz çuvallar" ile ORTAK (`PoolEntryRow`).
   const poolRow = (
-    <TouchableRipple
-      onPress={() => open(POOL_LOT)}
-      style={[styles.poolRow]}
-      accessibilityRole="button"
-      accessibilityLabel={`Partisiz çuvallar (havuz), ${poolMeta}`}
-    >
-      <View style={styles.poolInner}>
-        <Icon source="package-variant-closed" size={18} color={colors.textSecondary} />
-        <Text style={[styles.poolName, pool?.sackCount === 0 && styles.rowNameDim]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-          Partisiz çuvallar (havuz)
-        </Text>
-        <Text style={styles.poolMeta} numberOfLines={1}>
-          {poolMeta}
-        </Text>
-        <Icon source="chevron-right" size={20} color={colors.textMuted} />
-      </View>
-    </TouchableRipple>
+    <PoolEntryRow title="Partisiz çuvallar (havuz)" meta={poolMeta} dim={pool?.sackCount === 0} onPress={() => open(POOL_LOT)} />
   );
 
   const renderLot = (lot: PackingGroupSummary) => {
@@ -222,19 +208,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     justifyContent: 'center',
   },
-  poolRow: {
-    minHeight: 56,
-    justifyContent: 'center',
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: palette.amber[500],
-    backgroundColor: palette.amber[50],
-    marginBottom: spacing.sm,
-  },
-  poolInner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
-  poolName: { flex: 1, fontSize: typography.size.base, fontWeight: typography.weight.bold, color: colors.text },
-  poolMeta: { fontSize: typography.size.sm, color: colors.textSecondary, fontVariant: ['tabular-nums'] },
   rowInner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   rowText: { flex: 1 },
   rowName: { fontSize: typography.size.lg, fontWeight: typography.weight.bold, color: colors.text },

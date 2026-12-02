@@ -4,6 +4,8 @@ import {
   alphaStripMode,
   initialLetter,
   letterAtOffset,
+  jumpOffset,
+  rowOffset,
   stripLayout,
   wantsFullList,
 } from './alphaIndex';
@@ -11,7 +13,19 @@ import {
 // Negatif sondalar koşuldu (2026-12-02), her biri yalnız adı geçen testi kırdı:
 // `initialLetter` upperTr yerine `toUpperCase()` → "I / İ ayrımı"; `alphaSections` sıralamasız →
 // "alfabe sırası"; `letterAtOffset` kenetlemesiz → "sınır dışı y"; `alphaStripMode` 500 tavanı
-// kaldırıldı → "500 üstü"; `wantsFullList` tavansız → "tavanda durur".
+// kaldırıldı → "500 üstü"; `wantsFullList` tavansız → "tavanda durur"; `jumpOffset` paysız → "atlama … pay bırakır".
+
+describe('rowOffset + jumpOffset', () => {
+  const g = { pad: 12, stride: 62 };
+  it('satır üstü = üst boşluk + başlık + adım × indeks (getItemLayout)', () => {
+    expect(rowOffset(0, 64, g)).toBe(76);
+    expect(rowOffset(3, 64, g)).toBe(76 + 186);
+  });
+  it('atlama satırın üstünde üst boşluk kadar pay bırakır (kırpılmaz)', () => {
+    expect(jumpOffset(3, 64, g)).toBe(rowOffset(3, 64, g) - 12);
+    expect(jumpOffset(0, 0, g)).toBe(0);
+  });
+});
 
 describe('wantsFullList', () => {
   it('aramasız ve sonraki sayfa varken çeker', () => {

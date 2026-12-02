@@ -1,5 +1,6 @@
 import {
   POOL_LOT,
+  CUSTOMERLESS_ENTRY_TITLE,
   customerlessEntryMeta,
   withoutCustomerless,
   gateQueryParams,
@@ -38,10 +39,15 @@ describe('parti / havuz satırı alt yazısı (masaüstü PackingLotListView sü
 
 // Negatif sonda koşuldu: `customerlessEntryMeta` kova yokken null döndürdü → "⭐ kova yok" kırmızı;
 // `withoutCustomerless` süzmedi → "⭐ çift satır" kırmızı; `toCustomer` eski hatayı döndürdü → "⭐ müşterisiz çuval" kırmızı.
+// Başlığa "(genel stok)" geri eklendi → "başlık kısa" kırmızı (2026-12-02).
 describe('sabit "Müşterisiz çuvallar" girişi', () => {
-  it('⭐ kova yok (hiç müşterisiz çuval yok) → giriş yine var, "çuval yok — yeni açılabilir"', () => {
-    expect(customerlessEntryMeta([{ customerId: 'c1', sackCount: 3, rollCount: 9 }])).toBe('çuval yok — yeni açılabilir');
-    expect(customerlessEntryMeta([])).toBe('çuval yok — yeni açılabilir');
+  it('⭐ kova yok (hiç müşterisiz çuval yok) → giriş yine var, "çuval yok"', () => {
+    expect(customerlessEntryMeta([{ customerId: 'c1', sackCount: 3, rollCount: 9 }])).toBe('çuval yok');
+    expect(customerlessEntryMeta([])).toBe('çuval yok');
+    expect(customerlessEntryMeta([{ customerId: null, sackCount: 0, rollCount: 0 }])).toBe('çuval yok');
+  });
+  it('başlık kısa (tek satırlık kompakt girişe sığar; "(genel stok)" eki yok)', () => {
+    expect(CUSTOMERLESS_ENTRY_TITLE).toBe('Müşterisiz çuvallar');
   });
   it('kova varsa sayısıyla', () => {
     expect(customerlessEntryMeta([{ customerId: null, sackCount: 2, rollCount: 7 }])).toBe('2 çuval · 7 top');

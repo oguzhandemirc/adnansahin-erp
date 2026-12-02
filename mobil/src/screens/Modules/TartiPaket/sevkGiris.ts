@@ -42,15 +42,18 @@ export function gateWarning(pages: readonly { warnings?: string[] }[] | undefine
 // müşterisiz çuval yokken operatör yeni müşterisiz çuval açamıyordu. Giriş artık listenin
 // başında sabittir: sayı ayrı (aramasız) ilk sayfa sorgusundan.
 
-export const CUSTOMERLESS_ENTRY_TITLE = 'Müşterisiz çuvallar (genel stok)';
+// Kısa başlık: tek satırlık kompakt girişte (`PoolEntryRow`) 411 dp'de alfabe şeridi varken de sığar.
+export const CUSTOMERLESS_ENTRY_TITLE = 'Müşterisiz çuvallar';
+/** Müşterisiz çuval yokken sağdaki sayı yerine (giriş yine açılır — yeni çuval oradan). */
+export const CUSTOMERLESS_EMPTY_META = 'çuval yok';
 
-/** Sabit girişin alt yazısı: kova varsa sayısı, yoksa "çuval yok — yeni açılabilir"; sayı bilinmiyorsa (yükleniyor/hata) null. */
+/** Sabit girişin sağdaki sayısı: kova varsa "N çuval · N top", yoksa "çuval yok"; sayı bilinmiyorsa (yükleniyor/hata) null. */
 export function customerlessEntryMeta(
   items: readonly Pick<SackCustomerBucket, 'customerId' | 'sackCount' | 'rollCount'>[] | undefined,
 ): string | null {
   if (!items) return null;
   const b = items.find((x) => x.customerId === null);
-  if (!b || b.sackCount === 0) return 'çuval yok — yeni açılabilir';
+  if (!b || b.sackCount === 0) return CUSTOMERLESS_EMPTY_META;
   return b.rollCount != null ? `${b.sackCount} çuval · ${b.rollCount} top` : `${b.sackCount} çuval`;
 }
 

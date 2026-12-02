@@ -83,6 +83,22 @@ export function letterAtOffset(y: number, layout: StripLayout, count: number): n
   return Math.min(count - 1, Math.max(0, raw));
 }
 
+/** Liste geometrisi: içerik kabının üst iç boşluğu ve sabit satır adımı (yükseklik + ara). */
+export interface ListGeometry {
+  pad: number;
+  stride: number;
+}
+
+/** `index`. satırın içerikteki üst kenarı (`getItemLayout`): üst boşluk + ölçülen başlık + satırlar. */
+export function rowOffset(index: number, headerH: number, g: ListGeometry): number {
+  return g.pad + headerH + g.stride * index;
+}
+
+/** Şeritle atlamada kaydırma ofseti: satırın üstünde üst boşluk kadar pay kalır (arama kutusu altında kırpılmaz). */
+export function jumpOffset(index: number, headerH: number, g: ListGeometry): number {
+  return Math.max(0, rowOffset(index, headerH, g) - g.pad);
+}
+
 /** Şeridin güvendiği tam liste tavanı: bunun üstünde şerit yok, sonsuz kaydırma. */
 export const ALPHA_STRIP_MAX = 500;
 
