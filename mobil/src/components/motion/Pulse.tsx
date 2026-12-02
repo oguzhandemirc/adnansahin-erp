@@ -18,6 +18,8 @@ interface Props {
   size?: number;
   /** Animasyon açık/kapalı. Default true. */
   active?: boolean;
+  /** Tam nabız döngüsü (gidiş + dönüş, ms). Default 2200. */
+  periodMs?: number;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -30,6 +32,7 @@ export default function Pulse({
   color = colors.success,
   size = 8,
   active = true,
+  periodMs = 2200,
   style,
 }: Props) {
   const p = useSharedValue(0);
@@ -38,7 +41,7 @@ export default function Pulse({
   useEffect(() => {
     if (active && !reduced) {
       p.value = withRepeat(
-        withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.ease) }),
+        withTiming(1, { duration: periodMs / 2, easing: Easing.inOut(Easing.ease) }),
         -1,
         true,
       );
@@ -47,7 +50,7 @@ export default function Pulse({
       p.value = 0;
     }
     return () => cancelAnimation(p);
-  }, [active, reduced, p]);
+  }, [active, reduced, p, periodMs]);
 
   const dot = useAnimatedStyle(() => ({
     opacity: 0.55 + p.value * 0.45,

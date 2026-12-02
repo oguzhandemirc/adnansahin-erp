@@ -2,7 +2,7 @@
 // Ayarlar → Güncelleme
 // =============================================================================
 // Sahadaki "hangi sürüm çalışıyor" sorusunun cevap yeri + Play'de elle denetim.
-// Güncellemenin tek yolu Google Play'dir; otomatik denetim `UpdateGate`te,
+// Güncellemenin tek yolu Google Play'dir; otomatik denetim `update/UpdateProvider`da,
 // burası yalnız operatörün "şimdi bak" isteğidir.
 // =============================================================================
 
@@ -20,6 +20,7 @@ import {
 } from '../../../services/playUpdate';
 import { withSystemDialog } from '../../../store/lockStore';
 import { useBusyAction } from '../../../hooks/useBusyAction';
+import UpdatePreviewRow from '../../../components/update/UpdatePreviewRow';
 import {
   SETTINGS_COLORS as COLORS,
   SettingsActionButton,
@@ -80,7 +81,8 @@ export default function UpdateSettingsScreen() {
       <View style={settingsStyles.card}>
         <Text style={settingsStyles.label}>GOOGLE PLAY</Text>
         <Text style={settingsStyles.subtitle}>
-          Yeni sürümler Google Play’den gelir; hazır olunca uygulama ana menüde bildirir.
+          Yeni sürümler Google Play’den gelir; uygulama her ekranın üstünde bildirir, boştayken
+          kendiliğinden kurar.
         </Text>
         {sonuc && <Text style={styles.durum}>{sonuc}</Text>}
         <SettingsActionButton
@@ -92,6 +94,8 @@ export default function UpdateSettingsScreen() {
           onPress={denetle}
           style={styles.dugme}
         />
+        {/* Yalnız geliştirme derlemesi (bileşen içinde `__DEV__` kapısı). */}
+        <UpdatePreviewRow />
       </View>
     </SettingsPage>
   );

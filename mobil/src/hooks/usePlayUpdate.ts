@@ -1,5 +1,8 @@
 // Play uygulama içi güncellemenin durum kancası — sorar, olayları dinler, kararı verir.
-// Karar saf yüklemdedir (`services/playUpdate.ts`); ekranı `UpdateGate` seçer (tek karar noktası).
+// Karar saf yüklemlerdedir (`services/playUpdate.ts`, `services/playUpdateBanner.ts`); görünüm
+// `components/update/*` (tek sağlayıcı: `UpdateProvider`). Kullanıcı kararı 2026-12-02: uyarı her
+// ekranda; indirme boşta kendiliğinden başlar; kurulum yalnız boşta + kuyruk boşken, 10 sn görünür
+// geri sayımla kendiliğinden — dokunma sayımı iptal eder.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
@@ -20,8 +23,31 @@ import {
   type PlayDecision,
   type PlayQuery,
 } from '../services/playUpdate';
+import {
+  autoDownloadKey,
+  autoRestartPlan,
+  downloadPercent,
+  playBanner,
+  shouldAutoDownload,
+  type AutoRestartPlan,
+  type UpdateBanner,
+} from '../services/playUpdateBanner';
 import { getLastActivity, withSystemDialog } from '../store/lockStore';
 import { useAuthStore } from '../store/authStore';
+
+/** Kalp atışı: boşta kararını tazeler; Play sorgusu yine yalnız 15 dk dolunca. */
+const PLAY_HEARTBEAT_MS = 10_000;
+/** İndirildikten sonra geri sayım saniye saniye akar. */
+const COUNTDOWN_TICK_MS = 1_000;
+
+export interface PlayUpdateState {
+  decision: PlayDecision;
+  /** Her ekranda görünen uyarı (şerit + ana menü kartı). */
+  banner: UpdateBanner;
+  /** "Güncelle": zorunluysa tam ekran, değilse izinli akış. */
+  update: (mandatory: boolean) => void;
+  restart: () => void;
+}
 
 /** Oturum açılışı ayrı tetiktir ve aralığı sıfırlar: vardiya değişiminde giren kişi taze denetim alır. */
 function useCheckOnLogin(check: (trigger: PlayCheckTrigger) => Promise<void>) {
@@ -34,31 +60,33 @@ function useCheckOnLogin(check: (trigger: PlayCheckTrigger) => Promise<void>) {
   }, [token, check]);
 }
 
-/** Kalp atışı: boşta kararını tazeler; Play sorgusu yine yalnız 15 dk dolunca. */
-const PLAY_HEARTBEAT_MS = 10_000;
-
-export interface PlayUpdateState {
-  decision: PlayDecision;
-  /** "Sonra" denmiş öneri — bir sonraki sorguya kadar gösterilmez. */
-  dismissed: boolean;
-  dismiss: () => void;
-  /** Kullanıcı "Güncelle" dedi: zorunluysa tam ekran, değilse izinli akış. */
-  update: (mandatory: boolean) => void;
-  restart: () => void;
+/** Öndeyken `ms` aralıkla `onTick`; arka planda durur. */
+function useForegroundInterval(active: boolean, ms: number, onTick: () => void) {
+  useEffect(() => {
+    if (!active) return;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const start = () => {
+      if (!timer) timer = setInterval(onTick, ms);
+    };
+    const stop = () => {
+      if (timer) clearInterval(timer);
+      timer = null;
+    };
+    if (AppState.currentState === 'active') start();
+    const sub = AppState.addEventListener('change', (d) => (d === 'active' ? start() : stop()));
+    return () => {
+      sub.remove();
+      stop();
+    };
+  }, [active, ms, onTick]);
 }
 
-export function usePlayUpdate(mandatory: boolean): PlayUpdateState {
-  const enabled = useRef(installedFromPlay()).current;
+/** Play'e sorar (açılış, ön plan, giriş, olay, 15 dk) ve olayları duruma işler. */
+function usePlayQuery(enabled: boolean) {
   const [query, setQuery] = useState<PlayQuery | null>(null);
   const [online, setOnline] = useState<boolean | null>(null);
-  const [screen, setScreen] = useState<string | undefined>(undefined);
-  const [dismissed, setDismissed] = useState(false);
-  // Kalp atışı: zamanlayıcı denetimi + "≥ 90 sn etkileşimsizlik" boşta kararının yeniden okunması.
   const [now, setNow] = useState(() => Date.now());
-  // Kartın gösterildiği ekran: kartın kendisine dokunmak onu gizlemesin; başka ekrana geçince düşer.
-  const [shownOn, setShownOn] = useState<string | undefined>(undefined);
   const lastCheck = useRef(0);
-  const autoStarted = useRef(false);
 
   const check = useCallback(
     async (trigger: PlayCheckTrigger) => {
@@ -69,88 +97,114 @@ export function usePlayUpdate(mandatory: boolean): PlayUpdateState {
       const connected = net?.isConnected ?? null;
       setOnline(connected);
       if (connected === false) return;
-      const s = await queryPlay();
-      autoStarted.current = false;
-      setDismissed(false);
-      setShownOn(undefined);
-      setQuery(s);
+      setQuery(await queryPlay());
     },
     [enabled],
   );
 
-  // Açılış + ön plana dönüş hemen sorar; öndeyken 15 dk'da bir; arka planda zamanlayıcı durur.
+  const heartbeat = useCallback(() => {
+    setNow(Date.now());
+    void check('zamanlayici');
+  }, [check]);
+  useForegroundInterval(enabled, PLAY_HEARTBEAT_MS, heartbeat);
+  const tick = useCallback(() => setNow(Date.now()), []);
+  useForegroundInterval(enabled && query?.kind === 'indirildi', COUNTDOWN_TICK_MS, tick);
+
   useEffect(() => {
     if (!enabled) return;
-    let timer: ReturnType<typeof setInterval> | null = null;
-    const tick = () => {
-      setNow(Date.now());
-      void check('zamanlayici');
-    };
-    const start = () => {
-      if (!timer) timer = setInterval(tick, PLAY_HEARTBEAT_MS);
-    };
-    const stop = () => {
-      if (timer) clearInterval(timer);
-      timer = null;
-    };
     void check('acilis');
-    if (AppState.currentState === 'active') start();
     const sub = AppState.addEventListener('change', (d) => {
-      if (d === 'active') {
-        void check('on-plan');
-        start();
-      } else {
-        stop();
-      }
+      if (d === 'active') void check('on-plan');
     });
-    return () => {
-      sub.remove();
-      stop();
-    };
+    return () => sub.remove();
   }, [enabled, check]);
-
   useCheckOnLogin(check);
 
   // Play olayları: indirme ilerledi/bitti, akış iptal edildi/başarısız → taze sorgu.
   useEffect(() => {
     if (!enabled) return;
-    return onPlayEvent((event) => {
-      if (event === 'indiriliyor') setQuery((o) => (o?.kind === 'indiriliyor' ? o : { kind: 'indiriliyor' }));
-      else if (event === 'indirildi') setQuery({ kind: 'indirildi' });
-      else if (event === 'iptal' || event === 'basarisiz') void check('olay');
+    return onPlayEvent((e) => {
+      if (e.state === 'indiriliyor') {
+        const next: PlayQuery = { kind: 'indiriliyor', downloaded: e.downloaded, total: e.total };
+        // Yüzde değişmedikçe yeniden çizme yok (Play sık ilerleme olayı yollar).
+        setQuery((o) =>
+          o?.kind === 'indiriliyor' && downloadPercent(o.downloaded, o.total) === downloadPercent(e.downloaded, e.total)
+            ? o
+            : next,
+        );
+      } else if (e.state === 'indirildi') setQuery({ kind: 'indirildi' });
+      else if (e.state === 'iptal' || e.state === 'basarisiz') void check('olay');
     });
   }, [enabled, check]);
 
-  // Boşta mı: odaktaki ekran (iç içe yığının en derini).
+  return { query, online, now };
+}
+
+/** Odaktaki ekran (iç içe yığının en derini). */
+function useCurrentScreen(enabled: boolean): string | undefined {
+  const [screen, setScreen] = useState<string | undefined>(undefined);
   useEffect(() => {
     if (!enabled) return;
     const read = () => setScreen(rootNavigationRef.isReady() ? rootNavigationRef.getCurrentRoute()?.name : undefined);
     read();
     return rootNavigationRef.addListener('state', read);
   }, [enabled]);
+  return screen;
+}
 
-  const idleNow = isIdle(screen, bekleyenYazimSayisi(), now - getLastActivity());
-  const decision = decidePlayUpdate({
-    moduleAvailable: enabled,
-    installedFromPlay: enabled,
-    online,
-    query,
-    mandatory,
-    idle: idleNow || (shownOn !== undefined && shownOn === screen),
-  });
-  const visible = decision === 'oner' || decision === 'yeniden-baslat' || decision === 'hemen';
-
+/** İndirildi + boşta + kuyruk boş + önde → geri sayım; süre dolunca BİR kez kurar. */
+function useAutoRestart(downloaded: boolean, idle: boolean, now: number): AutoRestartPlan {
+  const eligible = downloaded && idle && AppState.currentState === 'active';
+  const [eligibleSince, setEligibleSince] = useState<number | null>(null);
+  const fired = useRef(false);
   useEffect(() => {
-    if (visible && shownOn !== screen) setShownOn(screen);
-    else if (!visible && shownOn !== undefined && shownOn !== screen) setShownOn(undefined);
-  }, [visible, screen, shownOn]);
-
-  // Zorunlu güncelleme boşta bir kez kendiliğinden açılır; operatör kapatırsa kilit örtüsü kalır.
+    setEligibleSince(eligible ? Date.now() : null);
+  }, [eligible]);
   useEffect(() => {
-    if (decision !== 'hemen' || autoStarted.current) return;
-    autoStarted.current = true;
+    if (!downloaded) fired.current = false;
+  }, [downloaded]);
+  const plan = autoRestartPlan({ eligible, eligibleSince, lastActivity: getLastActivity(), now });
+  useEffect(() => {
+    if (plan.kind !== 'kur' || fired.current) return;
+    fired.current = true;
+    completePlayUpdate();
+  }, [plan.kind]);
+  return plan;
+}
+
+/** Esnek indirme boşta kendiliğinden başlar (Play onay penceresi işi kesmesin); sürüm başına bir kez. */
+function useAutoDownload(query: PlayQuery | null, idle: boolean) {
+  const asked = useRef<string | null>(null);
+  useEffect(() => {
+    if (!query || !shouldAutoDownload(query, idle, asked.current)) return;
+    asked.current = autoDownloadKey(query);
+    void withSystemDialog(() => startPlayUpdate('esnek'));
+  }, [query, idle]);
+}
+
+/** Zorunlu/yarım kalmış tam ekran akış boşta bir kez kendiliğinden açılır; kapatılırsa kilit örtüsü kalır. */
+function useAutoImmediate(decision: PlayDecision, query: PlayQuery | null) {
+  const started = useRef(false);
+  useEffect(() => {
+    started.current = false;
+  }, [query]);
+  useEffect(() => {
+    if (decision !== 'hemen' || started.current) return;
+    started.current = true;
     void withSystemDialog(() => startPlayUpdate('hemen'));
   }, [decision]);
+}
+
+export function usePlayUpdate(mandatory: boolean): PlayUpdateState {
+  const enabled = useRef(installedFromPlay()).current;
+  const { query, online, now } = usePlayQuery(enabled);
+  const screen = useCurrentScreen(enabled);
+  const idle = isIdle(screen, bekleyenYazimSayisi(), now - getLastActivity());
+  const decision = decidePlayUpdate({ moduleAvailable: enabled, installedFromPlay: enabled, online, query, mandatory, idle });
+
+  useAutoImmediate(decision, query);
+  useAutoDownload(decision === 'oner' ? query : null, idle);
+  const plan = useAutoRestart(decision === 'yeniden-baslat', idle, now);
 
   const update = useCallback(
     (mandatoryFlow: boolean) => {
@@ -160,14 +214,9 @@ export function usePlayUpdate(mandatory: boolean): PlayUpdateState {
     },
     [query],
   );
+  const restart = useCallback(() => {
+    completePlayUpdate();
+  }, []);
 
-  return {
-    decision,
-    dismissed,
-    dismiss: () => setDismissed(true),
-    update,
-    restart: () => {
-      completePlayUpdate();
-    },
-  };
+  return { decision, banner: playBanner({ decision, query, idle, plan }), update, restart };
 }

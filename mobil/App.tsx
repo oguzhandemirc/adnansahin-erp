@@ -33,6 +33,8 @@ import { colors } from './src/theme/tokens';
 import { recordActivity } from './src/store/lockStore';
 import IdleLockGate from './src/components/lock/IdleLockGate';
 import UpdateGate from './src/components/UpdateGate';
+import { UpdateProvider } from './src/components/update/UpdateProvider';
+import UpdateFrame from './src/components/update/UpdateFrame';
 import { SurumNotuGate } from './src/components/SurumNotuGate';
 import ChannelStrip from './src/components/ChannelStrip';
 
@@ -138,6 +140,11 @@ export default function App() {
           }}
         >
           <View style={{ flex: 1 }} onStartShouldSetResponderCapture={trackTouch}>
+           {/* Güncelleme durumunun tek sahibi (politika + Play). UpdateFrame varsa güncelleme
+               şeridini EN ÜSTTE akışta çizer ve uygulamanın tamamını (modallar, kilit, toast
+               dahil) onun altına iter — şerit hiçbir başlığı örtmez (2026-12-02). */}
+           <UpdateProvider>
+           <UpdateFrame>
             <PaperProvider theme={theme}>
               <StatusBar style="light" />
               <NumpadProvider>
@@ -191,11 +198,12 @@ export default function App() {
                 </SimplePortalScope>
               </PaperProvider>
             </View>
-            {/* Güncelleme kapısı (Play) — EN ÜST katman, kilit katmanından da
-                SONRA: zorunlu güncelleme örtüsü her şeyin üstünde görünmeli.
-                Gösterecek bir şey yokken null döner. */}
             <SurumNotuGate />
+           </UpdateFrame>
+            {/* Zorunlu sürüm kilidi — EN ÜST katman, kilit katmanından ve şeritten de
+                SONRA: örtü her şeyin üstünde görünmeli. Kilit yokken null döner. */}
             <UpdateGate />
+           </UpdateProvider>
             {/* Hazırlık kanalının işareti (ör. "TEST FABRİKA") — en üstte, dokunmayı yutmaz;
                 üretim kanalında null. */}
             <ChannelStrip />

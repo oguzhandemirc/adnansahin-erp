@@ -60,14 +60,14 @@ describe('decidePlayUpdate', () => {
     expect(decidePlayUpdate(input({ online: null }))).toBe('oner');
   });
 
-  it('işlem ortasında → ertele (zorunlu da olsa)', () => {
-    expect(decidePlayUpdate(input({ idle: false }))).toBe('ertele');
-    expect(decidePlayUpdate(input({ idle: false, mandatory: true }))).toBe('ertele');
-    expect(decidePlayUpdate(input({ idle: false, query: { kind: 'indirildi' } }))).toBe('ertele');
-    expect(decidePlayUpdate(input({ idle: false, query: { kind: 'suruyor' } }))).toBe('ertele');
+  it('işlem ortasında uyarı yine görünür; tam ekran akış (zorunlu da olsa) açılmaz (2026-12-02)', () => {
+    expect(decidePlayUpdate(input({ idle: false }))).toBe('oner');
+    expect(decidePlayUpdate(input({ idle: false, mandatory: true }))).toBe('oner');
+    expect(decidePlayUpdate(input({ idle: false, query: { kind: 'indirildi' } }))).toBe('yeniden-baslat');
+    expect(decidePlayUpdate(input({ idle: false, query: { kind: 'suruyor' } }))).toBe('oner');
   });
 
-  it('indirildi + boşta → yeniden başlat', () => {
+  it('indirildi → yeniden başlat (kendiliğinden kurmayı geri sayım kararı verir)', () => {
     expect(decidePlayUpdate(input({ query: { kind: 'indirildi' } }))).toBe('yeniden-baslat');
   });
 
@@ -123,16 +123,16 @@ describe('bostaMi', () => {
     expect(isIdle('Tambur', 0, 90_000)).toBe(true);
     expect(isIdle('Paketleme', 0, 5 * 60_000)).toBe(true);
   });
-  it('işlem ortasında (son etkileşim < 90 sn) iş ekranında göstermez', () => {
+  it('işlem ortasında (son etkileşim < 90 sn) boşta değil; uyarı yine de görünür', () => {
     expect(isIdle('Tambur', 0, 89_999)).toBe(false);
-    expect(decidePlayUpdate(input({ idle: isIdle('Tambur', 0, 30_000) }))).toBe('ertele');
+    expect(decidePlayUpdate(input({ idle: isIdle('Tambur', 0, 30_000) }))).toBe('oner');
     expect(decidePlayUpdate(input({ idle: isIdle('Tambur', 0, 120_000) }))).toBe('oner');
   });
   it('gönderilmemiş kayıt varken 90 sn geçse de boşta değil', () => {
     expect(isIdle('Tambur', 1, 10 * 60_000)).toBe(false);
   });
-  it('zorunlu güncelleme de ilk boş anda (işlem ortasında ertele)', () => {
-    expect(decidePlayUpdate(input({ mandatory: true, idle: isIdle('Tambur', 0, 10_000) }))).toBe('ertele');
+  it('zorunlu tam ekran akış ilk boş anda (işlem ortasında yalnız uyarı)', () => {
+    expect(decidePlayUpdate(input({ mandatory: true, idle: isIdle('Tambur', 0, 10_000) }))).toBe('oner');
     expect(decidePlayUpdate(input({ mandatory: true, idle: isIdle('Tambur', 0, 95_000) }))).toBe('hemen');
   });
 });

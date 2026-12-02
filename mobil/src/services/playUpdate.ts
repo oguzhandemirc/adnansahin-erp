@@ -5,17 +5,26 @@ import { requireOptionalNativeModule } from 'expo';
 
 /** Play'in uygulama sorgusu, yerel köprünün döndürdüğü biçimde. */
 export type PlayQuery =
-  | { kind: 'yok' | 'suruyor' | 'indiriliyor' | 'indirildi' | 'hata' }
+  | { kind: 'yok' | 'suruyor' | 'indirildi' | 'hata' }
+  /** `downloaded`/`total` bayt — eski yerel modülde yok (yüzde gösterilmez). */
+  | { kind: 'indiriliyor'; downloaded?: number; total?: number }
   | { kind: 'var'; immediateAllowed: boolean; flexibleAllowed: boolean; versionCode?: number | null };
 
 export type PlayEvent = 'indiriliyor' | 'indirildi' | 'kuruldu' | 'basarisiz' | 'iptal' | 'kabul';
+
+/** Yerel olay: durum + (varsa) indirme baytları. */
+export interface PlayEventPayload {
+  state: PlayEvent;
+  downloaded?: number;
+  total?: number;
+}
 
 interface PlayUpdateNative {
   installerPackage(): string | null;
   query(): Promise<PlayQuery>;
   start(kind: 'hemen' | 'esnek'): Promise<boolean>;
   complete(): boolean;
-  addListener(name: 'onState', listener: (o: { state: PlayEvent }) => void): { remove(): void };
+  addListener(name: 'onState', listener: (o: PlayEventPayload) => void): { remove(): void };
 }
 
 const native = requireOptionalNativeModule<PlayUpdateNative>('TeksErpPlayGuncelleme');
@@ -60,10 +69,10 @@ export function completePlayUpdate(): boolean {
   }
 }
 
-export function onPlayEvent(listener: (event: PlayEvent) => void): () => void {
+export function onPlayEvent(listener: (event: PlayEventPayload) => void): () => void {
   if (!native) return () => {};
   try {
-    const sub = native.addListener('onState', (o) => listener(o.state));
+    const sub = native.addListener('onState', (o) => listener(o));
     return () => sub.remove();
   } catch {
     return () => {};
@@ -75,14 +84,15 @@ export function onPlayEvent(listener: (event: PlayEvent) => void): () => void {
  * ------------------------------------------------------------------ */
 
 /**
+ * Uyarı HER ekranda görünür (kullanıcı kararı 2026-12-02); "boşta" yalnız kendiliğinden yapılan
+ * işi (tam ekran akış, esnek indirmenin Play onayı, yeniden başlatma) belirler.
  * yok            — gösterilecek bir şey yok (sessiz)
- * hemen          — zorunlu: tam ekran Play akışı (kilit örtüsüyle)
- * oner           — isteğe bağlı: "Yeni sürüm hazır — Güncelle" kartı
- * indiriliyor    — esnek indirme sürüyor (bilgi şeridi)
- * yeniden-baslat — indirildi: "Yeniden başlat" kartı
- * ertele         — bir şey var ama operatör işin ortasında; boşta tekrar karar verilir
+ * hemen          — zorunlu/yarım kalmış tam ekran Play akışı; yalnız boştayken (kilit örtüsüyle)
+ * oner           — yeni sürüm var: şerit + ana menü kartı "Güncelle"
+ * indiriliyor    — esnek indirme sürüyor: "iniyor… %N"
+ * yeniden-baslat — indirildi: "Yeniden başlat" (boşta + kuyruk boşsa geri sayımla kendiliğinden)
  */
-export type PlayDecision = 'yok' | 'hemen' | 'oner' | 'indiriliyor' | 'yeniden-baslat' | 'ertele';
+export type PlayDecision = 'yok' | 'hemen' | 'oner' | 'indiriliyor' | 'yeniden-baslat';
 
 export interface PlayDecisionInput {
   /** Yerel modül bu ikilide var mı. */
@@ -107,13 +117,13 @@ export function decidePlayUpdate(input: PlayDecisionInput): PlayDecision {
     case 'indiriliyor':
       return 'indiriliyor';
     case 'indirildi':
-      return input.idle ? 'yeniden-baslat' : 'ertele';
+      return 'yeniden-baslat';
     case 'suruyor':
-      // Yarıda kalmış tam ekran akış — Play kuralı: kaldığı yerden sürdürülür.
-      return input.idle ? 'hemen' : 'ertele';
+      // Yarıda kalmış tam ekran akış — Play kuralı: kaldığı yerden sürdürülür (iş ortasında şerit).
+      return input.idle ? 'hemen' : 'oner';
     case 'var':
-      if (input.mandatory && s.immediateAllowed) return input.idle ? 'hemen' : 'ertele';
-      if (s.flexibleAllowed || s.immediateAllowed) return input.idle ? 'oner' : 'ertele';
+      if (input.mandatory && s.immediateAllowed) return input.idle ? 'hemen' : 'oner';
+      if (s.flexibleAllowed || s.immediateAllowed) return 'oner';
       return 'yok';
     default:
       return 'yok';
@@ -142,7 +152,7 @@ export function manualCheckOutcome(fromPlay: boolean, s: PlayQuery): ManualCheck
     case 'indiriliyor':
       return { action: 'bilgi', text: 'Yeni sürüm indiriliyor.' };
     case 'indirildi':
-      return { action: 'bilgi', text: 'Yeni sürüm indirildi — alttaki karttan “Yeniden başlat”.' };
+      return { action: 'bilgi', text: 'Yeni sürüm indirildi — üstteki şeritten “Yeniden başlat”.' };
     case 'suruyor':
       return { action: 'baslat', flow: 'hemen' };
     case 'var': {
