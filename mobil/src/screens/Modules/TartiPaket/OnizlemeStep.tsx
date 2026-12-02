@@ -17,16 +17,10 @@ import type { SevkKurState } from './useSevkKur';
 
 function Footer({ s }: { s: SevkKurState }) {
   const insets = useSafeAreaInsets();
-  const done = s.postWarnings.length > 0;
   return (
     <View style={[styles.footer, { paddingBottom: spacing.sm + insets.bottom }]}>
-      {!s.gate.enabled && s.gate.reason && !done ? <Text style={styles.reason}>{s.gate.reason}</Text> : null}
-      {done ? (
-        <Button mode="contained" icon="check" onPress={s.close} contentStyle={styles.btnContent} testID="sevk-kur-close">
-          Kapat
-        </Button>
-      ) : (
-        <View style={styles.row}>
+      {!s.gate.enabled && s.gate.reason ? <Text style={styles.reason}>{s.gate.reason}</Text> : null}
+      <View style={styles.row}>
           <Button mode="outlined" onPress={s.cancel} disabled={s.pending} contentStyle={styles.btnContent} style={styles.back} testID="sevk-onizleme-back">
             Geri
           </Button>
@@ -43,8 +37,7 @@ function Footer({ s }: { s: SevkKurState }) {
           >
             {s.pending ? 'İşleniyor…' : 'Onayla ve Sevk Et'}
           </Button>
-        </View>
-      )}
+      </View>
     </View>
   );
 }
@@ -82,16 +75,6 @@ export function OnizlemeStep({ s }: { s: SevkKurState }) {
       <View style={styles.root} testID="sevk-onizleme">
         {body}
       </View>
-      {s.postWarnings.length > 0 && (
-        <View style={styles.post} testID="sevk-kur-post-warnings">
-          <Text style={styles.postTitle}>Sevkiyat kuruldu — dikkat</Text>
-          {s.postWarnings.map((w) => (
-            <Text key={w} style={styles.postText}>
-              • {w}
-            </Text>
-          ))}
-        </View>
-      )}
       <Footer s={s} />
       <SackContentSheet row={open} local={open ? s.poolById.get(open.id) : undefined} onDismiss={() => setOpen(null)} />
     </>
@@ -104,9 +87,6 @@ const styles = StyleSheet.create({
   loading: { marginTop: spacing.xxl },
   center: { alignItems: 'center', gap: spacing.md, padding: spacing.xl },
   muted: { fontSize: typography.size.sm, color: colors.textMuted, textAlign: 'center' },
-  post: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: colors.warningContainer },
-  postTitle: { fontSize: typography.size.sm, fontWeight: '700', color: colors.warningText },
-  postText: { fontSize: typography.size.xs, color: colors.warningText },
   footer: {
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,

@@ -3,8 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Toast from 'react-native-toast-message';
-import * as Haptics from 'expo-haptics';
-import { packingService, type PoolSack, type ShipmentDestination, type ShipmentPreview } from '../../../services/packing.service';
+import { signalScan } from '../../../services/scanFeedback';
+import { packingService, type CreatedShipment, type PoolSack, type ShipmentDestination, type ShipmentPreview } from '../../../services/packing.service';
 import { isWorkSessionLost } from '../../../services/api';
 import { useAttemptToken } from '../../../offline/attemptToken';
 import { useShippingWeighRequiredEnabled } from '../../../hooks/useFeatureFlags';
@@ -25,6 +25,7 @@ import {
   toggleId,
   unweighedWarning,
 } from './sevkKur';
+import type { ShipmentSuccess } from './sevkBasari';
 import { previewNotes, previewSackRows, previewTotals, shipmentErrorText } from './sevkOnizleme';
 
 // =============================================================================
@@ -131,7 +132,7 @@ function useCreateShipment(o: {
   customerId: string;
   manualSackCount: number | null;
   body: (clientToken: string) => ReturnType<typeof buildCreateShipmentBody>;
-  onCreated: (warnings: string[]) => void;
+  onCreated: (created: CreatedShipment, warnings: string[]) => void;
 }) {
   const qc = useQueryClient();
   // Ekran açılışı = bir mantıksal deneme (hook ekranla birlikte doğar).
@@ -147,14 +148,11 @@ function useCreateShipment(o: {
           Toast.show({ type: 'info', text1: 'Çuval adedi yazılamadı', text2: 'Sevkiyat kuruldu — adedi sevkiyat detayındaki "Araca yüklenen çuval adedi" alanından girebilirsiniz.', visibilityTime: 6000 });
         }
       }
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Toast.show({
-        type: 'success',
-        text1: res.data.dispatched ? `Sevk edildi: ${res.data.shipmentNo}` : `Sevkiyat kuruldu — onay bekliyor: ${res.data.shipmentNo}`,
-      });
+      // Başarı sesi/titreşimi tek kanaldan; bildirim yerine tam ekran başarı sayfası (`BasariPage`).
+      signalScan('accept');
       invalidateAfterShipment(qc, o.customerId);
-      // Uyarı TOAST DEĞİL, LİSTE — ekran açık kalır (masaüstü gerekçesi: düzeltme çağrısıdır, okunmalı).
-      o.onCreated(res.warnings ?? []);
+      // Uyarı TOAST DEĞİL — başarı sayfasında liste; uyarı varken sayfa kendiliğinden kapanmaz.
+      o.onCreated(res.data, res.warnings ?? []);
     },
     onError: (e: Error) => {
       if (isWorkSessionLost(e)) return;
@@ -204,8 +202,8 @@ export function useSevkKur() {
   const [orderIds, setOrderIds] = useState<ReadonlySet<string>>(new Set());
   const [picked, setPicked] = useState<ShipmentDestination | null>(null);
   const [manualText, setManualText] = useState('');
-  const [postWarnings, setPostWarnings] = useState<string[]>([]);
-  const [created, setCreated] = useState(false);
+  const [result, setResult] = useState<ShipmentSuccess | null>(null);
+  const created = result !== null;
   const [step, setStep] = useState<'kur' | 'onizleme'>('kur');
   const cust = useKurCustomer(data, () => {
     setOrderIds(new Set());
@@ -232,11 +230,7 @@ export function useSevkKur() {
     manualSackCount: manual.value,
     body: (clientToken) =>
       buildCreateShipmentBody({ sackIds, customerId: customerId ?? '', branchId: branch.branchId, orderIds, destination, chosen, clientToken }),
-    onCreated: (warnings) => {
-      setCreated(true);
-      if (warnings.length > 0) setPostWarnings(warnings);
-      else goBackToLots();
-    },
+    onCreated: (c, warnings) => setResult({ id: c.id, shipmentNo: c.shipmentNo, dispatched: c.dispatched, warnings, totals: model.totals }),
   });
 
   const gate = createGate({
@@ -258,7 +252,7 @@ export function useSevkKur() {
     customerName,
     customer: cust,
     lotName: params.packingGroupId ? lotSubtitle(params.packingGroupId, groupsQ.data?.data ?? []) : null,
-    ...{ branch, sacks, orderIds, picked, setPicked, manualText, setManualText, postWarnings, gate },
+    ...{ branch, sacks, orderIds, picked, setPicked, manualText, setManualText, result, gate },
     toggleOrder,
     poolById: data.poolById,
     model,
@@ -276,9 +270,11 @@ export function useSevkKur() {
     submit: () => step === 'onizleme' && gate.enabled && !!previewQ.data && !createMut.isPending && createMut.mutate(),
     close: goBackToLots,
     /** Geri: önizlemeden Kur'a, Kur'dan çıkış; gönderim uçuştayken hiçbir yere. */
+    // Kurulduktan sonra geri = başarı sayfasının dönüşü (sevk ekranına geri dönülmez, çift gönderim yok).
     cancel: () => {
       if (createMut.isPending) return;
-      if (step === 'onizleme' && !created) setStep('kur');
+      if (created) goBackToLots();
+      else if (step === 'onizleme') setStep('kur');
       else nav.goBack();
     },
   };

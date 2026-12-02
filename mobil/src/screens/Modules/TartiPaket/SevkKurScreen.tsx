@@ -12,6 +12,7 @@ import { SevkKurOrders } from './SevkKurOrders';
 import { SackCountField } from './SevkKurParts';
 import { KurCustomerCard } from './SevkKurCustomer';
 import { OnizlemeStep } from './OnizlemeStep';
+import { SevkBasari } from './BasariPage';
 import { kurCustomerView } from './sevkKur';
 import { useSevkKur, type SevkKurState } from './useSevkKur';
 
@@ -21,7 +22,7 @@ import { useSevkKur, type SevkKurState } from './useSevkKur';
 // tek satır çuval adedi → sevk yönü YALNIZ seçim gerekiyorsa → sipariş listesi (sanal, tek
 // kaydırıcı); "Sevk Et" GÖNDERMEZ, önizlemeyi açar. 2) Önizleme (`OnizlemeStep`): özet, uyarılar,
 // çuval listesi, "Onayla ve Sevk Et". Geri (üst ok / Android) bir adım geri; gönderim uçuştayken
-// hiçbir yere. Durum/mutasyon `useSevkKur`, kararlar `sevkKur.ts` + `sevkOnizleme.ts`.
+// hiçbir yere. 3) Başarı (`BasariPage`): tam ekran, dönüş bugünkü yere. Durum/mutasyon `useSevkKur`, kararlar `sevkKur.ts` + `sevkOnizleme.ts`.
 // =============================================================================
 
 function KurFooter({ s }: { s: SevkKurState }) {
@@ -95,16 +96,18 @@ function KurStep({ s }: { s: SevkKurState }) {
 /** Android geri tuşu üst okla AYNI: önizlemeden Kur'a; gönderim uçuştayken yutulur. */
 function useStepBack(s: SevkKurState) {
   const { step, pending } = s;
+  const created = s.result !== null;
   const cancelRef = useRef(s.cancel);
   cancelRef.current = s.cancel;
   useEffect(() => {
-    if (step === 'kur' && !pending) return undefined;
+    // Başarı sayfası kendi geri tuşunu yönetir (tek çıkış); burada yalnız önizleme / uçuş.
+    if ((step === 'kur' && !pending) || created) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       cancelRef.current();
       return true;
     });
     return () => sub.remove();
-  }, [step, pending]);
+  }, [step, pending, created]);
 }
 
 export default function SevkKurScreen() {
@@ -112,6 +115,8 @@ export default function SevkKurScreen() {
   const s = useSevkKur();
   useStepBack(s);
   const count = s.loading ? s.params.sackIds.length : s.sacks.length;
+  // Sevk kuruldu → tam ekran başarı sayfası (çubuk yok); dönüş bugünkü yere.
+  if (s.result) return <SevkBasari result={s.result} onDone={s.close} />;
   const title = s.step === 'onizleme' ? 'Sevk Önizleme' : `Sevk Et — ${count} çuval`;
 
   return (
