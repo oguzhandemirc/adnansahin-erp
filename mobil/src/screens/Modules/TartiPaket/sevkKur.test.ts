@@ -12,7 +12,7 @@ import {
   mismatchSummary,
   notedSacks,
   openSackGroupId,
-  orderListView,
+  orderRowText,
   orderSectionTitle,
   parseManualSackCount,
   previewOrderIds,
@@ -117,28 +117,24 @@ describe('Sevk Et açılma koşulu', () => {
 
 describe('POST /shipping/shipments gövdesi', () => {
   const base = { sackIds: ['k1', 'k2'], customerId: 'c1', branchId: null, destination: 'EXPORT' as const, chosen: false, clientToken: 't1' };
-  it('⭐ siparişsiz → orderless:true, orderIds YOK (seçim dursa bile)', () => {
-    const b = buildCreateShipmentBody({ ...base, orderless: true, orderIds: new Set(['o1']) });
+  it('⭐ sipariş seçilmedi → orderless:true kendiliğinden, orderIds YOK (anahtar kalktı 2026-12-02)', () => {
+    const b = buildCreateShipmentBody({ ...base, orderIds: new Set() });
     expect(b).toEqual({ sackIds: ['k1', 'k2'], customerId: 'c1', destination: 'EXPORT', clientToken: 't1', orderless: true });
+    expect(buildCreateShipmentBody({ ...base, orderIds: [] }).orderless).toBe(true);
   });
   it('⭐ siparişli → orderIds gider, orderless anahtarı gitmez', () => {
-    const b = buildCreateShipmentBody({ ...base, orderless: false, orderIds: new Set(['o1', 'o2']) });
+    const b = buildCreateShipmentBody({ ...base, orderIds: new Set(['o1', 'o2']) });
     expect(b.orderIds).toEqual(['o1', 'o2']);
     expect('orderless' in b).toBe(false);
   });
-  it('seçim boş ve siparişsiz değil → iki anahtar da yok (sunucu uyarı döner)', () => {
-    const b = buildCreateShipmentBody({ ...base, orderless: false, orderIds: [] });
-    expect('orderIds' in b).toBe(false);
-    expect('orderless' in b).toBe(false);
-  });
   it('ilk yön seçimi açıksa destinationChosen + şube gider', () => {
-    const b = buildCreateShipmentBody({ ...base, branchId: 'b1', chosen: true, orderless: true, orderIds: [] });
+    const b = buildCreateShipmentBody({ ...base, branchId: 'b1', chosen: true, orderIds: [] });
     expect(b.destinationChosen).toBe(true);
     expect(b.branchId).toBe('b1');
   });
-  it('önizleme sipariş kümesi siparişsizken boş, değilse sıralı', () => {
-    expect(previewOrderIds(true, new Set(['b', 'a']))).toEqual([]);
-    expect(previewOrderIds(false, new Set(['b', 'a']))).toEqual(['a', 'b']);
+  it('önizleme sipariş kümesi sıralı (boş = siparişsiz)', () => {
+    expect(previewOrderIds(new Set())).toEqual([]);
+    expect(previewOrderIds(new Set(['b', 'a']))).toEqual(['a', 'b']);
   });
   it('çoklu seçim aç/kapa', () => {
     const s = toggleId(new Set(['a']), 'b');
@@ -147,31 +143,20 @@ describe('POST /shipping/shipments gövdesi', () => {
   });
 });
 
-describe('sipariş listesi görünümü', () => {
-  const o = (id: string) => ({ order: { id } });
-  const list = ['a', 'b', 'c', 'd', 'e', 'f'].map(o);
-  const ids = (r: { order: { id: string } }[]) => r.map((x) => x.order.id);
-  it('⭐ kapalıyken seçililer üstte + seçilmemişlerden en çok 3', () => {
-    const v = orderListView(list, new Set(['e', 'f']), false);
-    expect(ids(v.rows)).toEqual(['e', 'f', 'a', 'b', 'c']);
-    expect(v.hiddenCount).toBe(1);
-    expect(v.toggleLabel).toBe('1 sipariş daha göster');
+describe('sipariş satırı ve başlık', () => {
+  const line = (name: string, color: string | null, openQty: number | string) => ({ item: { name }, color: color ? { name: color } : null, openQty });
+  it('iki satır: kalem + açık metre / kumaş · renk +n · termin', () => {
+    const t = orderRowText({ order: { deadline: '2026-12-05T09:00:00.000Z' }, lines: [line('Keten', 'Ekru', 200), line('Saten', null, '49.4')] });
+    expect(t.meta).toBe('2 kalem · 249 m açık');
+    expect(t.detail).toBe('Keten · Ekru +1 · termin 05.12.2026');
   });
-  it('açıkken tamamı (seçililer yine üstte) + "Daha az göster"', () => {
-    const v = orderListView(list, new Set(['e']), true);
-    expect(ids(v.rows)).toEqual(['e', 'a', 'b', 'c', 'd', 'f']);
-    expect(v.toggleLabel).toBe('Daha az göster');
+  it('negatif açık metraj toplama girmez; termin yoksa yazılmaz', () => {
+    const t = orderRowText({ order: { deadline: null }, lines: [line('Keten', null, -5)] });
+    expect(t).toEqual({ meta: '1 kalem · 0 m açık', detail: 'Keten' });
   });
-  it('sınır aşılmıyorsa düğme yok', () => {
-    const v = orderListView(list.slice(0, 3), new Set(), false);
-    expect(ids(v.rows)).toEqual(['a', 'b', 'c']);
-    expect(v.toggleLabel).toBeNull();
-    expect(orderListView(list, new Set(), false).toggleLabel).toBe('3 sipariş daha göster');
-  });
-  it('başlık seçim özeti', () => {
-    expect(orderSectionTitle(0, false)).toBe('Sipariş');
-    expect(orderSectionTitle(2, false)).toBe('Sipariş · 2 seçili');
-    expect(orderSectionTitle(2, true)).toBe('Sipariş');
+  it('başlık seçim özeti — seçim yoksa siparişsiz gideceğini söyler', () => {
+    expect(orderSectionTitle(0)).toBe('Sipariş (seçilmezse siparişsiz gider)');
+    expect(orderSectionTitle(2)).toBe('Sipariş · 2 seçili');
   });
 });
 

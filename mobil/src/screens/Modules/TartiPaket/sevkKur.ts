@@ -153,8 +153,8 @@ export function kurCustomerLock(sacks: readonly Pick<SevkKurSack, 'customer'>[])
 }
 
 /**
- * Müşteri kartının başı + sipariş ipucu. Çakışmada kart "Farklı müşteriler" der (kilitli
- * cari adı yok, "çuvaldan · kilitli" yanlış olurdu) ve "önce müşteri seçin" ipucu çizilmez —
+ * Müşteri satırının başı + sipariş ipucu. Çakışmada satır "Farklı müşteriler" der (kilitli
+ * cari adı yok) ve "önce müşteri seçin" ipucu çizilmez —
  * çare seçim değil, çuval kümesini düzeltmektir (üstteki kırmızı uyarı).
  */
 export function kurCustomerView(i: { conflict: boolean; pickable: boolean; customerName: string | null; customerId: string | null }): {
@@ -165,7 +165,13 @@ export function kurCustomerView(i: { conflict: boolean; pickable: boolean; custo
 } {
   if (i.conflict) return { head: 'conflict', label: 'Farklı müşteriler', tag: 'tek müşteriye kurulur', orderHint: false };
   if (i.pickable) return { head: 'pick', label: i.customerName ?? 'Hedef müşteri ara/seç…', tag: null, orderHint: !i.customerId };
-  return { head: 'locked', label: i.customerName ?? '…', tag: 'çuvaldan · kilitli', orderHint: !i.customerId };
+  // Kilitli cari teknik etiket taşımaz (2026-12-02: "çuvaldan · kilitli" kalktı) — tek satır başlık.
+  return { head: 'locked', label: i.customerName ?? '…', tag: null, orderHint: !i.customerId };
+}
+
+/** Kur ekranının tek satır başlığı: "DECO HOME · Şube · Partisiz çuvallar" (boş parçalar düşer). */
+export function kurHeadline(parts: readonly (string | null | undefined)[]): string {
+  return parts.filter((p): p is string => !!p && p.trim().length > 0).join(' · ');
 }
 
 /** Cari havuzu (`/pool/sacks`) çuvalı → Sevkiyat Kur çuvalı (carisi rotanın carisi). */
@@ -213,7 +219,6 @@ export interface CreateShipmentInput {
   sackIds: string[];
   customerId: string;
   branchId: string | null;
-  orderless: boolean;
   orderIds: ReadonlySet<string> | readonly string[];
   destination: ShipmentDestination | null;
   chosen: boolean;
@@ -222,26 +227,29 @@ export interface CreateShipmentInput {
 
 /**
  * `POST /shipping/shipments` gövdesi — masaüstü `sackHubService.createShipment` ile aynı
- * sözleşme: siparişsizse `orderless: true` ve `orderIds` YOK; siparişliyse yalnız boş
- * olmayan `orderIds`; `destinationChosen` yalnız operatör ilk seçimi açıkça yaptıysa.
+ * sözleşme. "Siparişsiz devam et" anahtarı YOK (2026-12-02): sipariş işaretlenmediyse sevk
+ * siparişsiz gider ve niyet beyanı `orderless: true` istemcide kendiliğinden konur (sunucu
+ * `orderRequirement`/`orderCoverage` kapıları beyanı tanır); siparişliyse yalnız `orderIds`.
+ * `destinationChosen` yalnız operatör ilk seçimi açıkça yaptıysa.
  */
 export function buildCreateShipmentBody(i: CreateShipmentInput) {
-  const ids = i.orderless ? [] : [...i.orderIds];
+  const ids = [...i.orderIds];
+  const orderless = ids.length === 0;
   return {
     sackIds: i.sackIds,
     customerId: i.customerId,
     ...(i.branchId ? { branchId: i.branchId } : {}),
-    ...(ids.length > 0 ? { orderIds: ids } : {}),
+    ...(orderless ? {} : { orderIds: ids }),
     ...(i.destination ? { destination: i.destination } : {}),
     ...(i.chosen ? { destinationChosen: true as const } : {}),
     clientToken: i.clientToken,
-    ...(i.orderless ? { orderless: true as const } : {}),
+    ...(orderless ? { orderless: true as const } : {}),
   };
 }
 
-/** Önizleme isteğinin sipariş kümesi (siparişsizken boş) — sıralı, sorgu anahtarına girer. */
-export function previewOrderIds(orderless: boolean, orderIds: ReadonlySet<string>): string[] {
-  return orderless ? [] : [...orderIds].sort();
+/** Önizleme isteğinin sipariş kümesi — sıralı, sorgu anahtarına girer (boş = siparişsiz). */
+export function previewOrderIds(orderIds: ReadonlySet<string>): string[] {
+  return [...orderIds].sort();
 }
 
 /** Çoklu sipariş seçimi aç/kapa (masaüstü `toggleOrder`). */
@@ -252,31 +260,32 @@ export function toggleId(prev: ReadonlySet<string>, id: string): Set<string> {
   return next;
 }
 
-/** Sipariş listesinde varsayılan görünen SEÇİLMEMİŞ satır sayısı (seçililer buna dahil değil). */
-export const ORDER_LIST_LIMIT = 3;
-
-/**
- * Sipariş listesinin görünür kısmı: seçililer HER ZAMAN üstte ve görünür (sınır dışı),
- * ardından seçilmemişler — kapalıyken en çok `limit` tanesi. Arama sonucuna da aynı kural.
- * `toggleLabel`: "N sipariş daha göster" / "Daha az göster" / gizlenecek bir şey yoksa null.
- */
-export function orderListView<T extends { order: { id: string } }>(
-  orders: readonly T[],
-  selectedIds: ReadonlySet<string>,
-  expanded: boolean,
-  limit: number = ORDER_LIST_LIMIT,
-): { rows: T[]; hiddenCount: number; toggleLabel: string | null } {
-  const selected = orders.filter((o) => selectedIds.has(o.order.id));
-  const rest = orders.filter((o) => !selectedIds.has(o.order.id));
-  const overflow = Math.max(0, rest.length - limit);
-  if (overflow === 0) return { rows: [...selected, ...rest], hiddenCount: 0, toggleLabel: null };
-  if (expanded) return { rows: [...selected, ...rest], hiddenCount: 0, toggleLabel: 'Daha az göster' };
-  return { rows: [...selected, ...rest.slice(0, limit)], hiddenCount: overflow, toggleLabel: `${overflow} sipariş daha göster` };
+/** Sipariş bölümü başlığı: seçim yoksa siparişsiz gideceği söylenir. */
+export function orderSectionTitle(selectedCount: number): string {
+  return selectedCount > 0 ? `Sipariş · ${selectedCount} seçili` : 'Sipariş (seçilmezse siparişsiz gider)';
 }
 
-/** Sipariş bölümü başlığı: "Sipariş · 2 seçili" (siparişsizken ya da seçim yokken yalnız "Sipariş"). */
-export function orderSectionTitle(selectedCount: number, orderless: boolean): string {
-  return !orderless && selectedCount > 0 ? `Sipariş · ${selectedCount} seçili` : 'Sipariş';
+/** Sipariş satırının iki satırı: "1 kalem · 249 m açık" / "Kumaş · Renk +1 · termin 05.12.2026". */
+export function orderRowText(o: {
+  order: { deadline: string | null };
+  lines: readonly { openQty: number | string; item: { name: string }; color: { name: string } | null }[];
+}): { meta: string; detail: string } {
+  let open = 0;
+  for (const l of o.lines) open += Math.max(0, Number(l.openQty) || 0);
+  const first = o.lines[0];
+  const name = first ? `${first.item.name}${first.color ? ` · ${first.color.name}` : ''}` : '';
+  const more = o.lines.length > 1 ? ` +${o.lines.length - 1}` : '';
+  const due = o.order.deadline ? fmtDay(o.order.deadline) : '';
+  return {
+    meta: `${o.lines.length} kalem · ${Math.round(open)} m açık`,
+    detail: [name + more, due ? `termin ${due}` : ''].filter(Boolean).join(' · '),
+  };
+}
+
+function fmtDay(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
 }
 
 /** Tartısız çuval uyarısı — masaüstü koşulu: yurtdışı ya da "tüm çuvallar tartılı" ayarı. */

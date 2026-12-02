@@ -23,7 +23,7 @@ Backend paketinin üretilip fabrika sunucusuna kurulması, panelin (Electron) g�
 - Panel güncelleyicisinde `autoUpdater`a modül gövdesinde dokunulmaz (`updater()` getter), `autoInstallOnAppQuit=false` kalır, kontrol zamanlayıcısı yalnız main süreçte koşar. [bekçi: update-check-interval.test.ts]
 
 - Play'e ilk paket Console'dan elle yüklenir; araç üretim kanalına yüklemez. [bekçi: check-kanallar.mjs §5]
-- Uygulama içi Play güncellemesi FAIL-OPEN'dır: Play yok / Play'den kurulmamış / çevrimdışı / hata → sessiz; yalnız boşta (ana menü, kuyruk boş) önerilir, zorunluluğu sunucu politikası (`minVersion`) belirler; `minPaketTarihi` istemcide okunmaz. [bekçi: playUpdate.test.ts]
+- Uygulama içi Play güncellemesi FAIL-OPEN'dır: Play yok / Play'den kurulmamış / çevrimdışı / hata → sessiz; varken uyarı HER ekranın üstünde şerit + ana menüde kart olarak durur ("Sonra" yok), esnek indirme boşta kendiliğinden başlar, kendiliğinden yeniden başlatma YALNIZ boşta EKRANINDA (ana menü/giriş/ayar; iş ekranında süre dolsa da ASLA — yarım form silinir) + kuyruk boşken 10 sn görünür geri sayımla olur (dokunma iptal eder; aksi hâlde elle), zorunluluğu sunucu politikası (`minVersion`) belirler; `minPaketTarihi` istemcide okunmaz (kullanıcı kararı 2026-12-02). [bekçi: playUpdate.test.ts · playUpdateBanner.test.ts · usePlayUpdate.test.tsx]
 - Paket adı değişimi bir KİMLİK GÖÇÜdür: eski uygulama sahada elle kaldırılır, cihaz yeniden eşleşir; `com.teks.erp.mobil` → `com.etkiliyazilim.adnansahin.saha` (2026-11-12, kullanıcı kararı). [bekçi: check-kanallar.mjs DONMUS]
 
 ### Backend paketi ve kurulum

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { ActivityIndicator, Icon, Text, TextInput, TouchableRipple } from 'react-native-paper';
 import { FlashList } from '@shopify/flash-list';
@@ -22,6 +22,7 @@ import {
   type StripLayout,
 } from './lotShip';
 import { lotNoteStripText } from './lotManage';
+import { EMPTY_EXPAND, expandForActive, toggleExpand, type SackExpandState } from './sackExpand';
 
 const NO_ROLLS: ReadonlySet<string> = new Set();
 /** 44 dp bağlantı + 2+2 dp → dokunma hedefi 48 dp. */
@@ -30,7 +31,8 @@ const LINK_HIT_SLOP = { top: 2, bottom: 2, left: 4, right: 4 };
 // =============================================================================
 // Paketleme PARTİ görünümünün gövdesi: sabit yükseklikli özet şeridi (parti
 // toplamı ya da seçimin toplamı + yurtdışı rozeti + seçim bağlantıları) → kompakt çuval
-// listesi (varsayılan kapalı, satır başında seçim kutusu) → ipucu → alt sabit menü.
+// listesi (kapalı; AKTİF çuval kendiliğinden açık — `sackExpand.ts`; satır başında seçim
+// kutusu) → ipucu → alt sabit menü.
 // Bayrak/sorgu/mutasyon/seçim durumu ekranda; burası yalnız çizer.
 // =============================================================================
 
@@ -46,6 +48,7 @@ export interface LotPackingBodyProps {
   onActivate: (sackId: string) => void;
   lock: DestinationLock | undefined;
   weighingSackId: string | null;
+  weighConnectingId: string | null;
   weighBusy: boolean;
   onWeigh: (sack: PoolSack) => void;
   onMenu: (sack: PoolSack) => void;
@@ -190,19 +193,17 @@ function BodyHeader({ p, search, onSearch }: { p: LotPackingBodyProps; search: s
 }
 
 export function LotPackingBody(p: LotPackingBodyProps) {
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const [exp, setExp] = useState<SackExpandState>(() => expandForActive(EMPTY_EXPAND, p.activeSackId));
+  useEffect(() => setExp((s) => expandForActive(s, p.activeSackId)), [p.activeSackId]);
+  const expanded = exp.open;
   const [search, setSearch] = useState('');
   const q = foldSearchText(search);
   const shown = q ? p.sacks.filter((s) => foldSearchText(s.sackNo).includes(q)) : p.sacks;
 
+  // Önce aç/kapa (çuval `seen` olur), sonra aktifleştir → aktifleşme kullanıcının kararını ezmez.
   const press = (id: string) => {
+    setExp((s) => toggleExpand(s, id));
     p.onActivate(id);
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
   };
 
   const header = <BodyHeader p={p} search={search} onSearch={setSearch} />;
@@ -219,7 +220,7 @@ export function LotPackingBody(p: LotPackingBodyProps) {
         <FlashList
           data={shown}
           keyExtractor={(s) => s.id}
-          extraData={{ expanded, active: p.activeSackId, weighing: p.weighingSackId, busy: p.weighBusy, selected: p.selected, rolls: p.rollSel }}
+          extraData={{ expanded, active: p.activeSackId, weighing: p.weighingSackId, busy: p.weighBusy, connecting: p.weighConnectingId, selected: p.selected, rolls: p.rollSel }}
           ListHeaderComponent={header}
           contentContainerStyle={styles.listContent}
           refreshControl={refreshControl}
@@ -237,7 +238,7 @@ export function LotPackingBody(p: LotPackingBodyProps) {
               onToggleSelect={() => p.onToggleSelect(s.id)}
               onPress={() => press(s.id)}
               weighing={p.weighingSackId === s.id}
-              weighBusy={p.weighBusy}
+              weighBusy={p.weighBusy && p.weighConnectingId !== s.id}
               onWeigh={() => p.onWeigh(s)}
               onMenu={() => p.onMenu(s)}
               rollSelected={p.rollSel && p.rollSel.sackId === s.id ? p.rollSel.ids : NO_ROLLS}

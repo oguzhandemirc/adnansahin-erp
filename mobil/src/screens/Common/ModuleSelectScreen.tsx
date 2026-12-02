@@ -12,6 +12,7 @@ import Sortable, {
 } from 'react-native-sortables';
 import ScreenChrome from '../../components/ScreenChrome';
 import SyncStatusChip from '../../components/SyncStatusChip';
+import UpdateHeroSlot from '../../components/update/UpdateHeroSlot';
 import { DestekCipi } from '../Destek/DestekGirisleri';
 import { useDeviceType } from '../../hooks/useDeviceType';
 import { useModuleOrder } from '../../hooks/useModuleOrder';
@@ -113,6 +114,7 @@ export default function ModuleSelectScreen() {
         </>
       }
       >
+        <UpdateHeroSlot compact={isPhone} inset={pad} />
         <View style={styles.empty}>
           <MaterialCommunityIcons name="folder-off-outline" size={64} color={colors.textMuted} />
           <Text variant="titleMedium" style={styles.emptyTitle}>
@@ -141,6 +143,9 @@ export default function ModuleSelectScreen() {
         </>
       }
     >
+      {/* Güncelleme kartı karoların ÜSTÜNDE, kaydırma alanının dışında: tablet karoları
+          kalan alanı ölçüp doldurmaya devam eder. */}
+      <UpdateHeroSlot compact={isPhone} inset={pad} />
       <Animated.ScrollView
         ref={scrollableRef}
         onLayout={onArea}

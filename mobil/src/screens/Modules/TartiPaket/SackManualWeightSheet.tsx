@@ -17,9 +17,17 @@ import { colors, spacing, radius } from '../../../theme';
 // düz TextInput'ta virgül düşüp 405 oluyordu).
 // =============================================================================
 
+export interface ManualWeighTarget {
+  id: string;
+  label: string;
+  weightKg: number | null;
+  /** Üstte vurgulu kısa not — ⚖'ye basıldı ama kantar bağlı değil (`SCALE_OFFLINE_NOTE`). */
+  note?: string | null;
+}
+
 interface Props {
   /** null → kapalı. */
-  target: { id: string; label: string; weightKg: number | null } | null;
+  target: ManualWeighTarget | null;
   onDismiss: () => void;
   /** true dönerse sheet kapanır. */
   onSave: (kg: number) => Promise<boolean>;
@@ -52,9 +60,15 @@ export default function SackManualWeightSheet({ target, onDismiss, onSave }: Pro
         <Text variant="titleMedium" style={styles.title}>
           {target?.label} — Elle Brüt Tartı
         </Text>
-        <Text style={styles.hint}>
-          Kantar okunamadığında kullanılır. Kantar çalışıyorsa karttaki ⚖ tuşuna basmak yeterli.
-        </Text>
+        {target?.note ? (
+          <Text style={styles.note} testID="manual-weight-note">
+            {target.note}
+          </Text>
+        ) : (
+          <Text style={styles.hint}>
+            Kantar okunamadığında kullanılır. Kantar çalışıyorsa karttaki ⚖ tuşuna basmak yeterli.
+          </Text>
+        )}
 
         <NumpadInput
           mode="outlined"
@@ -89,10 +103,20 @@ export default function SackManualWeightSheet({ target, onDismiss, onSave }: Pro
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignSelf: 'center', marginBottom: spacing.md },
+  wrap: { alignSelf: 'center', width: '100%', marginBottom: spacing.md },
   sheet: { width: '100%', borderRadius: radius.lg, padding: spacing.lg, backgroundColor: colors.surface },
   title: { fontWeight: '700', marginBottom: spacing.xs, color: colors.text },
   hint: { color: colors.textSecondary, fontSize: 12, lineHeight: 17, marginBottom: spacing.sm },
+  note: {
+    color: colors.warningText,
+    backgroundColor: colors.warningContainer,
+    fontSize: 14,
+    fontWeight: '700',
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    marginBottom: spacing.sm,
+  },
   input: { marginTop: spacing.xs },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   actionBtn: { flex: 1 },

@@ -5,11 +5,11 @@ import { useQuery } from '@tanstack/react-query';
 import PickerModal, { type PickerOption } from '../../../components/PickerModal';
 import { customerService } from '../../../services/customer.service';
 import { colors, radius, spacing, typography } from '../../../theme';
-import { kurCustomerView } from './sevkKur';
+import { kurCustomerView, kurHeadline } from './sevkKur';
 
 // =============================================================================
 // Sevkiyat Kur müşteri kartı — masaüstü `CreateShipmentDialog` "Müşteri" alanı: çuvallar bir
-// cariye bağlıysa KİLİTLİ ("çuvaldan · kilitli"), değilse (müşterisiz çuvallar) operatör seçer.
+// cariye bağlıysa KİLİTLİ (yalnız ad), değilse (müşterisiz çuvallar) operatör seçer.
 // Seçici doğrudan modal açar (combobox yok): `PickerModal` + sunucu araması (ReassignCustomer
 // emsali). Müşterisiz seçenek YOK: sevkiyatın müşterisi zorunludur (çuvalınki değil).
 // =============================================================================
@@ -34,45 +34,42 @@ function useCustomerOptions(open: boolean, search: string): { options: PickerOpt
   return { options: (q.data?.data ?? []).map((c) => ({ value: c.id, label: c.name, sublabel: c.code })), loading: q.isLoading };
 }
 
+/** Tek satır başlık: "DECO HOME · Partisiz çuvallar" — seçilebilir cari dokunulunca seçici açar. */
 export function KurCustomerCard(p: KurCustomerProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const { options, loading } = useCustomerOptions(open, search);
   const v = kurCustomerView({ conflict: p.conflict, pickable: p.pickable, customerName: p.customerName, customerId: null });
-  const head = v.head === 'conflict' ? (
+  const rest = kurHeadline([p.branchName, p.lotName]);
+  const line = (
     <View style={styles.kv}>
-      <Icon source="account-multiple-remove" size={18} color={colors.danger} />
-      <Text style={[styles.kvValue, styles.conflict]} numberOfLines={1}>{v.label}</Text>
-      <Text style={styles.kvTag}>{v.tag}</Text>
-    </View>
-  ) : v.head === 'pick' ? (
-    <TouchableRipple
-      onPress={() => setOpen(true)}
-      style={styles.pick}
-      accessibilityRole="button"
-      accessibilityLabel={p.customerName ? `Müşteri: ${p.customerName}, değiştirmek için dokun` : 'Hedef müşteri seç'}
-      testID="sevk-kur-customer-pick"
-    >
-      <View style={styles.kv}>
-        <Icon source="account-search" size={20} color={colors.brand} />
-        <Text style={[styles.kvValue, !p.customerName && styles.placeholder]} numberOfLines={1}>
-          {v.label}
-        </Text>
-        <Icon source="chevron-right" size={22} color={colors.textMuted} />
-      </View>
-    </TouchableRipple>
-  ) : (
-    <View style={styles.kv}>
-      <Icon source="account" size={18} color={colors.brand} />
-      <Text style={styles.kvValue} numberOfLines={1}>{v.label}</Text>
-      <Text style={styles.kvTag}>{v.tag}</Text>
+      <Icon
+        source={v.head === 'conflict' ? 'account-multiple-remove' : v.head === 'pick' ? 'account-search' : 'account'}
+        size={18}
+        color={v.head === 'conflict' ? colors.danger : colors.brand}
+      />
+      <Text style={styles.line} numberOfLines={1}>
+        <Text style={[styles.name, v.head === 'conflict' && styles.conflict, v.head === 'pick' && !p.customerName && styles.placeholder]}>{v.label}</Text>
+        {rest ? <Text style={styles.rest}> · {rest}</Text> : null}
+      </Text>
+      {v.head === 'pick' && <Icon source="chevron-right" size={20} color={colors.textMuted} />}
     </View>
   );
   return (
-    <View style={styles.box} testID="sevk-kur-customer">
-      {head}
-      {p.branchName ? <Text style={styles.kvSub}>Şube: {p.branchName}</Text> : null}
-      {p.lotName ? <Text style={styles.kvSub}>Parti: {p.lotName}</Text> : null}
+    <View testID="sevk-kur-customer">
+      {v.head === 'pick' ? (
+        <TouchableRipple
+          onPress={() => setOpen(true)}
+          style={styles.pick}
+          accessibilityRole="button"
+          accessibilityLabel={p.customerName ? `Müşteri: ${p.customerName}, değiştirmek için dokun` : 'Hedef müşteri seç'}
+          testID="sevk-kur-customer-pick"
+        >
+          {line}
+        </TouchableRipple>
+      ) : (
+        line
+      )}
       <PickerModal
         visible={open}
         title="Müşteri Seç"
@@ -94,12 +91,11 @@ export function KurCustomerCard(p: KurCustomerProps) {
 }
 
 const styles = StyleSheet.create({
-  box: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, backgroundColor: colors.surface },
-  pick: { minHeight: 48, justifyContent: 'center', borderRadius: radius.sm },
-  kv: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  kvValue: { flex: 1, fontSize: typography.size.base, fontWeight: '700', color: colors.text },
+  pick: { minHeight: 44, justifyContent: 'center', borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.sm },
+  kv: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 32 },
+  line: { flex: 1 },
+  name: { fontSize: typography.size.base, fontWeight: '700', color: colors.text },
+  rest: { fontSize: typography.size.sm, color: colors.textSecondary },
   placeholder: { color: colors.brand },
   conflict: { color: colors.danger },
-  kvTag: { fontSize: typography.size.xs, color: colors.textMuted },
-  kvSub: { fontSize: typography.size.sm, color: colors.textSecondary, marginTop: spacing.xs },
 });

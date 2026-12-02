@@ -1,14 +1,13 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
-import { ActivityIndicator, Icon, Text, TextInput } from 'react-native-paper';
-import type { ShipmentPreview } from '../../../services/packing.service';
+import { Icon, Text, TextInput } from 'react-native-paper';
+import { searchOutlineStyle } from '../../../components/searchField';
 import { colors, radius, spacing, typography } from '../../../theme';
-import { previewWarnTone } from './sevkKur';
 
 // =============================================================================
-// Sevkiyat Kur ekranının küçük parçaları: uyarı kutusu (müşteri kartı `SevkKurCustomer`),
-// "Araca yüklenen çuval adedi" alanı ve canlı önizleme (masaüstü
-// `ShipmentSackCountField` + `ShipmentPreviewPanel` aynaları, telefon için kompakt).
+// Sevkiyat Kur ekranının küçük parçaları: uyarı kutusu (önizleme adımı kullanır) ve
+// "Araca yüklenen çuval adedi" tek satırı (masaüstü `ShipmentSackCountField` aynası,
+// telefon için kompakt). Müşteri satırı `SevkKurCustomer`, önizleme `SevkOnizleme`.
 // =============================================================================
 
 type Tone = 'warning' | 'danger' | 'info';
@@ -39,66 +38,29 @@ export function NoticeLine({ mono, text }: { mono: string; text: string }) {
   );
 }
 
+/** "Araca yüklenen çuval adedi" — TEK satır: etiket solda, küçük sayı kutusu sağda (boş = beyan yok). */
 export function SackCountField({ value, onChange, systemCount, invalid }: { value: string; onChange: (v: string) => void; systemCount: number; invalid: boolean }) {
   return (
-    <View style={styles.box}>
-      <Text style={styles.title}>Araca yüklenen çuval adedi</Text>
-      <Text style={styles.help}>Sistem {systemCount} çuval kaydı sayıyor. Mal birden çok çuvalla gidiyorsa fiili sayıyı yazın — irsaliyeye basılır. Boş = beyan yok.</Text>
-      <TextInput
-        mode="outlined"
-        dense
-        keyboardType="number-pad"
-        value={value}
-        onChangeText={(t) => onChange(t.replace(/[^0-9]/g, ''))}
-        placeholder="boş = beyan yok"
-        maxLength={4}
-        style={styles.countInput}
-        accessibilityLabel="Araca yüklenen çuval adedi"
-        error={invalid}
-      />
-      {invalid && <Text style={styles.error}>1 ile 9999 arasında bir sayı girin.</Text>}
-    </View>
-  );
-}
-
-const fmtM = (n: number) => `${n.toLocaleString('tr-TR', { useGrouping: false, maximumFractionDigits: 1 })} m`;
-
-export function PreviewPanel({ preview, loading, error }: { preview: ShipmentPreview | undefined; loading: boolean; error: Error | null }) {
-  if (loading) return <ActivityIndicator style={styles.loading} />;
-  if (!preview) return <Text style={styles.help}>{error ? `Önizleme alınamadı: ${error.message}` : 'Önizleme alınamadı.'}</Text>;
-  const { totals, warnings, lines } = preview;
-  return (
-    <View style={styles.previewWrap} testID="sevk-kur-preview">
-      <View style={styles.totals}>
-        <Text style={styles.totalsText}>
-          {totals.sackCount} çuval · {fmtM(totals.totalMeters)} toplam
-        </Text>
-        {totals.surplusMeters > 0.5 && <Text style={styles.surplus}>Siparişe yazılmayan: {fmtM(totals.surplusMeters)}</Text>}
+    <View>
+      <View style={styles.countRow}>
+        <Text style={styles.countLabel}>Araca yüklenen çuval adedi</Text>
+        <TextInput
+          mode="outlined"
+          dense
+          keyboardType="number-pad"
+          value={value}
+          onChangeText={(t) => onChange(t.replace(/[^0-9]/g, ''))}
+          placeholder={String(systemCount)}
+          maxLength={4}
+          style={styles.countInput}
+          contentStyle={styles.countContent}
+          outlineStyle={searchOutlineStyle}
+          accessibilityLabel={`Araca yüklenen çuval adedi, sistem ${systemCount} sayıyor, boş bırakılabilir`}
+          error={invalid}
+          testID="sevk-kur-sack-count"
+        />
       </View>
-      {warnings.map((w, i) => (
-        <Notice key={`${i}-${w}`} tone={previewWarnTone(w)}>
-          {w}
-        </Notice>
-      ))}
-      {lines.length > 0 ? (
-        lines.map((l) => {
-          const full = l.allocated + 0.5 >= l.need;
-          return (
-            <View key={l.lineId} style={styles.line}>
-              <Text style={styles.lineHead} numberOfLines={2}>
-                <Text style={styles.mono}>{l.orderNumber}</Text> · {l.item}
-                {l.color ? ` · ${l.color}` : ''}
-                {l.width != null ? ` · ${l.width}cm` : ''}
-              </Text>
-              <Text style={styles.lineQty}>
-                İhtiyaç {fmtM(l.need)} · Bu sevk <Text style={full ? styles.qtyFull : styles.qtyPart}>{fmtM(l.allocated)}</Text>
-              </Text>
-            </View>
-          );
-        })
-      ) : (
-        <Text style={styles.help}>Sipariş satırı tahsisi yok — mal siparişe sayılmadan çıkacak.</Text>
-      )}
+      {invalid && <Text style={styles.error}>1 ile 9999 arasında bir sayı girin.</Text>}
     </View>
   );
 }
@@ -109,19 +71,9 @@ const styles = StyleSheet.create({
   noticeTitle: { fontSize: typography.size.sm, fontWeight: '700' },
   noticeText: { fontSize: typography.size.xs, color: colors.text, marginTop: 1 },
   mono: { fontFamily: 'monospace', fontWeight: '700' },
-  box: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, backgroundColor: colors.surface },
-  title: { fontSize: typography.size.sm, fontWeight: '700', color: colors.textSecondary },
-  help: { fontSize: typography.size.xs, color: colors.textMuted, marginTop: spacing.xs },
-  error: { fontSize: typography.size.xs, color: colors.dangerDark, marginTop: spacing.xs },
-  countInput: { marginTop: spacing.sm, width: 160 },
-  loading: { marginVertical: spacing.md },
-  previewWrap: { gap: spacing.sm },
-  totals: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.surfaceMuted },
-  totalsText: { fontSize: typography.size.sm, fontWeight: '700', color: colors.text },
-  surplus: { fontSize: typography.size.xs, fontWeight: '700', color: colors.warningText },
-  line: { paddingVertical: spacing.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  lineHead: { fontSize: typography.size.xs, color: colors.textSecondary },
-  lineQty: { fontSize: typography.size.xs, color: colors.text, marginTop: 1 },
-  qtyFull: { color: colors.successDark, fontWeight: '700' },
-  qtyPart: { color: colors.warningText, fontWeight: '700' },
+  error: { fontSize: typography.size.xs, color: colors.dangerDark, marginTop: 2, textAlign: 'right' },
+  countRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  countLabel: { flex: 1, fontSize: typography.size.sm, fontWeight: '600', color: colors.textSecondary },
+  countInput: { width: 84, backgroundColor: colors.surface },
+  countContent: { textAlign: 'center' },
 });

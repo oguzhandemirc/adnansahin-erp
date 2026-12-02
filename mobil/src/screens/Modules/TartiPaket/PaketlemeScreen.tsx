@@ -45,17 +45,17 @@ import { useDeviceType } from '../../../hooks/useDeviceType';
 import { useSackWeigh } from '../../../hooks/useSackWeigh';
 import SackActionsSheet, { type SackAction } from './SackActionsSheet';
 import SackNoteSheet from './SackNoteSheet';
-import SackManualWeightSheet from './SackManualWeightSheet';
+import SackManualWeightSheet, { type ManualWeighTarget } from './SackManualWeightSheet';
 import { SackLabelPrinter, type SackLabelJob } from '../../../components/labels/SackLabelPrinter';
 import {
   useShipmentConfirmationEnabled,
-  useShippingManualWeightRestrictedEnabled,
   useShippingWeighRequiredEnabled,
   usePackingGroupsEnabled,
   usePackingLotMode,
   FLAGS_KEY,
 } from '../../../hooks/useFeatureFlags';
-import { usePermissions } from '../../../hooks/usePermission';
+import { useCanEnterManualWeight } from '../../../hooks/useCanEnterManualWeight';
+import { SCALE_OFFLINE_NOTE } from '../../../hooks/sackWeighFallback';
 import type { MainStackParamList } from '../../../navigation/types';
 import { foldSearchText } from '../../../utils/searchFold';
 import { useScanClassifier } from '../../../hooks/useScanSeries';
@@ -68,6 +68,7 @@ import { isLotView, lotSubtitle, openSackGroupId, sacksOfLot } from './sevkKur';
 import { canShipSingle } from './lotShip';
 import { assignButtonLabel, lotBarKeys, rollOpsButtonLabel } from './lotManage';
 import { useLotMenu } from './useLotMenu';
+import { usePoolMenu } from './usePoolMenu';
 import { useAssignLot } from './AssignLotSheet';
 import { useSackOps } from './useSackOps';
 import { bulkOpsButtonLabel } from './sackOps';
@@ -158,7 +159,7 @@ export default function PaketlemeScreen() {
   // ⋮ taşan aksiyonlar + yorum + elle kg sheet'leri.
   const [actionsTarget, setActionsTarget] = useState<PoolSack | null>(null);
   const [noteTarget, setNoteTarget] = useState<{ id: string; label: string; notes: string | null } | null>(null);
-  const [manualWeighTarget, setManualWeighTarget] = useState<{ id: string; label: string; weightKg: number | null } | null>(null);
+  const [manualWeighTarget, setManualWeighTarget] = useState<ManualWeighTarget | null>(null);
   const [printJob, setPrintJob] = useState<SackLabelJob | null>(null);
 
   const [moveTarget, setMoveTarget] = useState<{ rollId: string; fromSackId: string; label: string } | null>(null);
@@ -170,13 +171,10 @@ export default function PaketlemeScreen() {
   const confirmationEnabled = useShipmentConfirmationEnabled();
   // Tartı rejimi — kapalıyken (varsayılan) yalnız yurtdışı sevk tartı ister.
   const weighRequiredFlag = useShippingWeighRequiredEnabled();
-  // Elle kg kısıtı. ⚠️ Otorite SUNUCUDA; burada yalnız menü satırı çizilmez
-  // (gri/çalışmayan bir satır olmayan yolu vaat eder). Mobil `has()` domain
-  // joker'ini (`shipping:*`) tanımaz — sapma FAIL-CLOSED yönde ve zararsız:
-  // sunucu isteği yine kabul eder, kullanıcı yalnız kısayolu görmez.
-  const { has } = usePermissions();
-  const manualWeightRestricted = useShippingManualWeightRestrictedEnabled();
-  const canEnterManualWeight = !manualWeightRestricted || has('shipping:write');
+  // Elle kg kısıtı (`useCanEnterManualWeight`). ⚠️ Otorite SUNUCUDA; burada yalnız menü
+  // satırı çizilmez (gri/çalışmayan bir satır olmayan yolu vaat eder) ve kantar bağlı
+  // değilken elle giriş açılmaz (bugünkü bildirim).
+  const canEnterManualWeight = useCanEnterManualWeight();
 
   const scanBusy = useRef(false);
   const ensureSackRef = useRef<Promise<string> | null>(null);
@@ -226,6 +224,12 @@ export default function PaketlemeScreen() {
 
   // Tartı: TEK DOKUNUŞ (oku → doğrudan kaydet). Modal yok; elle giriş ⋮ menüsünde.
   const sackWeigh = useSackWeigh(refreshPool);
+  // ⚖: kantar BAĞLI DEĞİLSE (ve elle kg yetkisi varsa) bildirim yerine elle giriş, üstünde not.
+  const weighSack = (s: PoolSack) => {
+    const t = { id: s.id, label: sackCode(s) };
+    const onScaleUnavailable = () => setManualWeighTarget({ ...t, weightKg: s.weightKg, note: SCALE_OFFLINE_NOTE });
+    void sackWeigh.weigh(t, canEnterManualWeight ? { onScaleUnavailable } : undefined);
+  };
 
   const refresh = useManualRefresh(
     () => {
@@ -297,11 +301,13 @@ export default function PaketlemeScreen() {
   // Dolu (top/kartela içeren) çuvallar — "Hemen Sevk Et" bunları gönderir (grup seçiliyse yalnız o grup).
   const shippableSacks = groupSacks.filter((s) => s.rollCount + s.swatchCount > 0);
   sacksRef.current = groupSacks;
-  // Parti görünümü: çuval seçimi → "Sevk Et (n)" / "Hepsini Sevk Et (N)" (`lotShip.ts`).
-  const lotSel = useLotSelection(lotView ? groupSacks : [], lotView ? lotParam : null);
+  // Parti görünümü: çuval seçimi → "Sevk Et (n)"; seçim yoksa aktif çuval "Sevk Et · CV…" (`lotShip.ts`).
+  const lotSel = useLotSelection(lotView ? groupSacks : [], lotView ? lotParam : null, activeSackId);
   // Parti YÖNETİMİ (yalnız sevk partisi modu): başlık ⋮ + not satırı + "Partiye Al" (`lotManage.ts`).
   const currentLot = lotView && lotParam && lotParam !== POOL_LOT ? (groups.find((g) => g.id === lotParam) ?? null) : null;
   const lotMenu = useLotMenu({ customerId, lot: currentLot, lotMode, sackIds: currentLot ? groupSacks.map((s) => s.id) : [], onDeleted: () => nav.goBack() });
+  // Partisiz havuzun ⋮'i: atlanan parti adımının "Yeni Parti" + "Sevkiyatlar"ı (`usePoolMenu`).
+  const poolMenu = usePoolMenu({ customerId, customerName: customer?.name ?? null, enabled: lotView && lotMode && lotParam === POOL_LOT });
   const assignLot = useAssignLot({ customerId, currentLotId: currentLot?.id ?? null, lots: groups, onDone: lotSel.clear });
   // Çuval işlemleri (Dilim C, `sackOps.ts`): ⋮ dağıt/cari/iz · seçim "İşlemler (n)" · açık çuvalda top seçimi.
   const sackOps = useSackOps({
@@ -611,7 +617,7 @@ export default function PaketlemeScreen() {
   const loadingReal = poolQ.isLoading || !pool;
 
   // ── Parti görünümü: alt sabit menü + "Sevk Et (n)" → Sevkiyat Kur ekranı ──
-  // Seçim varsa yalnız seçili DOLU çuvallar, yoksa partinin tüm dolu çuvalları (`lotShipPlan`).
+  // Seçim varsa yalnız seçili DOLU çuvallar, yoksa yalnız AKTİF çuval (`lotShipPlan`).
   const lotShip = lotSel.plan;
   // Seçim varken (sevk partisi modu) "Listeden"/"Kartela" yerine "Partiye Al (n)" (`lotBarKeys`).
   // Açık çuvalda top seçimi varsa "Top İşlemleri (k)" de alt menüde (çuval içi çubuk ekran dışında kalabilir).
@@ -653,7 +659,7 @@ export default function PaketlemeScreen() {
       label: lotShip.label,
       labelLines: 2,
       disabled: lotShip.disabled || loadingReal,
-      accessibilityLabel: lotShip.mode === 'selected' ? `${lotShip.label}: yalnız seçili dolu çuvallar` : lotShip.label,
+      accessibilityLabel: lotShip.mode === 'selected' ? `${lotShip.label}: yalnız seçili dolu çuvallar` : `${lotShip.label}: yalnız aktif çuval`,
       onPress: () =>
         lotParam &&
         nav.navigate('SevkKur', { customerId, branchId, packingGroupId: lotParam, sackIds: lotShip.sackIds }),
@@ -673,7 +679,7 @@ export default function PaketlemeScreen() {
       // Parti görünümünde yenileme listeyi aşağı çekmektir (`LotPackingBody` `refresh`); düğme yalnız eski görünümde.
       headerExtras={
         lotView ? (
-          lotMenu.menuButton
+          (lotMenu.menuButton ?? poolMenu.menuButton)
         ) : (
           <RefreshButton
             headerStyle
@@ -710,8 +716,9 @@ export default function PaketlemeScreen() {
           onActivate={setActiveSack}
           lock={lockQ.data}
           weighingSackId={sackWeigh.weighingSackId}
+          weighConnectingId={sackWeigh.connectingSackId}
           weighBusy={sackWeigh.busy}
-          onWeigh={(s) => void sackWeigh.weigh({ id: s.id, label: sackCode(s) })}
+          onWeigh={weighSack}
           onMenu={setActionsTarget}
           rollSel={sackOps.rollSel}
           onToggleRoll={(s, rollId) => sackOps.toggleRoll(s.id, rollId)}
@@ -907,8 +914,8 @@ export default function PaketlemeScreen() {
                             icon={sackWeigh.weighingSackId === s.id ? 'progress-clock' : 'scale'}
                             size={22}
                             iconColor={colors.textSecondary}
-                            disabled={sackWeigh.busy}
-                            onPress={() => void sackWeigh.weigh({ id: s.id, label: sackCode(s) })}
+                            disabled={sackWeigh.weighDisabled(s.id)}
+                            onPress={() => weighSack(s)}
                             accessibilityLabel="Çuvalı tart (kantardan oku ve kaydet)"
                           />
                           <IconButton
@@ -1094,6 +1101,7 @@ export default function PaketlemeScreen() {
 
       {swatchRemove.dialog}
       {lotView ? lotMenu.overlays : null}
+      {poolMenu.overlays}
       {lotView ? assignLot.sheet : null}
       {lotView ? sackOps.overlays : null}
 

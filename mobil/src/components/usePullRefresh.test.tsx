@@ -67,6 +67,7 @@ describe('Sevkiyat ekranlarında başlık yenile düğmesi yok, çek-bırak var'
     }
   });
   it('Paketleme: düğme yalnız eski (parti dışı) görünümde', () => {
-    expect(read('PaketlemeScreen.tsx')).toMatch(/lotView \? \(\s*lotMenu\.menuButton\s*\) : \(\s*<RefreshButton/);
+    // Parti görünümünde başlıkta yalnız ⋮ (parti menüsü ya da havuz menüsü), yenile düğmesi yok.
+    expect(read('PaketlemeScreen.tsx')).toMatch(/lotView \? \(\s*\(lotMenu\.menuButton \?\? poolMenu\.menuButton\)\s*\) : \(\s*<RefreshButton/);
   });
 });

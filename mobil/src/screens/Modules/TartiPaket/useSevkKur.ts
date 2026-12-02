@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Toast from 'react-native-toast-message';
-import * as Haptics from 'expo-haptics';
-import { packingService, type ShipmentDestination } from '../../../services/packing.service';
+import { signalScan } from '../../../services/scanFeedback';
+import { packingService, type CreatedShipment, type PoolSack, type ShipmentDestination, type ShipmentPreview } from '../../../services/packing.service';
 import { isWorkSessionLost } from '../../../services/api';
 import { useAttemptToken } from '../../../offline/attemptToken';
 import { useShippingWeighRequiredEnabled } from '../../../hooks/useFeatureFlags';
@@ -25,6 +25,8 @@ import {
   toggleId,
   unweighedWarning,
 } from './sevkKur';
+import type { ShipmentSuccess } from './sevkBasari';
+import { previewNotes, previewSackRows, previewTotals, shipmentErrorText } from './sevkOnizleme';
 
 // =============================================================================
 // Sevkiyat Kur ekranının durumu + sorguları + mutasyonu (ekran yalnız çizer).
@@ -64,13 +66,15 @@ function useSevkKurData(p: MainStackParamList['SevkKur']) {
     return poolToKurSacks(pool, poolCustomer && routeCustomerId ? { id: routeCustomerId, name: poolCustomer.name } : null);
   }, [p.sacks, poolQ.data, poolCustomer, routeCustomerId, idSet]);
   const sackIds = useMemo(() => sacks.map((s) => s.id), [sacks]);
+  // Cari yolunda topları zaten elde: önizlemede çuval içeriği ağ kullanmadan açılır.
+  const poolById = useMemo(() => new Map<string, PoolSack>((poolQ.data?.data.sacks ?? []).map((s) => [s.id, s])), [poolQ.data]);
   const mismatchQ = useQuery({
     queryKey: ['sack-mismatch', 'bulk', sackIds.join(',')],
     queryFn: () => packingService.checkSackMismatches(sackIds.slice(0, 200)),
     enabled: sackIds.length > 0,
     staleTime: 30_000,
   });
-  return { poolQ, groupsQ, routeCustomerId, poolCustomerName: poolCustomer?.name ?? null, sacks, sackIds, mismatch: mismatchSummary(mismatchQ.data) };
+  return { poolQ, groupsQ, routeCustomerId, poolCustomerName: poolCustomer?.name ?? null, sacks, sackIds, poolById, mismatch: mismatchSummary(mismatchQ.data) };
 }
 
 /**
@@ -102,12 +106,11 @@ function useShipmentPreview(i: {
   customerId: string | null;
   branchId: string | null;
   enabled: boolean;
-  orderless: boolean;
   orderIds: ReadonlySet<string>;
 }) {
-  const ids = previewOrderIds(i.orderless, i.orderIds);
+  const ids = previewOrderIds(i.orderIds);
   return useQuery({
-    queryKey: ['shipment-preview', i.sackIds.join(','), i.customerId, i.branchId, i.orderless ? 'none' : ids.join(',')],
+    queryKey: ['shipment-preview', i.sackIds.join(','), i.customerId, i.branchId, ids.join(',')],
     queryFn: () =>
       packingService.previewCreateShipment({
         sackIds: i.sackIds,
@@ -129,7 +132,7 @@ function useCreateShipment(o: {
   customerId: string;
   manualSackCount: number | null;
   body: (clientToken: string) => ReturnType<typeof buildCreateShipmentBody>;
-  onCreated: (warnings: string[]) => void;
+  onCreated: (created: CreatedShipment, warnings: string[]) => void;
 }) {
   const qc = useQueryClient();
   // Ekran açılışı = bir mantıksal deneme (hook ekranla birlikte doğar).
@@ -145,21 +148,47 @@ function useCreateShipment(o: {
           Toast.show({ type: 'info', text1: 'Çuval adedi yazılamadı', text2: 'Sevkiyat kuruldu — adedi sevkiyat detayındaki "Araca yüklenen çuval adedi" alanından girebilirsiniz.', visibilityTime: 6000 });
         }
       }
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Toast.show({
-        type: 'success',
-        text1: res.data.dispatched ? `Sevk edildi: ${res.data.shipmentNo}` : `Sevkiyat kuruldu — onay bekliyor: ${res.data.shipmentNo}`,
-      });
+      // Başarı sesi/titreşimi tek kanaldan; bildirim yerine tam ekran başarı sayfası (`BasariPage`).
+      signalScan('accept');
       invalidateAfterShipment(qc, o.customerId);
-      // Uyarı TOAST DEĞİL, LİSTE — ekran açık kalır (masaüstü gerekçesi: düzeltme çağrısıdır, okunmalı).
-      o.onCreated(res.warnings ?? []);
+      // Uyarı TOAST DEĞİL — başarı sayfasında liste; uyarı varken sayfa kendiliğinden kapanmaz.
+      o.onCreated(res.data, res.warnings ?? []);
     },
     onError: (e: Error) => {
       if (isWorkSessionLost(e)) return;
       attempt.onFailure(e);
-      Toast.show({ type: 'error', text1: 'Sevkiyat kurulamadı', text2: e.message, visibilityTime: 6000 });
+      Toast.show({ type: 'error', text1: 'Sevkiyat kurulamadı', text2: shipmentErrorText(e.message), visibilityTime: 8000 });
     },
   });
+}
+
+/**
+ * Önizleme adımının modeli: satırlar + toplam TEK geçişte, yalnız sunucu yanıtı değişince;
+ * uyarı bloğu (kısa liste) sunucu uyarıları + eldeki çuval sinyallerinden.
+ */
+function usePreviewModel(data: ShipmentPreview | undefined, extra: Omit<Parameters<typeof previewNotes>[0], 'serverWarnings'>) {
+  const base = useMemo(() => {
+    const rows = previewSackRows(data?.sacks);
+    return { rows, totals: previewTotals(rows, data?.totals), lines: data?.lines ?? [], warnings: data?.warnings ?? [] };
+  }, [data]);
+  return { ...base, notes: previewNotes({ serverWarnings: base.warnings, ...extra }) };
+}
+
+/** Sevk yönü kilidi (şube → cari zinciri sunucuda). */
+function useDestinationLock(customerId: string | null, branchId: string | null) {
+  return useQuery({
+    queryKey: destinationLockQueryKey(customerId ?? '', branchId),
+    queryFn: () => packingService.getDestinationLock(customerId ?? '', branchId),
+    enabled: customerId !== null,
+    staleTime: 10_000,
+  });
+}
+
+/** Başarı sonrası bugünkü dönüş: parti adımı (cari çuvalları) ya da yığında iki/bir adım geri. */
+function returnAfterShipment(nav: Nav, customerId: string | null, customerName: string | null) {
+  const target = returnTarget(nav.getState().routes.map((r) => r.name));
+  if (target.kind === 'lots') nav.popTo('SevkParti', { customerId: customerId ?? '', customerName: customerName ?? '' });
+  else nav.pop(target.count);
 }
 
 export function useSevkKur() {
@@ -170,44 +199,38 @@ export function useSevkKur() {
   const branch = resolveBranch(sacks, params.branchId);
   const weighRequired = useShippingWeighRequiredEnabled();
 
-  const [orderless, setOrderless] = useState(false);
   const [orderIds, setOrderIds] = useState<ReadonlySet<string>>(new Set());
   const [picked, setPicked] = useState<ShipmentDestination | null>(null);
   const [manualText, setManualText] = useState('');
-  const [postWarnings, setPostWarnings] = useState<string[]>([]);
-  const [created, setCreated] = useState(false);
+  const [result, setResult] = useState<ShipmentSuccess | null>(null);
+  const created = result !== null;
+  const [step, setStep] = useState<'kur' | 'onizleme'>('kur');
   const cust = useKurCustomer(data, () => {
     setOrderIds(new Set());
     setPicked(null);
   });
   const { customerId, customerName } = cust;
 
-  const lockQ = useQuery({
-    queryKey: destinationLockQueryKey(customerId ?? '', branch.branchId),
-    queryFn: () => packingService.getDestinationLock(customerId ?? '', branch.branchId),
-    enabled: customerId !== null,
-    staleTime: 10_000,
-  });
+  const lockQ = useDestinationLock(customerId, branch.branchId);
   const { destination, chosen } = resolveDestination({ lock: lockQ.data, picked });
-  const previewQ = useShipmentPreview({ sackIds, customerId, branchId: branch.branchId, enabled: !branch.conflict && !cust.conflict, orderless, orderIds });
+  const previewQ = useShipmentPreview({ sackIds, customerId, branchId: branch.branchId, enabled: !branch.conflict && !cust.conflict, orderIds });
   const manual = parseManualSackCount(manualText);
+  const model = usePreviewModel(previewQ.data?.data, {
+    hasOrders: orderIds.size > 0,
+    unweighed: unweighedWarning({ destination, weighRequired, sacks }),
+    noted: notedSacks(sacks),
+    mismatch,
+  });
+  // Sabit kimlik: sanal listedeki memo'lu sipariş satırları her dokunuşta yeniden çizilmesin.
+  const toggleOrder = useCallback((id: string) => setOrderIds((prev) => toggleId(prev, id)), []);
 
-  const goBackToLots = () => {
-    const target = returnTarget(nav.getState().routes.map((r) => r.name));
-    if (target.kind === 'lots') nav.popTo('SevkParti', { customerId: customerId ?? '', customerName: customerName ?? '' });
-    else nav.pop(target.count);
-  };
-
+  const goBackToLots = () => returnAfterShipment(nav, customerId, customerName);
   const createMut = useCreateShipment({
     customerId: customerId ?? '',
     manualSackCount: manual.value,
     body: (clientToken) =>
-      buildCreateShipmentBody({ sackIds, customerId: customerId ?? '', branchId: branch.branchId, orderless, orderIds, destination, chosen, clientToken }),
-    onCreated: (warnings) => {
-      setCreated(true);
-      if (warnings.length > 0) setPostWarnings(warnings);
-      else goBackToLots();
-    },
+      buildCreateShipmentBody({ sackIds, customerId: customerId ?? '', branchId: branch.branchId, orderIds, destination, chosen, clientToken }),
+    onCreated: (c, warnings) => setResult({ id: c.id, shipmentNo: c.shipmentNo, dispatched: c.dispatched, warnings, totals: model.totals }),
   });
 
   const gate = createGate({
@@ -229,18 +252,31 @@ export function useSevkKur() {
     customerName,
     customer: cust,
     lotName: params.packingGroupId ? lotSubtitle(params.packingGroupId, groupsQ.data?.data ?? []) : null,
-    ...{ branch, sacks, mismatch, orderless, setOrderless, orderIds, picked, setPicked, manualText, setManualText, postWarnings, gate },
-    noted: notedSacks(sacks),
-    unweighed: unweighedWarning({ destination, weighRequired, sacks }),
-    toggleOrder: (id: string) => setOrderIds((prev) => toggleId(prev, id)),
+    ...{ branch, sacks, orderIds, picked, setPicked, manualText, setManualText, result, gate },
+    toggleOrder,
+    poolById: data.poolById,
+    model,
     lock: lockQ.data,
     manualInvalid: manual.invalid,
     preview: previewQ,
     pending: createMut.isPending,
-    // Çift dokunuş korunur: düğme uçuşta pasif + aynı deneme aynı token (sunucu replay).
-    submit: () => gate.enabled && !createMut.isPending && createMut.mutate(),
+    step,
+    /** "Sevk Et" GÖNDERMEZ — önizleme adımını açar. */
+    openPreview: () => gate.enabled && setStep('onizleme'),
+    /** Önizleme hazır mı (onay düğmesi ancak o zaman açılır; sayıların otoritesi sunucu). */
+    previewReady: !!previewQ.data,
+    retryPreview: () => void previewQ.refetch(),
+    // Gönderim YALNIZ önizlemeden. Çift dokunuş korunur: düğme uçuşta pasif + aynı deneme aynı token (sunucu replay).
+    submit: () => step === 'onizleme' && gate.enabled && !!previewQ.data && !createMut.isPending && createMut.mutate(),
     close: goBackToLots,
-    cancel: () => !createMut.isPending && nav.goBack(),
+    /** Geri: önizlemeden Kur'a, Kur'dan çıkış; gönderim uçuştayken hiçbir yere. */
+    // Kurulduktan sonra geri = başarı sayfasının dönüşü (sevk ekranına geri dönülmez, çift gönderim yok).
+    cancel: () => {
+      if (createMut.isPending) return;
+      if (created) goBackToLots();
+      else if (step === 'onizleme') setStep('kur');
+      else nav.goBack();
+    },
   };
 }
 

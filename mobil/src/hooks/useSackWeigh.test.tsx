@@ -21,21 +21,23 @@ jest.mock("./useMachinePeripherals", () => ({
 let mockReadImpl: () => Promise<string> = async () => "";
 let mockDecodeImpl: (raw: string) => number | null = () => null;
 let mockIoSupported = true;
+let mockConnectImpl: () => Promise<void> = async () => undefined;
+let mockIsBonded: (...a: unknown[]) => Promise<boolean> = async () => true;
 jest.mock("./usePeripheralIO", () => ({
   buildIoFromPeripheral: () => ({
     supported: mockIoSupported,
-    transport: mockIoSupported ? { read: () => mockReadImpl() } : null,
+    transport: mockIoSupported ? { test: () => mockConnectImpl(), read: () => mockReadImpl() } : null,
     codec: mockIoSupported ? { decode: (raw: string) => mockDecodeImpl(raw) } : null,
   }),
 }));
 
 jest.mock("../services/hal/btClassic.transport", () => ({
-  isBonded: jest.fn(async () => true),
+  isBonded: (...a: unknown[]) => mockIsBonded(...a),
   pairByMac: jest.fn(async () => undefined),
 }));
 
 const mockToast = jest.fn();
-jest.mock("react-native-toast-message", () => ({ __esModule: true, default: { show: (a: unknown) => mockToast(a) } }));
+jest.mock("react-native-toast-message", () => ({ __esModule: true, default: { show: (a: unknown) => mockToast(a), hide: jest.fn() } }));
 jest.mock("expo-haptics", () => ({
   notificationAsync: jest.fn(async () => undefined),
   NotificationFeedbackType: { Success: "s", Error: "e", Warning: "w" },
@@ -80,6 +82,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockPeripheralRows = [SCALE];
   mockIoSupported = true;
+  mockConnectImpl = async () => undefined;
+  mockIsBonded = async () => true;
   mockReadImpl = async () => "42.5";
   mockDecodeImpl = () => 42.5;
   mockWeighSack.mockResolvedValue({ success: true, data: {} });
@@ -224,5 +228,172 @@ describe("useSackWeigh — tek dokunuş tartı", () => {
     // Yalnız kantar okuması yazıldı; elle giriş hiç gitmedi.
     expect(mockWeighSack).toHaveBeenCalledTimes(1);
     expect(mockWeighSack).toHaveBeenCalledWith("s1", { weightKg: 42.5, source: "SCALE" });
+  });
+});
+
+// =============================================================================
+// 2026-12-02 kullanıcı kararı: kantar BAĞLI DEĞİLSE elle kg penceresi (bildirim yok);
+// bağlı ama okunamadıysa fail-closed bildirim. Negatif sonda: geçersiz okumada da
+// `onScaleUnavailable` çağrıldı → "⭐ bağlı kantarın geçersiz okuması" kırmızı.
+// =============================================================================
+describe("useSackWeigh — kantar bağlı değilse elle kg", () => {
+  async function weighWith(onScaleUnavailable?: () => void) {
+    const { result } = setup();
+    await act(async () => {
+      await result.current.weigh({ id: "s1", label: "CV1" }, onScaleUnavailable ? { onScaleUnavailable } : undefined);
+    });
+    return result;
+  }
+
+  it("kantar tanımsız → elle giriş açılır, hata bildirimi YOK, kayıt YOK", async () => {
+    mockPeripheralRows = [];
+    const open = jest.fn();
+    await weighWith(open);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(mockToast).not.toHaveBeenCalled();
+    expect(mockWeighSack).not.toHaveBeenCalled();
+  });
+
+  it("bağlanılamadı (BT bağlantısı kurulamadı) → elle giriş açılır", async () => {
+    mockConnectImpl = async () => {
+      throw new Error("connect failed");
+    };
+    const open = jest.fn();
+    await weighWith(open);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(mockToast).not.toHaveBeenCalled();
+  });
+
+  it("eşleştirilemedi / bu derlemede desteklenmiyor → elle giriş açılır", async () => {
+    mockIsBonded = async () => {
+      throw new Error("bond yok");
+    };
+    const open = jest.fn();
+    await weighWith(open);
+    mockIsBonded = async () => true;
+    mockIoSupported = false;
+    await weighWith(open);
+    expect(open).toHaveBeenCalledTimes(2);
+  });
+
+  it("⭐ bağlı kantarın geçersiz okuması (okunamadı / ≤ 0) elle girişe KAÇMAZ, bildirim kalır", async () => {
+    const open = jest.fn();
+    mockReadImpl = async () => {
+      throw new Error("timeout");
+    };
+    await weighWith(open);
+    mockReadImpl = async () => "0";
+    mockDecodeImpl = () => 0;
+    await weighWith(open);
+    expect(open).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ text1: "Kantar okunamadı" }));
+    expect(mockWeighSack).not.toHaveBeenCalled();
+  });
+
+  it("elle yol verilmezse (yetkisiz) bağlanamama bugünkü gibi bildirimdir", async () => {
+    mockConnectImpl = async () => {
+      throw new Error("connect failed");
+    };
+    await weighWith(undefined);
+    expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ type: "error", text1: "Kantara bağlanılamadı" }));
+  });
+
+  it("elle pencere açıldığında meşgul bayrağı düşmüştür (saveManual reddedilmez)", async () => {
+    mockPeripheralRows = [];
+    const { result } = setup();
+    let ok = false;
+    await act(async () => {
+      await result.current.weigh(
+        { id: "s1", label: "CV1" },
+        { onScaleUnavailable: () => void result.current.saveManual({ id: "s1", label: "CV1" }, 12).then((v) => (ok = v)) },
+      );
+    });
+    await waitFor(() => expect(ok).toBe(true));
+    expect(mockWeighSack).toHaveBeenCalledWith("s1", { weightKg: 12, source: "MANUAL" });
+  });
+});
+
+// =============================================================================
+// Bağlanma süresi sınırlı (2026-12-02 emülatör: "ilk kez eşleştiriliyor" sonrası ikon
+// dakikalarca saatte kaldı). Negatif sonda: `readScale` yarışı kaldırılırsa zaman aşımı
+// testi elle girişi hiç açmaz → kırmızı.
+// =============================================================================
+describe("useSackWeigh — kantar bağlantısı asılı kalırsa", () => {
+  let settleConnect: { ok: () => void; fail: (e: Error) => void };
+  beforeEach(() => {
+    mockConnectImpl = () =>
+      new Promise<void>((res, rej) => {
+        settleConnect = { ok: () => res(), fail: rej };
+      });
+  });
+
+  it("⭐ süre dolunca elle giriş açılır, kayıt yok; geç gelen bağlantı sonucu yok sayılır", async () => {
+    jest.useFakeTimers();
+    try {
+      const open = jest.fn();
+      const { result } = setup();
+      let p: Promise<void>;
+      act(() => {
+        p = result.current.weigh({ id: "s1", label: "CV1" }, { onScaleUnavailable: open });
+      });
+      await waitFor(() => expect(result.current.connectingSackId).toBe("s1"));
+      expect(result.current.weighDisabled("s1")).toBe(false);
+      expect(result.current.weighDisabled("s2")).toBe(true);
+      await act(async () => {
+        jest.advanceTimersByTime(8000);
+        await p!;
+      });
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(result.current.connectingSackId).toBeNull();
+      // Asılı native söz SONRADAN çözülür: okuma/kayıt/ikinci pencere/bildirim YOK.
+      await act(async () => {
+        settleConnect.ok();
+        await Promise.resolve();
+      });
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(mockWeighSack).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("beklerken aynı ikona yeniden basmak beklemeyi bırakır → elle giriş hemen", async () => {
+    const open = jest.fn();
+    const { result } = setup();
+    let p: Promise<void>;
+    act(() => {
+      p = result.current.weigh({ id: "s1", label: "CV1" }, { onScaleUnavailable: open });
+    });
+    await waitFor(() => expect(result.current.connectingSackId).toBe("s1"));
+    await act(async () => {
+      await result.current.weigh({ id: "s1", label: "CV1" }, { onScaleUnavailable: open });
+      await p!;
+    });
+    expect(open).toHaveBeenCalledTimes(1);
+    // Geç gelen ret de sessiz kalır.
+    await act(async () => {
+      settleConnect.fail(new Error("geç ret"));
+      await Promise.resolve();
+    });
+    expect(mockToast).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("başka çuvalın ikonu beklemeyi bırakmaz (sessizce yok sayılır)", async () => {
+    const open = jest.fn();
+    const { result } = setup();
+    act(() => {
+      void result.current.weigh({ id: "s1", label: "CV1" }, { onScaleUnavailable: open });
+    });
+    await waitFor(() => expect(result.current.connectingSackId).toBe("s1"));
+    await act(async () => {
+      await result.current.weigh({ id: "s2", label: "CV2" }, { onScaleUnavailable: open });
+    });
+    expect(open).not.toHaveBeenCalled();
+    expect(result.current.connectingSackId).toBe("s1");
+    await act(async () => {
+      settleConnect.ok();
+    });
   });
 });
