@@ -25,6 +25,7 @@ import {
   toggleId,
   unweighedWarning,
 } from './sevkKur';
+import { shipmentErrorText } from './sevkOnizleme';
 
 // =============================================================================
 // Sevkiyat Kur ekranının durumu + sorguları + mutasyonu (ekran yalnız çizer).
@@ -102,12 +103,11 @@ function useShipmentPreview(i: {
   customerId: string | null;
   branchId: string | null;
   enabled: boolean;
-  orderless: boolean;
   orderIds: ReadonlySet<string>;
 }) {
-  const ids = previewOrderIds(i.orderless, i.orderIds);
+  const ids = previewOrderIds(i.orderIds);
   return useQuery({
-    queryKey: ['shipment-preview', i.sackIds.join(','), i.customerId, i.branchId, i.orderless ? 'none' : ids.join(',')],
+    queryKey: ['shipment-preview', i.sackIds.join(','), i.customerId, i.branchId, ids.join(',')],
     queryFn: () =>
       packingService.previewCreateShipment({
         sackIds: i.sackIds,
@@ -157,7 +157,7 @@ function useCreateShipment(o: {
     onError: (e: Error) => {
       if (isWorkSessionLost(e)) return;
       attempt.onFailure(e);
-      Toast.show({ type: 'error', text1: 'Sevkiyat kurulamadı', text2: e.message, visibilityTime: 6000 });
+      Toast.show({ type: 'error', text1: 'Sevkiyat kurulamadı', text2: shipmentErrorText(e.message), visibilityTime: 8000 });
     },
   });
 }
@@ -170,7 +170,6 @@ export function useSevkKur() {
   const branch = resolveBranch(sacks, params.branchId);
   const weighRequired = useShippingWeighRequiredEnabled();
 
-  const [orderless, setOrderless] = useState(false);
   const [orderIds, setOrderIds] = useState<ReadonlySet<string>>(new Set());
   const [picked, setPicked] = useState<ShipmentDestination | null>(null);
   const [manualText, setManualText] = useState('');
@@ -189,7 +188,7 @@ export function useSevkKur() {
     staleTime: 10_000,
   });
   const { destination, chosen } = resolveDestination({ lock: lockQ.data, picked });
-  const previewQ = useShipmentPreview({ sackIds, customerId, branchId: branch.branchId, enabled: !branch.conflict && !cust.conflict, orderless, orderIds });
+  const previewQ = useShipmentPreview({ sackIds, customerId, branchId: branch.branchId, enabled: !branch.conflict && !cust.conflict, orderIds });
   const manual = parseManualSackCount(manualText);
 
   const goBackToLots = () => {
@@ -202,7 +201,7 @@ export function useSevkKur() {
     customerId: customerId ?? '',
     manualSackCount: manual.value,
     body: (clientToken) =>
-      buildCreateShipmentBody({ sackIds, customerId: customerId ?? '', branchId: branch.branchId, orderless, orderIds, destination, chosen, clientToken }),
+      buildCreateShipmentBody({ sackIds, customerId: customerId ?? '', branchId: branch.branchId, orderIds, destination, chosen, clientToken }),
     onCreated: (warnings) => {
       setCreated(true);
       if (warnings.length > 0) setPostWarnings(warnings);
@@ -229,7 +228,7 @@ export function useSevkKur() {
     customerName,
     customer: cust,
     lotName: params.packingGroupId ? lotSubtitle(params.packingGroupId, groupsQ.data?.data ?? []) : null,
-    ...{ branch, sacks, mismatch, orderless, setOrderless, orderIds, picked, setPicked, manualText, setManualText, postWarnings, gate },
+    ...{ branch, sacks, mismatch, orderIds, picked, setPicked, manualText, setManualText, postWarnings, gate },
     noted: notedSacks(sacks),
     unweighed: unweighedWarning({ destination, weighRequired, sacks }),
     toggleOrder: (id: string) => setOrderIds((prev) => toggleId(prev, id)),
