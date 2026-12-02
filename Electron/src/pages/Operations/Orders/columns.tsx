@@ -144,7 +144,7 @@ function WorkOrderRollupCell({ order }: { order: Order }) {
   );
 }
 
-/** "Metre" hücresi — Excel ile aynı parçalar (`orderMetreParts`); yüzde soluk. */
+/** "Gönderilen" (eski adı "Metre") hücresi — Excel ile aynı parçalar (`orderMetreParts`); yüzde soluk. */
 function MetreCell({ order }: { order: Order }) {
   const p = orderMetreParts(order);
   if (!p) return <span className="text-muted-foreground text-xs">—</span>;
@@ -155,7 +155,7 @@ function MetreCell({ order }: { order: Order }) {
   );
 }
 
-/** "Bağlanan" sütunu kimliği — 2026-11-29'dan beri varsayılan AÇIK (1.3.23'te kapalı doğmuştu). */
+/** "İş emrine bağlanan" sütunu kimliği — 2026-11-29'dan beri varsayılan AÇIK (1.3.23'te kapalı doğmuştu). */
 export const ALLOCATED_COLUMN_ID = "allocated";
 /** Sipariş listesinin varsayılan görünürlüğü (kullanıcı tercihi bunun üstüne yazar). */
 /** Varsayılan görünürlük: hepsi açık (kullanıcı kararı 2026-11-29). */
@@ -163,7 +163,7 @@ export const ORDER_DEFAULT_VISIBILITY = {} as const;
 /** Varsayılanı kapalıdan açığa çevrilen sütunlar — eski saklı `false` yok sayılır (`lib/table-visibility`). */
 export const ORDER_LEGACY_HIDDEN_COLUMNS: readonly string[] = [ALLOCATED_COLUMN_ID];
 
-/** "Bağlanan" hücresi — "120 / 500"; tamamı yeşil, aşım amber; ölçülemiyorsa "—". */
+/** "İş emrine bağlanan" hücresi — "120 / 500"; tamamı yeşil, aşım amber; ölçülemiyorsa "—". */
 export function AllocationCell({ order }: { order: Order }) {
   const p = orderAllocationParts(order);
   if (!p) return <span className="text-muted-foreground text-xs">—</span>;
@@ -291,18 +291,21 @@ export const orderColumns: ColumnDef<Order>[] = [
   {
     // Gönderilen / istenen metre — gönderilmemiş siparişte de istenen metre görünür
     // (1.3.10'da cümleye dönünce listeden düşmüştü). Sıralama sevk edilen metreye göre.
+    // Ad 2026-12-02'de "Metre" → "Gönderilen": yanındaki "İş emrine bağlanan" ile aynı
+    // paydayı taşıdığı için iki sütun "aynı metre" gibi okunuyordu. `id` değişmez
+    // (kayıtlı sütun tercihleri ve sıralama bozulmasın).
     id: "metre",
-    header: () => <SortableHeader field="shippedQty" label="Metre" />,
-    meta: { label: "Metre", exportValue: (o: Order) => orderMetreText(o), description: "Gönderilen metre ile istenen metre. Örnek: 350 / 1000 = 1000 metre istendi, 350 metresi gönderildi." },
+    header: () => <SortableHeader field="shippedQty" label="Gönderilen" />,
+    meta: { label: "Gönderilen", exportValue: (o: Order) => orderMetreText(o), description: "Müşteriye gönderilen metre ile siparişin istenen metresi. Örnek: 350 / 1000 = 1000 metre istendi, 350 metresi müşteriye gönderildi." },
     cell: ({ row }) => <MetreCell order={row.original} />,
   },
   {
     // İş emirlerine bağlanan (paylaştırılan) / metre birimli kalem toplamı — iki sayı
     // sunucudan. Varsayılan AÇIK (2026-11-29), sıralama/süzme yok.
     id: ALLOCATED_COLUMN_ID,
-    header: "Bağlanan",
+    header: "İş emrine bağlanan",
     enableSorting: false,
-    meta: { label: "Bağlanan", exportValue: (o: Order) => orderAllocationText(o), description: "İş emirlerinde bu siparişe ayrılan metre ile siparişin istenen metresi. Örnek: 352 / 1000 = siparişin 352 metresi üretimde ayrılmış." },
+    meta: { label: "İş emrine bağlanan", exportValue: (o: Order) => orderAllocationText(o), description: "İş emirlerinde bu siparişe ayrılan (bağlanan) metre ile siparişin istenen metresi; müşteriye gönderilen metre değildir. Örnek: 352 / 1000 = siparişin 352 metresi üretimde ayrılmış." },
     cell: ({ row }) => <AllocationCell order={row.original} />,
   },
   {

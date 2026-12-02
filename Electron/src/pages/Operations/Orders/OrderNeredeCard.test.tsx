@@ -68,7 +68,8 @@ describe("OrderNeredeCard — yan panel", () => {
     expect(screen.getByText("Son hareket: kayıt yok")).toBeInTheDocument();
     expect(screen.getByText("Saten · 1234 Ekru · hedef 2.400 m")).toBeInTheDocument();
     expect(screen.getByText("Termini geçti")).toBeInTheDocument();
-    expect(screen.getByText("Henüz gönderilmedi")).toBeInTheDocument();
+    // Fason rozeti "gönderildi" derken bu satır MÜŞTERİ sevkini anlatır (2026-12-02 çelişki bulgusu).
+    expect(screen.getByText("Müşteriye: henüz gönderilmedi")).toBeInTheDocument();
   });
 
   it("iptal siparişte sunucunun 'Henüz gönderilmedi' cümlesi yerine 'Sipariş iptal edildi' yazar", async () => {

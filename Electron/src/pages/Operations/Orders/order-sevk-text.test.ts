@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { OrderStatus, orderStatusLabels } from "@/types/enums";
-import { ORDER_SEVK_FILTER_OPTIONS, orderSevkText, orderSevkTone } from "./order-cell-text";
+import { ORDER_SEVK_FILTER_OPTIONS, orderSevkCardText, orderSevkText, orderSevkTone } from "./order-cell-text";
 import type { OrderSevk } from "./types";
 
 // Adnan Şahin isteği (2026-11-04): sevk durumu günlük dille; "Onaylandı" gibi
@@ -56,6 +56,30 @@ describe("Sevk durumu metni — tek kaynak", () => {
     expect(orderSevkText({ status: "CANCELLED", sevk: none })).toBe("Sipariş iptal edildi");
     expect(orderSevkText({ status: "PENDING", sevk: none })).toBe("Henüz onaylanmadı");
     expect(orderSevkText({ status: "APPROVED", sevk: none })).toBe("Henüz gönderilmedi");
+  });
+
+  it("Nerede? kartı: müşteri sevki 'Müşteriye:' önekiyle; liste metni değişmez", () => {
+    const none = sevk("NONE", "Henüz gönderilmedi");
+    expect(orderSevkCardText({ status: "APPROVED", sevk: none })).toBe("Müşteriye: henüz gönderilmedi");
+    expect(orderSevkText({ status: "APPROVED", sevk: none })).toBe("Henüz gönderilmedi");
+    expect(
+      orderSevkCardText({ status: "PARTIAL_SHIPPED", sevk: sevk("PARTIAL", "Bir kısmı gönderildi (1.200 / 2.400 m)") }),
+    ).toBe("Müşteriye: bir kısmı gönderildi (1.200 / 2.400 m)");
+    expect(orderSevkCardText({ status: "COMPLETED", sevk: sevk("ALL", "Hepsi gönderildi") })).toBe(
+      "Müşteriye: hepsi gönderildi",
+    );
+    // Eski sunucu (cümle yok) → durum etiketinden, yine önekli.
+    expect(orderSevkCardText({ status: "APPROVED" })).toBe("Müşteriye: henüz gönderilmedi");
+  });
+
+  it("Nerede? kartı: onaysız, iptal ve elle kapatılan siparişte önek konmaz", () => {
+    const none = sevk("NONE", "Henüz gönderilmedi");
+    expect(orderSevkCardText({ status: "PENDING", sevk: none })).toBe("Henüz onaylanmadı");
+    expect(orderSevkCardText({ status: "CANCELLED", sevk: none })).toBe("Sipariş iptal edildi");
+    const closed = sevk("CLOSED", "Sipariş elle kapatıldı (1.200 / 2.400 m gönderildi)");
+    expect(orderSevkCardText({ status: "COMPLETED", sevk: closed })).toBe(
+      "Sipariş elle kapatıldı (1.200 / 2.400 m gönderildi)",
+    );
   });
 
   it("süzgeç seçenekleri aynı haritadan; tamamlanan kova kapatılanları da söyler", () => {

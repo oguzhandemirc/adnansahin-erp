@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 import type { OrderStatus } from "@/types/enums";
 import { NeredeCell } from "./OrderNeredeCells";
-import { orderQtyText, orderSevkText } from "./order-cell-text";
+import { orderQtyText, orderSevkCardText } from "./order-cell-text";
 import { orderService } from "./service";
 import type { OrderNeredeStep, OrderNeredeWorkOrder } from "./types";
 
@@ -76,7 +76,7 @@ export function OrderNeredeCard({
   open,
 }: {
   orderId: string;
-  /** Onaysız/iptal siparişte sunucu cümlesi yerine durum etiketi yazılır (`orderSevkText`). */
+  /** Onaysız/iptal siparişte sunucu cümlesi yerine durum etiketi yazılır (`orderSevkCardText`). */
   status: OrderStatus;
   open: boolean;
 }) {
@@ -96,7 +96,7 @@ export function OrderNeredeCard({
           <MapPin className="h-3.5 w-3.5" /> Nerede?
         </div>
         <NeredeCell order={data} />
-        <div className="text-xs">{orderSevkText({ status, sevk: data.sevk })}</div>
+        <div className="text-xs">{orderSevkCardText({ status, sevk: data.sevk })}</div>
         {data.workOrders.length > 0 && (
           <ul className="space-y-1.5">
             {data.workOrders.map((wo) => (
