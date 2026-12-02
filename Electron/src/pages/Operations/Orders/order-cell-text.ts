@@ -74,7 +74,7 @@ export function orderQtyText(n: number, unit?: string | null): string {
   return `${orderQtyNumber(n, unit)} ${unitLabel(unit)}`;
 }
 
-// ── Metre ilerlemesi — TEK kaynak (liste "Metre" sütunu, Excel, yan panel "Sevk İlerlemesi") ──
+// ── Metre ilerlemesi — TEK kaynak (liste "Gönderilen" sütunu, Excel, yan panel "Sevk İlerlemesi") ──
 // Yalnız ölçülü (MT) kalemler: kg/adet satırın sevki metre defterine yazılmaz, paydaya
 // girse yüzde hiç dolmazdı. Sevk BRÜT (`order.shippedQty`, iade düşülmez). İstenen =
 // aktif kalem miktarı + iptal kalemin sevk edilmiş kısmı (sunucu `deriveOrderSevk` ile aynı;

@@ -1,5 +1,5 @@
 // =============================================================================
-// Sipariş listesi "Bağlanan" sütunu (2026-11-28) — iş emirlerine bağlanan / metre toplamı
+// Sipariş listesi "İş emrine bağlanan" sütunu (2026-11-28 "Bağlanan" adıyla doğdu, 2026-12-02 yeniden adlandı) — iş emirlerine bağlanan / metre toplamı
 // =============================================================================
 // İki sayı SUNUCUDAN (`allocatedMeters` · `measuredMeters`; 2026-11-29'dan beri örtük tam pay dahil);
 // panel toplamaz. Sütun 2026-11-29'dan beri VARSAYILAN AÇIK; sıralama yok. Hücre ve Excel aynı metin.
@@ -65,12 +65,12 @@ function tableOf(rows: Order[], visibility: Record<string, boolean> = { ...ORDER
 }
 
 describe("liste 'Bağlanan' sütunu", () => {
-  it("'Metre'nin hemen yanında; seçicide adı 'Bağlanan'; sıralanmaz", () => {
+  it("'Metre'nin hemen yanında; seçicide adı 'İş emrine bağlanan'; sıralanmaz", () => {
     const cols = buildOrderColumns(false, true);
     const ids = cols.map((c) => c.id);
     expect(ids.indexOf(ALLOCATED_COLUMN_ID)).toBe(ids.indexOf("metre") + 1);
     const col = cols.find((c) => c.id === ALLOCATED_COLUMN_ID)!;
-    expect((col.meta as { label?: string }).label).toBe("Bağlanan");
+    expect((col.meta as { label?: string }).label).toBe("İş emrine bağlanan");
     expect(col.enableSorting).toBe(false);
   });
 
@@ -96,7 +96,7 @@ describe("liste 'Bağlanan' sütunu", () => {
     const t = tableOf([order()]);
     const header = t.getFlatHeaders().find((h) => h.column.id === ALLOCATED_COLUMN_ID)!;
     const { container } = render(<>{flexRender(header.column.columnDef.header, header.getContext())}</>);
-    expect(container.textContent).toBe("Bağlanan");
+    expect(container.textContent).toBe("İş emrine bağlanan");
     expect(header.column.columnDef.meta?.description).toMatch(/^İş emirlerinde .*Örnek: \d+ \/ \d+/);
   });
 

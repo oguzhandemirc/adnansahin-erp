@@ -235,7 +235,7 @@ export function OrderDetailSheet({
               </Card>
             </div>
 
-            {/* Listedeki "Metre" sütunuyla aynı kaynak (`orderMetreParts`). */}
+            {/* Listedeki "Gönderilen" sütunuyla aynı kaynak (`orderMetreParts`). */}
             {metreParts && metreProgress && (
               <Card>
                 <CardContent className="p-3">

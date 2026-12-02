@@ -1,5 +1,5 @@
 // =============================================================================
-// Sipariş listesi "Metre" sütunu — gönderilen / istenen metre (panel 1.3.11)
+// Sipariş listesi "Gönderilen" sütunu (2026-12-02 öncesi adı "Metre"; id hâlâ "metre") — gönderilen / istenen metre (panel 1.3.11)
 // =============================================================================
 // Saha (Adnan Şahin, 2026-11-06): "siparişler bölümünde metreler gözükmüyor". 1.3.10'da "Sevk"
 // sütunu cümleye dönünce istenen metre listeden düştü; gönderilmemiş siparişte hiç metre yoktu.
@@ -115,7 +115,7 @@ describe("liste 'Metre' sütunu", () => {
     expect(buildOrderColumns(false, false).map((c) => c.id)).toContain("metre");
   });
 
-  it("Excel/CSV 'Metre' hücresi = orderMetreText; gönderilmemiş siparişte de dolu", () => {
+  it("Excel/CSV 'Gönderilen' (eski adı Metre) hücresi = orderMetreText; gönderilmemiş siparişte de dolu", () => {
     const rows = [
       order({ id: "a", shippedQty: 0, lines: [line({ quantity: 500 })] }),
       order({ id: "b", shippedQty: 1200, status: "PARTIAL_SHIPPED", lines: [line({ quantity: 2400 })] }),
@@ -123,7 +123,7 @@ describe("liste 'Metre' sütunu", () => {
     ];
     const csv = buildCsv(tableOf(rows), rows).replace(/^\uFEFF/, "").trim().split("\r\n").map((r) => r.split(";"));
     const head = csv[0]!;
-    const col = head.indexOf("Metre");
+    const col = head.indexOf("Gönderilen");
     expect(col).toBeGreaterThan(-1);
     expect(csv.slice(1).map((r) => r[col])).toEqual(["0 / 500 m (%0)", "1.200 / 2.400 m (%50)", "—"]);
     rows.forEach((o, i) => expect(csv[i + 1]![col]).toBe(orderMetreText(o)));
@@ -148,7 +148,7 @@ describe("liste 'Metre' sütunu", () => {
       </MemoryRouter>,
     );
     const btn = getByRole("button");
-    expect(btn).toHaveTextContent("Metre");
+    expect(btn).toHaveTextContent("Gönderilen");
     fireEvent.click(btn);
     expect(new URLSearchParams(getByTestId("search").textContent ?? "").get("sortBy")).toBe("shippedQty");
   });

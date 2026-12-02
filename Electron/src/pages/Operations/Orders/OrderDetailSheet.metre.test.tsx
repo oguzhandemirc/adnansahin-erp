@@ -1,4 +1,4 @@
-// Yan panel "Sevk İlerlemesi" listedeki "Metre" sütunuyla AYNI metni yazar (`orderMetreParts`, panel 1.3.11).
+// Yan panel "Sevk İlerlemesi" listedeki "Gönderilen" (eski "Metre") sütunuyla AYNI metni yazar (`orderMetreParts`, panel 1.3.11).
 // İptal kalemin sevk edilmemiş kısmı paydaya girmez; yalnız sevk edilen kısmı girer (sunucu cümlesiyle aynı).
 import { describe, it, expect, vi } from "vitest";
 import { screen } from "@testing-library/react";
@@ -39,7 +39,7 @@ const order = (shippedQty: number, lines: OrderLine[]): Order =>
   ({ id: "o1", orderNumber: "SIP-1", status: "PARTIAL_SHIPPED", shippedQty, customerId: "c1", customer: { id: "c1", name: "A" }, lines, createdAt: "", updatedAt: "" }) as unknown as Order;
 
 describe("OrderDetailSheet — Sevk İlerlemesi metresi", () => {
-  it("listedeki Metre sütunuyla aynı metin (binlik ayraç, %)", async () => {
+  it("listedeki Gönderilen sütunuyla aynı metin (binlik ayraç, %)", async () => {
     const o = order(1200, [line({ quantity: 1000 }), line({ id: "l2", quantity: 1400 })]);
     renderWithProviders(<OrderDetailSheet order={o} open onOpenChange={() => {}} />);
     const label = await screen.findByText("Sevk İlerlemesi");
