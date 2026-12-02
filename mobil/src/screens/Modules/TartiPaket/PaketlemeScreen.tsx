@@ -14,6 +14,7 @@ import {
   Icon,
   TouchableRipple,
 } from 'react-native-paper';
+import { searchOutlineStyle } from '../../../components/searchField';
 import AppModal from '../../../components/AppModal';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -73,6 +74,7 @@ import { bulkOpsButtonLabel } from './sackOps';
 import { POOL_LOT } from './sevkGiris';
 import { useLotSelection } from './useLotSelection';
 import { useSwatchRemove } from './useSwatchRemove';
+import { poolSacksQuery, useOpenSack } from './useOpenSack';
 import type { BottomAction } from '../../../components/BottomActionBar';
 
 // =============================================================================
@@ -140,8 +142,9 @@ export default function PaketlemeScreen() {
   const [pickedIds, setPickedIds] = useState<string[]>([]);
 
   // Aktif çuval — okutma buraya yazılır. State (render) + ref (scan callback yarışını önler).
-  const [activeSackId, setActiveSackId] = useState<string | null>(null);
-  const activeSackRef = useRef<string | null>(null);
+  // Parti adımının "Yeni Çuval"ı yeni açtığı çuvalı rota ile verir (`newSackParams`) → o AKTİF açılır.
+  const [activeSackId, setActiveSackId] = useState<string | null>(route.params.activeSackId ?? null);
+  const activeSackRef = useRef<string | null>(route.params.activeSackId ?? null);
   const setActiveSack = (id: string | null) => {
     activeSackRef.current = id;
     setActiveSackId(id);
@@ -178,18 +181,10 @@ export default function PaketlemeScreen() {
   const scanBusy = useRef(false);
   const ensureSackRef = useRef<Promise<string> | null>(null);
 
-  // İdempotency (A4): token mantıksal "çuval aç" denemesi başına BİR kez üretilir —
-  // timeout-retry AYNI token'la gider, backend mükerrer boş çuval yerine ilkini döner.
-  // Başarıda ve kesin 4xx'te yenilenir (operatörün bilinçli "yeni çuval" isteği taze token alır); belirsiz hatada
-  // korunur (retry koruması). Çuval açma ile sevk AYRI denemelerdir.
-  const openSackAttempt = useAttemptToken();
+  // İdempotency (A4): "çuval aç" denemesinin token'ı `useOpenSack` içinde (aşağıda); sevk AYRI denemedir.
   const shipAttempt = useAttemptToken();
 
-  const poolQ = useQuery({
-    queryKey: ['pool-sacks', customerId],
-    queryFn: () => packingService.listCustomerPoolSacks(customerId),
-    staleTime: 5_000,
-  });
+  const poolQ = useQuery({ ...poolSacksQuery(customerId), staleTime: 5_000 });
   const pool = poolQ.data?.data ?? null;
   const sacks = pool?.sacks ?? [];
   const customer = pool?.customer ?? null;
@@ -245,6 +240,17 @@ export default function PaketlemeScreen() {
     nav.goBack();
   };
 
+  // "Yeni Çuval" — parti adımıyla ORTAK yol (`useOpenSack`); ilk-okutma yolu aynı denemeyi (`request`) kullanır.
+  const openSackMut = useOpenSack({
+    customerId,
+    branchId,
+    packingGroupId: newSackGroupId,
+    onOpened: (id) => {
+      setActiveSack(id);
+      refreshPool();
+    },
+  });
+
   // Aktif çuval yoksa bir çuval seç (okutmadan önce). Yoksa yeni aç.
   // Mühür yok → havuzdaki her çuval okutulabilir.
   const ensureActiveSack = (): Promise<string> => {
@@ -258,22 +264,11 @@ export default function PaketlemeScreen() {
       return Promise.resolve(existing.id);
     }
     if (ensureSackRef.current) return ensureSackRef.current;
-    const p = packingService
-      .openSack({
-        customerId,
-        branchId,
-        clientToken: openSackAttempt.token(),
-        ...(newSackGroupId ? { packingGroupId: newSackGroupId } : {}),
-      })
-      .then((res) => {
-        openSackAttempt.onSuccess(); // başarı → sonraki açılış taze token
-        const sid = res.data.id;
+    const p = openSackMut
+      .request()
+      .then((sid) => {
         setActiveSack(sid);
         return sid;
-      })
-      .catch((e: unknown) => {
-        openSackAttempt.onFailure(e);
-        throw e;
       })
       .finally(() => {
         ensureSackRef.current = null;
@@ -338,28 +333,6 @@ export default function PaketlemeScreen() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sackKey]);
-
-  const openSackMut = useMutation({
-    mutationFn: () =>
-      packingService.openSack({
-        customerId,
-        branchId,
-        clientToken: openSackAttempt.token(),
-        ...(newSackGroupId ? { packingGroupId: newSackGroupId } : {}),
-      }),
-    onSuccess: (res) => {
-      openSackAttempt.onSuccess(); // başarı → sonraki açılış taze token
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setActiveSack(res.data.id);
-      Toast.show({ type: 'success', text1: 'Çuval açıldı', text2: 'Topları bu çuvala okut.' });
-      refreshPool();
-    },
-    onError: (e: Error) => {
-      if (isWorkSessionLost(e)) return;
-      openSackAttempt.onFailure(e);
-      Toast.show({ type: 'error', text1: 'Çuval açılamadı', text2: e.message });
-    },
-  });
 
   const moveRollMut = useMutation({
     mutationFn: ({ rollId, sackId }: { rollId: string; sackId: string }) =>
@@ -647,7 +620,7 @@ export default function PaketlemeScreen() {
   const barKeys = lotBarKeys({ selecting: lotSel.selected.size > 0, lotMode, rollSelecting: rollSelCount > 0 });
   const allLotActions: BottomAction[] = [
     { key: 'okut', icon: 'barcode-scan', label: 'Top Okut', primary: true, onPress: () => setScanOpen(true), accessibilityLabel: activeLabel ? `Top okut, ${activeLabel} çuvalına` : 'Top okut' },
-    { key: 'yeni-cuval', icon: 'plus-box', label: 'Yeni Çuval', disabled: openSackMut.isPending, onPress: () => openSackMut.mutate() },
+    { key: 'yeni-cuval', icon: 'plus-box', label: 'Yeni Çuval', disabled: openSackMut.pending, onPress: openSackMut.open },
     { key: 'listeden', icon: 'format-list-bulleted', label: 'Listeden', onPress: () => setListOpen(true) },
     { key: 'kartela', icon: 'layers', label: 'Kartela', onPress: () => setKartelaOpen(true) },
     {
@@ -697,8 +670,11 @@ export default function PaketlemeScreen() {
       title={lotView ? (customer?.name ?? '…') : ''}
       subtitle={lotView && lotParam ? lotSubtitle(lotParam, groups) : undefined}
       onStepBack={() => nav.goBack()}
+      // Parti görünümünde yenileme listeyi aşağı çekmektir (`LotPackingBody` `refresh`); düğme yalnız eski görünümde.
       headerExtras={
-        <>
+        lotView ? (
+          lotMenu.menuButton
+        ) : (
           <RefreshButton
             headerStyle
             onPress={refresh.onRefresh}
@@ -707,8 +683,7 @@ export default function PaketlemeScreen() {
             errorMessage={refresh.errorMessage}
             successMessage={refresh.successMessage}
           />
-          {lotView ? lotMenu.menuButton : null}
-        </>
+        )
       }
     >
       {!lotView && (
@@ -729,6 +704,7 @@ export default function PaketlemeScreen() {
       {lotView ? (
         <LotPackingBody
           loading={loadingReal}
+          refresh={refresh}
           sacks={groupSacks}
           activeSackId={activeSackId}
           onActivate={setActiveSack}
@@ -814,9 +790,9 @@ export default function PaketlemeScreen() {
                     icon="plus"
                     // paper'da `loading` tıklamayı ENGELLEMEZ — çift dokunuş + otomatik
                     // retry mükerrer boş çuval açardı; disabled ile in-flight kilitlenir.
-                    loading={openSackMut.isPending}
-                    disabled={openSackMut.isPending}
-                    onPress={() => openSackMut.mutate()}
+                    loading={openSackMut.pending}
+                    disabled={openSackMut.pending}
+                    onPress={openSackMut.open}
                   >
                     Yeni Çuval
                   </Button>
@@ -829,6 +805,7 @@ export default function PaketlemeScreen() {
                 {isLargeSackList && (
                   <TextInput
                     mode="outlined"
+                    outlineStyle={searchOutlineStyle}
                     dense
                     placeholder="Çuval ara (kod)…"
                     value={sackSearch}

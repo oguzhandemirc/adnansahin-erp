@@ -56,13 +56,4 @@ describe('parti yönetimi uçları', () => {
     expect(url).toContain('filter%5Bscope%5D=POOL');
     expect(url).toContain('cursor=c2');
   });
-  it('tartısız çuvallar: süzme sunucuda (cari + weighed=false + depoda)', async () => {
-    get.mockResolvedValueOnce({ data: { data: [], pagination: { nextCursor: null } } });
-    await packingService.listUnweighedSacks('c1');
-    const url = String(last(get)[0]);
-    expect(url).toContain('/shipping/sack-search?');
-    expect(url).toContain('filter%5BcustomerId%5D=c1');
-    expect(url).toContain('filter%5Bweighed%5D=false');
-    expect(url).toContain('filter%5Bscope%5D=POOL');
-  });
 });

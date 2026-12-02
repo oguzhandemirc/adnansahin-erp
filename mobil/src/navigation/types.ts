@@ -56,7 +56,8 @@ export type MainStackParamList = {
   SevkiyatDetay: { shipmentId: string; shipmentNo?: string };
   // Çuval Havuzu: müşteri workspace'i (çuval aç/okut/tart). branchId opsiyonel.
   // packingGroupId: açılışta ön seçili parti (`'none'` = partisiz havuz); yoksa seçim boş (bugünkü davranış).
-  Paketleme: { customerId: string; branchId?: string | null; packingGroupId?: string | 'none' };
+  // activeSackId: açılışta AKTİF çuval (parti adımının "Yeni Çuval"ı az önce açtığı çuval); yoksa son çuval.
+  Paketleme: { customerId: string; branchId?: string | null; packingGroupId?: string | 'none'; activeSackId?: string };
   // Sevkiyat girişinin parti adımı (yalnız sevk partisi modunda): cari → havuz / açık partiler.
   SevkParti: { customerId: string; customerName: string };
   // Paketleme parti görünümünün "Sevk Et"i (masaüstü "Sevkiyat Kur" penceresi): dokunma anında

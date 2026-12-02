@@ -2,30 +2,34 @@ import React, { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { ActivityIndicator, Icon, Text, TextInput, TouchableRipple } from 'react-native-paper';
 import { FlashList } from '@shopify/flash-list';
+import { searchOutlineStyle } from '../../../components/searchField';
+import { usePullRefresh } from '../../../components/usePullRefresh';
+import type { ManualRefresh } from '../../../hooks/useManualRefresh';
 import BottomActionBar, { type BottomAction } from '../../../components/BottomActionBar';
 import HardwareTriggerHint from '../../../components/HardwareTriggerHint';
 import { colors, radius, spacing, typography } from '../../../theme';
 import { foldSearchText } from '../../../utils/searchFold';
-import {
-  shipmentDestinationLabels,
-  type DestinationLock,
-  type PoolSack,
-  type PoolSackSwatch,
-} from '../../../services/packing.service';
+import type { DestinationLock, PoolSack, PoolSackSwatch } from '../../../services/packing.service';
 import { LotSackRow } from './LotSackRow';
 import type { RollSelection } from './sackOps';
 import { lotTotals } from './sevkKur';
-import { lotStripLines } from './lotShip';
+import {
+  EXPORT_BADGE_TEXT,
+  STRIP_MIN_FONT_SCALE,
+  STRIP_ROW1_H,
+  STRIP_ROW2_H,
+  lotStripModel,
+  type StripLayout,
+} from './lotShip';
 import { lotNoteStripText } from './lotManage';
 
 const NO_ROLLS: ReadonlySet<string> = new Set();
-
-/** Şeridin 2. satırının sabit yüksekliği (seçim bağlantıları dahil) — liste kaymasın. */
-const STRIP_ROW2_H = 28;
+/** 44 dp bağlantı + 2+2 dp → dokunma hedefi 48 dp. */
+const LINK_HIT_SLOP = { top: 2, bottom: 2, left: 4, right: 4 };
 
 // =============================================================================
-// Paketleme PARTİ görünümünün gövdesi: iki sabit satırlı özet şeridi (parti
-// toplamı ya da seçimin toplamı + yön rozeti + seçim bağlantıları) → kompakt çuval
+// Paketleme PARTİ görünümünün gövdesi: sabit yükseklikli özet şeridi (parti
+// toplamı ya da seçimin toplamı + yurtdışı rozeti + seçim bağlantıları) → kompakt çuval
 // listesi (varsayılan kapalı, satır başında seçim kutusu) → ipucu → alt sabit menü.
 // Bayrak/sorgu/mutasyon/seçim durumu ekranda; burası yalnız çizer.
 // =============================================================================
@@ -35,6 +39,8 @@ const SEARCH_THRESHOLD = 20;
 
 export interface LotPackingBodyProps {
   loading: boolean;
+  /** Çek-bırak yenileme (ekranın `useManualRefresh`i; başlıkta yenile düğmesi yok). */
+  refresh: ManualRefresh;
   sacks: PoolSack[];
   activeSackId: string | null;
   onActivate: (sackId: string) => void;
@@ -86,29 +92,37 @@ function LotNoteLine({ note, onPress }: { note: string | null; onPress: (() => v
   );
 }
 
-function DestinationBadge({ lock }: { lock: DestinationLock | undefined }) {
-  if (!lock) return <Text style={styles.destHint}>yön okunuyor…</Text>;
-  if (!lock.destination) return <Text style={styles.destHint}>yön ilk sevkte seçilir</Text>;
-  const exp = lock.destination === 'EXPORT';
+/** Yön rozeti — YALNIZ yurtdışında (yurtiçi/yön bilinmiyor → hiç çizilmez). */
+function ExportBadge() {
   return (
-    <View style={[styles.destChip, exp && styles.destChipExport]} testID="lot-destination-badge">
-      <Text style={styles.destChipText} numberOfLines={1}>🔒 {shipmentDestinationLabels[lock.destination]}{exp ? ' · tartı zorunlu' : ''}</Text>
+    <View style={styles.destChip} testID="lot-destination-badge">
+      <Text style={styles.destChipText} numberOfLines={1}>🔒 {EXPORT_BADGE_TEXT}</Text>
     </View>
   );
 }
 
 function StripLink({ label, onPress, testID }: { label: string; onPress: () => void; testID: string }) {
   return (
-    <TouchableRipple onPress={onPress} hitSlop={8} style={styles.stripLink} accessibilityRole="button" testID={testID}>
+    <TouchableRipple onPress={onPress} hitSlop={LINK_HIT_SLOP} style={styles.stripLink} accessibilityRole="button" testID={testID}>
       <Text style={styles.stripLinkText}>{label}</Text>
     </TouchableRipple>
   );
 }
 
+/** Kartela / rozet — yerleşimin verdiği satırdaysa çizilir. */
+function StripExtras({ row, kartela, lay }: { row: 1 | 2; kartela: string | null; lay: StripLayout }) {
+  return (
+    <>
+      {kartela && lay.kartelaRow === row ? <Text style={styles.stripSecondary}>{kartela}</Text> : null}
+      {lay.badgeRow === row ? <ExportBadge /> : null}
+    </>
+  );
+}
+
 /**
- * Özet şeridi — İKİ SABİT SATIR, yüksekliği seçimden bağımsız (liste kaymaz):
- * 1. satır sayılar (seçim varken seçimin toplamı), 2. satır kartela/yön rozeti +
- * seçim varken "Temizle · Tümünü seç". Metin kararları `lotStripLines`ta.
+ * Özet şeridi — olabildiğince TEK satır, yüksekliği SABİT ve seçimden bağımsız (liste kaymaz):
+ * 1. satır sayılar (seçim varken seçimin toplamı + sağda "Temizle · Tümünü seç"); kartela ve
+ * yurtdışı rozeti sığarsa 1. satırda, sığmazsa 2. satırda. Kararlar `lotStripModel`de (lotShip.ts).
  */
 function SummaryStrip(p: {
   sacks: PoolSack[];
@@ -118,24 +132,20 @@ function SummaryStrip(p: {
   onSelectAll: () => void;
 }) {
   const picked = p.selected.size > 0 ? p.sacks.filter((s) => p.selected.has(s.id)) : [];
-  const lines = lotStripLines(lotTotals(p.sacks), picked.length > 0 ? lotTotals(picked) : null);
   const selecting = picked.length > 0;
+  const { lines, layout: lay } = lotStripModel(lotTotals(p.sacks), selecting ? lotTotals(picked) : null, p.lock?.destination);
   return (
-    <View style={[styles.strip, selecting && styles.stripSelecting]} testID="lot-summary-strip">
-      <Text
-        style={[styles.stripText, selecting && styles.stripTextSel]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.8}
-        testID={selecting ? 'lot-selection-bar' : undefined}
-      >
-        {lines.primary}
-      </Text>
-      <View style={styles.stripRow2}>
-        {lines.secondary ? <Text style={styles.stripSecondary}>{lines.secondary}</Text> : null}
-        <View style={styles.badgeWrap}>
-          <DestinationBadge lock={p.lock} />
-        </View>
+    <View style={[styles.strip, { height: lay.height }, selecting && styles.stripSelecting]} testID="lot-summary-strip">
+      <View style={styles.stripRow1}>
+        <Text
+          style={[styles.stripText, selecting && styles.stripTextSel]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={STRIP_MIN_FONT_SCALE}
+          testID={selecting ? 'lot-selection-bar' : undefined}
+        >
+          {lines.primary}
+        </Text>
         {selecting ? (
           <>
             <StripLink label="Temizle" onPress={p.onClear} testID="lot-selection-clear" />
@@ -143,8 +153,15 @@ function SummaryStrip(p: {
               <StripLink label="Tümünü seç" onPress={p.onSelectAll} testID="lot-selection-all" />
             ) : null}
           </>
-        ) : null}
+        ) : (
+          <StripExtras row={1} kartela={lines.kartela} lay={lay} />
+        )}
       </View>
+      {lay.rows === 2 ? (
+        <View style={styles.stripRow2}>
+          <StripExtras row={2} kartela={lines.kartela} lay={lay} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -158,6 +175,7 @@ function BodyHeader({ p, search, onSearch }: { p: LotPackingBodyProps; search: s
       {p.sacks.length > SEARCH_THRESHOLD && (
         <TextInput
           mode="outlined"
+          outlineStyle={searchOutlineStyle}
           dense
           placeholder="Çuval ara (kod)…"
           value={search}
@@ -188,6 +206,7 @@ export function LotPackingBody(p: LotPackingBodyProps) {
   };
 
   const header = <BodyHeader p={p} search={search} onSearch={setSearch} />;
+  const refreshControl = usePullRefresh(p.refresh);
 
   return (
     <View style={styles.root}>
@@ -203,6 +222,7 @@ export function LotPackingBody(p: LotPackingBodyProps) {
           extraData={{ expanded, active: p.activeSackId, weighing: p.weighingSackId, busy: p.weighBusy, selected: p.selected, rolls: p.rollSel }}
           ListHeaderComponent={header}
           contentContainerStyle={styles.listContent}
+          refreshControl={refreshControl}
           ListEmptyComponent={
             <Text style={styles.empty}>
               {q ? `“${search}” ile eşleşen çuval yok.` : p.scanHint ? 'Bu partide çuval yok — “Yeni Çuval” aç ya da tetik tuşuyla top okut (ilk çuval otomatik açılır).' : 'Bu partide çuval yok — “Yeni Çuval” aç ya da “Top Okut” (ilk çuval otomatik açılır).'}
@@ -245,12 +265,13 @@ export function LotPackingBody(p: LotPackingBodyProps) {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  listContent: { padding: spacing.sm, paddingBottom: spacing.xl },
+  // flexGrow: boş partide de çek-bırak çalışsın.
+  listContent: { flexGrow: 1, padding: spacing.sm, paddingBottom: spacing.xl },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   muted: { fontSize: typography.size.sm, color: colors.textMuted },
+  // Yükseklik `lotStripModel`den (satır içi stil): seçim belirince/kaybolunca şerit (ve liste) kaymaz.
   strip: {
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
     marginBottom: spacing.sm,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
@@ -258,18 +279,15 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   stripSelecting: { borderColor: colors.brand },
-  stripText: { fontSize: typography.size.sm, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
+  stripRow1: { height: STRIP_ROW1_H, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  stripText: { flex: 1, fontSize: typography.size.sm, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
   stripTextSel: { color: colors.brand },
-  // Sabit yükseklik: seçim bağlantıları belirince/kaybolunca şerit (ve liste) kaymaz.
-  stripRow2: { height: STRIP_ROW2_H, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  stripRow2: { height: STRIP_ROW2_H, flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   stripSecondary: { fontSize: typography.size.xs, color: colors.textSecondary },
-  badgeWrap: { flex: 1, flexDirection: 'row', minWidth: 0 },
-  stripLink: { height: STRIP_ROW2_H, justifyContent: 'center', paddingHorizontal: spacing.xs },
+  stripLink: { height: STRIP_ROW1_H, justifyContent: 'center', paddingHorizontal: spacing.xs },
   stripLinkText: { fontSize: typography.size.sm, fontWeight: '700', color: colors.brand },
-  destChip: { flexShrink: 1, borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: 2, backgroundColor: colors.brand },
-  destChipExport: { backgroundColor: colors.info },
+  destChip: { flexShrink: 0, borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: 2, backgroundColor: colors.info },
   destChipText: { fontSize: typography.size.xs, fontWeight: '700', color: colors.textOnDark },
-  destHint: { fontSize: typography.size.xs, color: colors.textSecondary, fontStyle: 'italic' },
   search: { marginBottom: spacing.sm },
   noteTouch: { borderRadius: radius.md, marginTop: -spacing.xs, marginBottom: spacing.sm },
   noteRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 36, paddingHorizontal: spacing.md },

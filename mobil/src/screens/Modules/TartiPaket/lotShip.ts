@@ -34,30 +34,101 @@ export function selectAllIds(sacks: readonly Pick<PoolSack, 'id'>[]): Set<string
 export const STRIP_PRIMARY_MAX = 46;
 
 export interface StripLines {
-  /** 1. satır — sayılar; asla kırpılmaz (kartela 2. satıra düşer). */
+  /** 1. satır sol metni — sayılar (seçim varken seçimin toplamı); asla kırpılmaz. */
   primary: string;
-  /** 2. satırın sol metni (kartela sayısı) — seçim varken ya da kartela yokken null. */
-  secondary: string | null;
+  /** Kartela sayısı (parti toplamından, seçimden BAĞIMSIZ); yoksa null. */
+  kartela: string | null;
 }
 
 /**
- * Parti içi özet şeridi — İKİ SABİT SATIR (saha 2026-12-01: seçim satırı belirince
- * liste ~68 dp kayıyor, operatör yanlış satıra basıyordu). Seçim yokken parti toplamı
- * "53 çuval · 290 top · 10.356,1 m · 3.264,4 kg"; seçim varken AYNI satır seçimin
- * toplamına döner "3 seçili · 612,4 m · 172 kg". Kutunun yüksekliği iki durumda aynı.
+ * Parti içi özet şeridinin metni (saha 2026-12-01: seçim satırı belirince liste ~68 dp
+ * kayıyor, operatör yanlış satıra basıyordu → seçim AYNI satırı kullanır). Seçim yokken
+ * parti toplamı "53 çuval · 290 top · 10.356,1 m · 3.264,4 kg"; seçim varken AYNI satır
+ * seçimin toplamına döner "3 seçili · 612,4 m · 172 kg". Yerleşim `lotStripLayout`ta.
  */
 export function lotStripLines(
   t: Pick<LotTotalsLike, 'sackCount' | 'rollCount' | 'swatchCount' | 'totalQty' | 'totalKg'>,
   sel: Pick<LotTotalsLike, 'sackCount' | 'totalQty' | 'totalKg'> | null,
 ): StripLines {
   const kg = (v: number | null) => (v != null ? fmtKg(v) : 'tartılmadı');
+  const kartela = t.swatchCount > 0 ? `${t.swatchCount} kartela` : null;
   if (sel && sel.sackCount > 0) {
-    return { primary: `${sel.sackCount} seçili · ${fmtMeters(sel.totalQty)} · ${kg(sel.totalKg)}`, secondary: null };
+    return { primary: `${sel.sackCount} seçili · ${fmtMeters(sel.totalQty)} · ${kg(sel.totalKg)}`, kartela };
   }
-  return {
-    primary: `${t.sackCount} çuval · ${t.rollCount} top · ${fmtMeters(t.totalQty)} · ${kg(t.totalKg)}`,
-    secondary: t.swatchCount > 0 ? `${t.swatchCount} kartela` : null,
+  return { primary: `${t.sackCount} çuval · ${t.rollCount} top · ${fmtMeters(t.totalQty)} · ${kg(t.totalKg)}`, kartela };
+}
+
+// ── Şerit yerleşimi (2026-12-02 kullanıcı kararı: olabildiğince TEK satır) ──────
+// Genişlik ölçüsü "birim" = 14 sp kalın bir karakter (~8 dp); 411 dp telefonda şeridin iç
+// genişliği `STRIP_PRIMARY_MAX` birimdir. Ekler (kartela, yurtdışı rozeti) 1. satıra
+// sığıyorsa toplamların yanında, sığmıyorsa 2. satırdadır.
+
+/** Yön rozeti metni — YALNIZ yurtdışında çizilir (yurtiçi rozeti yok). */
+export const EXPORT_BADGE_TEXT = 'Yurtdışı · tartı zorunlu';
+/** Rozetin birim genişliği: 12 sp metin (~0,8 birim/karakter) + kilit simgesi + iç boşluk. */
+const BADGE_UNITS = Math.ceil(EXPORT_BADGE_TEXT.length * 0.8) + 4;
+/** Kartela metni 12 sp (~0,8 birim/karakter). */
+const kartelaUnits = (s: string) => Math.ceil(s.length * 0.8);
+/** Ekler arası boşluk (birim). */
+const GAP_UNITS = 1;
+/** Seçim bağlantıları "Temizle" + "Tümünü seç" (14 sp kalın + iç boşluk), birim. */
+export const STRIP_LINKS_UNITS = 21;
+/** Seçim metninin inebileceği en küçük yazı ölçeği (`adjustsFontSizeToFit`). */
+export const STRIP_MIN_FONT_SCALE = 0.7;
+
+/** 1. satırın yüksekliği (dp) — seçim bağlantılarının dokunma hedefi (hitSlop ile ≥ 48). */
+export const STRIP_ROW1_H = 44;
+/** 2. satırın yüksekliği (dp). */
+export const STRIP_ROW2_H = 28;
+/** Şerit çerçevesi (üst + alt, dp). */
+const STRIP_BORDER = 2;
+
+export interface StripLayout {
+  rows: 1 | 2;
+  kartelaRow: 1 | 2 | null;
+  badgeRow: 1 | 2 | null;
+  /** Şeridin SABİT yüksekliği (dp) — seçimden BAĞIMSIZ. */
+  height: number;
+}
+
+/**
+ * Şerit yerleşimi + yüksekliği. Girdi bilerek SEÇİMSİZ toplam satırıdır (`lotStripLines(t, null)`):
+ * çuval seçmek/bırakmak satır sayısını ve yüksekliği DEĞİŞTİREMEZ (liste kaymaz). Seçim varken
+ * 1. satırın sağını "Temizle · Tümünü seç" alır, 1. satırdaki ekler o sürede gizlenir.
+ */
+export function lotStripLayout(totalsPrimary: string, extras: { kartela: string | null; exportBadge: boolean }): StripLayout {
+  let used = totalsPrimary.length;
+  const place = (units: number): 1 | 2 => {
+    if (used + GAP_UNITS + units <= STRIP_PRIMARY_MAX) {
+      used += GAP_UNITS + units;
+      return 1;
+    }
+    return 2;
   };
+  const kartelaRow = extras.kartela ? place(kartelaUnits(extras.kartela)) : null;
+  const badgeRow = extras.exportBadge ? place(BADGE_UNITS) : null;
+  const rows: 1 | 2 = kartelaRow === 2 || badgeRow === 2 ? 2 : 1;
+  return { rows, kartelaRow, badgeRow, height: STRIP_BORDER + STRIP_ROW1_H + (rows === 2 ? STRIP_ROW2_H : 0) };
+}
+
+/** Yön rozeti yalnız yurtdışında (yurtiçi / yön henüz yok / okunuyor → rozet yok). */
+export function exportBadgeShown(destination: 'DOMESTIC' | 'EXPORT' | null | undefined): boolean {
+  return destination === 'EXPORT';
+}
+
+/**
+ * Şeridin tamamı (ekran yalnız çizer): metin seçime göre, yerleşim ve YÜKSEKLİK her zaman
+ * seçimsiz toplamdan — çuval seçmek/bırakmak şeridi büyütüp küçültemez.
+ */
+export function lotStripModel(
+  t: Pick<LotTotalsLike, 'sackCount' | 'rollCount' | 'swatchCount' | 'totalQty' | 'totalKg'>,
+  sel: Pick<LotTotalsLike, 'sackCount' | 'totalQty' | 'totalKg'> | null,
+  destination: 'DOMESTIC' | 'EXPORT' | null | undefined,
+): { lines: StripLines; layout: StripLayout } {
+  const totals = lotStripLines(t, null);
+  const lines = sel && sel.sackCount > 0 ? lotStripLines(t, sel) : totals;
+  const layout = lotStripLayout(totals.primary, { kartela: totals.kartela, exportBadge: exportBadgeShown(destination) });
+  return { lines, layout };
 }
 
 interface LotTotalsLike {

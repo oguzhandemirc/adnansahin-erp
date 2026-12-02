@@ -5,6 +5,7 @@ import { FlashList } from '@shopify/flash-list';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { searchOutlineStyle } from '../../../components/searchField';
 import ScreenChrome from '../../../components/ScreenChrome';
 import BottomActionBar, { type BottomAction } from '../../../components/BottomActionBar';
 import PickerModal from '../../../components/PickerModal';
@@ -12,6 +13,8 @@ import { packingService, type SackSearchRow } from '../../../services/packing.se
 import { usePortraitLock } from '../../../hooks/usePortraitLock';
 import { useDeviceType } from '../../../hooks/useDeviceType';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
+import { useManualRefresh } from '../../../hooks/useManualRefresh';
+import { usePullRefresh } from '../../../components/usePullRefresh';
 import type { MainStackParamList } from '../../../navigation/types';
 import { colors, palette, radius, spacing, typography } from '../../../theme';
 import { useSevkScanJump } from './useSevkScanJump';
@@ -111,6 +114,7 @@ export default function SackSearchScreen() {
       <View style={styles.top}>
         <TextInput
           mode="outlined"
+          outlineStyle={searchOutlineStyle}
           dense
           value={search}
           onChangeText={setSearch}
@@ -196,6 +200,8 @@ function SackListBody(p: {
   onDispatchedScope: () => void;
 }) {
   const { q, rows } = p;
+  // Listeyi aşağı çekince liste yenilenir (bu ekranın başlığında yenile düğmesi yok).
+  const refreshControl = usePullRefresh(useManualRefresh(() => q.refetch(), 'Çuvallar güncellendi'));
   // Masaüstü "Sevk edilmişlerde ara" ipucu: varsayılan kapsam sevk edilmişleri göstermez.
   const dispatchedHint = !q.isLoading && !q.isError && p.terim.length > 0 && rows.length === 0 && p.filters.scope !== 'DISPATCHED' && p.filters.scope !== 'ALL';
   const empty = q.isLoading ? (
@@ -228,6 +234,7 @@ function SackListBody(p: {
           />
         )}
         contentContainerStyle={styles.listContent}
+        refreshControl={refreshControl}
         keyboardShouldPersistTaps="handled"
         onEndReachedThreshold={0.5}
         onEndReached={() => {
@@ -253,7 +260,8 @@ const styles = StyleSheet.create({
   link: { minHeight: 48, justifyContent: 'center' },
   barHint: { fontSize: typography.size.sm, fontWeight: '700', color: colors.warningText, textAlign: 'center', paddingVertical: spacing.xs },
   listWrap: { flex: 1 },
-  listContent: { padding: spacing.md, paddingBottom: spacing.xxl },
+  // flexGrow: boş listede de çek-bırak çalışsın.
+  listContent: { flexGrow: 1, padding: spacing.md, paddingBottom: spacing.xxl },
   loading: { marginTop: spacing.xxl },
   emptyText: { fontSize: typography.size.sm, color: colors.textMuted, marginVertical: spacing.md, textAlign: 'center' },
   errorBox: { alignItems: 'center', gap: spacing.sm, marginTop: spacing.lg },

@@ -13,38 +13,22 @@ export const POOL_LOT = 'none' as const;
 
 type PaketlemeParams = MainStackParamList['Paketleme'];
 
-/** Cari satırının alt yazısı: "N açık parti · N çuval · N top" (sunucu göndermediği sayı yazılmaz). */
-export function customerRowSummary(b: Pick<SackCustomerBucket, 'sackCount' | 'rollCount' | 'openLotCount'>): string {
-  const parts: string[] = [];
-  if (b.openLotCount != null) parts.push(`${b.openLotCount} açık parti`);
-  parts.push(`${b.sackCount} çuval`);
-  if (b.rollCount != null) parts.push(`${b.rollCount} top`);
-  return parts.join(' · ');
-}
+// ── Cari kapısı sorgusu (kullanıcı kararı 2026-12-02: süzgeç ve sıralama tuşu yok) ──
 
-// ── Cari kapısı sıralaması — masaüstü `customerGateSort` başlıkları (sıralama SUNUCUDA) ──
-
-/** `default` = sunucu varsayılanı (çuvalı olanlar üstte, sonra ad); sayılar çoktan aza, ad A→Z (masaüstü ilk tık). */
-export const GATE_SORTS = [
-  { key: 'default', short: 'Önerilen', label: 'Önerilen (çuvalı olanlar üstte)' },
-  { key: 'name', short: 'Ad A→Z', label: 'Ada göre (A→Z)', sortBy: 'name', sortOrder: 'asc' },
-  { key: 'name-desc', short: 'Ad Z→A', label: 'Ada göre (Z→A)', sortBy: 'name', sortOrder: 'desc' },
-  { key: 'sack', short: 'Çuval', label: 'Çuval sayısı (çoktan aza)', sortBy: 'sackCount', sortOrder: 'desc' },
-  { key: 'roll', short: 'Top', label: 'Top sayısı (çoktan aza)', sortBy: 'rollCount', sortOrder: 'desc' },
-  { key: 'lot', short: 'Açık parti', label: 'Açık parti (çoktan aza)', sortBy: 'openLotCount', sortOrder: 'desc', lotOnly: true },
-] as const;
-export type GateSortKey = (typeof GATE_SORTS)[number]['key'];
-type GateSortDef = (typeof GATE_SORTS)[number];
-
-/** Seçenekler: "Açık parti" yalnız sevk partisi modunda (masaüstü sütunu da yalnız o modda). */
-export function gateSortOptions(lotMode: boolean): readonly GateSortDef[] {
-  return GATE_SORTS.filter((s) => !('lotOnly' in s) || lotMode);
-}
-
-/** Seçim → sorgu: `default` hiçbir şey göndermez (sunucu varsayılanı); bilinmeyen anahtar da öyle. */
-export function gateSortParams(key: GateSortKey): { sortBy?: 'name' | 'openLotCount' | 'sackCount' | 'rollCount'; sortOrder?: 'asc' | 'desc' } {
-  const s = GATE_SORTS.find((x) => x.key === key);
-  return s && 'sortBy' in s ? { sortBy: s.sortBy, sortOrder: s.sortOrder } : {};
+/**
+ * Cari listesi sorgusu: TÜM cariler (`withSacksOnly` GÖNDERİLMEZ), TEK sıra ALFABETİK —
+ * `sortBy=name&sortOrder=asc` SUNUCUDA (`sack-search.service.ts` `listSackCustomers`:
+ * `ORDER BY t.name ASC, t.id`; `customers.name` `COLLATE public.tr_sort` = ICU Türkçe:
+ * C<Ç, G<Ğ, I(ı)<İ, O<Ö, S<Ş, U<Ü, sayı-duyarlı). İstemci yeniden sıralamaz.
+ */
+export function gateQueryParams(terim: string, cursor: string | undefined, limit: number): {
+  search?: string;
+  sortBy: 'name';
+  sortOrder: 'asc';
+  cursor?: string;
+  limit: number;
+} {
+  return { search: terim || undefined, sortBy: 'name', sortOrder: 'asc', cursor, limit };
 }
 
 /** Masaüstü kapısının uyarı şeridi: İLK sayfanın `warnings[0]`i (sunucu göndermezse null). */
@@ -56,18 +40,21 @@ export function gateWarning(pages: readonly { warnings?: string[] }[] | undefine
 // ── Sabit "Müşterisiz çuvallar" girişi ────────────────────────────────────────
 // Sunucu müşterisiz kovayı yalnız ilk sayfada, aramasızken VE çuval varken ekler; hiç
 // müşterisiz çuval yokken operatör yeni müşterisiz çuval açamıyordu. Giriş artık listenin
-// başında sabittir: sayı ayrı (aramasız, `withSacksOnly` bağımsız) ilk sayfa sorgusundan.
+// başında sabittir: sayı ayrı (aramasız) ilk sayfa sorgusundan.
 
-export const CUSTOMERLESS_ENTRY_TITLE = 'Müşterisiz çuvallar (genel stok)';
+// Kısa başlık: tek satırlık kompakt girişte (`PoolEntryRow`) 411 dp'de alfabe şeridi varken de sığar.
+export const CUSTOMERLESS_ENTRY_TITLE = 'Müşterisiz çuvallar';
+/** Müşterisiz çuval yokken sağdaki sayı yerine (giriş yine açılır — yeni çuval oradan). */
+export const CUSTOMERLESS_EMPTY_META = 'çuval yok';
 
-/** Sabit girişin alt yazısı: kova varsa sayısı, yoksa "çuval yok — yeni açılabilir"; sayı bilinmiyorsa (yükleniyor/hata) null. */
+/** Sabit girişin sağdaki sayısı: kova varsa "N çuval · N top", yoksa "çuval yok"; sayı bilinmiyorsa (yükleniyor/hata) null. */
 export function customerlessEntryMeta(
   items: readonly Pick<SackCustomerBucket, 'customerId' | 'sackCount' | 'rollCount'>[] | undefined,
 ): string | null {
   if (!items) return null;
   const b = items.find((x) => x.customerId === null);
-  if (!b || b.sackCount === 0) return 'çuval yok — yeni açılabilir';
-  return customerRowSummary({ sackCount: b.sackCount, rollCount: b.rollCount });
+  if (!b || b.sackCount === 0) return CUSTOMERLESS_EMPTY_META;
+  return b.rollCount != null ? `${b.sackCount} çuval · ${b.rollCount} top` : `${b.sackCount} çuval`;
 }
 
 /** Cari listesinden sunucunun müşterisiz kovasını çıkarır (sabit giriş zaten başta; çift satır olmaz). */
@@ -88,6 +75,15 @@ export function gateTarget(b: Pick<SackCustomerBucket, 'customerId' | 'name'>, l
   if (b.customerId === null) return { kind: 'customerless' };
   if (lotMode) return { kind: 'lots', customerId: b.customerId, customerName: b.name };
   return { kind: 'packing', params: { customerId: b.customerId } };
+}
+
+/**
+ * Parti adımının "Yeni Çuval"ı: çuval carinin PARTİSİZ havuzunda açıldıktan sonra Paketleme
+ * havuz görünümü o çuval AKTİF olarak açılır (saha 2026-12-02: tuş yalnız havuza geçiyordu,
+ * en son eski çuval aktif oluyor, okutulan toplar ona giriyordu).
+ */
+export function newSackParams(customerId: string, sackId: string): PaketlemeParams {
+  return { customerId, packingGroupId: POOL_LOT, activeSackId: sackId };
 }
 
 /** Parti adımındaki satır → Paketleme parametresi (`POOL_LOT` = partisiz havuz). */
@@ -127,11 +123,9 @@ export function lotNoteLine(lot: Pick<PackingGroupSummary, 'note'>): string | nu
   return n ? n : null;
 }
 
-/** Havuz satırının alt yazısı: "N çuval · N top · N m · N kg" (tartı yoksa kg yazılmaz). */
-export function poolRowMeta(u: { sackCount: number; rollCount: number; totalQty: number; weightKg: number | null }): string {
-  const parts = [`${u.sackCount} çuval`, `${u.rollCount} top`, `${oneDecimal(u.totalQty ?? 0)} m`];
-  if (u.weightKg != null) parts.push(`${oneDecimal(u.weightKg)} kg`);
-  return parts.join(' · ');
+/** Kompakt havuz satırının sayısı: "N çuval · N top" (metraj/kg yok — 2026-12-02 kullanıcı kararı). */
+export function poolRowMeta(u: { sackCount: number; rollCount: number }): string {
+  return `${u.sackCount} çuval · ${u.rollCount} top`;
 }
 
 /** Açık partiler en yeni üstte (masaüstü varsayılanı); tarihsiz (eski backend) sona. Liste cari başına TAMDIR (cursor yok). */

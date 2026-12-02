@@ -1,10 +1,9 @@
 import {
   POOL_LOT,
-  customerRowSummary,
+  CUSTOMERLESS_ENTRY_TITLE,
   customerlessEntryMeta,
   withoutCustomerless,
-  gateSortOptions,
-  gateSortParams,
+  gateQueryParams,
   gateWarning,
   gateTarget,
   lotNoteLine,
@@ -32,31 +31,23 @@ describe('parti / havuz satırı alt yazısı (masaüstü PackingLotListView sü
     expect(lotNoteLine({ note: '   ' })).toBeNull();
     expect(lotNoteLine({ note: null })).toBeNull();
   });
-  it('havuz: çuval · top · metraj · kg', () => {
-    expect(poolRowMeta({ sackCount: 2, rollCount: 7, totalQty: 1234.5, weightKg: 40 })).toBe('2 çuval · 7 top · 1.234,5 m · 40 kg');
-    expect(poolRowMeta({ sackCount: 1, rollCount: 1, totalQty: 50, weightKg: null })).toBe('1 çuval · 1 top · 50 m');
-  });
-});
-
-describe('customerRowSummary — cari satırı alt yazısı', () => {
-  it('parti modu: "N açık parti · N çuval · N top"', () => {
-    expect(customerRowSummary({ sackCount: 4, rollCount: 37, openLotCount: 2 })).toBe('2 açık parti · 4 çuval · 37 top');
-  });
-  it('sunucu göndermediği sayıyı yazmaz (parti modu kapalı / eski backend)', () => {
-    expect(customerRowSummary({ sackCount: 3, rollCount: 10 })).toBe('3 çuval · 10 top');
-    expect(customerRowSummary({ sackCount: 0 })).toBe('0 çuval');
-  });
-  it('sıfır açık parti yine yazılır (bilgidir)', () => {
-    expect(customerRowSummary({ sackCount: 0, rollCount: 0, openLotCount: 0 })).toBe('0 açık parti · 0 çuval · 0 top');
+  it('kompakt havuz satırı: yalnız çuval · top (metraj/kg yok)', () => {
+    expect(poolRowMeta({ sackCount: 2, rollCount: 7 })).toBe('2 çuval · 7 top');
+    expect(poolRowMeta({ sackCount: 0, rollCount: 0 })).toBe('0 çuval · 0 top');
   });
 });
 
 // Negatif sonda koşuldu: `customerlessEntryMeta` kova yokken null döndürdü → "⭐ kova yok" kırmızı;
 // `withoutCustomerless` süzmedi → "⭐ çift satır" kırmızı; `toCustomer` eski hatayı döndürdü → "⭐ müşterisiz çuval" kırmızı.
+// Başlığa "(genel stok)" geri eklendi → "başlık kısa" kırmızı (2026-12-02).
 describe('sabit "Müşterisiz çuvallar" girişi', () => {
-  it('⭐ kova yok (hiç müşterisiz çuval yok) → giriş yine var, "çuval yok — yeni açılabilir"', () => {
-    expect(customerlessEntryMeta([{ customerId: 'c1', sackCount: 3, rollCount: 9 }])).toBe('çuval yok — yeni açılabilir');
-    expect(customerlessEntryMeta([])).toBe('çuval yok — yeni açılabilir');
+  it('⭐ kova yok (hiç müşterisiz çuval yok) → giriş yine var, "çuval yok"', () => {
+    expect(customerlessEntryMeta([{ customerId: 'c1', sackCount: 3, rollCount: 9 }])).toBe('çuval yok');
+    expect(customerlessEntryMeta([])).toBe('çuval yok');
+    expect(customerlessEntryMeta([{ customerId: null, sackCount: 0, rollCount: 0 }])).toBe('çuval yok');
+  });
+  it('başlık kısa (tek satırlık kompakt girişe sığar; "(genel stok)" eki yok)', () => {
+    expect(CUSTOMERLESS_ENTRY_TITLE).toBe('Müşterisiz çuvallar');
   });
   it('kova varsa sayısıyla', () => {
     expect(customerlessEntryMeta([{ customerId: null, sackCount: 2, rollCount: 7 }])).toBe('2 çuval · 7 top');
@@ -189,17 +180,20 @@ describe('resolveEntryScan — okut → cariye atla', () => {
   });
 });
 
-describe('cari kapısı sıralaması + uyarı şeridi (masaüstü SackEntryGate)', () => {
-  // Negatif sonda koşuldu: `default` da `sortBy: 'sackCount'` gönderince ilk beklenti kırmızı (sunucu varsayılanı ezilirdi).
-  it('⭐ önerilen = parametre yok; ad A→Z; sayılar çoktan aza', () => {
-    expect(gateSortParams('default')).toEqual({});
-    expect(gateSortParams('name')).toEqual({ sortBy: 'name', sortOrder: 'asc' });
-    expect(gateSortParams('sack')).toEqual({ sortBy: 'sackCount', sortOrder: 'desc' });
-    expect(gateSortParams('lot')).toEqual({ sortBy: 'openLotCount', sortOrder: 'desc' });
+describe('cari kapısı sorgusu + uyarı şeridi (masaüstü SackEntryGate)', () => {
+  // Kullanıcı kararı 2026-12-02: tüm cariler, süzgeç/sıralama tuşu yok, TEK sıra alfabetik (sunucuda
+  // `sortBy=name&sortOrder=asc`). Negatif sonda koşuldu: `gateQueryParams` `withSacksOnly: true` ekleyince
+  // "⭐ tüm cariler" kırmızı; `sortBy` kaldırılınca (sunucu varsayılanı çuvalı-üstte) yine kırmızı.
+  it('⭐ tüm cariler, alfabetik (A→Z) sıra sunucudan; withSacksOnly GÖNDERİLMEZ', () => {
+    const p = gateQueryParams('', undefined, 50);
+    expect(p).toEqual({ search: undefined, sortBy: 'name', sortOrder: 'asc', cursor: undefined, limit: 50 });
+    expect(p).not.toHaveProperty('withSacksOnly');
   });
-  it('"Açık parti" sıralaması yalnız sevk partisi modunda', () => {
-    expect(gateSortOptions(true).map((s) => s.key)).toContain('lot');
-    expect(gateSortOptions(false).map((s) => s.key)).not.toContain('lot');
+  it('arama terimi ve cursor sunucuya gider (sıra aramada da alfabetik)', () => {
+    expect(gateQueryParams('ali', 'c2', 50)).toEqual({ search: 'ali', sortBy: 'name', sortOrder: 'asc', cursor: 'c2', limit: 50 });
+  });
+  it('müşterisiz giriş sayısı: "N çuval · N top"', () => {
+    expect(customerlessEntryMeta([{ customerId: null, sackCount: 2, rollCount: 9 }])).toBe('2 çuval · 9 top');
   });
   it('uyarı şeridi: ilk sayfanın warnings[0]i; yoksa/boşsa null', () => {
     expect(gateWarning([{ warnings: ['Kapsam daraltıldı'] }, { warnings: ['ikinci'] }])).toBe('Kapsam daraltıldı');
