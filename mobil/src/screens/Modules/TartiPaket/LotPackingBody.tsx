@@ -48,6 +48,7 @@ export interface LotPackingBodyProps {
   onActivate: (sackId: string) => void;
   lock: DestinationLock | undefined;
   weighingSackId: string | null;
+  weighConnectingId: string | null;
   weighBusy: boolean;
   onWeigh: (sack: PoolSack) => void;
   onMenu: (sack: PoolSack) => void;
@@ -219,7 +220,7 @@ export function LotPackingBody(p: LotPackingBodyProps) {
         <FlashList
           data={shown}
           keyExtractor={(s) => s.id}
-          extraData={{ expanded, active: p.activeSackId, weighing: p.weighingSackId, busy: p.weighBusy, selected: p.selected, rolls: p.rollSel }}
+          extraData={{ expanded, active: p.activeSackId, weighing: p.weighingSackId, busy: p.weighBusy, connecting: p.weighConnectingId, selected: p.selected, rolls: p.rollSel }}
           ListHeaderComponent={header}
           contentContainerStyle={styles.listContent}
           refreshControl={refreshControl}
@@ -237,7 +238,7 @@ export function LotPackingBody(p: LotPackingBodyProps) {
               onToggleSelect={() => p.onToggleSelect(s.id)}
               onPress={() => press(s.id)}
               weighing={p.weighingSackId === s.id}
-              weighBusy={p.weighBusy}
+              weighBusy={p.weighBusy && p.weighConnectingId !== s.id}
               onWeigh={() => p.onWeigh(s)}
               onMenu={() => p.onMenu(s)}
               rollSelected={p.rollSel && p.rollSel.sackId === s.id ? p.rollSel.ids : NO_ROLLS}

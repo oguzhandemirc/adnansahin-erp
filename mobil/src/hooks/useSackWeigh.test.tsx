@@ -37,7 +37,7 @@ jest.mock("../services/hal/btClassic.transport", () => ({
 }));
 
 const mockToast = jest.fn();
-jest.mock("react-native-toast-message", () => ({ __esModule: true, default: { show: (a: unknown) => mockToast(a) } }));
+jest.mock("react-native-toast-message", () => ({ __esModule: true, default: { show: (a: unknown) => mockToast(a), hide: jest.fn() } }));
 jest.mock("expo-haptics", () => ({
   notificationAsync: jest.fn(async () => undefined),
   NotificationFeedbackType: { Success: "s", Error: "e", Warning: "w" },
@@ -310,5 +310,90 @@ describe("useSackWeigh — kantar bağlı değilse elle kg", () => {
     });
     await waitFor(() => expect(ok).toBe(true));
     expect(mockWeighSack).toHaveBeenCalledWith("s1", { weightKg: 12, source: "MANUAL" });
+  });
+});
+
+// =============================================================================
+// Bağlanma süresi sınırlı (2026-12-02 emülatör: "ilk kez eşleştiriliyor" sonrası ikon
+// dakikalarca saatte kaldı). Negatif sonda: `readScale` yarışı kaldırılırsa zaman aşımı
+// testi elle girişi hiç açmaz → kırmızı.
+// =============================================================================
+describe("useSackWeigh — kantar bağlantısı asılı kalırsa", () => {
+  let settleConnect: { ok: () => void; fail: (e: Error) => void };
+  beforeEach(() => {
+    mockConnectImpl = () =>
+      new Promise<void>((res, rej) => {
+        settleConnect = { ok: () => res(), fail: rej };
+      });
+  });
+
+  it("⭐ süre dolunca elle giriş açılır, kayıt yok; geç gelen bağlantı sonucu yok sayılır", async () => {
+    jest.useFakeTimers();
+    try {
+      const open = jest.fn();
+      const { result } = setup();
+      let p: Promise<void>;
+      act(() => {
+        p = result.current.weigh({ id: "s1", label: "CV1" }, { onScaleUnavailable: open });
+      });
+      await waitFor(() => expect(result.current.connectingSackId).toBe("s1"));
+      expect(result.current.weighDisabled("s1")).toBe(false);
+      expect(result.current.weighDisabled("s2")).toBe(true);
+      await act(async () => {
+        jest.advanceTimersByTime(8000);
+        await p!;
+      });
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(result.current.connectingSackId).toBeNull();
+      // Asılı native söz SONRADAN çözülür: okuma/kayıt/ikinci pencere/bildirim YOK.
+      await act(async () => {
+        settleConnect.ok();
+        await Promise.resolve();
+      });
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(mockWeighSack).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("beklerken aynı ikona yeniden basmak beklemeyi bırakır → elle giriş hemen", async () => {
+    const open = jest.fn();
+    const { result } = setup();
+    let p: Promise<void>;
+    act(() => {
+      p = result.current.weigh({ id: "s1", label: "CV1" }, { onScaleUnavailable: open });
+    });
+    await waitFor(() => expect(result.current.connectingSackId).toBe("s1"));
+    await act(async () => {
+      await result.current.weigh({ id: "s1", label: "CV1" }, { onScaleUnavailable: open });
+      await p!;
+    });
+    expect(open).toHaveBeenCalledTimes(1);
+    // Geç gelen ret de sessiz kalır.
+    await act(async () => {
+      settleConnect.fail(new Error("geç ret"));
+      await Promise.resolve();
+    });
+    expect(mockToast).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("başka çuvalın ikonu beklemeyi bırakmaz (sessizce yok sayılır)", async () => {
+    const open = jest.fn();
+    const { result } = setup();
+    act(() => {
+      void result.current.weigh({ id: "s1", label: "CV1" }, { onScaleUnavailable: open });
+    });
+    await waitFor(() => expect(result.current.connectingSackId).toBe("s1"));
+    await act(async () => {
+      await result.current.weigh({ id: "s2", label: "CV2" }, { onScaleUnavailable: open });
+    });
+    expect(open).not.toHaveBeenCalled();
+    expect(result.current.connectingSackId).toBe("s1");
+    await act(async () => {
+      settleConnect.ok();
+    });
   });
 });

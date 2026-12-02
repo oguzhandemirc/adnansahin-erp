@@ -290,7 +290,7 @@ export default function CuvalDuzeltScreen() {
                 <Button
                   mode={roll.sack?.weightKg == null ? 'contained' : 'contained-tonal'}
                   icon={sackWeigh.busy ? 'progress-clock' : 'scale'}
-                  disabled={sackWeigh.busy}
+                  disabled={sackWeigh.busy && !sackWeigh.connectingSackId}
                   onPress={() => roll.sack && weighSack(roll.sack)}
                   style={styles.actionBtn}
                 >

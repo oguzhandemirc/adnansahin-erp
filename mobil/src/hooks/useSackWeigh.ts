@@ -8,7 +8,7 @@ import type { DevicePeripheral } from '../services/peripheral.service';
 import { useMachinePeripherals, primaryScaleFor } from './useMachinePeripherals';
 import { buildIoFromPeripheral } from './usePeripheralIO';
 import { isBonded, pairByMac } from '../services/hal/btClassic.transport';
-import { weighFailureRoute, type ScaleFailureKind } from './sackWeighFallback';
+import { SCALE_CONNECT_TIMEOUT_MS, raceConnect, weighFailureRoute, type ScaleFailureKind } from './sackWeighFallback';
 
 // =============================================================================
 // Çuval tartısı — TEK DOKUNUŞ. "Tart" (⚖) tuşuna basılınca kantardan okunur ve
@@ -24,6 +24,8 @@ import { weighFailureRoute, type ScaleFailureKind } from './sackWeighFallback';
 // weighSack HİÇ ÇAĞRILMAZ (sessiz sahte değer yok). Kantara ULAŞILAMADIYSA ve ekran
 // elle kg yolunu veriyorsa (`onScaleUnavailable`) bildirim yerine elle giriş açılır
 // (2026-12-02, `sackWeighFallback.ts`); bağlı kantarın geçersiz okuması hep bildirimdir.
+// Bağlanma (eşleştirme + bağlantı) `SCALE_CONNECT_TIMEOUT_MS` ile sınırlı; beklerken aynı
+// çuvalın ⚖ tuşuna yeniden basmak beklemeyi bırakır (`weighDisabled` o tuşu açık tutar).
 // =============================================================================
 
 interface SackWeighTarget {
@@ -64,12 +66,36 @@ async function ensurePaired(address: string): Promise<ScaleRead | null> {
   }
 }
 
+type ScaleIo = ReturnType<typeof buildIoFromPeripheral>;
+
+/** Eşleştir + bağlantıyı dene. `null` = bağlı; hata = ulaşılamadı (asla reddetmez). */
+async function connectScale(p: DevicePeripheral, io: ScaleIo): Promise<ScaleRead | null> {
+  if (p.connectionType === 'BLUETOOTH_SPP' && p.address) {
+    const pairFail = await ensurePaired(p.address);
+    if (pairFail) return pairFail;
+  }
+  try {
+    await io.transport!.test();
+    return null;
+  } catch (e) {
+    return unavailable('Kantara bağlanılamadı', errText(e, 'Kantar açık ve menzilde mi?'));
+  }
+}
+
+/** Bağlanma aşamasının denetimi: süre sınırı + operatörün "bekleme, elle gir" bırakması. */
+interface ConnectGuard {
+  abort: Promise<void>;
+  onPhase: (connecting: boolean) => void;
+}
+
 /**
  * Kantardan brüt kg oku (toast yalnız bilgi amaçlı: eşleştirme / simülasyon; hata DÖNER).
  * Bağlantı (`transport.test`) okumadan ÖNCE ayrı denenir ki "ulaşılamadı" ile "bağlı ama
- * okunamadı" ayrışsın. Simüle cihazın değeri SIMULATED beyan edilir (bayrak kapalıysa 400).
+ * okunamadı" ayrışsın; bağlanma `SCALE_CONNECT_TIMEOUT_MS` ile sınırlıdır (süre dolunca ya da
+ * operatör bırakınca "ulaşılamadı"; geç gelen native sonuç yok sayılır). Simüle cihazın değeri
+ * SIMULATED beyan edilir (bayrak kapalıysa 400).
  */
-async function readScale(p: DevicePeripheral | null): Promise<ScaleRead> {
+async function readScale(p: DevicePeripheral | null, guard: ConnectGuard): Promise<ScaleRead> {
   if (!p) return unavailable('Kantar tanımlı değil', 'Admin → Cihaz Kaydı’ndan bu yere SCALE ekleyin (veya ⋮ → “Elle kg gir”).');
   if (p.simulate) {
     const v = Math.round((10 + Math.random() * 90) * 10) / 10;
@@ -80,15 +106,14 @@ async function readScale(p: DevicePeripheral | null): Promise<ScaleRead> {
   if (!io.supported || !io.transport || !io.codec) {
     return unavailable('Kantar okunamıyor', 'Bu derlemede/bağlantı türünde desteklenmiyor (native build / connectionType).');
   }
-  if (p.connectionType === 'BLUETOOTH_SPP' && p.address) {
-    const pairFail = await ensurePaired(p.address);
-    if (pairFail) return pairFail;
+  guard.onPhase(true);
+  const conn = await raceConnect(connectScale(p, io), SCALE_CONNECT_TIMEOUT_MS, guard.abort);
+  guard.onPhase(false);
+  if (!conn.done) {
+    Toast.hide(); // "ilk kez eşleştiriliyor" bilgisi elle pencerenin üstünde kalmasın
+    return unavailable('Kantara ulaşılamadı', 'Kantar açık ve menzilde mi? Bluetooth açık mı?');
   }
-  try {
-    await io.transport.test();
-  } catch (e) {
-    return unavailable('Kantara bağlanılamadı', errText(e, 'Kantar açık ve menzilde mi?'));
-  }
+  if (conn.value) return conn.value;
   try {
     const raw = await io.transport.read({
       readMode: p.readMode,
@@ -111,6 +136,35 @@ export interface WeighOptions {
    * penceresini açar. YALNIZ elle kg yetkisi olana verilir; verilmezse bugünkü bildirim.
    */
   onScaleUnavailable?: () => void;
+}
+
+/** Bağlanma aşamasındaki çuval + "beklemeyi bırak" tetiği (ikon basılabilir kalır). */
+function useConnectAbort() {
+  const [connectingSackId, setConnectingSackId] = useState<string | null>(null);
+  const abortRef = useRef<{ sackId: string; abort: () => void } | null>(null);
+  const guardFor = (sackId: string): ConnectGuard => {
+    let abort: () => void = () => undefined;
+    const p = new Promise<void>((resolve) => (abort = resolve));
+    return {
+      abort: p,
+      onPhase: (connecting) => {
+        abortRef.current = connecting ? { sackId, abort } : null;
+        setConnectingSackId(connecting ? sackId : null);
+      },
+    };
+  };
+  return {
+    connectingSackId,
+    guardFor,
+    /** Yalnız bağlanması beklenen çuval için bırakır; başka çuval/okuma aşaması → no-op. */
+    abortFor: (sackId: string) => {
+      if (abortRef.current?.sackId === sackId) abortRef.current.abort();
+    },
+    reset: () => {
+      abortRef.current = null;
+      setConnectingSackId(null);
+    },
+  };
 }
 
 export function useSackWeigh(onSaved: () => void) {
@@ -138,10 +192,12 @@ export function useSackWeigh(onSaved: () => void) {
     },
   });
 
+  const { connectingSackId, guardFor, abortFor, reset: resetConnect } = useConnectAbort();
+
   /** Oku → kaydet. `true` = kantara ulaşılamadı ve elle giriş açılmalı (bildirim verilmedi). */
   const readAndSave = async (sack: SackWeighTarget, manualAvailable: boolean): Promise<boolean> => {
     try {
-      const read = await readScale(primaryScaleFor(scalePeripherals));
+      const read = await readScale(primaryScaleFor(scalePeripherals), guardFor(sack.id));
       if (!read.ok) {
         // DB'ye HİÇ gitmedik. Ulaşılamayan kantar + elle yol → pencere (bildirim yok).
         if (weighFailureRoute(read.kind, manualAvailable) === 'manual') return true;
@@ -162,7 +218,8 @@ export function useSackWeigh(onSaved: () => void) {
 
   /** ⚖ tek dokunuş: oku → doğrudan kaydet → listeyi tazele. */
   const weigh = async (sack: SackWeighTarget, opts?: WeighOptions): Promise<void> => {
-    if (busyRef.current) return; // kantar meşgul — sessizce yok say
+    // Bağlanma beklenirken aynı çuvala yeniden basış = beklemeyi bırak; gerisi sessizce yok sayılır.
+    if (busyRef.current) return abortFor(sack.id);
     busyRef.current = true;
     setWeighingSackId(sack.id);
     let openManual = false;
@@ -170,6 +227,7 @@ export function useSackWeigh(onSaved: () => void) {
       openManual = await readAndSave(sack, !!opts?.onScaleUnavailable);
     } finally {
       busyRef.current = false;
+      resetConnect();
       setWeighingSackId(null);
     }
     // Meşgul bayrağı düştükten SONRA: elle kaydet (`saveManual`) "okuma sürüyor" demesin.
@@ -196,12 +254,12 @@ export function useSackWeigh(onSaved: () => void) {
     busyRef.current = true;
     try {
       await saveMut.mutateAsync({ sackId: sack.id, kg, source: 'MANUAL' });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       Toast.show({ type: 'success', text1: `${kg.toLocaleString('tr-TR')} kg (elle)`, text2: sack.label });
       onSaved();
       return true;
     } catch {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return false;
     } finally {
       busyRef.current = false;
@@ -211,8 +269,12 @@ export function useSackWeigh(onSaved: () => void) {
   return {
     /** Hangi çuval tartılıyor (ikon spinner'ı) — null = boşta. */
     weighingSackId,
+    /** Kantara bağlanılmaya çalışılan çuval — onun ⚖ tuşu AÇIK kalır (yeniden basış = elle giriş). */
+    connectingSackId,
     /** Kantar/kayıt işi sürüyor mu (tüm ⚖ tuşlarını pasifleştirmek için). */
     busy: weighingSackId !== null || saveMut.isPending,
+    /** Bu çuvalın ⚖ tuşu pasif mi (meşgul, ama bağlanma beklenen çuvalınki değil). */
+    weighDisabled: (sackId: string) => (weighingSackId !== null || saveMut.isPending) && connectingSackId !== sackId,
     weigh,
     saveManual,
     /** Kantar tanımlı mı — UI ipucu için (yoksa ⋮ → elle gir tek yol). */

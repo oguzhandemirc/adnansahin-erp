@@ -716,6 +716,7 @@ export default function PaketlemeScreen() {
           onActivate={setActiveSack}
           lock={lockQ.data}
           weighingSackId={sackWeigh.weighingSackId}
+          weighConnectingId={sackWeigh.connectingSackId}
           weighBusy={sackWeigh.busy}
           onWeigh={weighSack}
           onMenu={setActionsTarget}
@@ -913,7 +914,7 @@ export default function PaketlemeScreen() {
                             icon={sackWeigh.weighingSackId === s.id ? 'progress-clock' : 'scale'}
                             size={22}
                             iconColor={colors.textSecondary}
-                            disabled={sackWeigh.busy}
+                            disabled={sackWeigh.weighDisabled(s.id)}
                             onPress={() => weighSack(s)}
                             accessibilityLabel="Çuvalı tart (kantardan oku ve kaydet)"
                           />
