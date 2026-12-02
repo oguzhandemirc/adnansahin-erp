@@ -3,6 +3,8 @@ import { View, StyleSheet } from 'react-native';
 import { ActivityIndicator, Icon, Text, TextInput, TouchableRipple } from 'react-native-paper';
 import { FlashList } from '@shopify/flash-list';
 import { searchOutlineStyle } from '../../../components/searchField';
+import { usePullRefresh } from '../../../components/usePullRefresh';
+import type { ManualRefresh } from '../../../hooks/useManualRefresh';
 import BottomActionBar, { type BottomAction } from '../../../components/BottomActionBar';
 import HardwareTriggerHint from '../../../components/HardwareTriggerHint';
 import { colors, radius, spacing, typography } from '../../../theme';
@@ -37,6 +39,8 @@ const SEARCH_THRESHOLD = 20;
 
 export interface LotPackingBodyProps {
   loading: boolean;
+  /** Çek-bırak yenileme (ekranın `useManualRefresh`i; başlıkta yenile düğmesi yok). */
+  refresh: ManualRefresh;
   sacks: PoolSack[];
   activeSackId: string | null;
   onActivate: (sackId: string) => void;
@@ -202,6 +206,7 @@ export function LotPackingBody(p: LotPackingBodyProps) {
   };
 
   const header = <BodyHeader p={p} search={search} onSearch={setSearch} />;
+  const refreshControl = usePullRefresh(p.refresh);
 
   return (
     <View style={styles.root}>
@@ -217,6 +222,7 @@ export function LotPackingBody(p: LotPackingBodyProps) {
           extraData={{ expanded, active: p.activeSackId, weighing: p.weighingSackId, busy: p.weighBusy, selected: p.selected, rolls: p.rollSel }}
           ListHeaderComponent={header}
           contentContainerStyle={styles.listContent}
+          refreshControl={refreshControl}
           ListEmptyComponent={
             <Text style={styles.empty}>
               {q ? `“${search}” ile eşleşen çuval yok.` : p.scanHint ? 'Bu partide çuval yok — “Yeni Çuval” aç ya da tetik tuşuyla top okut (ilk çuval otomatik açılır).' : 'Bu partide çuval yok — “Yeni Çuval” aç ya da “Top Okut” (ilk çuval otomatik açılır).'}
@@ -259,7 +265,8 @@ export function LotPackingBody(p: LotPackingBodyProps) {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  listContent: { padding: spacing.sm, paddingBottom: spacing.xl },
+  // flexGrow: boş partide de çek-bırak çalışsın.
+  listContent: { flexGrow: 1, padding: spacing.sm, paddingBottom: spacing.xl },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   muted: { fontSize: typography.size.sm, color: colors.textMuted },
   // Yükseklik `lotStripModel`den (satır içi stil): seçim belirince/kaybolunca şerit (ve liste) kaymaz.

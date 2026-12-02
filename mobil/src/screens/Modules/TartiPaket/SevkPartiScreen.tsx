@@ -7,7 +7,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { searchOutlineStyle } from '../../../components/searchField';
 import ScreenChrome from '../../../components/ScreenChrome';
-import RefreshButton from '../../../components/RefreshButton';
+import { usePullRefresh } from '../../../components/usePullRefresh';
 import BottomActionBar from '../../../components/BottomActionBar';
 import { packingService, type PackingGroupSummary } from '../../../services/packing.service';
 import { usePortraitLock } from '../../../hooks/usePortraitLock';
@@ -55,7 +55,8 @@ export default function SevkPartiScreen() {
   const searching = query.trim().length > 0;
   const pool = summaryQ.data?.data.ungrouped;
 
-  const headerRefresh = useManualRefresh([() => lotsQ.refetch(), () => summaryQ.refetch()], 'Liste güncellendi');
+  // Listeyi aşağı çekince yenilenir (başlıkta yenile düğmesi yok).
+  const refreshControl = usePullRefresh(useManualRefresh([() => lotsQ.refetch(), () => summaryQ.refetch()], 'Liste güncellendi'));
 
   const open = (lot: string) => nav.navigate('Paketleme', lotRowParams(customerId, lot));
   // Yeni (boş) parti oluşunca o partiyle Paketleme açılır; "Yeni Çuval" çuvalı bu partide açar.
@@ -129,16 +130,6 @@ export default function SevkPartiScreen() {
       title={customerName}
       subtitle="Sevk partisi seç"
       onStepBack={() => nav.goBack()}
-      headerExtras={
-        <RefreshButton
-          headerStyle
-          onPress={headerRefresh.onRefresh}
-          refreshing={headerRefresh.refreshing}
-          isError={headerRefresh.isError}
-          errorMessage={headerRefresh.errorMessage}
-          successMessage={headerRefresh.successMessage}
-        />
-      }
     >
       <View style={styles.listWrap}>
         <FlashList
@@ -146,6 +137,7 @@ export default function SevkPartiScreen() {
           keyExtractor={(l) => l.id}
           renderItem={({ item }) => renderLot(item)}
           contentContainerStyle={styles.listContent}
+          refreshControl={refreshControl}
           ListHeaderComponent={
             <View>
               <LotSummaryColumns customerId={customerId} summary={summaryQ.data?.data} openLots={lotsQ.data?.data} />
@@ -219,7 +211,8 @@ function LotSearch(p: { query: string; onQuery: (v: string) => void }) {
 
 const styles = StyleSheet.create({
   listWrap: { flex: 1 },
-  listContent: { padding: spacing.md, paddingBottom: spacing.xxl },
+  // flexGrow: parti yokken de çek-bırak çalışsın.
+  listContent: { flexGrow: 1, padding: spacing.md, paddingBottom: spacing.xxl },
   row: {
     minHeight: 64,
     borderRadius: radius.md,

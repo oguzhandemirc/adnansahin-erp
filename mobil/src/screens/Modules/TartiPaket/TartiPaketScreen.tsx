@@ -6,7 +6,6 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { searchOutlineStyle } from '../../../components/searchField';
 import ScreenChrome from '../../../components/ScreenChrome';
-import RefreshButton from '../../../components/RefreshButton';
 import BottomActionBar from '../../../components/BottomActionBar';
 import { packingService, type SackCustomerBucket } from '../../../services/packing.service';
 import { usePermissions } from '../../../hooks/usePermission';
@@ -81,7 +80,8 @@ export default function TartiPaketScreen() {
   const doorCount = boardQ.data?.data.length ?? 0;
   const doorMore = boardQ.data?.pagination.hasMore ?? false;
 
-  const headerRefresh = useManualRefresh(
+  // Listeyi aşağı çekince yenilenir (başlıkta yenile düğmesi yok — `usePullRefresh`, `CustomerGateList`).
+  const refresh = useManualRefresh(
     [() => customersQ.refetch(), () => boardQ.refetch()],
     'Liste güncellendi',
   );
@@ -105,16 +105,6 @@ export default function TartiPaketScreen() {
       title="Sevkiyat"
       // Başlık tek satır "Sevkiyat": oturumun yer adı (ör. "Sevkiyat / Paketleme") YALNIZ bu ekranda gizli.
       hidePlaceChip
-      headerExtras={
-        <RefreshButton
-          headerStyle
-          onPress={headerRefresh.onRefresh}
-          refreshing={headerRefresh.refreshing}
-          isError={headerRefresh.isError}
-          errorMessage={headerRefresh.errorMessage}
-          successMessage={headerRefresh.successMessage}
-        />
-      }
     >
       {/* Arama sabit üst şerit: liste dolunca klavyenin altına inmez. */}
       <View style={styles.searchBar}>
@@ -137,6 +127,7 @@ export default function TartiPaketScreen() {
           rows={rows}
           searching={terim !== ''}
           hasMore={hasNextPage}
+          refresh={refresh}
           onPress={openCustomer}
           onEndReached={() => {
             if (customersQ.hasNextPage && !customersQ.isFetchingNextPage) void customersQ.fetchNextPage();

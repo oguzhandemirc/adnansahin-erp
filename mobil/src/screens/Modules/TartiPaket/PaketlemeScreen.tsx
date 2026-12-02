@@ -670,8 +670,11 @@ export default function PaketlemeScreen() {
       title={lotView ? (customer?.name ?? '…') : ''}
       subtitle={lotView && lotParam ? lotSubtitle(lotParam, groups) : undefined}
       onStepBack={() => nav.goBack()}
+      // Parti görünümünde yenileme listeyi aşağı çekmektir (`LotPackingBody` `refresh`); düğme yalnız eski görünümde.
       headerExtras={
-        <>
+        lotView ? (
+          lotMenu.menuButton
+        ) : (
           <RefreshButton
             headerStyle
             onPress={refresh.onRefresh}
@@ -680,8 +683,7 @@ export default function PaketlemeScreen() {
             errorMessage={refresh.errorMessage}
             successMessage={refresh.successMessage}
           />
-          {lotView ? lotMenu.menuButton : null}
-        </>
+        )
       }
     >
       {!lotView && (
@@ -702,6 +704,7 @@ export default function PaketlemeScreen() {
       {lotView ? (
         <LotPackingBody
           loading={loadingReal}
+          refresh={refresh}
           sacks={groupSacks}
           activeSackId={activeSackId}
           onActivate={setActiveSack}

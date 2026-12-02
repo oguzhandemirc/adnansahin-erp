@@ -1,6 +1,8 @@
 import React, { useCallback, useMemo, useRef } from 'react';
 import { FlatList, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Icon, Text, TouchableRipple } from 'react-native-paper';
+import { usePullRefresh } from '../../../components/usePullRefresh';
+import type { ManualRefresh } from '../../../hooks/useManualRefresh';
 import type { SackCustomerBucket } from '../../../services/packing.service';
 import { colors, radius, spacing, typography } from '../../../theme';
 import { AlphaStrip, ALPHA_STRIP_WIDTH } from './AlphaStrip';
@@ -22,6 +24,8 @@ interface Props {
   /** Arama yazılıyken şerit yok (arama sunucuda). */
   searching: boolean;
   hasMore: boolean;
+  /** Çek-bırak yenileme (ekranın `useManualRefresh`i). Şerit sürüklemesi bunu tetiklemez (şerit listenin kardeşi). */
+  refresh: ManualRefresh;
   onPress: (b: SackCustomerBucket) => void;
   onEndReached: () => void;
   header: React.ReactElement;
@@ -47,6 +51,7 @@ export function CustomerGateList(p: Props) {
   const listRef = useRef<FlatList<SackCustomerBucket>>(null);
   const headerH = useRef(0);
   const sections = useMemo(() => alphaSections(p.rows.map((r) => r.name)), [p.rows]);
+  const refreshControl = usePullRefresh(p.refresh);
   const mode = alphaStripMode({ searching: p.searching, count: p.rows.length, hasMore: p.hasMore, sectionCount: sections.length });
 
   const getItemLayout = useCallback(
@@ -74,6 +79,7 @@ export function CustomerGateList(p: Props) {
         // Yer şerit gelmeden ayrılır (yüklenirken satırlar daralıp genişlemesin).
         contentContainerStyle={[styles.content, mode !== 'off' && styles.contentWithStrip]}
         keyboardShouldPersistTaps="handled"
+        refreshControl={refreshControl}
         onEndReachedThreshold={0.5}
         onEndReached={p.onEndReached}
         ListHeaderComponent={<View onLayout={(e: LayoutChangeEvent) => (headerH.current = e.nativeEvent.layout.height)}>{p.header}</View>}
@@ -87,7 +93,8 @@ export function CustomerGateList(p: Props) {
 
 const styles = StyleSheet.create({
   wrap: { flex: 1 },
-  content: { padding: LIST_PAD, paddingBottom: spacing.xxl },
+  // flexGrow: boş listede de çek-bırak çalışsın.
+  content: { flexGrow: 1, padding: LIST_PAD, paddingBottom: spacing.xxl },
   contentWithStrip: { paddingRight: ALPHA_STRIP_WIDTH + spacing.xs },
   // Sabit 56 dp (dokunma hedefi ≥ 48); uzun ad tek satırda küçülür, sığmazsa "…" ile biter.
   row: {

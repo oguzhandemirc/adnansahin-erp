@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View, ViewStyle } from 'react-native';
 import { IconButton, TouchableRipple, Text, Icon } from 'react-native-paper';
 import * as Haptics from 'expo-haptics';
-import Toast from 'react-native-toast-message';
+import { useRefreshFeedback } from '../hooks/useRefreshFeedback';
 
 interface Props {
   onPress: () => void;
@@ -49,7 +49,6 @@ export default function RefreshButton({
   const refreshingRef = useRef(refreshing);
   refreshingRef.current = refreshing;
   const animatingRef = useRef(false);
-  const prevRefreshing = useRef(refreshing);
 
   const runRotation = useCallback(() => {
     if (animatingRef.current) return;
@@ -72,24 +71,8 @@ export default function RefreshButton({
     if (refreshing) runRotation();
   }, [refreshing, runRotation]);
 
-  useEffect(() => {
-    if (prevRefreshing.current && !refreshing) {
-      if (isError) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
-        Toast.show({
-          type: 'error',
-          text1: 'Yenileme başarısız',
-          text2: errorMessage,
-        });
-      } else {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        if (successMessage) {
-          Toast.show({ type: 'success', text1: successMessage });
-        }
-      }
-    }
-    prevRefreshing.current = refreshing;
-  }, [refreshing, isError, errorMessage, successMessage]);
+  // Bitiş haptic'i + toast'ı çek-bırak ile ortak (tek kaynak).
+  useRefreshFeedback({ refreshing, isError, errorMessage, successMessage });
 
   const rotation = spin.interpolate({
     inputRange: [0, 1],
