@@ -155,6 +155,26 @@ export function orderSevkText(o: Pick<Order, "status" | "sevk">): string {
   return orderStatusLabels[o.status] ?? o.status;
 }
 
+/** Türkçe ilk harf küçültme (İ→i, I→ı); `toLocale*Case("tr")` kullanılmaz. */
+function lowerFirstTr(s: string): string {
+  const c = s.charAt(0);
+  const low = c === "İ" ? "i" : c === "I" ? "ı" : c.toLowerCase();
+  return low + s.slice(1);
+}
+
+/**
+ * "Nerede?" kartındaki sevk satırı (2026-12-02 kullanıcı bulgusu): kartta fason rozeti
+ * "Fasonda – … · bugün gönderildi" derken altındaki "Henüz gönderilmedi" çelişki gibi
+ * okunuyordu. Bu satır MÜŞTERİYE sevki anlatır → "Müşteriye: henüz gönderilmedi".
+ * Metin `orderSevkText`ten türer (liste/Excel/PDF değişmez); durum etiketi yazılan
+ * (onaysız/iptal) ve elle kapatılan siparişte önek anlamsızdır, konmaz.
+ */
+export function orderSevkCardText(o: Pick<Order, "status" | "sevk">): string {
+  const text = orderSevkText(o);
+  if (LABEL_FIRST.has(o.status) || o.sevk?.kind === "CLOSED") return text;
+  return `Müşteriye: ${lowerFirstTr(text)}`;
+}
+
 const SEVK_KIND_TONES: Record<OrderSevk["kind"], Tone> = {
   NONE: "info",
   PARTIAL: "progress",
