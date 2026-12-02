@@ -71,6 +71,15 @@ export function gateTarget(b: Pick<SackCustomerBucket, 'customerId' | 'name'>, l
   return { kind: 'packing', params: { customerId: b.customerId } };
 }
 
+/**
+ * Parti adımının "Yeni Çuval"ı: çuval carinin PARTİSİZ havuzunda açıldıktan sonra Paketleme
+ * havuz görünümü o çuval AKTİF olarak açılır (saha 2026-12-02: tuş yalnız havuza geçiyordu,
+ * en son eski çuval aktif oluyor, okutulan toplar ona giriyordu).
+ */
+export function newSackParams(customerId: string, sackId: string): PaketlemeParams {
+  return { customerId, packingGroupId: POOL_LOT, activeSackId: sackId };
+}
+
 /** Parti adımındaki satır → Paketleme parametresi (`POOL_LOT` = partisiz havuz). */
 export function lotRowParams(customerId: string, lot: string | typeof POOL_LOT): PaketlemeParams {
   return { customerId, packingGroupId: lot };

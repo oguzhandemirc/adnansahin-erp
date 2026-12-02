@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Text, ActivityIndicator, TouchableRipple, Icon, TextInput, Button } from 'react-native-paper';
 import { FlashList } from '@shopify/flash-list';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import ScreenChrome from '../../../components/ScreenChrome';
@@ -14,13 +14,13 @@ import { useDeviceType } from '../../../hooks/useDeviceType';
 import { useManualRefresh } from '../../../hooks/useManualRefresh';
 import type { MainStackParamList } from '../../../navigation/types';
 import { colors, palette, radius, spacing, typography } from '../../../theme';
-import { POOL_LOT, lotNoteLine, lotRowMeta, lotRowParams, lotTitle, poolRowMeta } from './sevkGiris';
+import { POOL_LOT, lotNoteLine, lotRowMeta, lotRowParams, lotTitle, newSackParams, poolRowMeta } from './sevkGiris';
 import { LOT_SEARCH_PLACEHOLDER, LOT_SORT_LABEL, filterLots, nextLotSort, sortLots, type LotSortKey } from './lotList';
 import { LotSummaryBoxes } from './LotSummaryBoxes';
 import { useSevkScanJump } from './useSevkScanJump';
 import { barActionsFor } from './scanBarUi';
 import { useCreateLot } from './useCreateLot';
-
+import { poolSacksQuery, useOpenSack } from './useOpenSack';
 // =============================================================================
 // SEVKİYAT — PARTİ ADIMI (yalnız sevk partisi modunda; masaüstü `PackingLotListView` emsali).
 // En üstte SABİT "Partisiz çuvallar (havuz)" satırı — boşsa soluk kalır, KAYBOLMAZ;
@@ -59,6 +59,18 @@ export default function SevkPartiScreen() {
   const open = (lot: string) => nav.navigate('Paketleme', lotRowParams(customerId, lot));
   // Yeni (boş) parti oluşunca o partiyle Paketleme açılır; "Yeni Çuval" çuvalı bu partide açar.
   const createLot = useCreateLot(customerId, (lot) => open(lot.id));
+  // "Yeni Çuval": partisiz havuzda GERÇEKTEN çuval açar (Paketleme ile ortak yol), sonra havuz
+  // görünümü o çuval AKTİF açılır. Liste önbelleği önce tazelenir: eski önbellekte yeni çuval
+  // yoksa Paketleme'nin "aktif listede değil → son çuval" kuralı onu ezerdi. Hata → ekran değişmez.
+  const qc = useQueryClient();
+  const newSack = useOpenSack({
+    customerId,
+    branchId: null,
+    onOpened: async (sackId) => {
+      await qc.fetchQuery(poolSacksQuery(customerId)).catch(() => undefined);
+      nav.navigate('Paketleme', newSackParams(customerId, sackId));
+    },
+  });
 
   const poolRow = (
     <TouchableRipple
@@ -162,8 +174,9 @@ export default function SevkPartiScreen() {
               key: 'yeni-cuval',
               icon: 'plus-box',
               label: 'Yeni Çuval',
-              onPress: () => open(POOL_LOT),
-              accessibilityLabel: 'Partisiz havuzda çalış, yeni çuval aç',
+              disabled: newSack.pending,
+              onPress: newSack.open,
+              accessibilityLabel: 'Partisiz havuzda yeni çuval aç',
             },
             {
               key: 'yeni-parti',
