@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { ActivityIndicator, Icon, Text, TextInput, TouchableRipple } from 'react-native-paper';
 import { FlashList } from '@shopify/flash-list';
+import { searchOutlineStyle } from '../../../components/searchField';
 import BottomActionBar, { type BottomAction } from '../../../components/BottomActionBar';
 import HardwareTriggerHint from '../../../components/HardwareTriggerHint';
 import { colors, radius, spacing, typography } from '../../../theme';
@@ -170,6 +171,7 @@ function BodyHeader({ p, search, onSearch }: { p: LotPackingBodyProps; search: s
       {p.sacks.length > SEARCH_THRESHOLD && (
         <TextInput
           mode="outlined"
+          outlineStyle={searchOutlineStyle}
           dense
           placeholder="Çuval ara (kod)…"
           value={search}

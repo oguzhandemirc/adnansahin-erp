@@ -5,6 +5,7 @@ import { FlashList } from '@shopify/flash-list';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { searchOutlineStyle } from '../../../components/searchField';
 import ScreenChrome from '../../../components/ScreenChrome';
 import RefreshButton from '../../../components/RefreshButton';
 import BottomActionBar from '../../../components/BottomActionBar';
@@ -203,6 +204,7 @@ function LotSearch(p: { query: string; onQuery: (v: string) => void }) {
   return (
     <TextInput
       mode="outlined"
+      outlineStyle={searchOutlineStyle}
       dense
       placeholder={LOT_SEARCH_PLACEHOLDER}
       value={p.query}

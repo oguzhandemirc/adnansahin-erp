@@ -5,6 +5,7 @@ import { FlashList } from '@shopify/flash-list';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { searchOutlineStyle } from '../../../components/searchField';
 import ScreenChrome from '../../../components/ScreenChrome';
 import BottomActionBar, { type BottomAction } from '../../../components/BottomActionBar';
 import PickerModal from '../../../components/PickerModal';
@@ -111,6 +112,7 @@ export default function SackSearchScreen() {
       <View style={styles.top}>
         <TextInput
           mode="outlined"
+          outlineStyle={searchOutlineStyle}
           dense
           value={search}
           onChangeText={setSearch}

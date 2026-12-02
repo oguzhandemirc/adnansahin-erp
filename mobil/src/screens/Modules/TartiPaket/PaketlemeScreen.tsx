@@ -14,6 +14,7 @@ import {
   Icon,
   TouchableRipple,
 } from 'react-native-paper';
+import { searchOutlineStyle } from '../../../components/searchField';
 import AppModal from '../../../components/AppModal';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -801,6 +802,7 @@ export default function PaketlemeScreen() {
                 {isLargeSackList && (
                   <TextInput
                     mode="outlined"
+                    outlineStyle={searchOutlineStyle}
                     dense
                     placeholder="Çuval ara (kod)…"
                     value={sackSearch}
