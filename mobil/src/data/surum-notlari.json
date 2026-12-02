@@ -17,6 +17,35 @@
   ],
   "yayinlar": [
     {
+      "id": "2026-12-02c",
+      "baslik": "Yetkiler ekranı korundu, sipariş listesinde başlıklar netleşti",
+      "surumler": {
+        "panel": "1.3.26"
+      },
+      "maddeler": [
+        {
+          "kapsam": "panel",
+          "tip": "duzeltme",
+          "metin": "Yetkiler ekranı: kullanıcının mevcut yetkileri okunamazsa artık boş liste görünmez; \"Tekrar dene\" çıkar ve kaydetme kapalı kalır."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Çok sayıda yetki kaldıran kayıttan önce kaldırılacak yetkiler tek tek listelenir ve onay istenir. Pencere başlığındaki yetki sayısı kayıttan hemen sonra güncellenir."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Sipariş detayındaki \"Nerede?\" kartı müşteriye gönderimi \"Müşteriye: henüz gönderilmedi\" biçiminde yazar; fasona gönderimle karışmaz."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Sipariş listesinde \"Metre\" sütununun adı \"Gönderilen\", \"Bağlanan\" sütununun adı \"İş emrine bağlanan\" oldu."
+        }
+      ]
+    },
+    {
       "id": "2026-12-02b",
       "baslik": "Sevkiyat ekranları sadeleşti",
       "surumler": {
