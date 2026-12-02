@@ -25,6 +25,7 @@ import {
 import type { ApiResponse } from "@/types/api";
 import { UserFormDialog, type UserFormValues } from "./UserFormDialog";
 import { UserDetailDialog } from "./UserDetailDialog";
+import { resolveDetailUser } from "./detail-user";
 import { NewUserCredentialsDialog } from "./NewUserCredentialsDialog";
 import { useEnabledLoginMethods } from "@/hooks/usePricingEnabled";
 
@@ -105,6 +106,12 @@ export function AccessUsersPage() {
       (u) => foldedIncludes(u.username, q) || foldedIncludes(u.fullName, q),
     );
   }, [query.data, search, showInactive]);
+
+  // Detay penceresinin başlığı ("N yetki") tıklama anındaki satır KOPYASINDAN değil,
+  // canlı listeden okunur: yetki kaydı listeyi tazeler, başlık da onunla güncellenir
+  // (2026-12-02: kayıttan sonra başlık bayat sayıyı gösteriyordu). Liste henüz yeni
+  // kullanıcıyı içermiyorsa kopyaya düşülür.
+  const detailUser = resolveDetailUser(query.data?.data, permissionsFor);
 
   const invalidate = () => qc.invalidateQueries({ queryKey: [QUERY_KEY] });
 
@@ -337,7 +344,7 @@ export function AccessUsersPage() {
       />
 
       <UserDetailDialog
-        user={permissionsFor}
+        user={detailUser}
         open={Boolean(permissionsFor)}
         initialTab={detailTab}
         onOpenChange={(open) => {
