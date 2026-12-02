@@ -86,6 +86,20 @@ export function newSackParams(customerId: string, sackId: string): PaketlemePara
   return { customerId, packingGroupId: POOL_LOT, activeSackId: sackId };
 }
 
+/**
+ * Parti adımı gösterilsin mi (2026-12-02 kullanıcı kararı): carinin AÇIK partisi yoksa ara ekran
+ * atlanır, doğrudan havuz açılır. Ek ağ turu yok — karar parti adımının kendi sorgusundan:
+ * veri yokken ya da önbellekteki BOŞ liste tazelenirken `wait` (nötr iskelet; ekran bir an
+ * görünüp kaybolmaz); parti varsa `show`; hata varsa `show` (hata bugünkü gibi ekranda yazar).
+ */
+export type LotStepDecision = 'wait' | 'skip' | 'show';
+export function lotStepDecision(q: { lots: readonly unknown[] | undefined; isFetching: boolean; isError: boolean }): LotStepDecision {
+  if (q.lots && q.lots.length > 0) return 'show';
+  if (q.isError) return 'show';
+  if (!q.lots || q.isFetching) return 'wait';
+  return 'skip';
+}
+
 /** Parti adımındaki satır → Paketleme parametresi (`POOL_LOT` = partisiz havuz). */
 export function lotRowParams(customerId: string, lot: string | typeof POOL_LOT): PaketlemeParams {
   return { customerId, packingGroupId: lot };

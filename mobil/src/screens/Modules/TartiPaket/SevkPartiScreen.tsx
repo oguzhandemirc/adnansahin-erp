@@ -23,6 +23,7 @@ import { useSevkScanJump } from './useSevkScanJump';
 import { barActionsFor } from './scanBarUi';
 import { useCreateLot } from './useCreateLot';
 import { poolSacksQuery, useOpenSack } from './useOpenSack';
+import { LotStepSkeleton, useLotStepSkip } from './useLotStepSkip';
 // =============================================================================
 // SEVKİYAT — PARTİ ADIMI (yalnız sevk partisi modunda; masaüstü `PackingLotListView` emsali).
 // En üstte SABİT "Partisiz çuvallar (havuz)" satırı — boşsa soluk kalır, KAYBOLMAZ;
@@ -30,6 +31,7 @@ import { poolSacksQuery, useOpenSack } from './useOpenSack';
 // parti ön seçili. "Yeni Parti" boş sevk partisi açar (masaüstü "Sevk Partisi Oluştur" ikizi).
 // Üstte tek sırada özet sütunları (`LotSummaryColumns`); arama istemcide ve yalnız 6+ partide
 // (`lotList.ts`). Liste cari başına TAMDIR (sunucu cursor'suz döner) → istemcide süzmek güvenli.
+// Açık parti YOKSA bu adım atlanır (`useLotStepSkip`); "Yeni Parti"/"Sevkiyatlar" havuzun ⋮ menüsünde.
 // =============================================================================
 
 export default function SevkPartiScreen() {
@@ -49,6 +51,8 @@ export default function SevkPartiScreen() {
     queryFn: () => packingService.packingLotSummary(customerId),
     staleTime: 5_000,
   });
+  // Açık parti yoksa ara ekran atlanır → havuz (`useLotStepSkip`); karar verilene dek nötr iskelet.
+  const showStep = useLotStepSkip(customerId, lotsQ);
   // Arama İSTEMCİDE (liste cari başına tam; `lotList.ts`), sıra SABİT en yeni üstte. Ararken havuz satırı gizlenir (masaüstü).
   const [query, setQuery] = useState('');
   const allLots = lotsQ.data?.data ?? [];
@@ -110,6 +114,14 @@ export default function SevkPartiScreen() {
     </TouchableRipple>
     );
   };
+
+  if (!showStep) {
+    return (
+      <ScreenChrome title={customerName} onStepBack={() => nav.goBack()}>
+        <LotStepSkeleton />
+      </ScreenChrome>
+    );
+  }
 
   return (
     <ScreenChrome

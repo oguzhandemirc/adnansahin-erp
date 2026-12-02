@@ -9,6 +9,7 @@ import {
   lotNoteLine,
   lotRowMeta,
   lotRowParams,
+  lotStepDecision,
   lotTitle,
   poolRowMeta,
   resolveEntryScan,
@@ -200,5 +201,24 @@ describe('cari kapısı sorgusu + uyarı şeridi (masaüstü SackEntryGate)', ()
     expect(gateWarning([{}])).toBeNull();
     expect(gateWarning([{ warnings: ['  '] }])).toBeNull();
     expect(gateWarning(undefined)).toBeNull();
+  });
+});
+
+// Negatif sonda: `lotStepDecision` tazelenen boş önbellekte `skip` dedi → "⭐ önbellekteki boş
+// liste tazelenirken" kırmızı; parti varken atladı → "⭐ açık parti varsa" kırmızı.
+describe('parti adımı atlama (açık parti yoksa doğrudan havuz)', () => {
+  it('açık parti yoksa ve liste tazeyse atlanır', () => {
+    expect(lotStepDecision({ lots: [], isFetching: false, isError: false })).toBe('skip');
+  });
+  it('⭐ açık parti varsa ara ekran (tazelenirken de)', () => {
+    expect(lotStepDecision({ lots: [{}], isFetching: false, isError: false })).toBe('show');
+    expect(lotStepDecision({ lots: [{}], isFetching: true, isError: false })).toBe('show');
+  });
+  it('⭐ önbellekteki boş liste tazelenirken bekler (ekran bir an görünüp kaybolmaz)', () => {
+    expect(lotStepDecision({ lots: [], isFetching: true, isError: false })).toBe('wait');
+    expect(lotStepDecision({ lots: undefined, isFetching: true, isError: false })).toBe('wait');
+  });
+  it('hata → ara ekran (hata orada yazar, sessiz atlama yok)', () => {
+    expect(lotStepDecision({ lots: undefined, isFetching: false, isError: true })).toBe('show');
   });
 });
