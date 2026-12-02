@@ -4,6 +4,7 @@
 //   §3 NEGATİF: dokunma sayımı iptal eder; sessizlik dolunca yeniden başlar
 //   §4 yeni sürüm boşta bulununca esnek indirme kendiliğinden (bir kez) başlar
 //   §5 NEGATİF: Play'den kurulmamışsa Play'e hiç sorulmaz, uyarı yok
+//   §6 NEGATİF: iş ekranında ne kadar dokunulmasa da kendiliğinden kurmaz (yarım form silinmesin)
 import { AppState } from 'react-native';
 import { act, renderHook } from '@testing-library/react-native';
 
@@ -13,6 +14,7 @@ import type { PlayQuery } from '../services/playUpdate';
 let mockFromPlay = true;
 let mockQuery: PlayQuery = { kind: 'indirildi' };
 let mockPending = 0;
+let mockScreen = 'ModuleSelect';
 let mockLastActivity = 0;
 const mockComplete = jest.fn(() => true);
 const mockStart = jest.fn<Promise<boolean>, [string]>(async () => true);
@@ -29,7 +31,7 @@ jest.mock('../services/playUpdate', () => ({
 jest.mock('../navigation/navigationRef', () => ({
   rootNavigationRef: {
     isReady: () => true,
-    getCurrentRoute: () => ({ name: 'ModuleSelect' }),
+    getCurrentRoute: () => ({ name: mockScreen }),
     addListener: () => () => {},
   },
 }));
@@ -63,6 +65,7 @@ beforeEach(() => {
   mockFromPlay = true;
   mockQuery = { kind: 'indirildi' };
   mockPending = 0;
+  mockScreen = 'ModuleSelect';
   mockLastActivity = Date.now() - 10 * 60_000;
   mockComplete.mockClear();
   mockStart.mockClear();
@@ -120,5 +123,13 @@ describe('usePlayUpdate — kendiliğinden işler', () => {
     expect(mockQueryPlay).not.toHaveBeenCalled();
     expect(r.result.current.banner).toEqual({ kind: 'yok' });
     expect(mockComplete).not.toHaveBeenCalled();
+  });
+
+  it('§6 NEGATİF: iş ekranında 10 dk dokunulmasa da kendiliğinden kurmaz', async () => {
+    mockScreen = 'Paketleme';
+    const r = await mount();
+    await advance(60_000);
+    expect(mockComplete).not.toHaveBeenCalled();
+    expect(r.result.current.banner).toEqual({ kind: 'hazir', seconds: null, waitWork: true });
   });
 });

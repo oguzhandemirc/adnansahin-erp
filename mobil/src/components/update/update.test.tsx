@@ -186,11 +186,11 @@ describe('§4 geliştirme önizlemesi', () => {
     next();
     expect(screen.getByText('Yeni sürüm var · iniyor… %40')).toBeOnTheScreen();
     next();
-    expect(screen.getByText('Güncelleme kuruluyor — 10… yeniden başlatılacak')).toBeOnTheScreen();
+    expect(screen.getByText('Yeniden başlatılıyor — 10 sn')).toBeOnTheScreen();
     act(() => jest.advanceTimersByTime(3_000));
-    expect(screen.getByText('Güncelleme kuruluyor — 7… yeniden başlatılacak')).toBeOnTheScreen();
+    expect(screen.getByText('Yeniden başlatılıyor — 7 sn')).toBeOnTheScreen();
     fireEvent.press(screen.getByTestId('guncelleme-seridi-tus'));
-    expect(screen.getByText('Yeni sürüm hazır — işiniz bitince yeniden başlatılacak')).toBeOnTheScreen();
+    expect(screen.getByText('Yeni sürüm hazır — işiniz bitince ana menüde kurulur')).toBeOnTheScreen();
     next();
     expect(screen.queryByTestId('guncelleme-seridi')).toBeNull();
     expect(mockRestart).not.toHaveBeenCalled();

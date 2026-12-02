@@ -96,7 +96,7 @@ describe('playBanner — her ekranda görünür uyarı', () => {
     const b = playBanner({ decision: decide({ query: q, idle: false }), query: q, idle: false, plan: NONE });
     expect(b).toEqual({ kind: 'hazir', seconds: null, waitWork: true });
     const v = bannerView(b);
-    expect(v?.strip).toBe('Yeni sürüm hazır — işiniz bitince yeniden başlatılacak');
+    expect(v?.strip).toBe('Yeni sürüm hazır — işiniz bitince ana menüde kurulur');
     expect(v?.action).toBe('yeniden-baslat');
   });
 
@@ -104,7 +104,7 @@ describe('playBanner — her ekranda görünür uyarı', () => {
     const q: PlayQuery = { kind: 'indirildi' };
     const b = playBanner({ decision: decide({ query: q }), query: q, idle: true, plan: { kind: 'sayim', seconds: 7 } });
     const v = bannerView(b);
-    expect(v?.strip).toBe('Güncelleme kuruluyor — 7… yeniden başlatılacak');
+    expect(v?.strip).toBe('Yeniden başlatılıyor — 7 sn');
     expect(v?.stripLabel).toBe('Şimdi');
   });
 

@@ -187,6 +187,15 @@ export function isIdle(screen: string | undefined, pendingWrites: number, msSinc
   return IDLE_SCREENS.has(screen) || msSinceActivity >= PLAY_IDLE_AFTER_MS;
 }
 
+/**
+ * Kendiliğinden yeniden başlatma `isIdle`den DAR: yalnız boşta EKRANINDA ve gönderilmemiş kayıt
+ * yokken. İş ekranında 90 sn dokunulmaması yarım doldurulmuş formun olmadığını kanıtlamaz;
+ * yeniden başlatma onu siler. İş ekranında kurulum yalnız tuşla ya da ana menüye dönünce olur.
+ */
+export function isRestartSafe(screen: string | undefined, pendingWrites: number): boolean {
+  return pendingWrites === 0 && screen !== undefined && IDLE_SCREENS.has(screen);
+}
+
 /** Uygulama öndeyken Play'e bu aralıkla sorulur; arka planda zamanlayıcı durur. */
 export const PLAY_CHECK_INTERVAL_MS = 15 * 60 * 1000;
 

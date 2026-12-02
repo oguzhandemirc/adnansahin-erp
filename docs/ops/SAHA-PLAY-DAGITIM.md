@@ -30,7 +30,7 @@ Console → Dahili test → Test kullanıcıları → e-posta listesi. Tablettek
 4. Uygulamayı aç → sunucu adresini doğrula → cihaz eşleştirme (panelden onay; kimlik değiştiği için yeni cihaz görünür).
 5. Cihaz ayarları: yer/istasyon, okuyucu, tartı/yazıcı eşleşmesi (Ayarlar → Yer ve donanım).
 
-Sonraki sürümlerde her ekranın üstünde "Yeni sürüm var" şeridi, ana menüde büyük güncelleme kartı çıkar; indirme boşta kendiliğinden başlar (Play bir kez onay sorar), inince cihaz boşta ve gönderilmemiş kayıt yoksa 10 sn geri sayımla kendiliğinden yeniden başlar, değilse şerit "işiniz bitince" der ve "Yeniden başlat" tuşu durur; zorunlu sürümde tam ekran Play güncellemesi açılır.
+Sonraki sürümlerde her ekranın üstünde "Yeni sürüm var" şeridi, ana menüde büyük güncelleme kartı çıkar; indirme boşta kendiliğinden başlar (Play bir kez onay sorar), inince cihaz ana menüde (ya da giriş/ayar ekranında) ve gönderilmemiş kayıt yoksa 10 sn geri sayımla kendiliğinden yeniden başlar, iş ekranında ise şerit "işiniz bitince ana menüde kurulur" der ve "Yeniden başlat" tuşu durur; zorunlu sürümde tam ekran Play güncellemesi açılır.
 
 ## Geri dönüş
 Play'de sürüm geri alınmaz; düzeltme daha büyük `versionCode` ile yeni paket olarak çıkar. Acil düzeltme de yeni Play sürümüdür (dahili testte inceleme genelde dakikalar). Play erişimi olmayan cihaza aynı derlemenin APK'sı USB ile kurulabilir (uygulama içi güncelleme o cihazda sessiz kalır).

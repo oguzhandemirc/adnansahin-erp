@@ -21,14 +21,14 @@ export default function UpdateHeroCard({ view, onAction, compact = false }: Upda
   const disabled = view.action === null || !onAction;
   return (
     <View testID="guncelleme-karti" style={[styles.card, compact && styles.cardCompact]}>
-      <View style={styles.head}>
+      <View style={[styles.head, compact && styles.headCompact]}>
         <View style={styles.iconBox}>
           <MaterialCommunityIcons name="cellphone-arrow-down" size={compact ? 30 : 36} color={colors.textOnDark} />
         </View>
         <View style={styles.texts}>
           <View style={styles.titleRow}>
             <Pulse color={colors.textOnDark} size={12} periodMs={UPDATE_PULSE_MS} />
-            <Text style={styles.title}>Yeni sürüm var</Text>
+            <Text style={styles.title}>{view.action === 'yeniden-baslat' ? 'Yeni sürüm hazır' : 'Yeni sürüm var'}</Text>
           </View>
           <Text style={styles.detail}>{view.detail}</Text>
         </View>
@@ -61,6 +61,8 @@ const styles = StyleSheet.create({
   },
   cardCompact: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.md, padding: spacing.md },
   head: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  // Dikey yerleşimde flex:1 başlığın yüksekliğini SIFIRA indirir (metin kaybolur, tuş üstüne biner).
+  headCompact: { flex: 0 },
   iconBox: {
     width: 56,
     height: 56,

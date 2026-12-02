@@ -3,6 +3,7 @@ import {
   PLAY_CHECK_INTERVAL_MS,
   PLAY_IDLE_AFTER_MS,
   isIdle,
+  isRestartSafe,
   playCheckDue,
   offeredFlow,
   decidePlayUpdate,
@@ -103,6 +104,19 @@ describe('manualCheckOutcome — Ayarlar elle denetim', () => {
     expect(manualCheckOutcome(true, { kind: 'indirildi' }).action).toBe('bilgi');
     expect(manualCheckOutcome(true, { kind: 'hata' }).action).toBe('hata');
     expect(manualCheckOutcome(true, { kind: 'var', immediateAllowed: false, flexibleAllowed: false }).action).toBe('bilgi');
+  });
+});
+
+describe('isRestartSafe — kendiliğinden kurulum yalnız boşta ekranında', () => {
+  it('ana menü + kuyruk boş → güvenli', () => {
+    expect(isRestartSafe('ModuleSelect', 0)).toBe(true);
+    expect(isRestartSafe('Login', 0)).toBe(true);
+  });
+  it('NEGATİF: iş ekranı, bilinmeyen ekran ya da dolu kuyruk → güvenli değil', () => {
+    expect(isRestartSafe('Paketleme', 0)).toBe(false);
+    expect(isRestartSafe('Tambur', 0)).toBe(false);
+    expect(isRestartSafe(undefined, 0)).toBe(false);
+    expect(isRestartSafe('ModuleSelect', 1)).toBe(false);
   });
 });
 

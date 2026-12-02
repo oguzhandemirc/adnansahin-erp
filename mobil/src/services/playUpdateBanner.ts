@@ -99,7 +99,7 @@ function iniyorText(percent: number | null, start: 'İ' | 'i'): string {
 function hazirView(seconds: number | null, waitWork: boolean): BannerView {
   if (seconds !== null) {
     return {
-      strip: `Güncelleme kuruluyor — ${seconds}… yeniden başlatılacak`,
+      strip: `Yeniden başlatılıyor — ${seconds} sn`,
       detail: 'Ekrana dokunursanız bekler.',
       action: 'yeniden-baslat',
       stripLabel: 'Şimdi',
@@ -108,9 +108,9 @@ function hazirView(seconds: number | null, waitWork: boolean): BannerView {
   }
   return {
     strip: waitWork
-      ? 'Yeni sürüm hazır — işiniz bitince yeniden başlatılacak'
+      ? 'Yeni sürüm hazır — işiniz bitince ana menüde kurulur'
       : 'Yeni sürüm hazır — yeniden başlatılacak',
-    detail: waitWork ? 'İşiniz bitince kendiliğinden kurulur.' : 'Birazdan kendiliğinden kurulur.',
+    detail: waitWork ? 'Bekleyen kayıtlar gidince kendiliğinden kurulur.' : 'Birazdan kendiliğinden kurulur.',
     action: 'yeniden-baslat',
     stripLabel: 'Yeniden başlat',
     cardLabel: 'Yeniden başlat',

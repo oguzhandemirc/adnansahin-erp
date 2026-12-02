@@ -33,7 +33,7 @@ export default function UpdateStrip({ text, actionLabel, onAction, tone = 'play'
     >
       <View style={styles.row}>
         <Pulse color={colors.textOnDark} size={10} periodMs={UPDATE_PULSE_MS} />
-        <Text style={styles.text} numberOfLines={1}>
+        <Text style={styles.text} numberOfLines={2}>
           {text}
         </Text>
         {actionLabel && onAction ? (

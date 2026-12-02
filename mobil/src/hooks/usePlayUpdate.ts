@@ -11,6 +11,7 @@ import { rootNavigationRef } from '../navigation/navigationRef';
 import { bekleyenYazimSayisi } from '../offline/pendingStationWrites';
 import {
   isIdle,
+  isRestartSafe,
   playCheckDue,
   type PlayCheckTrigger,
   offeredFlow,
@@ -152,9 +153,9 @@ function useCurrentScreen(enabled: boolean): string | undefined {
   return screen;
 }
 
-/** İndirildi + boşta + kuyruk boş + önde → geri sayım; süre dolunca BİR kez kurar. */
-function useAutoRestart(downloaded: boolean, idle: boolean, now: number): AutoRestartPlan {
-  const eligible = downloaded && idle && AppState.currentState === 'active';
+/** İndirildi + boşta EKRANI + kuyruk boş + önde → geri sayım; süre dolunca BİR kez kurar. */
+function useAutoRestart(downloaded: boolean, restartSafe: boolean, now: number): AutoRestartPlan {
+  const eligible = downloaded && restartSafe && AppState.currentState === 'active';
   const [eligibleSince, setEligibleSince] = useState<number | null>(null);
   const fired = useRef(false);
   useEffect(() => {
@@ -204,7 +205,9 @@ export function usePlayUpdate(mandatory: boolean): PlayUpdateState {
 
   useAutoImmediate(decision, query);
   useAutoDownload(decision === 'oner' ? query : null, idle);
-  const plan = useAutoRestart(decision === 'yeniden-baslat', idle, now);
+  // Kurulum `idle`den DAR: iş ekranında süre dolsa da yarım form olabilir (bkz. isRestartSafe).
+  const restartSafe = isRestartSafe(screen, bekleyenYazimSayisi());
+  const plan = useAutoRestart(decision === 'yeniden-baslat', restartSafe, now);
 
   const update = useCallback(
     (mandatoryFlow: boolean) => {
@@ -218,5 +221,5 @@ export function usePlayUpdate(mandatory: boolean): PlayUpdateState {
     completePlayUpdate();
   }, []);
 
-  return { decision, banner: playBanner({ decision, query, idle, plan }), update, restart };
+  return { decision, banner: playBanner({ decision, query, idle: restartSafe, plan }), update, restart };
 }
