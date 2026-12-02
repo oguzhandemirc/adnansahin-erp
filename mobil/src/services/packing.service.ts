@@ -594,24 +594,20 @@ export interface KartelaStockGroup {
 export const packingService = {
   // ── Sevkiyat giriş kapısı (cari → parti) — masaüstü `SackEntryGate` ile AYNI uçlar ──
   /**
-   * Cari kapısı: arama + sıralama + sayfalama SUNUCUDA. Kapsam verilmez (sunucu
-   * varsayılanı POOL+PLANNED, masaüstüyle aynı sayı). `withSacksOnly` yalnız
-   * AÇIKKEN gönderilir — sunucu varsayılanı "tüm cariler".
+   * Cari kapısı: arama + sayfalama SUNUCUDA; sıralama sunucu varsayılanı (çuvalı olanlar
+   * üstte, sonra ad — tablet sıralama göndermez). Kapsam verilmez (sunucu varsayılanı
+   * POOL+PLANNED, masaüstüyle aynı sayı). `withSacksOnly` yalnız AÇIKKEN gönderilir
+   * (müşterisiz giriş sayacı) — sunucu varsayılanı "tüm cariler".
    */
   listSackCustomers: (params: {
     search?: string;
     withSacksOnly?: boolean;
-    /** Sunucu sıralaması (masaüstü kapı başlıkları); verilmezse sunucu varsayılanı (çuvalı olanlar üstte, sonra ad). */
-    sortBy?: 'name' | 'openLotCount' | 'sackCount' | 'rollCount';
-    sortOrder?: 'asc' | 'desc';
     cursor?: string;
     limit?: number;
   }): Promise<ApiResponse<SackCustomerPage>> => {
     const q = new URLSearchParams();
     if (params.search?.trim()) q.set('search', params.search.trim());
     if (params.withSacksOnly) q.set('withSacksOnly', '1');
-    if (params.sortBy) q.set('sortBy', params.sortBy);
-    if (params.sortOrder) q.set('sortOrder', params.sortOrder);
     if (params.cursor) q.set('cursor', params.cursor);
     if (params.limit) q.set('limit', String(params.limit));
     const qs = q.toString();

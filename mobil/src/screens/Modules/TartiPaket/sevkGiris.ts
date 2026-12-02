@@ -13,38 +13,19 @@ export const POOL_LOT = 'none' as const;
 
 type PaketlemeParams = MainStackParamList['Paketleme'];
 
-/** Cari satırının alt yazısı: "N açık parti · N çuval · N top" (sunucu göndermediği sayı yazılmaz). */
-export function customerRowSummary(b: Pick<SackCustomerBucket, 'sackCount' | 'rollCount' | 'openLotCount'>): string {
-  const parts: string[] = [];
-  if (b.openLotCount != null) parts.push(`${b.openLotCount} açık parti`);
-  parts.push(`${b.sackCount} çuval`);
-  if (b.rollCount != null) parts.push(`${b.rollCount} top`);
-  return parts.join(' · ');
-}
+// ── Cari kapısı sorgusu (kullanıcı kararı 2026-12-02: süzgeç ve sıralama tuşu yok) ──
 
-// ── Cari kapısı sıralaması — masaüstü `customerGateSort` başlıkları (sıralama SUNUCUDA) ──
-
-/** `default` = sunucu varsayılanı (çuvalı olanlar üstte, sonra ad); sayılar çoktan aza, ad A→Z (masaüstü ilk tık). */
-export const GATE_SORTS = [
-  { key: 'default', short: 'Önerilen', label: 'Önerilen (çuvalı olanlar üstte)' },
-  { key: 'name', short: 'Ad A→Z', label: 'Ada göre (A→Z)', sortBy: 'name', sortOrder: 'asc' },
-  { key: 'name-desc', short: 'Ad Z→A', label: 'Ada göre (Z→A)', sortBy: 'name', sortOrder: 'desc' },
-  { key: 'sack', short: 'Çuval', label: 'Çuval sayısı (çoktan aza)', sortBy: 'sackCount', sortOrder: 'desc' },
-  { key: 'roll', short: 'Top', label: 'Top sayısı (çoktan aza)', sortBy: 'rollCount', sortOrder: 'desc' },
-  { key: 'lot', short: 'Açık parti', label: 'Açık parti (çoktan aza)', sortBy: 'openLotCount', sortOrder: 'desc', lotOnly: true },
-] as const;
-export type GateSortKey = (typeof GATE_SORTS)[number]['key'];
-type GateSortDef = (typeof GATE_SORTS)[number];
-
-/** Seçenekler: "Açık parti" yalnız sevk partisi modunda (masaüstü sütunu da yalnız o modda). */
-export function gateSortOptions(lotMode: boolean): readonly GateSortDef[] {
-  return GATE_SORTS.filter((s) => !('lotOnly' in s) || lotMode);
-}
-
-/** Seçim → sorgu: `default` hiçbir şey göndermez (sunucu varsayılanı); bilinmeyen anahtar da öyle. */
-export function gateSortParams(key: GateSortKey): { sortBy?: 'name' | 'openLotCount' | 'sackCount' | 'rollCount'; sortOrder?: 'asc' | 'desc' } {
-  const s = GATE_SORTS.find((x) => x.key === key);
-  return s && 'sortBy' in s ? { sortBy: s.sortBy, sortOrder: s.sortOrder } : {};
+/**
+ * Cari listesi sorgusu: TÜM cariler, sıralama SUNUCU varsayılanı — `withSacksOnly` ve
+ * `sortBy`/`sortOrder` GÖNDERİLMEZ. Sunucu bunlar yokken `sackCount desc, ad, id` sıralar
+ * (`sack-search.service.ts` `listSackCustomers`): bekleyen çuvalı olanlar üstte, sonra ada göre.
+ */
+export function gateQueryParams(terim: string, cursor: string | undefined, limit: number): {
+  search?: string;
+  cursor?: string;
+  limit: number;
+} {
+  return { search: terim || undefined, cursor, limit };
 }
 
 /** Masaüstü kapısının uyarı şeridi: İLK sayfanın `warnings[0]`i (sunucu göndermezse null). */
@@ -56,7 +37,7 @@ export function gateWarning(pages: readonly { warnings?: string[] }[] | undefine
 // ── Sabit "Müşterisiz çuvallar" girişi ────────────────────────────────────────
 // Sunucu müşterisiz kovayı yalnız ilk sayfada, aramasızken VE çuval varken ekler; hiç
 // müşterisiz çuval yokken operatör yeni müşterisiz çuval açamıyordu. Giriş artık listenin
-// başında sabittir: sayı ayrı (aramasız, `withSacksOnly` bağımsız) ilk sayfa sorgusundan.
+// başında sabittir: sayı ayrı (aramasız) ilk sayfa sorgusundan.
 
 export const CUSTOMERLESS_ENTRY_TITLE = 'Müşterisiz çuvallar (genel stok)';
 
@@ -67,7 +48,7 @@ export function customerlessEntryMeta(
   if (!items) return null;
   const b = items.find((x) => x.customerId === null);
   if (!b || b.sackCount === 0) return 'çuval yok — yeni açılabilir';
-  return customerRowSummary({ sackCount: b.sackCount, rollCount: b.rollCount });
+  return b.rollCount != null ? `${b.sackCount} çuval · ${b.rollCount} top` : `${b.sackCount} çuval`;
 }
 
 /** Cari listesinden sunucunun müşterisiz kovasını çıkarır (sabit giriş zaten başta; çift satır olmaz). */

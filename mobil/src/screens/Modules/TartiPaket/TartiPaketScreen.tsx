@@ -1,12 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Text, TextInput, ActivityIndicator, TouchableRipple, Icon, Switch, Button } from 'react-native-paper';
+import { Text, TextInput, ActivityIndicator, TouchableRipple, Icon, Button } from 'react-native-paper';
 import { FlashList } from '@shopify/flash-list';
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import ScreenChrome from '../../../components/ScreenChrome';
-import PickerModal from '../../../components/PickerModal';
 import RefreshButton from '../../../components/RefreshButton';
 import BottomActionBar from '../../../components/BottomActionBar';
 import { packingService, type SackCustomerBucket } from '../../../services/packing.service';
@@ -19,15 +18,7 @@ import { usePackingLotMode } from '../../../hooks/useFeatureFlags';
 import { useSessionStore } from '../../../store/sessionStore';
 import type { MainStackParamList } from '../../../navigation/types';
 import { colors, palette, radius, spacing, typography } from '../../../theme';
-import {
-  customerRowSummary,
-  gateSortOptions,
-  gateSortParams,
-  gateTarget,
-  gateWarning,
-  withoutCustomerless,
-  type GateSortKey,
-} from './sevkGiris';
+import { gateQueryParams, gateTarget, gateWarning, withoutCustomerless } from './sevkGiris';
 import { useSevkScanJump } from './useSevkScanJump';
 import { CustomerlessEntry } from './CustomerlessEntry';
 import { barActionsFor } from './scanBarUi';
@@ -35,9 +26,10 @@ import { barActionsFor } from './scanBarUi';
 // =============================================================================
 // SEVKİYAT — GİRİŞ = CARİ SEÇİMİ (masaüstü `SackEntryGate` → `CustomerStep` emsali).
 //   cari → [sevk partisi modunda] parti adımı (`SevkParti`) → Paketleme.
-// Arama, "Yalnız çuvalı olanlar" süzgeci, sıralama ve sayfalama SUNUCUDA
-// (`GET /shipping/sack-search/customers`). "Müşterisiz çuvallar" başta SABİT giriş
-// (`CustomerlessEntry`; süzgeç/aramadan bağımsız). Eylemler altta sabit menüde.
+// TÜM cariler; arama, sıralama (sunucu varsayılanı: çuvalı olanlar üstte, sonra ad) ve
+// sayfalama SUNUCUDA (`GET /shipping/sack-search/customers`, `gateQueryParams`). Satırda
+// yalnız cari adı. "Müşterisiz çuvallar" başta SABİT giriş (`CustomerlessEntry`; aramadan
+// bağımsız). Eylemler altta sabit menüde.
 // =============================================================================
 
 const PAGE_SIZE = 50;
@@ -57,23 +49,12 @@ export default function TartiPaketScreen() {
     activeSession?.machine?.name || activeSession?.machine?.code || activeSession?.station?.name || undefined;
 
   const [search, setSearch] = useState('');
-  // Varsayılan AÇIK (saha: sevkiyatçı çuvalı olan cariyle çalışır); kapatınca tüm cariler.
-  const [withSacksOnly, setWithSacksOnly] = useState(true);
   const terim = useDebouncedValue(search, 300).trim();
-  const [sort, setSort] = useState<GateSortKey>('default');
-  const [sortOpen, setSortOpen] = useState(false);
 
-  // ⚠️ Süzgeç, terim ve sıralama SORGU ANAHTARINDA — yoksa eski cevap gösterilir. Sıralama SUNUCUDA.
+  // ⚠️ Terim SORGU ANAHTARINDA — yoksa eski cevap gösterilir. Tüm cariler; sıra sunucu varsayılanı.
   const customersQ = useInfiniteQuery({
-    queryKey: ['sack-search', 'customers', terim, withSacksOnly, sort],
-    queryFn: ({ pageParam }) =>
-      packingService.listSackCustomers({
-        search: terim || undefined,
-        withSacksOnly,
-        ...gateSortParams(sort),
-        cursor: pageParam,
-        limit: PAGE_SIZE,
-      }),
+    queryKey: ['sack-search', 'customers', terim],
+    queryFn: ({ pageParam }) => packingService.listSackCustomers(gateQueryParams(terim, pageParam, PAGE_SIZE)),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.data?.nextCursor ?? undefined,
     placeholderData: keepPreviousData,
@@ -112,35 +93,19 @@ export default function TartiPaketScreen() {
     else nav.navigate('Paketleme', t.params);
   };
 
-  const renderRow = (b: SackCustomerBucket) => {
-    const bos = b.sackCount === 0;
-    return (
-      <TouchableRipple
-        onPress={() => openCustomer(b)}
-        style={styles.row}
-        accessibilityRole="button"
-        accessibilityLabel={`${b.name}, ${customerRowSummary(b)}`}
-      >
-        <View style={styles.rowInner}>
-          <View style={styles.rowText}>
-            <Text style={[styles.rowName, bos && styles.rowNameDim]} numberOfLines={2}>
-              {b.name}
-            </Text>
-            <Text style={styles.rowMeta} numberOfLines={1}>
-              {customerRowSummary(b)}
-            </Text>
-          </View>
-          <Icon source="chevron-right" size={24} color={colors.textMuted} />
-        </View>
-      </TouchableRipple>
-    );
-  };
+  // Satırda YALNIZ cari adı (sayılar parti ekranında); bekleyen çuvalı olmayan cari soluk yazılır.
+  const renderRow = (b: SackCustomerBucket) => (
+    <TouchableRipple onPress={() => openCustomer(b)} style={styles.row} accessibilityRole="button" accessibilityLabel={b.name}>
+      <View style={styles.rowInner}>
+        <Text style={[styles.rowName, b.sackCount === 0 && styles.rowNameDim]} numberOfLines={2}>
+          {b.name}
+        </Text>
+        <Icon source="chevron-right" size={22} color={colors.textMuted} />
+      </View>
+    </TouchableRipple>
+  );
 
-  const emptyText = terim
-    ? 'Aramayla eşleşen cari yok.'
-    : withSacksOnly
-      ? 'Depoda çuvalı olan cari yok. Tüm carileri görmek için “Yalnız çuvalı olanlar”ı kapatın.'
-      : 'Cari yok.';
+  const emptyText = terim ? 'Aramayla eşleşen cari yok.' : 'Cari yok.';
 
   return (
     <ScreenChrome
@@ -158,7 +123,7 @@ export default function TartiPaketScreen() {
         />
       }
     >
-      {/* Arama + süzgeç sabit üst şerit: liste dolunca klavyenin altına inmez. */}
+      {/* Arama sabit üst şerit: liste dolunca klavyenin altına inmez. */}
       <View style={styles.searchBar}>
         <TextInput
           mode="outlined"
@@ -171,20 +136,6 @@ export default function TartiPaketScreen() {
           style={styles.searchBox}
           autoCorrect={false}
         />
-        <View style={styles.toolRow}>
-          <TouchableRipple
-            onPress={() => setWithSacksOnly((v) => !v)}
-            style={[styles.filterRow, styles.flex]}
-            accessibilityRole="switch"
-            accessibilityState={{ checked: withSacksOnly }}
-          >
-            <View style={styles.filterInner}>
-              <Text style={styles.filterText} numberOfLines={1}>Yalnız çuvalı olanlar</Text>
-              <Switch value={withSacksOnly} onValueChange={setWithSacksOnly} />
-            </View>
-          </TouchableRipple>
-          <GateSortButton value={sort} open={sortOpen} setOpen={setSortOpen} lotMode={lotMode} onChange={setSort} />
-        </View>
       </View>
       {warning ? <Text style={styles.warning}>{warning}</Text> : null}
 
@@ -251,39 +202,7 @@ export default function TartiPaketScreen() {
   );
 }
 
-/** Cari listesi sıralaması — dokununca doğrudan seçenek modalı (masaüstü kapı başlıkları; sıralama sunucuda). */
-function GateSortButton(p: { value: GateSortKey; open: boolean; setOpen: (o: boolean) => void; lotMode: boolean; onChange: (k: GateSortKey) => void }) {
-  const opts = gateSortOptions(p.lotMode);
-  const cur = opts.find((o) => o.key === p.value) ?? opts[0];
-  return (
-    <>
-      <TouchableRipple onPress={() => p.setOpen(true)} style={styles.sortBtn} accessibilityRole="button" accessibilityLabel={`Sıralama: ${cur?.label ?? ''}`}>
-        <View style={styles.sortInner}>
-          <Icon source="sort" size={18} color={colors.brand} />
-          <Text style={styles.sortText}>{cur?.short}</Text>
-        </View>
-      </TouchableRipple>
-      <PickerModal
-        visible={p.open}
-        title="Carileri sırala"
-        options={opts.map((o) => ({ value: o.key, label: o.label }))}
-        selectedValue={p.value}
-        onSelect={(v) => {
-          p.onChange(v as GateSortKey);
-          p.setOpen(false);
-        }}
-        onDismiss={() => p.setOpen(false)}
-      />
-    </>
-  );
-}
-
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  toolRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  sortBtn: { minHeight: 48, justifyContent: 'center', borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, marginTop: spacing.xs },
-  sortInner: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.sm },
-  sortText: { fontSize: typography.size.sm, color: colors.brand, fontWeight: '700' },
   warning: {
     marginHorizontal: spacing.md,
     marginTop: spacing.xs,
@@ -295,29 +214,25 @@ const styles = StyleSheet.create({
     fontSize: typography.size.xs,
     color: colors.warningText,
   },
+  // Sıkı liste: tek satırlık ad ile 56 dp (dokunma hedefi ≥ 48); uzun ad 2 satıra iner.
   row: {
-    minHeight: 64,
+    minHeight: 56,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.xs + 2,
     justifyContent: 'center',
   },
-  rowInner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  rowText: { flex: 1 },
-  rowName: { fontSize: typography.size.lg, fontWeight: typography.weight.bold, color: colors.text },
+  rowInner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+  rowName: { flex: 1, fontSize: typography.size.base + 1, fontWeight: typography.weight.bold, color: colors.text },
   rowNameDim: { color: colors.textSecondary },
-  rowMeta: { fontSize: typography.size.sm, color: colors.textSecondary, marginTop: 2 },
   listWrap: { flex: 1 },
   listContent: { padding: spacing.md, paddingBottom: spacing.xxl },
   loading: { marginTop: spacing.xxl },
   emptyText: { fontSize: typography.size.sm, color: colors.textMuted, marginVertical: spacing.md, textAlign: 'center' },
   searchBar: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, backgroundColor: colors.appBg },
   searchBox: { backgroundColor: colors.surface },
-  filterRow: { borderRadius: radius.sm, marginTop: spacing.xs },
-  filterInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, paddingHorizontal: spacing.xs },
-  filterText: { fontSize: typography.size.base, color: colors.text },
   bridge: { borderRadius: radius.md, backgroundColor: palette.blue[800], marginBottom: spacing.sm },
   bridgeInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing.md },
   bridgeText: { color: colors.textOnDark, fontWeight: typography.weight.semibold, flexShrink: 1 },

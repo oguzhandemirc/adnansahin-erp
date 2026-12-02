@@ -7,7 +7,7 @@ import { colors, palette, radius, spacing, typography } from '../../../theme';
 import { CUSTOMERLESS_ENTRY_TITLE, customerlessEntryMeta } from './sevkGiris';
 
 /**
- * Sabit "Müşterisiz çuvallar (genel stok)" girişi — arama ve "Yalnız çuvalı olanlar"dan
+ * Sabit "Müşterisiz çuvallar (genel stok)" girişi — aramadan
  * BAĞIMSIZ, hep cari listesinin başında; müşterisiz çuval yokken de açılır (yeni çuval
  * oradan). Sayı ayrı, aramasız ilk sayfa sorgusundan (sunucu kovayı yalnız çuval varken
  * ekler); anahtar `['sack-search','customers', …]` önekinde → liste tazelenince o da tazelenir.
