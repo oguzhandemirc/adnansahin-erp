@@ -129,6 +129,10 @@ export interface FeatureFlags {
    *  etiket basılsın mı (default false → fire topa kâğıt çıkmaz). Elle "Etiket"
    *  baskısı kapatılmaz, onay sorulur. Client (mobil) ENFORCE. */
   scrapGradeLabelEnabled: boolean;
+  /** Etiket kopya adedi sistem ayarı (`label.copies`, 1..5, backend varsayılanı 2).
+   *  Backend bunu ZATEN uygular; tablet yalnız "Tekrar bas" adet panelinin açılış
+   *  değeri için okur. Opsiyonel: eski sunucu göndermezse panel 2'den açılır. */
+  labelCopies?: number;
   /** Kurşun bypass düzeni (istasyona tablet konulmayan model) açık mı (default false).
    *  Backend ENFORCE eder ama YALNIZ yeni atama oluşturmayı kapılar — dağıtılmış iş
    *  emirleri bayrak kapansa da bypass rejiminde biter (rejim atama satırında kalıcı).
