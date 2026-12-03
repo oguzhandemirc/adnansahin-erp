@@ -766,7 +766,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
         audience: ["Planlamacı", "Sevkiyat"],
         desc:
           "Kapalıyken (varsayılan) sipariş listesindeki “Nerede?” sütunu, “Sevke hazır” sekmesi, patron telefonundaki üretim sütunu ve " +
-          "iş emri formundaki kapsama tablosunun “Depo” sütunu yalnız 1. kalite topları sayar (kalitesi yazılmamış eski toplar 1. kalite sayılır). " +
+          "iş emri formundaki kapsama tablosunun “Depo” sütunu, Ürün Dengesi ve Açık Sipariş Karşılanma raporunun “Depo” sayısı yalnız 1. kalite topları sayar (kalitesi yazılmamış eski toplar 1. kalite sayılır). " +
           "Açıkken 2. kalite toplar da sayılır. Fire hiçbir durumda sayılmaz. Toplara ve sevkiyata dokunulmaz; değişen yalnız sayımdır.",
       },
       {

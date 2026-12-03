@@ -132,6 +132,8 @@ export type OrderNeredeKind =
   | "NO_WORK_ORDER"
   | "NOT_STARTED"
   | "PRODUCED_SHIPPED"
+  /** Elde yer yok ama İE'lerin canlı topu var (sayılmayan 2. kalite / fire depoda) — "Üretim bitti", gri (2026-12-03). */
+  | "PRODUCTION_DONE"
   /** Elde top yok; İE topları yalnız BAŞKA müşteriye sevk edilmiş ("Toplar başka müşteriye gitti", gri). */
   | "SHIPPED_ELSEWHERE"
   | "STEP"

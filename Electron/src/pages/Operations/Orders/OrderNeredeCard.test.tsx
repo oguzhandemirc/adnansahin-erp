@@ -45,7 +45,7 @@ const RUNNING: OrderNeredeDetail = {
         colorName: "1234 Ekru",
         lines: [
           { kind: "FASON", text: "Fasonda – Özbek Boya · 12 top · 3 gündür", rollCount: 12, openCount: 0, days: 3 },
-          { kind: "STEP", text: "Kurşun + KK2 aşamasında · 4 top · 12 dökme", rollCount: 16, openCount: 12, days: null },
+          { kind: "STEP", text: "Kurşun + KK2: 4 top · 12 dökme", rollCount: 16, openCount: 12, days: null },
         ],
         lastMovementText: "04.11.2026 14:32",
       },
@@ -81,7 +81,7 @@ describe("OrderNeredeCard — yan panel (yalnız bitmemiş iş)", () => {
     expect(getNerede).toHaveBeenCalledTimes(1); // sipariş başına TEK istek
     expect(screen.getAllByTestId("nerede-wo")).toHaveLength(2);
     expect(screen.getByText("Fasonda – Özbek Boya · 12 top · 3 gündür")).toBeInTheDocument();
-    expect(screen.getByText("Kurşun + KK2 aşamasında · 4 top · 12 dökme")).toBeInTheDocument();
+    expect(screen.getByText("Kurşun + KK2: 4 top · 12 dökme")).toBeInTheDocument();
     expect(screen.getByText("İşe başlanmadı")).toBeInTheDocument();
     expect(screen.getByText("Son hareket: 04.11.2026 14:32")).toBeInTheDocument();
     // Son hareket yalnız işi süren İE'de; başlanmamış İE'de satır yok.

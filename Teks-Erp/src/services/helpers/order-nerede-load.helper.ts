@@ -3,6 +3,7 @@
 import { Prisma, RollForm, RollStatus, StationKind, WorkOrderStatus } from "@prisma/client";
 import prisma from "../../lib/prisma";
 import { outstandingItemOfOpenDispatch } from "./fason-open-dispatch.helper";
+import { LIVE_ROLL } from "./live-ref-where.helper";
 import { STEP_QUALITY_SELECT } from "./quality-station.helper";
 import { loadReadyPolicy, readyRollWhere, type ReadyPolicy } from "./ready-roll.helper";
 import { whereRollsOfWorkOrders, workOrderHasRollWhere } from "./workorder-rolls.helper";
@@ -59,6 +60,12 @@ export interface NeredeLoad {
   rollsByWo: Map<string, LiveRoll[]>;
   woWithAnyRoll: Set<string>;
   /**
+   * Canlı yeri olmayan (yükleyicinin getirmediği) İE'lerden elinde hâlâ CANLI topu (`LIVE_ROLL`: gönderilmemiş,
+   * tüketilmemiş, fire/iptal değil) olanlar — sayılmayan 2. kalite ya da fire kaliteli top depoda duruyor
+   * (2026-12-03). Böyle İE "Üretilen toplar gönderildi" demez, "Üretim bitti" der.
+   */
+  woWithHeldRoll: Set<string>;
+  /**
    * Canlı topu olmayan İE id → sevk edilmiş (SHIPPED) toplarının gittiği müşteriler (sevkiyat ya da fasondan
    * doğrudan sevk). Yalnız `shipCustomers` istenince dolar; patron bulutu `uretim` bunu okumaz.
    */
@@ -86,7 +93,7 @@ function activeWoIdsOf(row: NeredeLoadRow): string[] {
 }
 
 /**
- * Sayfadaki bütün siparişler için SABİT sayıda sorgu (en çok 3 + politika 2; `shipCustomers` ile +1).
+ * Sayfadaki bütün siparişler için SABİT sayıda sorgu (en çok 4 + politika 2; `shipCustomers` ile +1).
  * Getirilen toplar: işi süren (üretimde · fasonda) + `readyRollWhere`e uyan sevke hazır. Sayılmayan hazır top
  * (ayar kapalıyken 2. kalite, fire) hiç getirilmez → ne sayılır ne "yer" olur; İE'nin "topu oldu mu" bilgisi
  * yine de `woWithAnyRoll` sorgusundan gelir.
@@ -102,8 +109,9 @@ export async function loadNeredeContext(rows: readonly NeredeLoadRow[], opts: Ne
   const woIds = [...allWo];
   const rollsByWo = new Map<string, LiveRoll[]>();
   const woWithAnyRoll = new Set<string>();
+  const woWithHeldRoll = new Set<string>();
   const shipCustomersByWo = new Map<string, Set<string>>();
-  if (woIds.length === 0) return { woIdsByOrder, liveRolls: [], rollsByWo, woWithAnyRoll, shipCustomersByWo };
+  if (woIds.length === 0) return { woIdsByOrder, liveRolls: [], rollsByWo, woWithAnyRoll, woWithHeldRoll, shipCustomersByWo };
 
   const policy = opts.readyPolicy ?? (await loadReadyPolicy());
   const raw = await prisma.roll.findMany({
@@ -180,14 +188,22 @@ export async function loadNeredeContext(rows: readonly NeredeLoadRow[], opts: Ne
 
   const noLive = woIds.filter((w) => !woWithAnyRoll.has(w));
   if (noLive.length > 0) {
-    const had = await prisma.workOrder.findMany({
-      where: { AND: [{ id: { in: noLive } }, workOrderHasRollWhere({})] },
-      select: { id: true },
-    });
-    had.forEach((w) => woWithAnyRoll.add(w.id));
+    const had = await woIdsHavingRoll(noLive, {});
+    had.forEach((id) => woWithAnyRoll.add(id));
+    // Topu olmuş ama yeri olmayan İE'den elinde hâlâ canlı top (sayılmayan 2. kalite / fire depoda) kalan.
+    if (had.length > 0) (await woIdsHavingRoll(had, LIVE_ROLL)).forEach((id) => woWithHeldRoll.add(id));
     if (opts.shipCustomers) await loadShipCustomers(noLive, shipCustomersByWo);
   }
-  return { woIdsByOrder, liveRolls, rollsByWo, woWithAnyRoll, shipCustomersByWo };
+  return { woIdsByOrder, liveRolls, rollsByWo, woWithAnyRoll, woWithHeldRoll, shipCustomersByWo };
+}
+
+/** Verilen İE'lerden `rollWhere`e uyan en az bir topu (üç yolun herhangi biriyle) olanlar — TEK sorgu. */
+async function woIdsHavingRoll(woIds: string[], rollWhere: Prisma.RollWhereInput): Promise<string[]> {
+  const rows = await prisma.workOrder.findMany({
+    where: { AND: [{ id: { in: woIds } }, workOrderHasRollWhere(rollWhere)] },
+    select: { id: true },
+  });
+  return rows.map((w) => w.id);
 }
 
 /**
@@ -289,6 +305,7 @@ export function neredeOfRow(row: NeredeOrderRow, ctx: NeredeLoad, now: Date = ne
       activeWoCount: wos.length,
       places: placesOf(rollsOfOrder(ctx, row.id), now),
       anyRoll: wos.some((w) => ctx.woWithAnyRoll.has(w)),
+      anyHeld: wos.some((w) => ctx.woWithHeldRoll.has(w)),
       shippedElsewhere: shippedElsewhereOf(ctx, row.id, row.customerId),
     },
     now,

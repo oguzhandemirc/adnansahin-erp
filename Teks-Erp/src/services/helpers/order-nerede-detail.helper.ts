@@ -42,7 +42,7 @@ type DetailWo = Prisma.WorkOrderGetPayload<{ select: typeof WO_SELECT }>;
 export type NeredeProgressKind = "RUNNING" | "DONE" | "NOT_STARTED" | "NO_WORK_ORDER" | "SHIPPED_ELSEWHERE" | "CLOSED";
 export interface NeredeProgressLine {
   kind: "FASON" | "STEP" | "NOT_STARTED";
-  /** Tam cümle — panel aynen basar ("Fasonda – Özbek Boya · 12 top · 3 gündür", "Tambur aşamasında · 4 top · 12 dökme"). */
+  /** Tam cümle — panel aynen basar ("Fasonda – Özbek Boya · 12 top · 3 gündür", "Tambur: 4 top · 12 dökme"). */
   text: string;
   rollCount: number;
   openCount: number;

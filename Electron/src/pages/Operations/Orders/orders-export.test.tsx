@@ -159,10 +159,10 @@ describe("sipariş listesi dışa aktarımı", () => {
     const [head = [], row = []] = csvOf([order()]);
     expect(row[head.indexOf("Nerede?")]).toBe("Fasonda – Akın Boya · 8 top · 3 gündür · +1 yerde daha");
     const late = order({
-      nerede: { kind: "STEP", tone: "blue", text: "Tambur aşamasında · 4 top", extraPlaces: 0, overdue: true, overdueText: "Termini geçti" },
+      nerede: { kind: "STEP", tone: "blue", text: "Tambur: 4 top", extraPlaces: 0, overdue: true, overdueText: "Termini geçti" },
     });
     const [h2 = [], r2 = []] = csvOf([late]);
-    expect(r2[h2.indexOf("Nerede?")]).toBe("Tambur aşamasında · 4 top · Termini geçti");
+    expect(r2[h2.indexOf("Nerede?")]).toBe("Tambur: 4 top · Termini geçti");
   });
 
   it("eski sunucu (nerede/sevk alanı yok) → Nerede? '—', Sevk durumu günlük etiket; İE sayısı yine yazılır", () => {

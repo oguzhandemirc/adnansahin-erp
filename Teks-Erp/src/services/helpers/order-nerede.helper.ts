@@ -45,7 +45,7 @@ const DAY_MS = 86_400_000;
 // ── Tipler (sözleşme §1, §3) ──────────────────────────────────────────────────
 export type NeredeKind =
   | "CANCELLED" | "ALL_SHIPPED" | "CLOSED" | "NO_WORK_ORDER" | "NOT_STARTED"
-  | "PRODUCED_SHIPPED" | "SHIPPED_ELSEWHERE" | "STEP" | "FASON" | "READY";
+  | "PRODUCED_SHIPPED" | "PRODUCTION_DONE" | "SHIPPED_ELSEWHERE" | "STEP" | "FASON" | "READY";
 export type NeredeTone = "gray" | "blue" | "orange" | "green";
 export interface Nerede {
   kind: NeredeKind;
@@ -103,7 +103,7 @@ export function placeText(p: NeredePlace): string {
   if (p.kind === "FASON") {
     return p.name ? `Fasonda – ${p.name} · ${pieces} · ${daysText(p.days ?? 0)}` : `Fasonda · ${pieces}`;
   }
-  return `${p.name} aşamasında · ${pieces}`;
+  return `${p.name}: ${pieces}`;
 }
 
 const KIND_RANK: Record<NeredePlace["kind"], number> = { READY: 3, FASON: 2, STEP: 1 };
@@ -128,10 +128,12 @@ export interface NeredeOrderInput {
  * "Nerede?" cümlesi — öncelik sırası sözleşme §1 tablosundadır. `shippedElsewhere`: elde top yokken İE'lerin
  * sevk edilmiş toplarından HİÇBİRİ siparişin müşterisine gitmemiş, en az biri başka müşteriye gitmiş
  * (yükleyici `shippedElsewhereOf`). O zaman "Üretilen toplar gönderildi" yanıltır; müşteri hâlâ mal bekler.
+ * `anyHeld` (2026-12-03): yer yok ama İE'lerin elinde hâlâ canlı top var (yükleyici `woWithHeldRoll` — sayılmayan
+ * 2. kalite / fire depoda) → "Üretim bitti"; "Üretilen toplar gönderildi" yalnız hiçbir top kalmamışsa.
  */
 export function deriveOrderNerede(
   order: NeredeOrderInput,
-  ctx: { activeWoCount: number; places: NeredePlace[]; anyRoll: boolean; shippedElsewhere?: boolean },
+  ctx: { activeWoCount: number; places: NeredePlace[]; anyRoll: boolean; anyHeld?: boolean; shippedElsewhere?: boolean },
   now: Date = new Date(),
 ): Nerede {
   const open = order.status !== OrderStatus.COMPLETED && order.status !== OrderStatus.CANCELLED;
@@ -161,9 +163,11 @@ export function deriveOrderNerede(
     };
   }
   if (ctx.shippedElsewhere) return gray("SHIPPED_ELSEWHERE", "Toplar başka müşteriye gitti");
-  return ctx.anyRoll
-    ? gray("PRODUCED_SHIPPED", "Üretilen toplar gönderildi")
-    : gray("NOT_STARTED", "İşe başlanmadı");
+  if (!ctx.anyRoll) return gray("NOT_STARTED", "İşe başlanmadı");
+  // Elde hâlâ canlı top (sayılmayan 2. kalite / fire depoda) varsa toplar "gönderilmedi" — yan kartla aynı cümle.
+  return ctx.anyHeld
+    ? gray("PRODUCTION_DONE", "Üretim bitti")
+    : gray("PRODUCED_SHIPPED", "Üretilen toplar gönderildi");
 }
 
 // ── Patron telefonu "Üretim" (sipariş listesi sütunu) ────────────────────────
@@ -188,7 +192,12 @@ function uretimPlaceText(p: NeredePlace): string {
  * Siparişin üretim cümlesi. `woStatuses`: aktif bağlı İE'lerin durumları (`NEREDE_ACTIVE_WO` — iptal/devredilmiş
  * yok, koparılmış bağ yok). Öncelik: İE yok → hepsi tamamlandı → en kalabalık yer (+N yerde daha) → top yok.
  */
-export function deriveOrderUretim(ctx: { woStatuses: readonly WorkOrderStatus[]; places: readonly NeredePlace[]; anyRoll: boolean }): Uretim {
+export function deriveOrderUretim(ctx: {
+  woStatuses: readonly WorkOrderStatus[];
+  places: readonly NeredePlace[];
+  anyRoll: boolean;
+  anyHeld?: boolean;
+}): Uretim {
   const active = ctx.woStatuses.filter((s) => NEREDE_ACTIVE_WO.includes(s));
   if (active.length === 0) return { tur: "IS_EMRI_YOK", metin: "İş emri yok" };
   if (active.every((s) => s === WorkOrderStatus.COMPLETED)) return { tur: "TAMAMLANDI", metin: "Tamamlandı" };
@@ -198,7 +207,9 @@ export function deriveOrderUretim(ctx: { woStatuses: readonly WorkOrderStatus[];
     const extra = sorted.length - 1;
     return { tur: URETIM_TUR[top.kind], metin: uretimPlaceText(top) + (extra > 0 ? ` · +${extra} yerde daha` : "") };
   }
-  return ctx.anyRoll ? { tur: "GONDERILDI", metin: "Üretilen toplar gönderildi" } : { tur: "BASLAMADI", metin: "İşe başlanmadı" };
+  if (!ctx.anyRoll) return { tur: "BASLAMADI", metin: "İşe başlanmadı" };
+  // Panel "Üretim bitti" ile aynı durum (elde canlı top var, yer yok) — yeni tür yok, sözleşmedeki "Tamamlandı".
+  return ctx.anyHeld ? { tur: "TAMAMLANDI", metin: "Tamamlandı" } : { tur: "GONDERILDI", metin: "Üretilen toplar gönderildi" };
 }
 
 export interface NeredeLineInput {

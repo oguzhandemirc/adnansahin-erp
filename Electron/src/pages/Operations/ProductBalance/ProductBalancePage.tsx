@@ -259,7 +259,7 @@ export function ProductBalancePage() {
                   <th className="text-right" title="Açık siparişler (istenen − sevk)">
                     Talep
                   </th>
-                  <th className="text-right" title="Depoda hazır (sevksiz)">Depo</th>
+                  <th className="text-right" title="Depoda sevke hazır (sevksiz) — yalnız 1. kalite (ayara bağlı)">Depo</th>
                   <th className="text-right" title="Canlı iş emirlerinde">Üretimde</th>
                   <th
                     className="text-right"

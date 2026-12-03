@@ -3,7 +3,8 @@
 // =============================================================================
 // Sipariş listesi "Nerede?" sütunu + "Sevke hazır" hızlı sekme süzgeci, yan panel,
 // patron telefonu "Üretim" sütunu ve iş emri formu Kapsama "Depo" sütunu
-// (`getCoverageForLines` · `getSpecAvailability`) aynı soruyu sorar ve cevabı
+// (`getCoverageForLines` · `getSpecAvailability`) ve Ürün Dengesi motoru "Depo" (`production-balance.service`
+// → Açık Sipariş Karşılanma raporu, patron `acik-siparis-karsilama`, patron özeti) aynı soruyu sorar ve cevabı
 // BURADAN alır. Süzgeç ile sayım aynı `readyRollWhere`den doğar; elle kopya yasak.
 //
 // Kural (ayar `order.readyIncludesSecondQuality`, varsayılan KAPALI):

@@ -13638,3 +13638,11 @@ Negatif sondalar (tetik md5(prosrc) ve dosya md5 ile geri alındı):
 **Bilinen sınır.** Elde yalnız 2. kalite top kalmış (1. kalitesi gönderilmiş) siparişte liste cümlesi ayar kapalıyken "Üretilen toplar gönderildi" der (2. kalite top yer sayılmaz). Kart "Üretim bitti" der.
 
 **Bekçi.** `test_order_nerede` §6–§8 (kalite kuralı iki ayarda + sekme = sayım + kapsama Depo · dökme · `progress`). Negatif sondalar (md5 ile geri alındı): ayar yok sayıldı → 5 kırmızı; kalite koşulu kaldırıldı → 9; sekme eski durum-yalnız koşulu → 5; dökme sayılmadı → 6; kartta hazır top satırı → 3.
+
+## 2026-12-03 (ek) — Liste "Üretim bitti" · aşama cümlesi "Ad: N top" · Ürün Dengesi/Karşılanma "Depo" yalnız sevke hazır kalite [SİPARİŞ + RAPOR + PANEL + PATRON]
+
+**Liste (kullanıcı kararı).** Yukarıdaki "bilinen sınır" kapandı: yer yok ama İE'lerin elinde hâlâ CANLI top (`LIVE_ROLL`: gönderilmemiş, tüketilmemiş, fire/iptal değil — ör. sayılmayan A1 ya da fire kaliteli top depoda) varsa liste de kart gibi "Üretim bitti" der (yeni tür `PRODUCTION_DONE`, gri). "Üretilen toplar gönderildi" yalnız hiçbir canlı top kalmamışsa. "Toplar başka müşteriye gitti" önceliği korunur. Yükleyici `woWithHeldRoll` (yeri olmayan, topu olmuş İE'ler için +1 sabit sorgu; §4 tavanı 12 → 13). Patron "Üretim" aynı durumda mevcut `TAMAMLANDI`/"Tamamlandı" der — yeni tür yok, sözleşme değişmedi.
+
+**Aşama cümlesi.** "Kurşun + KK2 aşamasında · 4 top" → "Kurşun + KK2: 4 top" (dökme varsa "· 12 dökme"); liste ve kart aynı `placeText`. Fason cümlesi aynı.
+
+**Rapor (ölçüldü).** Açık Sipariş Karşılanma raporu depoyu `production-balance.service` motorundan alır; motor `status = WAREHOUSE` ile kaliteye bakmadan sayıyordu → WAREHOUSE durumundaki A1 ve fire kaliteli toplar SAYILIYORDU, A1_STOCK sayılmıyordu (bekçi sondası: 120 + A1 50 + fire 30 = 200). Motor artık `readyRollWhere` kullanır: Ürün Dengesi "Depo", Açık Sipariş Karşılanma, patron `acik-siparis-karsilama` ve patron özeti birlikte aynı ayara bağlandı (iki yüzey aynı rakamı söyler kuralı korunur). Aynı spec'in birden çok grubu (durum · giriş kaynağı) artık toplanır, ezilmez. Bekçi `test_open_order_coverage` §7.

@@ -7,7 +7,7 @@
 //   malzeme açığı = üretilecek − Ham           (kumaş tedariki gereken kısım)
 //
 // Talep    = Σ (quantity − shippedQty) açık siparişlerden (CANCELLED/COMPLETED hariç)
-// Depo     = WAREHOUSE, sevke okutulmamış (shipmentId=null) toplar
+// Depo     = sevke hazır (`ready-roll.helper` readyRollWhere — ayara bağlı kalite), sevke okutulmamış (shipmentId=null) toplar
 // Ham      = STOCK, sevksiz toplar (işlenecek hazır kumaş)
 // Üretimde = canlı WO'ların (PLANNED/IN_PROGRESS) hedef-spec başına
 //            in-flight malzemesi = committed − finished (computeWoMaterial).
@@ -19,6 +19,7 @@ import prisma from "../lib/prisma";
 import { OrderStatus, Prisma, RollEntrySource, RollStatus, WorkOrderStatus } from "@prisma/client";
 import { ApiResponse } from "../types/api.types";
 import { computeWoMaterial } from "./helpers/coverage.helper";
+import { loadReadyPolicy, readyRollWhere } from "./helpers/ready-roll.helper";
 import { ACTIVE_LINE, MEASURED_LINE } from "./helpers/order-line-scope.helper";
 import { readIdCondition } from "../utils/query-parser";
 
@@ -272,14 +273,22 @@ export class ProductionBalanceService {
     //   Ham : EN-AGNOSTİK (ham kumaşın eni önemsiz) — (ürün, renk) GRUBU düzeyinde
     //         tek sayılır. Renksiz (color=null) ham, boyanacağı için aynı ürünün
     //         her rengine joker sayılır (mevcut davranış korunur).
+    //   Depo kalitesi (2026-12-03): "sevke hazır" tek kaynağı `readyRollWhere` — ayar
+    //   `order.readyIncludesSecondQuality` kapalıyken (varsayılan) yalnız 1. kalite; açıkken
+    //   2. kalite (WAREHOUSE · A1_STOCK) da. Fire hiçbir zaman. Kapsama "Depo" ve "Nerede?" ile aynı koşul.
+    const readyPolicy = await loadReadyPolicy();
     const supply = await prisma.roll.groupBy({
       // `entrySource`: ham ↔ yarı mamul ayrımı statüden çıkmaz (ikisi de STOCK).
       by: ["itemId", "colorId", "width", "status", "entrySource"],
       where: {
-        status: { in: [RollStatus.WAREHOUSE, RollStatus.STOCK] },
-        shipmentId: null,
-        sackId: null, // çuvaldaki (bekleyen) mal serbest arz sayılmaz → çift sayım olmasın (§4)
-        ...(itemId ? { itemId } : {}),
+        AND: [
+          {
+            shipmentId: null,
+            sackId: null, // çuvaldaki (bekleyen) mal serbest arz sayılmaz → çift sayım olmasın (§4)
+            ...(itemId ? { itemId } : {}),
+          },
+          { OR: [{ status: RollStatus.STOCK }, readyRollWhere(readyPolicy)] },
+        ],
       },
       _sum: { currentQty: true },
     });
@@ -344,8 +353,11 @@ export class ProductionBalanceService {
     for (const g of supply) {
       const qty = new Prisma.Decimal(g._sum.currentQty ?? 0);
       if (qty.lessThanOrEqualTo(0)) continue;
-      if (g.status === RollStatus.WAREHOUSE) {
-        warehouseByKey.set(specKey(g.itemId, g.colorId, g.width), qty);
+      if (g.status === RollStatus.WAREHOUSE || g.status === RollStatus.A1_STOCK) {
+        // Depo kovası: sorgu yalnız `readyRollWhere`e uyanı getirir (ayar açıkken A1_STOCK dahil). Aynı spec
+        // birden çok grupta gelebilir (durum · giriş kaynağı) → topla, ezme.
+        const k = specKey(g.itemId, g.colorId, g.width);
+        warehouseByKey.set(k, (warehouseByKey.get(k) ?? D0()).plus(qty));
       } else if (g.status === RollStatus.STOCK) {
         let list = stockByItem.get(g.itemId);
         if (!list) {

@@ -25,13 +25,16 @@
 //   Negatif sondalar (2026-12-03, md5 ile geri alındı): S4 ayar yok sayıldı (2. kalite hep) → 5 ✗ · S5 kalite
 //   koşulu kaldırıldı → 9 ✗ · S6 sekme eski durum-yalnız koşulu → 5 ✗ · S7 dökme sayılmadı → 6 ✗ ·
 //   S8 kartta hazır top da satır → 3 ✗.
+//   §9 (2026-12-03) yer yok ama İE'lerin CANLI topu depoda (sayılmayan 2. kalite / fire) → liste "Üretim bitti"
+//      (PRODUCTION_DONE, yan kartla aynı); "Üretilen toplar gönderildi" yalnız hiçbir canlı top kalmamışsa.
+//      Patron "Üretim" aynı durumda TAMAMLANDI (yeni tür yok). Aşama cümlesi "Ad: N top · M dökme".
 // Temizlik finally'de, yalnız kendi ürettiklerini siler (FK sırası).
 // =============================================================================
 import type { Request } from "express";
 import { Client } from "pg";
 import prisma from "../src/lib/prisma";
 import { orderService } from "../src/routes/order.routes";
-import { deriveOrderNerede, deriveOrderSevk, piecesText, type NeredePlace } from "../src/services/helpers/order-nerede.helper";
+import { deriveOrderNerede, deriveOrderSevk, deriveOrderUretim, piecesText, type NeredePlace } from "../src/services/helpers/order-nerede.helper";
 import { attachNerede, loadNeredeContext, placesOf, rollsOfOrder, type NeredeLoadRow } from "../src/services/helpers/order-nerede-load.helper";
 import { loadQualityRoles } from "../src/services/helpers/quality-role.helper";
 import { SETTING_KEYS } from "../src/services/system-setting.service";
@@ -96,6 +99,15 @@ function pureChecks(): void {
   check("§1 İE yok", deriveOrderNerede(open, none).text === "İş emri açılmadı");
   check("§1 İE var top yok", deriveOrderNerede(open, one).text === "İşe başlanmadı");
   check("§1 toplar gitmiş", deriveOrderNerede(open, { ...one, anyRoll: true }).text === "Üretilen toplar gönderildi");
+  const held = deriveOrderNerede(open, { ...one, anyRoll: true, anyHeld: true });
+  check("§9 yer yok + elde canlı top → Üretim bitti (gri)", held.kind === "PRODUCTION_DONE" && held.tone === "gray" && held.text === "Üretim bitti", held.text);
+  const heldElse = deriveOrderNerede(open, { ...one, anyRoll: true, anyHeld: true, shippedElsewhere: true });
+  check("§9 başka müşteri dalı önde kalır", heldElse.kind === "SHIPPED_ELSEWHERE", heldElse.text);
+  const U = (anyHeld: boolean) => deriveOrderUretim({ woStatuses: ["IN_PROGRESS"], places: [], anyRoll: true, anyHeld });
+  check("§9 patron Üretim: elde canlı top → TAMAMLANDI (yeni tür yok)", JSON.stringify(U(true)) === JSON.stringify({ tur: "TAMAMLANDI", metin: "Tamamlandı" }), JSON.stringify(U(true)));
+  check("§9 patron Üretim: hiç top kalmadı → GONDERILDI", U(false).tur === "GONDERILDI", JSON.stringify(U(false)));
+  const stepDk = deriveOrderNerede(open, { ...one, places: [{ kind: "STEP", key: "STEP:K", name: "Kurşun + KK2", rollCount: 16, openCount: 12, sequence: 3, days: null }] });
+  check("§9 aşama cümlesi 'Ad: N top · M dökme'", stepDk.text === "Kurşun + KK2: 4 top · 12 dökme", stepDk.text);
   const elsewhere = deriveOrderNerede(open, { ...one, anyRoll: true, shippedElsewhere: true });
   check("§1 toplar başka müşteriye gitti (gri)", elsewhere.kind === "SHIPPED_ELSEWHERE" && elsewhere.tone === "gray" && elsewhere.text === "Toplar başka müşteriye gitti", elsewhere.text);
   const pl = (kind: NeredePlace["kind"], name: string, rollCount: number, sequence: number, days: number | null = null, openCount = 0): NeredePlace => ({
@@ -107,7 +119,7 @@ function pureChecks(): void {
   const dk = deriveOrderNerede(open, { ...one, places: [pl("FASON", "Özbek Boya", 5, 2, 3, 5)] });
   check("§7 fasonda dökme cümlesi", dk.text === "Fasonda – Özbek Boya · 5 dökme · 3 gündür", dk.text);
   const st = deriveOrderNerede(open, { ...one, places: [pl("STEP", "Tambur", 16, 3, null, 12)] });
-  check("§7 aşamada karışık", st.text === "Tambur aşamasında · 4 top · 12 dökme", st.text);
+  check("§7 aşamada karışık", st.text === "Tambur: 4 top · 12 dökme", st.text);
   const fason = deriveOrderNerede(open, { ...one, places: [pl("FASON", "Akın Boya", 8, 2, 3)] });
   check("§1 fason cümlesi", fason.text === "Fasonda – Akın Boya · 8 top · 3 gündür" && fason.tone === "orange", fason.text);
   const today = deriveOrderNerede(open, { ...one, places: [pl("FASON", "Akın Boya", 1, 2, 0)] });
@@ -118,7 +130,7 @@ function pureChecks(): void {
   });
   check("§1 eşitlikte hazır önde + K", tie.text === "Sevke hazır · 2 top · +2 yerde daha" && tie.extraPlaces === 2, tie.text);
   const tie2 = deriveOrderNerede(open, { ...one, places: [pl("STEP", "Ham kontrol", 3, 1), pl("STEP", "Tambur", 3, 4)] });
-  check("§1 aynı türde büyük rota sırası önde", tie2.text === "Tambur aşamasında · 3 top · +1 yerde daha", tie2.text);
+  check("§1 aynı türde büyük rota sırası önde", tie2.text === "Tambur: 3 top · +1 yerde daha", tie2.text);
   const liveWins = deriveOrderNerede(open, { ...one, anyRoll: true, shippedElsewhere: true, places: [pl("READY", "", 1, Number.MAX_SAFE_INTEGER)] });
   check("§1 elde top varsa yer cümlesi önde (başka müşteri dalı yalnız top yokken)", liveWins.kind === "READY", liveWins.text);
 
@@ -301,7 +313,7 @@ async function main(): Promise<void> {
     check("§2 işe başlanmadı", t(oPlanned) === "İşe başlanmadı", t(oPlanned));
     check("§2 üretilen toplar gönderildi", t(oShipped) === "Üretilen toplar gönderildi", t(oShipped));
     check("§2 kısmi sevk metni", by.get(oShipped.id)?.sevk?.text === "Bir kısmı gönderildi (120 / 200 m)", by.get(oShipped.id)?.sevk?.text);
-    check("§2 aşama + fason ikinci yer", t(oMulti) === `${inSt.name} aşamasında · 3 top · +1 yerde daha`, t(oMulti));
+    check("§2 aşama + fason ikinci yer", t(oMulti) === `${inSt.name}: 3 top · +1 yerde daha`, t(oMulti));
     check("§2 parti yoluyla bağlı hazır toplar", t(oReady) === "Sevke hazır · 2 top", t(oReady));
     check("§2 eşitlikte hazır > fason", t(oTie) === "Sevke hazır · 1 top · +1 yerde daha", t(oTie));
     check("§2 çok İE'li sipariş birleşik sayım", t(oThree) === "Sevke hazır · 3 top · +2 yerde daha", t(oThree));
@@ -344,7 +356,8 @@ async function main(): Promise<void> {
     // sorgusu sipariş/İE başına dönseydi sayılar ayrışırdı.
     const q2 = await countQueries(() => attachNerede(small));
     const q9 = await countQueries(() => attachNerede(rows));
-    check("§4 (c) zenginleştirme: 2 sipariş = 11 sipariş sorgu sayısı", q2 === q9 && q9 > 0 && q9 <= 12, `${q2} / ${q9}`);
+    // Tavan 13 (2026-12-03 +1: yeri olmayan İE’lerin elde canlı topu — "Üretim bitti" ayrımı, `woWithHeldRoll`).
+    check("§4 (c) zenginleştirme: 2 sipariş = 11 sipariş sorgu sayısı", q2 === q9 && q9 > 0 && q9 <= 13, `${q2} / ${q9}`);
     const d1 = await countQueries(() => orderService.getNerede(oMulti.id));
     const d3 = await countQueries(() => orderService.getNerede(oThree.id));
     check("§4 yan panel: 1 İE = 3 İE sorgu sayısı", d1 === d3 && d1 > 0, `${d1} / ${d3}`);
@@ -380,7 +393,7 @@ async function main(): Promise<void> {
     check(
       "§8 işi süren İE: aşama + fason satırı rota sırasıyla, üst cümle yok",
       pm.kind === "RUNNING" && pm.text === null && pm.workOrders.length === 1 &&
-        JSON.stringify(pmLines) === JSON.stringify([`${inSt.name} aşamasında · 3 top`, `Fasonda – ${dye.name} · 2 top · 5 gündür`]),
+        JSON.stringify(pmLines) === JSON.stringify([`${inSt.name}: 3 top`, `Fasonda – ${dye.name} · 2 top · 5 gündür`]),
       JSON.stringify(pmLines),
     );
     check("§8 işi süren İE'de son hareket", typeof pm.workOrders[0]?.lastMovementText === "string");
@@ -421,12 +434,12 @@ async function main(): Promise<void> {
     await mkDispatch(woDokme, woDokme.s2, new Date(now.getTime() - 2 * DAY), [subDk]);
     const listDk = new Map((await list()).data.map((r) => [r.id, r]));
     const dkText = listDk.get(oDokme.id)?.nerede?.text;
-    check("§7 liste: ACIK parçalar dökme", dkText === `${inSt.name} aşamasında · 2 top · 3 dökme · +1 yerde daha`, dkText);
+    check("§7 liste: ACIK parçalar dökme", dkText === `${inSt.name}: 2 top · 3 dökme · +1 yerde daha`, dkText);
     const pDk = await prog(oDokme);
     const dkLines = pDk.workOrders[0]?.lines.map((l) => l.text) ?? [];
     check(
       "§7 detay: aşama + fason dökme",
-      JSON.stringify(dkLines) === JSON.stringify([`${inSt.name} aşamasında · 2 top · 3 dökme`, `Fasonda – ${dye.name} · 1 dökme · 2 gündür`]),
+      JSON.stringify(dkLines) === JSON.stringify([`${inSt.name}: 2 top · 3 dökme`, `Fasonda – ${dye.name} · 1 dökme · 2 gündür`]),
       JSON.stringify(dkLines),
     );
 
@@ -492,6 +505,34 @@ async function main(): Promise<void> {
       check("§6 kapalı: liste cümlesi 2 top", lq.get(oQual.id)?.nerede?.text === "Sevke hazır · 2 top", lq.get(oQual.id)?.nerede?.text);
       check("§6 kapalı: yalnız 2. kalitesi olan sipariş sekmede yok ve 'Sevke hazır' demez", !off.tab.has(oA1.id) && lq.get(oA1.id)?.nerede?.kind !== "READY", lq.get(oA1.id)?.nerede?.text);
       check("§6 fire hiç sayılmaz (kapalı)", !off.tab.has(oFire.id) && lq.get(oFire.id)?.nerede?.kind !== "READY", lq.get(oFire.id)?.nerede?.text);
+      // §9 sayılmayan top depoda duruyor → liste "Üretim bitti" (yan kartla aynı), "Üretilen toplar gönderildi" DEĞİL.
+      check("§9 liste: yalnız 2. kalitesi depoda → Üretim bitti", lq.get(oA1.id)?.nerede?.kind === "PRODUCTION_DONE" && lq.get(oA1.id)?.nerede?.text === "Üretim bitti", lq.get(oA1.id)?.nerede?.text);
+      check("§9 liste: yalnız fire depoda → Üretim bitti", lq.get(oFire.id)?.nerede?.text === "Üretim bitti", lq.get(oFire.id)?.nerede?.text);
+      check("§9 liste: hiç top kalmadı → Üretilen toplar gönderildi korunur", lq.get(oShipped.id)?.nerede?.text === "Üretilen toplar gönderildi", lq.get(oShipped.id)?.nerede?.text);
+      check("§9 liste: başka müşteriye gitti korunur", lq.get(oElse.id)?.nerede?.kind === "SHIPPED_ELSEWHERE", lq.get(oElse.id)?.nerede?.text);
+      const pA1 = await prog(oA1);
+      check("§9 yan kart = liste: Üretim bitti", pA1.kind === "DONE" && pA1.text === lq.get(oA1.id)?.nerede?.text, JSON.stringify(pA1));
+      // Patron "Üretim": İE sürüyor (tamamlanmadı), yer yok, depoda yalnız fire kaliteli top → TAMAMLANDI; gönderilmiş → GONDERILDI.
+      const oHeldIp = await mkOrder("APPROVED", 100, 0);
+      const woHeldIp = await mkWo("IN_PROGRESS", [oHeldIp.lineId]);
+      await mkWh(woHeldIp.batchId, { gradeId: scrap.id, gradeCode: scrap.code }); // fire: Kapsama Depo sayılarını (aşağıda) oynatmaz
+      await mkRoll("SHIPPED", { batchId: woHeldIp.batchId, shipmentId: shOwn });
+      const oGoneIp = await mkOrder("APPROVED", 100, 0);
+      const woGoneIp = await mkWo("IN_PROGRESS", [oGoneIp.lineId]);
+      await mkRoll("SHIPPED", { batchId: woGoneIp.batchId, shipmentId: shOwn });
+      const uRows = (await list()).data as unknown as NeredeLoadRow[];
+      const uCtx = await loadNeredeContext(uRows);
+      const uretimOf = (o: { id: string }) => {
+        const wos = uCtx.woIdsByOrder.get(o.id) ?? [];
+        return deriveOrderUretim({
+          woStatuses: ["IN_PROGRESS"],
+          places: placesOf(rollsOfOrder(uCtx, o.id)),
+          anyRoll: wos.some((w) => uCtx.woWithAnyRoll.has(w)),
+          anyHeld: wos.some((w) => uCtx.woWithHeldRoll.has(w)),
+        }).tur;
+      };
+      check("§9 patron Üretim: depoda sayılmayan top → TAMAMLANDI", uretimOf(oHeldIp) === "TAMAMLANDI", uretimOf(oHeldIp));
+      check("§9 patron Üretim: hepsi gönderildi → GONDERILDI", uretimOf(oGoneIp) === "GONDERILDI", uretimOf(oGoneIp));
       const fOff = await covFree();
       // Bu müşterinin depo topları (sevksiz, çuvalsız, en 300): oReady 2 + oTie 1 + oQual 2 sayılır.
       check("§6 kapalı: Kapsama Depo yalnız 1. kalite + kalitesiz (500 m)", fOff.cov === 500 && fOff.spec === 500, JSON.stringify(fOff));

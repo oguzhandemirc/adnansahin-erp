@@ -59,7 +59,7 @@ export function OpenOrderCoveragePage() {
         <MetricCard
           label="Depodan karşılanır"
           value={`${fmtNum(c?.summary.fromWarehouseQty)} m`}
-          hint={c ? `${fmtInt(c.summary.fullyCoveredLines)} kalem bugün sevk edilebilir` : undefined}
+          hint={c ? `${fmtInt(c.summary.fullyCoveredLines)} kalem bugün sevk edilebilir · yalnız 1. kalite (ayara bağlı)` : undefined}
           icon={Warehouse}
           tone="ok"
           isLoading={query.isLoading}

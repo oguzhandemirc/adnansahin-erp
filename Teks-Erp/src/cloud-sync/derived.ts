@@ -74,6 +74,7 @@ async function orderUretim(
       woStatuses: statusesOf(r),
       places: placesOf(rollsOfOrder(ctx, r.id), new Date(), uretimStepName),
       anyRoll: wos.some((w) => ctx.woWithAnyRoll.has(w)),
+      anyHeld: wos.some((w) => ctx.woWithHeldRoll.has(w)),
     }));
   }
   return out;
