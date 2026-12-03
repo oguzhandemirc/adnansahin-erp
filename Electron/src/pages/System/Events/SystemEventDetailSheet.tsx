@@ -52,7 +52,7 @@ export function SystemEventDetailSheet({ logId, onClose }: Props) {
                   </Badge>
                 </Row>
                 <Row label="Hedef">
-                  <span className="font-mono text-xs">
+                  <span className="font-mono text-sm">
                     {query.data.recordId === "-" ? "—" : query.data.recordId}
                   </span>
                 </Row>
@@ -62,7 +62,7 @@ export function SystemEventDetailSheet({ logId, onClose }: Props) {
                     : "—"}
                 </Row>
                 <Row label="IP">
-                  <span className="font-mono text-xs">
+                  <span className="font-mono text-sm">
                     {query.data.ipAddress ?? "—"}
                   </span>
                 </Row>

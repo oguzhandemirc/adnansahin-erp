@@ -112,7 +112,7 @@ export function WarehouseMovementsSheet({ warehouse, onClose }: Props) {
         {warehouse && (
           <>
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-              <span className="font-mono text-xs text-muted-foreground">{warehouse.code}</span>
+              <span className="font-mono text-sm text-muted-foreground">{warehouse.code}</span>
               <span className="text-xs text-muted-foreground">
                 Defter append-only: satırlar düzeltilmez, ters olayla kapanır.
               </span>
@@ -174,7 +174,7 @@ export function WarehouseMovementsSheet({ warehouse, onClose }: Props) {
                 </p>
               ) : (
                 <table className="w-full text-sm">
-                  <thead className="sticky top-0 bg-muted/80 text-[11px] uppercase text-muted-foreground backdrop-blur">
+                  <thead className="sticky top-0 bg-muted/80 text-xs uppercase text-muted-foreground backdrop-blur">
                     <tr>
                       <th className="px-3 py-2 text-left">Tarih</th>
                       <th className="px-3 py-2 text-left">Olay</th>
@@ -217,9 +217,9 @@ export function WarehouseMovementsSheet({ warehouse, onClose }: Props) {
                             {signedQty(m)}
                           </td>
                           <td className="px-3 py-2">
-                            <div className="font-mono text-xs">{rollLabel(m)}</div>
+                            <div className="font-mono text-sm">{rollLabel(m)}</div>
                             {m.sack && (
-                              <div className="text-[11px] text-muted-foreground">Çuval {m.sack.sackNo}</div>
+                              <div className="text-xs text-muted-foreground">Çuval {m.sack.sackNo}</div>
                             )}
                           </td>
                           <td className="px-3 py-2 text-muted-foreground">{counterpartName(m)}</td>
@@ -228,7 +228,7 @@ export function WarehouseMovementsSheet({ warehouse, onClose }: Props) {
                             {/* Not KIRPILMAZ: kısaltılan gerekçe, yarısı okunan
                                 gerekçedir. Uzun metin satır sarar. */}
                             {m.notes && (
-                              <div className="text-[11px] break-words text-muted-foreground">{m.notes}</div>
+                              <div className="text-xs break-words text-muted-foreground">{m.notes}</div>
                             )}
                           </td>
                           <td className="px-3 py-2 text-muted-foreground">{movementActor(m)}</td>

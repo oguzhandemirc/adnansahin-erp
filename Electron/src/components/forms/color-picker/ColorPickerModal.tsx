@@ -262,7 +262,7 @@ function SectionHeader({
   return (
     <div className="sticky top-0 z-10 -mx-2 mb-2 flex items-center gap-2 bg-card/95 px-3 py-1.5 backdrop-blur">
       {starred && <Star className="h-3 w-3 fill-amber-400 text-amber-500" />}
-      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {label}
       </span>
       {count !== undefined && (

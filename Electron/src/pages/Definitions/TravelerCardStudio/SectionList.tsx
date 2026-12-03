@@ -101,7 +101,7 @@ function SectionRow({
         <div className={cn("text-sm font-medium", !enabled && "text-muted-foreground")}>
           {meta.label}
         </div>
-        <div className="truncate text-[11px] text-muted-foreground">{meta.desc}</div>
+        <div className="truncate text-xs text-muted-foreground">{meta.desc}</div>
       </div>
       <Checkbox
         checked={enabled}

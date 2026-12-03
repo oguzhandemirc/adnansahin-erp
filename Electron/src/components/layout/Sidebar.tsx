@@ -166,7 +166,7 @@ function ExpandedGroup({
 
   return (
     <div className="mb-4">
-      <p className="mb-1.5 flex items-center gap-1.5 px-4 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/70">
+      <p className="mb-1.5 flex items-center gap-1.5 px-4 text-xs font-semibold uppercase tracking-widest text-muted-foreground/70">
         <span className="h-1 w-1 rounded-full bg-primary/60" />
         {group.label}
       </p>

@@ -96,7 +96,7 @@ export function ErrorFallbackUI({ error, errorTime }: { error: Error; errorTime:
                 </Button>
               </div>
               {isDev && error.stack && (
-                <pre className="overflow-auto whitespace-pre-wrap text-[10px] text-muted-foreground">
+                <pre className="overflow-auto whitespace-pre-wrap text-xs text-muted-foreground">
                   {error.stack}
                 </pre>
               )}

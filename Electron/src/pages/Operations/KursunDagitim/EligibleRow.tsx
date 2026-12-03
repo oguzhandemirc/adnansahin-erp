@@ -111,7 +111,7 @@ export function EligibleRow({
             </button>
           )}
 
-          <div className="bg-muted flex h-8 w-8 shrink-0 items-center justify-center rounded-md font-mono text-xs">
+          <div className="bg-muted flex h-8 w-8 shrink-0 items-center justify-center rounded-md font-mono text-sm">
             {index + 1}
           </div>
 
@@ -171,7 +171,7 @@ export function EligibleRow({
           {/* Engel sebebi YALNIZ bayrak açıkken anlamlı: bayrak kapalıyken
               dağıtım diye bir seçenek yok, "dağıtılamaz" demek gürültü olurdu. */}
           {flagEnabled && !row.eligible && row.blockReason && (
-            <div className="text-warning-foreground border-warning/50 bg-warning/10 flex w-full items-start gap-2 rounded-md border p-2 text-[11px]">
+            <div className="text-warning-foreground border-warning/50 bg-warning/10 flex w-full items-start gap-2 rounded-md border p-2 text-xs">
               <Ban className="text-warning mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>{row.blockReason}</span>
             </div>

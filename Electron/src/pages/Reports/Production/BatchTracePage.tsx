@@ -21,7 +21,7 @@ const customerColumns: ColumnDef<CustomerRow, unknown>[] = [
     cell: ({ row }) => (
       <div className="text-right font-medium tabular-nums">
         {fmtNum(row.original.qty)} m
-        <div className="text-[10px] font-normal text-muted-foreground">
+        <div className="text-xs font-normal text-muted-foreground">
           {fmtInt(row.original.rollCount)} top · {fmtInt(row.original.shipmentCount)} sevkiyat
         </div>
       </div>
@@ -159,8 +159,8 @@ export function BatchTracePage() {
                 }`}
               >
                 <span className="font-medium">{c.batchNumber}</span>
-                {c.merged ? <Badge variant="outline" className="ml-1.5 text-[10px]">birleştirildi</Badge> : null}
-                <div className="text-[10px] text-muted-foreground">
+                {c.merged ? <Badge variant="outline" className="ml-1.5 text-xs">birleştirildi</Badge> : null}
+                <div className="text-xs text-muted-foreground">
                   {c.workOrderNumber ?? "iş emri yok"} · {fmtDate(c.createdAt)} · {fmtInt(c.rollCount)} top
                 </div>
               </button>

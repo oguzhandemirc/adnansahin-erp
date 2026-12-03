@@ -50,7 +50,7 @@ function Row({
         <div className={cn("truncate text-sm", !v.visible && "text-muted-foreground line-through")}>
           {row.label}
         </div>
-        {row.hint && <div className="truncate text-[11px] text-muted-foreground">{row.hint}</div>}
+        {row.hint && <div className="truncate text-xs text-muted-foreground">{row.hint}</div>}
       </div>
       <input
         type="number"
@@ -112,20 +112,20 @@ function Group({
           <span />
         )}
         <div className="min-w-0">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {group.title}
             {group.toggle && !sectionOn && " — kapalı"}
           </div>
           {group.desc && (
-            <div className="truncate text-[11px] font-normal normal-case text-muted-foreground">
+            <div className="truncate text-xs font-normal normal-case text-muted-foreground">
               {group.desc}
             </div>
           )}
         </div>
-        <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Punto
         </span>
-        <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Kalınlık
         </span>
       </div>

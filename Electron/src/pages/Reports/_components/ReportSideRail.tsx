@@ -32,7 +32,7 @@ export function ReportSideRail() {
   return (
     <aside className="hidden w-[220px] shrink-0 border-l bg-card/30 lg:block">
       <div className="sticky top-0 max-h-screen overflow-y-auto p-3">
-        <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60">
+        <p className="mb-2 px-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground/60">
           {title}
         </p>
         <ul className="space-y-1">

@@ -93,7 +93,7 @@ export function RollsKanban() {
 
   return (
     <div className="min-h-0 flex-1 overflow-auto p-3">
-      <p className="mb-2 text-[11px] text-muted-foreground">
+      <p className="mb-2 text-xs text-muted-foreground">
         Her sütun en güncel 10 kaydı gösterir · sağ üstteki sayı toplam kayıttır.
       </p>
       <div className="flex gap-3">
@@ -110,7 +110,7 @@ export function RollsKanban() {
                 <span className={cn("h-2 w-2 rounded-full", col.dot)} />
                 <col.icon className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="text-xs font-semibold">{col.label}</span>
-                <span className="ml-auto rounded bg-muted px-1.5 text-[10px] font-medium tabular-nums">
+                <span className="ml-auto rounded bg-muted px-1.5 text-xs font-medium tabular-nums">
                   {isLoading ? "…" : total}
                 </span>
               </div>
@@ -118,7 +118,7 @@ export function RollsKanban() {
                 {isLoading || !slice ? (
                   Array.from({ length: 3 }).map((_, k) => <Skeleton key={k} className="h-16 w-full" />)
                 ) : shown === 0 ? (
-                  <p className="px-1 py-6 text-center text-[11px] text-muted-foreground">Boş</p>
+                  <p className="px-1 py-6 text-center text-xs text-muted-foreground">Boş</p>
                 ) : (
                   <Stagger className="flex flex-col gap-2">
                     {slice.kind === "roll" &&
@@ -140,7 +140,7 @@ export function RollsKanban() {
                         </StaggerItem>
                       ))}
                     {more > 0 && (
-                      <p className="px-1 pt-1 text-center text-[11px] text-muted-foreground">
+                      <p className="px-1 pt-1 text-center text-xs text-muted-foreground">
                         +{more} daha
                       </p>
                     )}
@@ -199,7 +199,7 @@ function FabricHeader({
               style={{ background: colorHex }}
             />
           )}
-          <span className="truncate text-[11px] text-muted-foreground">{colorName ?? ""}</span>
+          <span className="truncate text-xs text-muted-foreground">{colorName ?? ""}</span>
         </div>
       )}
     </>
@@ -229,14 +229,14 @@ function RollCard({
         colorHex={roll.color?.hex ?? null}
       />
       <div className="mt-1.5 flex items-center justify-between gap-2">
-        <span className="truncate font-mono text-[10px] uppercase text-muted-foreground">
+        <span className="truncate font-mono text-xs uppercase text-muted-foreground">
           {roll.barcode ?? "açık kumaş"}
         </span>
         <div className="flex shrink-0 items-center gap-1.5">
           <span className="text-xs font-medium tabular-nums">
             {roll.currentQty.toLocaleString("tr-TR", { useGrouping: false })} m
           </span>
-          <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", gradeClass(grades, roll.qualityGrade))}>
+          <span className={cn("rounded px-1.5 py-0.5 text-xs font-medium", gradeClass(grades, roll.qualityGrade))}>
             {roll.qualityGrade ?? "—"}
           </span>
         </div>
@@ -251,11 +251,11 @@ function QueueCard({ card }: { card: ProductionFlowQueueCard }) {
     <div className="w-full rounded-md border bg-card p-2.5 text-left">
       <FabricHeader itemName={card.itemName} colorName={card.colorName} colorHex={card.colorHex} />
       <div className="mt-1.5 flex items-center justify-between gap-2">
-        <span className="text-[11px] tabular-nums text-muted-foreground">
+        <span className="text-xs tabular-nums text-muted-foreground">
           {card.openRollCount} top · {card.totalCurrentQty.toLocaleString("tr-TR", { useGrouping: false, maximumFractionDigits: 0 })} m
         </span>
         {card.isUrgent && (
-          <span className="shrink-0 rounded bg-destructive/15 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
+          <span className="shrink-0 rounded bg-destructive/15 px-1.5 py-0.5 text-xs font-medium text-destructive">
             Acil
           </span>
         )}
@@ -269,11 +269,11 @@ function KanbanSackCard({ shipment }: { shipment: ProductionFlowSackCard }) {
   return (
     <div className="w-full rounded-md border bg-card p-2.5">
       <div className="truncate text-sm font-semibold leading-tight">{shipment.shipmentNo}</div>
-      <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
+      <div className="mt-0.5 truncate text-xs text-muted-foreground">
         {shipment.customer.name}
         {shipment.branch && <span> · {shipment.branch.name}</span>}
       </div>
-      <div className="mt-1.5 flex items-center gap-1.5 text-[10px] tabular-nums text-muted-foreground">
+      <div className="mt-1.5 flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
         <span>{shipment.sackCount} çuval</span>
         <span>·</span>
         <span>{shipment.totalKg.toLocaleString("tr-TR", { useGrouping: false })} kg</span>

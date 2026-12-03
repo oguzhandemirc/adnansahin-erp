@@ -248,7 +248,7 @@ export function ReferenceSelect<T extends { id: string }>({
                       açıkken pasif kayıt aktiflerin arasında yer alır ve
                       ayırt edilemezse kullanıcı bilmeden onu seçer. */}
                   {isPassiveRecord(item) && (
-                    <span className="ml-2 shrink-0 text-[11px] text-amber-700 dark:text-amber-500">
+                    <span className="ml-2 shrink-0 text-xs text-amber-700 dark:text-amber-500">
                       pasif
                     </span>
                   )}
@@ -260,7 +260,7 @@ export function ReferenceSelect<T extends { id: string }>({
       </PopoverContent>
     </Popover>
     {selectedPassive && (
-      <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-500">{PASSIVE_HINT}</p>
+      <p className="mt-1 text-xs text-amber-700 dark:text-amber-500">{PASSIVE_HINT}</p>
     )}
     </div>
   );

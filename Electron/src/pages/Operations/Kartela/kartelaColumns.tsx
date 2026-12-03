@@ -9,7 +9,7 @@ export const kartelaDispatchColumns: ColumnDef<KartelaDispatchListItem>[] = [
   {
     accessorKey: "dispatchNo",
     header: "Belge No",
-    cell: ({ row }) => <span className="font-mono text-xs">{row.original.dispatchNo}</span>,
+    cell: ({ row }) => <span className="font-mono text-sm">{row.original.dispatchNo}</span>,
   },
   {
     id: "subcontractor",
@@ -60,7 +60,7 @@ export const kartelaReceiptColumns: ColumnDef<KartelaReceiptListItem>[] = [
   {
     accessorKey: "receiptNo",
     header: "Belge No",
-    cell: ({ row }) => <span className="font-mono text-xs">{row.original.receiptNo}</span>,
+    cell: ({ row }) => <span className="font-mono text-sm">{row.original.receiptNo}</span>,
   },
   {
     id: "subcontractor",

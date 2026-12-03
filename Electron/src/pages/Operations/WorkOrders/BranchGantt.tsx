@@ -93,7 +93,7 @@ export function BranchGantt({
           {columns.map((c, i) => (
             <div
               key={i}
-              className="px-0.5 pb-1 text-center text-[10px] font-medium leading-tight"
+              className="px-0.5 pb-1 text-center text-xs font-medium leading-tight"
               style={{ color: "var(--muted)" }}
             >
               {c}
@@ -130,7 +130,7 @@ export function BranchGantt({
                   style={{ background: DOT_COLOR[status] }}
                 />
                 <span
-                  className="truncate font-mono text-[12px] font-bold tracking-tight"
+                  className="truncate font-mono text-sm font-bold tracking-tight"
                   style={{ color: "var(--ink)" }}
                 >
                   {b.batchNumber}
@@ -158,13 +158,13 @@ export function BranchGantt({
                     >
                       {isCurrent ? (
                         <>
-                          <span className="text-[8.5px]">{pos!.count} top</span>
-                          <span className="text-[8.5px] opacity-90">
+                          <span className="text-xs">{pos!.count} top</span>
+                          <span className="text-xs opacity-90">
                             {formatNumber(pos!.meters, 0)} m
                           </span>
                         </>
                       ) : isPassed ? (
-                        <span className="text-[13px]" style={{ opacity: 0.8 }}>
+                        <span className="text-[0.8125rem]" style={{ opacity: 0.8 }}>
                           ·
                         </span>
                       ) : null}

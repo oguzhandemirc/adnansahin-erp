@@ -98,7 +98,7 @@ export function initialsOf(name: string): string {
 
 export function Avatar({ name, index }: { name: string; index: number }) {
   return (
-    <span className={cn("icon-tile inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold", AVATAR_TONES[index % AVATAR_TONES.length])} aria-hidden>
+    <span className={cn("icon-tile inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold", AVATAR_TONES[index % AVATAR_TONES.length])} aria-hidden>
       {initialsOf(name)}
     </span>
   );

@@ -208,7 +208,7 @@ export function FasonQuickReceivePanel({ workOrderId, onReceived }: Props) {
                   </option>
                 ))}
               </select>
-              <div className="text-[11px] text-muted-foreground">
+              <div className="text-xs text-muted-foreground">
                 Bu iş emrinin hedef rengi yok — kabulde beyan edilir.
               </div>
             </div>

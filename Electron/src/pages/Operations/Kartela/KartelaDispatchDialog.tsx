@@ -151,7 +151,7 @@ function RollsSection({ draft, disabled }: { draft: DispatchDraft; disabled: boo
         ) : draft.rolls.map((r) => (
           <div key={r.id} className="flex items-center gap-3 border-b px-3 py-1.5 text-sm last:border-0">
             <span className="min-w-0 flex-1 truncate">{r.itemName}{r.colorName ? ` · ${r.colorName}` : ""}</span>
-            <span className="font-mono text-xs text-muted-foreground">{r.barcode ?? "—"}</span>
+            <span className="font-mono text-sm text-muted-foreground">{r.barcode ?? "—"}</span>
             <span className="w-20 text-right tabular-nums">{fmtM(r.qty)} m</span>
             <button type="button" disabled={disabled} aria-label={`${r.barcode ?? r.itemName} çıkar`} onClick={() => draft.removeRoll(r.id)}>
               <X className="h-4 w-4" />

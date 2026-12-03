@@ -223,7 +223,7 @@ function VatBlockCard({ block }: { block: VatBlock }) {
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+            <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
               <tr>
                 <th className="px-3 py-2 text-left">Para</th>
                 <th className="px-3 py-2 text-left">Tür</th>

@@ -63,7 +63,7 @@ export function StationLoad() {
       title="İstasyon doluluğu"
       titleExtra={<Activity className="h-4 w-4 text-muted-foreground" aria-hidden />}
       action={data && data.length > 0 ? (
-        <span className="flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground">
+        <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
           <span className="live-dot" />
           Canlı
         </span>
@@ -119,12 +119,12 @@ function StationCell({ station }: { station: StationLiveState }) {
         <div className="min-w-0">
           {/* İki satıra sarar: "Zımpara (Fason)" gibi adların ayırt edici sonu Fason rozetinin yanında kesiliyordu. */}
           <p className="line-clamp-2 break-words text-sm font-medium leading-tight" title={station.name}>{station.name}</p>
-          <p className="truncate text-[10px] text-muted-foreground">{kindLabel}</p>
+          <p className="truncate text-xs text-muted-foreground">{kindLabel}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {isBusy && <span className="live-dot" title="Çalışıyor" />}
           {station.type === "EXTERNAL" && (
-            <Badge variant="outline" className="text-[10px]">
+            <Badge variant="outline" className="text-xs">
               Fason
             </Badge>
           )}
@@ -174,7 +174,7 @@ function Metric({ label, value, tone }: { label: string; value: number; tone: st
       <p className={cn("text-lg font-semibold leading-none tabular-nums", value > 0 ? tone : "text-muted-foreground")}>
         {value}
       </p>
-      <p className="mt-0.5 text-[10px] text-muted-foreground">{label}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">{label}</p>
     </div>
   );
 }

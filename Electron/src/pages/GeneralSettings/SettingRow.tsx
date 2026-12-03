@@ -19,7 +19,7 @@ export function SettingMeta({
   audience: readonly string[];
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
       <span className="rounded border px-1.5 py-0.5 font-medium">{defaultLabel}</span>
       {audience.length > 0 && <span>· Etkilenen: {audience.join(", ")}</span>}
     </div>

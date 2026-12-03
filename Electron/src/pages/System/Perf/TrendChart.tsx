@@ -25,13 +25,13 @@ export function TrendChart({
         value={route ?? ALL}
         onValueChange={(v) => onRouteChange(v === ALL ? null : v)}
       >
-        <SelectTrigger className="w-full max-w-md font-mono text-xs">
+        <SelectTrigger className="w-full max-w-md font-mono text-sm">
           <SelectValue placeholder="Endpoint seç" />
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={ALL}>(tüm endpoint'ler — birleşik)</SelectItem>
           {routes.map((r) => (
-            <SelectItem key={r} value={r} className="font-mono text-xs">
+            <SelectItem key={r} value={r} className="font-mono text-sm">
               {r}
             </SelectItem>
           ))}

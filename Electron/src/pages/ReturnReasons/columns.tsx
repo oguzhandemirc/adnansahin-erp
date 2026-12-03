@@ -18,7 +18,7 @@ export const returnReasonColumns: ColumnDef<ReturnReason>[] = [
   {
     accessorKey: "code",
     header: () => <SortableHeader field="code" label="Kod" />,
-    cell: ({ row }) => <span className="font-mono text-xs">{row.original.code}</span>,
+    cell: ({ row }) => <span className="font-mono text-sm">{row.original.code}</span>,
   },
   {
     accessorKey: "name",

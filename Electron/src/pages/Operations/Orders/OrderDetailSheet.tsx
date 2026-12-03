@@ -227,7 +227,7 @@ export function OrderDetailSheet({
                     {orderQtyText(totalQty, "MT")}
                   </div>
                   {unmeasuredLineCount > 0 && (
-                    <div className="mt-1 text-[11px] text-amber-700">
+                    <div className="mt-1 text-xs text-amber-700">
                       {unmeasuredLineCount} kalem kg/adet — karşılama ölçülmüyor
                     </div>
                   )}
@@ -345,7 +345,7 @@ export function OrderDetailSheet({
                     >
                       {dimmed && (
                         <div className="absolute inset-0 z-10 flex items-center justify-center rounded-md bg-muted-foreground/30 backdrop-grayscale">
-                          <span className="rounded-md bg-foreground/80 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-background shadow-sm">
+                          <span className="rounded-md bg-foreground/80 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-background shadow-sm">
                             {reason} — seçilemez
                           </span>
                         </div>
@@ -366,7 +366,7 @@ export function OrderDetailSheet({
                         {woEligible && !open && !cancelled && (
                           <Badge
                             variant="muted"
-                            className="mt-0.5 shrink-0 text-[10px] text-muted-foreground"
+                            className="mt-0.5 shrink-0 text-xs text-muted-foreground"
                           >
                             Sevk edildi
                           </Badge>
@@ -377,13 +377,13 @@ export function OrderDetailSheet({
                               {line.item?.name}
                             </span>
                             {cancelled && (
-                              <Badge variant="destructive" className="gap-1 text-[10px]">
+                              <Badge variant="destructive" className="gap-1 text-xs">
                                 <Ban className="h-2.5 w-2.5" />
                                 İptal
                               </Badge>
                             )}
                             {line.color && (
-                              <Badge variant="muted" className="gap-1 text-[10px]">
+                              <Badge variant="muted" className="gap-1 text-xs">
                                 {line.color.hex && (
                                   <span
                                     className="h-2 w-2 rounded-full"
@@ -396,7 +396,7 @@ export function OrderDetailSheet({
                             {(cust.item || cust.color) && (
                               <Badge
                                 variant="outline"
-                                className="text-[10px]"
+                                className="text-xs"
                                 title={cust.colorScope === "ITEM" ? "Renk adı bu müşterinin yalnız bu kumaştaki adı" : undefined}
                               >
                                 Müşteride:{" "}
@@ -428,11 +428,11 @@ export function OrderDetailSheet({
                           )}
                           {line.requiredProperties && line.requiredProperties.length > 0 && (
                             <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                              <span className="text-[10px] text-muted-foreground">
+                              <span className="text-xs text-muted-foreground">
                                 Özellik:
                               </span>
                               {line.requiredProperties.map((p) => (
-                                <Badge key={p.propertyId} variant="muted" className="text-[10px]">
+                                <Badge key={p.propertyId} variant="muted" className="text-xs">
                                   {p.property.name}
                                 </Badge>
                               ))}
@@ -440,7 +440,7 @@ export function OrderDetailSheet({
                           )}
                           <OrderLineWoChips links={line.workOrderLinks} />
                           {cancelled && line.cancelReason && (
-                            <div className="mt-1.5 text-[11px] text-muted-foreground">
+                            <div className="mt-1.5 text-xs text-muted-foreground">
                               <span className="font-medium">İptal sebebi:</span> {line.cancelReason}
                             </div>
                           )}

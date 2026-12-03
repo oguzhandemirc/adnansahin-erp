@@ -144,7 +144,7 @@ export function ConfigBundleCard() {
           </label>
         ))}
       </div>
-      <p className="mt-1 text-[11px] text-muted-foreground">
+      <p className="mt-1 text-xs text-muted-foreground">
         Hiçbiri seçilmezse yetkiniz olan TÜM türler paketlenir.
       </p>
 

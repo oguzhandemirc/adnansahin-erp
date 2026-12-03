@@ -34,7 +34,7 @@ function SidebarBadge({ value, active }: { value: number; active: boolean }) {
   return (
     <span
       className={cn(
-        "flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums",
+        "flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-semibold tabular-nums",
         active
           ? "bg-primary-foreground/20 text-primary-foreground"
           : "bg-primary/15 text-primary",

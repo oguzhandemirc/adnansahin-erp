@@ -184,7 +184,7 @@ export function GoodsReceiptOrderSection({
               ekranda duran bir yalan olurdu — backend ise kaydı 400 ile
               reddedecek. İki hâl AYRI cümle kurar. */}
           {supplier && poParty && !sameSupplierParty(supplier, poParty) ? (
-            <p className="mt-2 flex items-start gap-2 rounded-md bg-amber-100 px-3 py-2 text-[11px] text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+            <p className="mt-2 flex items-start gap-2 rounded-md bg-amber-100 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
               <Info className="mt-0.5 h-3 w-3 shrink-0" />
               <span>
                 Fişteki tedarikçi ile <b>{po.orderNo}</b> siparişinin tedarikçisi (
@@ -194,7 +194,7 @@ export function GoodsReceiptOrderSection({
               </span>
             </p>
           ) : (
-            <p className="mt-2 text-[11px] text-muted-foreground">
+            <p className="mt-2 text-xs text-muted-foreground">
               Tedarikçi siparişten alındı: <b>{poSupplierRef?.name ?? "—"}</b>
               {poSupplierRef?.kind === "SUBCONTRACTOR" && " (fason firma)"}. Fişteki tedarikçi ile
               siparişinki farklı olamaz — sistem hangisinin doğru olduğunu bilemez.
@@ -202,20 +202,20 @@ export function GoodsReceiptOrderSection({
           )}
 
           {pending.length === 0 ? (
-            <p className="mt-2 text-[11px] text-muted-foreground">
+            <p className="mt-2 text-xs text-muted-foreground">
               {po.orderNo} siparişinde bekleyen kalem kalmamış. Fişi yine bu siparişe bağlayabilirsiniz —
               fazla gelen mal engellenmez, siparişte “fazla geldi” olarak görünür.
             </p>
           ) : (
             <div className="mt-3">
-              <p className="mb-1 flex items-start gap-1.5 text-[11px] text-muted-foreground">
+              <p className="mb-1 flex items-start gap-1.5 text-xs text-muted-foreground">
                 <Info className="mt-0.5 h-3 w-3 shrink-0" />
                 Bekleyen miktarlar TOPLAMDIR. Fiş satırındaki <b>Metre</b> ise TOP BAŞINA girilir —
                 bu yüzden kumaş kalemlerinde metre otomatik doldurulmaz.
               </p>
               <div className="overflow-hidden rounded-md border bg-background">
                 <table className="w-full text-xs">
-                  <thead className="bg-muted/50 text-[10px] uppercase text-muted-foreground">
+                  <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                     <tr>
                       <th className="px-2 py-1 text-left">Ürün</th>
                       <th className="px-2 py-1 text-right">Ismarlanan</th>
@@ -249,7 +249,7 @@ export function GoodsReceiptOrderSection({
       )}
 
       {value && detailQ.isError && (
-        <p className="mt-2 text-[11px] text-destructive">
+        <p className="mt-2 text-xs text-destructive">
           Sipariş bilgisi okunamadı — bekleyen kalemler gösterilemiyor. Fişi yine kaydedebilirsiniz;
           karşılanma sunucuda hesaplanır.
         </p>

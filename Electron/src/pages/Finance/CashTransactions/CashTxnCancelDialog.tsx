@@ -84,7 +84,7 @@ export function CashTxnCancelDialog({ target, rows, open, onOpenChange, onDone }
           {scope.legs.map((r) => (
             <div key={r.id} className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
               <span>
-                <span className="font-mono text-xs">{r.docNo}</span>{" "}
+                <span className="font-mono text-sm">{r.docNo}</span>{" "}
                 <span className="text-muted-foreground">
                   · {KIND_LABEL[r.kind]} · {accountNameOf(r)} · {fmtDate(r.txnDate)}
                 </span>

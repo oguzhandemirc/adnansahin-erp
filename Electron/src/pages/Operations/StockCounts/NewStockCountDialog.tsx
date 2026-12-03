@@ -103,7 +103,7 @@ export function NewStockCountDialog({ open, onOpenChange, onCreated }: Props) {
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
-            <p className="mt-1 text-[11px] text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               Not, sayım tutanağının üzerine basılır.
             </p>
           </div>

@@ -274,7 +274,7 @@ export function CarilerPage() {
         ) : (
           <div className="overflow-hidden rounded-md border">
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+              <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2 text-left">Kod</th>
                   <th className="px-3 py-2 text-left">Ünvan</th>
@@ -287,7 +287,7 @@ export function CarilerPage() {
               <tbody>
                 {rows.map((r) => (
                   <tr key={`${r.kind}-${r.id}`} className={`border-t ${r.isActive ? "" : "opacity-50"}`}>
-                    <td className="px-3 py-2 font-mono text-xs">{r.code}</td>
+                    <td className="px-3 py-2 font-mono text-sm">{r.code}</td>
                     <td className="px-3 py-2 font-medium">
                       {r.name}
                       {!r.isActive && <span className="ml-2 text-xs text-muted-foreground">(pasif)</span>}
@@ -301,7 +301,7 @@ export function CarilerPage() {
                         ))}
                       </span>
                     </td>
-                    <td className="px-3 py-2 font-mono text-xs">{r.taxNumber ?? "—"}</td>
+                    <td className="px-3 py-2 font-mono text-sm">{r.taxNumber ?? "—"}</td>
                     <td className="px-3 py-2 text-muted-foreground">{r.phone ?? "—"}</td>
                     <td className="px-3 py-2 text-right">
                       <PermissionGate

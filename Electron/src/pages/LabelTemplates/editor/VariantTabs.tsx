@@ -185,7 +185,7 @@ function NewVariantDialog({ open, onOpenChange, templateId, variants, onCreated 
               </SelectContent>
             </Select>
             {source !== "blank" && (
-              <p className="text-[10px] text-amber-600 dark:text-amber-500">
+              <p className="text-xs text-amber-600 dark:text-amber-500">
                 Kopyalanan yerleşim OTOMATİK ölçeklenmez — yeni boyuta göre elle düzeltip teyit edin.
               </p>
             )}

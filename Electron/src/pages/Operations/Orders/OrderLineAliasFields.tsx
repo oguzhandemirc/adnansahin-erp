@@ -114,7 +114,7 @@ export function OrderLineAliasFields({
           title={colorLocked ? "Değiştirmek için tıkla" : undefined}
         />
       </div>
-      <p className="text-[10px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Müşteride kayıtlı ad varsa alan kilitlidir; üzerine yazmak için tıklayın. Boş bırakırsanız
         kayıtlı ad (yoksa bizdeki ad) kullanılır.
       </p>

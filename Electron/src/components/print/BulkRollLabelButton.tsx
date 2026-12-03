@@ -105,14 +105,14 @@ export function BulkRollLabelButton({
             <DialogTitle>Toplu Etiket — {rollIds.length} top</DialogTitle>
           </DialogHeader>
           {lp && (
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-xs text-muted-foreground">
               Aktif dil: <strong>{lp.language}</strong> · ilk top gösteriliyor ({rollIds.length} top basılacak)
             </div>
           )}
           {previewQ.isLoading ? (
             <Skeleton className="h-[440px] w-full" />
           ) : lp?.mode === "text" ? (
-            <pre className="h-[440px] w-full overflow-auto whitespace-pre-wrap break-all rounded border bg-muted/20 p-3 font-mono text-[11px]">
+            <pre className="h-[440px] w-full overflow-auto whitespace-pre-wrap break-all rounded border bg-muted/20 p-3 font-mono text-sm">
               {lp.content}
             </pre>
           ) : (

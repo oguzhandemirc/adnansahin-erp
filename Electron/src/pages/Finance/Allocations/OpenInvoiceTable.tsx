@@ -82,7 +82,7 @@ export function OpenInvoiceTable({
           </div>
         ) : (
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+            <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
               <tr>
                 <th className="px-3 py-2 text-left">Belge No</th>
                 <th className="px-3 py-2 text-left">Tür</th>
@@ -102,7 +102,7 @@ export function OpenInvoiceTable({
                 const late = isOverdue(inv.effectiveDueDate);
                 return (
                   <tr key={inv.id} className="border-t">
-                    <td className="px-3 py-2 font-mono text-xs">{inv.docNo}</td>
+                    <td className="px-3 py-2 font-mono text-sm">{inv.docNo}</td>
                     <td className="px-3 py-2 text-muted-foreground">
                       {INVOICE_TYPE_LABEL[inv.type] ?? inv.type}
                     </td>
@@ -129,7 +129,7 @@ export function OpenInvoiceTable({
                         onChange={(e) => onDraftChange(inv.id, e.target.value)}
                       />
                       {over && (
-                        <div className="mt-0.5 text-[11px] text-destructive">
+                        <div className="mt-0.5 text-xs text-destructive">
                           Açık tutarı aşıyor
                         </div>
                       )}

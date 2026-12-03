@@ -122,7 +122,7 @@ export function GoodsReceiptsPage() {
                       className="cursor-pointer border-t hover:bg-muted/40"
                       onClick={() => setDetailId(r.id)}
                     >
-                      <td className="p-3 font-mono text-xs">{r.receiptNo}</td>
+                      <td className="p-3 font-mono text-sm">{r.receiptNo}</td>
                       <td className="p-3">
                         {format(new Date(r.createdAt), "dd MMM yyyy HH:mm", { locale: tr })}
                       </td>
@@ -132,7 +132,7 @@ export function GoodsReceiptsPage() {
                           <span className="flex items-center gap-1.5">
                             {sup.name}
                             {sup.kind === "SUBCONTRACTOR" && (
-                              <span className="rounded bg-muted px-1 py-0.5 text-[10px] uppercase text-muted-foreground">
+                              <span className="rounded bg-muted px-1 py-0.5 text-xs uppercase text-muted-foreground">
                                 {SUPPLIER_KIND_TAG.SUBCONTRACTOR}
                               </span>
                             )}

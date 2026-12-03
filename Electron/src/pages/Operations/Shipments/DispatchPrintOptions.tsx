@@ -90,11 +90,11 @@ export function DispatchPrintOptionsContent({
               />
               <label htmlFor={`sec-${l.key}`} className="min-w-0 flex-1 cursor-pointer">
                 <div className="font-medium">{l.label}</div>
-                <div className="text-[10px] text-muted-foreground">{l.hint}</div>
+                <div className="text-xs text-muted-foreground">{l.hint}</div>
               </label>
               <button
                 type="button"
-                className="shrink-0 rounded px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="shrink-0 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
                 onClick={() => only(l.key)}
                 title={`Yalnız ${lowerTr(l.label)} bas`}
               >
@@ -117,7 +117,7 @@ export function DispatchPrintOptionsContent({
             <div className="flex items-center gap-1.5 font-medium">
               <Layers className="h-3.5 w-3.5" /> Listeleri aynı sayfada birleştir
             </div>
-            <div className="text-[10px] text-muted-foreground">
+            <div className="text-xs text-muted-foreground">
               Varsayılan kapalı: her liste kendi sayfasından başlar — çuval listesi
               1,5 sayfa tutarsa çeki listesi kalan yarım sayfaya sıkışmaz.
             </div>
@@ -138,7 +138,7 @@ export function DispatchPrintOptionsContent({
               <div className="flex items-center gap-1.5 font-medium">
                 <MessageSquareText className="h-3.5 w-3.5" /> Çuval notlarını göster
               </div>
-              <div className="text-[10px] text-muted-foreground">
+              <div className="text-xs text-muted-foreground">
                 İç not — varsayılan basılmaz. Kalıcı ayar değişmez; notu olan çuval
                 yoksa etkisi olmaz.
               </div>
@@ -160,7 +160,7 @@ export function DispatchPrintOptionsContent({
               <div className="flex items-center gap-1.5 font-medium">
                 <Tag className="h-3.5 w-3.5" /> Çuval izlerini (etiket) göster
               </div>
-              <div className="text-[10px] text-muted-foreground">
+              <div className="text-xs text-muted-foreground">
                 İç takip işareti — varsayılan basılmaz. ⚠️ Bu belge müşteriye gider.
                 Kalıcı ayar değişmez; izi olan çuval yoksa etkisi olmaz.
               </div>

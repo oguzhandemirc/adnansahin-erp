@@ -81,7 +81,7 @@ export function ColorPickerInput({
           value={text}
           onChange={(e) => commit(e.target.value)}
           placeholder={placeholder}
-          className={cn("pr-8 font-mono text-xs", !isValid && "border-destructive")}
+          className={cn("pr-8 font-mono text-sm", !isValid && "border-destructive")}
         />
         {clearable && text && (
           <button
@@ -122,10 +122,10 @@ export function ColorPickerInput({
               value={text}
               onChange={(e) => commit(e.target.value)}
               placeholder={placeholder}
-              className="font-mono text-xs"
+              className="font-mono text-sm"
             />
             <div>
-              <div className="mb-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+              <div className="mb-1.5 text-xs uppercase tracking-wider text-muted-foreground">
                 Hızlı seçim
               </div>
               <div className="grid grid-cols-10 gap-1">

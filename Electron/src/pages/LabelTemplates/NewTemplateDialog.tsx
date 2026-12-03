@@ -120,7 +120,7 @@ export function NewTemplateDialog({ open, onOpenChange }: Props) {
                 <span className="text-xs font-medium">Serbest etiket</span>
               </Button>
             </div>
-            <p className="mt-1 text-[10px] text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               {isStandalone
                 ? "Bakım/statik etiket — bağlama atanamaz, barkod gerekmez; yalnız Serbest Baskı'da listelenir."
                 : "Bağlama (rulo/kartela/çuval) atanabilir; okunabilir barkod gerektirir."}
@@ -149,7 +149,7 @@ export function NewTemplateDialog({ open, onOpenChange }: Props) {
                   </option>
                 ))}
               </select>
-              <p className="mt-1 text-[10px] text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Kimlik değildir — şablon her bağlama atanabilir; bağlam-dışı alanlar baskıda boş kalır.
               </p>
             </FormField>

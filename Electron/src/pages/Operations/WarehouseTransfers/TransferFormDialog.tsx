@@ -198,7 +198,7 @@ export function TransferFormDialog({ open, onOpenChange, onCreated }: Props) {
                   {pickedSacks.map((sk) => (
                     <tr key={sk.id} className={`border-t first:border-t-0 ${fromId && sk.warehouseId !== null && sk.warehouseId !== fromId ? "bg-amber-50 dark:bg-amber-950/40" : ""}`}>
                       <td className="p-2">
-                        <span className="inline-flex items-center gap-1.5 font-mono text-xs">
+                        <span className="inline-flex items-center gap-1.5 font-mono text-sm">
                           <Package className="h-3.5 w-3.5 text-muted-foreground" />
                           {sk.sackNo}
                         </span>
@@ -245,7 +245,7 @@ export function TransferFormDialog({ open, onOpenChange, onCreated }: Props) {
                 <tbody>
                   {picked.map((p) => (
                     <tr key={p.id} className={`border-t ${fromId && p.warehouseId !== fromId ? "bg-amber-50 dark:bg-amber-950/40" : ""}`}>
-                      <td className="p-2 font-mono text-xs">{p.barcode}</td>
+                      <td className="p-2 font-mono text-sm">{p.barcode}</td>
                       <td className="p-2">{p.itemName}{p.colorName ? ` · ${p.colorName}` : ""}</td>
                       <td className="p-2 text-right tabular-nums">{p.qty}</td>
                       <td className="p-2 text-right">

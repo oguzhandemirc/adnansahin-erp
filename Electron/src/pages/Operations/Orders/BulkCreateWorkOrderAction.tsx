@@ -196,7 +196,7 @@ export function BulkCreateWorkOrderAction({ orders, onDone }: Props) {
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-medium">{g.itemName}</span>
                     {g.colorName && (
-                      <Badge variant="muted" className="gap-1 text-[10px]">
+                      <Badge variant="muted" className="gap-1 text-xs">
                         {g.colorHex && (
                           <span
                             className="h-2 w-2 rounded-full border"
@@ -206,7 +206,7 @@ export function BulkCreateWorkOrderAction({ orders, onDone }: Props) {
                         {g.colorName}
                       </Badge>
                     )}
-                    <Badge variant="muted" className="text-[10px]">
+                    <Badge variant="muted" className="text-xs">
                       {g.width != null ? `${g.width} cm` : "en serbest"}
                     </Badge>
                     <span className="ml-auto text-xs font-medium text-primary">

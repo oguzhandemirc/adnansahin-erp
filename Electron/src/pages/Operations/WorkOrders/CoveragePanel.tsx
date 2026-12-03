@@ -154,7 +154,7 @@ export function CoveragePanel({ lineIds, excludeWorkOrderId }: Props) {
       ) : (
         <>
           <div className="overflow-x-auto">
-            <table className="w-full text-[11px] tabular-nums">
+            <table className="w-full text-sm tabular-nums">
               <thead>
                 <tr className="text-muted-foreground [&>th]:px-1.5 [&>th]:py-1 [&>th]:font-medium">
                   <th className="text-left">Kumaş</th>

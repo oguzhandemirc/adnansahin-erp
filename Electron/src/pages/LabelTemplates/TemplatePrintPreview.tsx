@@ -90,7 +90,7 @@ export function TemplatePrintPreview({
           />
         </div>
       )}
-      <p className="text-center text-[10px] text-muted-foreground">
+      <p className="text-center text-xs text-muted-foreground">
         Örnek veriyle önizleme — {variant.widthMm}×{variant.heightMm} mm.
       </p>
     </div>

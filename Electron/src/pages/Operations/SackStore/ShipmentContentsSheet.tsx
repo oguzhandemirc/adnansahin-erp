@@ -78,7 +78,7 @@ export function ShipmentContentsSheet({ shipment, open, onOpenChange }: Props) {
           <SheetTitle className="flex items-center gap-2">
             <span className="font-mono">{shipment?.shipmentNo}</span>
             {shipment && (
-              <Badge variant="outline" className="text-[10px]">
+              <Badge variant="outline" className="text-xs">
                 {sackStoreStatusLabels[shipment.status]}
               </Badge>
             )}
@@ -193,7 +193,7 @@ function DestinationProcedureEditor({
           <span className="font-medium text-muted-foreground">Kapsam</span>
           <ShipmentDestinationAlign shipment={shipment} onMutated={onMutated} />
           {shipment.destination === "EXPORT" && (
-            <span className="text-[10px] text-muted-foreground">(çuval tartısı zorunlu)</span>
+            <span className="text-xs text-muted-foreground">(çuval tartısı zorunlu)</span>
           )}
         </div>
 
@@ -213,7 +213,7 @@ function DestinationProcedureEditor({
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   placeholder="örn. gümrük beyanname no"
-                  className="h-7 w-48 font-mono text-xs"
+                  className="h-7 w-48 font-mono text-sm"
                   maxLength={64}
                   autoFocus
                 />
@@ -247,7 +247,7 @@ function DestinationProcedureEditor({
 function SummaryStat({ icon: Icon, label, value }: { icon: typeof Package; label: string; value: string }) {
   return (
     <div className="rounded border bg-card p-2">
-      <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+      <div className="flex items-center gap-1 text-xs text-muted-foreground">
         <Icon className="h-3 w-3" /> {label}
       </div>
       <div className="mt-0.5 text-sm font-semibold tabular-nums">{value}</div>

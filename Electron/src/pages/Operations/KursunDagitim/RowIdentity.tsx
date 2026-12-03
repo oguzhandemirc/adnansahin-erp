@@ -21,7 +21,7 @@ export function RowIdentity({ row }: Props) {
         <span className="font-mono text-sm font-semibold">{row.workOrderNumber}</span>
 
         {row.isUrgent && (
-          <Badge variant="destructive" className="gap-1 text-[10px]">
+          <Badge variant="destructive" className="gap-1 text-xs">
             <AlertOctagon className="h-3 w-3" /> ACİL
           </Badge>
         )}
@@ -29,7 +29,7 @@ export function RowIdentity({ row }: Props) {
         <span className="truncate font-medium">{row.itemName ?? "—"}</span>
 
         {row.colorName ? (
-          <Badge variant="muted" className="gap-1.5 px-2 text-[10px]">
+          <Badge variant="muted" className="gap-1.5 px-2 text-xs">
             {row.colorHex && (
               <span
                 className="inline-block h-2.5 w-2.5 rounded-full border border-border"
@@ -40,19 +40,19 @@ export function RowIdentity({ row }: Props) {
             {row.colorName}
           </Badge>
         ) : (
-          <Badge variant="muted" className="text-[10px]">
+          <Badge variant="muted" className="text-xs">
             Renk —
           </Badge>
         )}
 
         {row.isLastStep && (
-          <Badge variant="outline" className="text-[10px]">
+          <Badge variant="outline" className="text-xs">
             Son adım
           </Badge>
         )}
       </div>
 
-      <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]">
+      <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
         <span className="font-mono">Kart: {row.travelerCardNumber ?? "—"}</span>
         <span className="font-mono">
           {row.batchNumbers.length > 0

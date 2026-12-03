@@ -164,7 +164,7 @@ export function PurchaseOrderDetailSheet({ id, onOpenChange, onEdit, onCancel, o
                 <dd className="font-medium">
                   {supplierDisplayName(po)}
                   {supplierRefOf(po)?.kind === "SUBCONTRACTOR" && (
-                    <span className="ml-1.5 rounded bg-muted px-1 py-0.5 text-[10px] uppercase text-muted-foreground">
+                    <span className="ml-1.5 rounded bg-muted px-1 py-0.5 text-xs uppercase text-muted-foreground">
                       {SUPPLIER_KIND_TAG.SUBCONTRACTOR}
                     </span>
                   )}
@@ -224,7 +224,7 @@ export function PurchaseOrderDetailSheet({ id, onOpenChange, onEdit, onCancel, o
                       {po.shortClosedBy?.fullName ?? po.shortClosedBy?.username ?? "—"} ·{" "}
                       {po.shortCloseReason ?? "sebep yazılmamış"}
                     </p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       Bu bir iptal DEĞİL: gelen malın kaydı duruyor, yalnız kalan beklenmiyor.
                     </p>
                   </div>
@@ -280,7 +280,7 @@ export function PurchaseOrderDetailSheet({ id, onOpenChange, onEdit, onCancel, o
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-6 shrink-0 border-amber-300 bg-transparent px-2 text-[11px] dark:border-amber-800"
+                    className="h-6 shrink-0 border-amber-300 bg-transparent px-2 text-xs dark:border-amber-800"
                     disabled={resyncM.isPending}
                     onClick={() => resyncM.mutate()}
                   >
@@ -309,7 +309,7 @@ export function PurchaseOrderDetailSheet({ id, onOpenChange, onEdit, onCancel, o
               </div>
               <div className="overflow-hidden rounded-md border">
                 <table className="w-full text-sm">
-                  <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+                  <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                     <tr>
                       <th className="px-3 py-2 text-left">#</th>
                       <th className="px-3 py-2 text-left">Ürün</th>
@@ -327,8 +327,8 @@ export function PurchaseOrderDetailSheet({ id, onOpenChange, onEdit, onCancel, o
                           <td className="px-3 py-2 text-xs text-muted-foreground">{l.lineNo}</td>
                           <td className="px-3 py-2">
                             <div className="font-medium">{l.item.name}</div>
-                            <div className="text-[11px] text-muted-foreground">{l.item.code}</div>
-                            {l.notes && <div className="mt-0.5 text-[11px]">{l.notes}</div>}
+                            <div className="text-xs text-muted-foreground">{l.item.code}</div>
+                            {l.notes && <div className="mt-0.5 text-xs">{l.notes}</div>}
                           </td>
                           <td className="px-3 py-2 text-right tabular-nums">
                             {fmtQty(l.qty, l.item.unit)}
@@ -356,7 +356,7 @@ export function PurchaseOrderDetailSheet({ id, onOpenChange, onEdit, onCancel, o
                   </tbody>
                 </table>
               </div>
-              <p className="mt-2 flex items-start gap-1.5 text-[11px] text-muted-foreground">
+              <p className="mt-2 flex items-start gap-1.5 text-xs text-muted-foreground">
                 <Info className="mt-0.5 h-3 w-3 shrink-0" />
                 {FIFO_HINT}
               </p>
@@ -383,14 +383,14 @@ export function PurchaseOrderDetailSheet({ id, onOpenChange, onEdit, onCancel, o
                       {onOpenReceipt ? (
                         <button
                           type="button"
-                          className="font-mono text-xs text-primary underline-offset-2 hover:underline"
+                          className="font-mono text-sm text-primary underline-offset-2 hover:underline"
                           title="Mal kabul fişini aç"
                           onClick={() => onOpenReceipt(r.id)}
                         >
                           {r.receiptNo}
                         </button>
                       ) : (
-                        <span className="font-mono text-xs">{r.receiptNo}</span>
+                        <span className="font-mono text-sm">{r.receiptNo}</span>
                       )}
                       <span className="flex items-center gap-2 text-xs text-muted-foreground">
                         {r.deliveryNoteNo && <span>İrs: {r.deliveryNoteNo}</span>}
@@ -533,7 +533,7 @@ function ShortCloseDialog({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
-            <p className="mt-1 text-[11px] text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               Zorunlu (en az 3 karakter). “Kalan neden gelmeyecek” sorusunun cevabı kaydın kendi
               satırına yazılır — tedarikçi değerlendirmesinin verisidir.
             </p>

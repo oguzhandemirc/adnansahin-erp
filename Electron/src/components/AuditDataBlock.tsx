@@ -59,7 +59,7 @@ export function AuditDataBlock({
       {main.length > 0 && <EntryTable entries={main} tableName={tableName} refLabels={refLabels} />}
       {technical.length > 0 && (
         <details className="mt-1">
-          <summary className="cursor-pointer text-[11px] text-muted-foreground">
+          <summary className="cursor-pointer text-xs text-muted-foreground">
             Teknik ayrıntılar ({technical.length})
           </summary>
           <div className="mt-1">
@@ -77,7 +77,7 @@ function EntryTable({ entries, tableName, refLabels }: {
   refLabels: RefLabels;
 }) {
   return (
-    <div className="overflow-hidden rounded-md border bg-muted/30 text-[11px]">
+    <div className="overflow-hidden rounded-md border bg-muted/30 text-xs">
       {entries.map(([key, value]) => (
         <div key={key} className="flex gap-3 border-b px-3 py-1.5 last:border-b-0">
           <span className="w-40 shrink-0 text-muted-foreground">{fieldLabel(key)}</span>
@@ -164,12 +164,12 @@ function NestedValue({ value, depth }: { value: unknown; depth: number }) {
       <div className="space-y-1">
         {value.slice(0, MAX_ITEMS).map((item, i) => (
           <div key={i} className="border-l pl-2">
-            <div className="text-[10px] text-muted-foreground">{i + 1}.</div>
+            <div className="text-xs text-muted-foreground">{i + 1}.</div>
             <NestedValue value={item} depth={depth + 1} />
           </div>
         ))}
         {value.length > MAX_ITEMS && (
-          <div className="text-[10px] text-muted-foreground">… +{value.length - MAX_ITEMS} kayıt daha</div>
+          <div className="text-xs text-muted-foreground">… +{value.length - MAX_ITEMS} kayıt daha</div>
         )}
       </div>
     );
@@ -203,7 +203,7 @@ function RawJsonBlock({ title, data }: { title: string; data: unknown }) {
       <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {title}
       </div>
-      <pre className="max-h-80 overflow-auto rounded-md border bg-muted/40 p-3 text-[11px] leading-relaxed">
+      <pre className="max-h-80 overflow-auto rounded-md border bg-muted/40 p-3 text-xs leading-relaxed">
         {JSON.stringify(data, null, 2)}
       </pre>
     </div>

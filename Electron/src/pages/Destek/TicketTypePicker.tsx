@@ -22,7 +22,7 @@ export function TicketTypePicker({ value, onChange, disabled }: { value: TicketT
           )}
         >
           <span className="block text-sm font-medium">{TYPE_LABEL[t]}</span>
-          <span className="block text-[11px] leading-tight text-muted-foreground">{TYPE_HINT[t]}</span>
+          <span className="block text-xs leading-tight text-muted-foreground">{TYPE_HINT[t]}</span>
         </button>
       ))}
     </div>

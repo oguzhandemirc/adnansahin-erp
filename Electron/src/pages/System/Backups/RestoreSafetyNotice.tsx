@@ -35,7 +35,7 @@ export function RestoreSafetyNotice({
         {safe && (
           <>
             {" "}
-            Dosya: <code className="font-mono text-xs">{safe.fileName}</code>
+            Dosya: <code className="font-mono text-sm">{safe.fileName}</code>
           </>
         )}
         <br />

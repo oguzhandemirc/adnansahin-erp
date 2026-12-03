@@ -183,7 +183,7 @@ export function ChequeSummaryCards({
               <span className="text-sm font-semibold">{b.title}</span>
               <span className="ml-auto text-xs text-muted-foreground">{count} adet</span>
             </div>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">{b.hint}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{b.hint}</p>
             <div className="mt-2 flex flex-col gap-0.5">
               {lines.length === 0 ? (
                 <span className="text-sm text-muted-foreground">—</span>
@@ -229,7 +229,7 @@ function DueCard({ data, isLoading, isError, onSelectDue, activeDueKey }: DueCar
           <CalendarClock className="h-4 w-4" />
           <span className="font-semibold">Vade özeti</span>
         </div>
-        <p className="mt-1 text-[11px]">
+        <p className="mt-1 text-xs">
           Yüklenemedi — vadesi geçmiş/yaklaşan çek OLMADIĞI anlamına gelmez.
         </p>
       </div>
@@ -276,7 +276,7 @@ function DueCard({ data, isLoading, isError, onSelectDue, activeDueKey }: DueCar
         <span className="text-sm font-semibold">Vade durumu</span>
         {isLoading ? <span className="ml-auto text-xs text-muted-foreground">…</span> : null}
       </div>
-      <p className="mt-0.5 text-[11px] text-muted-foreground">
+      <p className="mt-0.5 text-xs text-muted-foreground">
         {/* Kapsam farkı SÖYLENİR: ciro edilen çek yukarıdaki kartta VAR, burada YOK. */}
         Ciro edilenler hariç — alacak üçüncü tarafa geçti
       </p>

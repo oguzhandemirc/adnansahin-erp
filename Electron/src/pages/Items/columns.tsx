@@ -63,7 +63,7 @@ export const itemColumns: ColumnDef<Item>[] = [
   {
     accessorKey: "code",
     header: () => <SortableHeader field="code" label="Kod" />,
-    cell: ({ row }) => <span className="font-mono text-xs">{row.original.code}</span>,
+    cell: ({ row }) => <span className="font-mono text-sm">{row.original.code}</span>,
   },
   {
     accessorKey: "name",
@@ -90,7 +90,7 @@ export const itemColumns: ColumnDef<Item>[] = [
       return (
         <div className="flex flex-wrap gap-1">
           {colors.slice(0, 3).map((c) => (
-            <Badge key={c.colorId} variant="muted" className="gap-1 text-[10px]">
+            <Badge key={c.colorId} variant="muted" className="gap-1 text-xs">
               {c.color.hex && (
                 <span
                   className="h-2 w-2 rounded-full"
@@ -101,7 +101,7 @@ export const itemColumns: ColumnDef<Item>[] = [
             </Badge>
           ))}
           {colors.length > 3 && (
-            <Badge variant="muted" className="text-[10px]">
+            <Badge variant="muted" className="text-xs">
               +{colors.length - 3}
             </Badge>
           )}
@@ -121,12 +121,12 @@ export const itemColumns: ColumnDef<Item>[] = [
       return (
         <div className="flex flex-wrap gap-1">
           {props.slice(0, 3).map((p) => (
-            <Badge key={p.propertyId} variant="muted" className="text-[10px]">
+            <Badge key={p.propertyId} variant="muted" className="text-xs">
               {p.property.name}
             </Badge>
           ))}
           {props.length > 3 && (
-            <Badge variant="muted" className="text-[10px]">
+            <Badge variant="muted" className="text-xs">
               +{props.length - 3}
             </Badge>
           )}

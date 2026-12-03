@@ -64,8 +64,8 @@ export function SwapCommandDialog({
         <DialogHeader className="shrink-0 border-b px-6 py-4">
           <DialogTitle>Kopyaya geçiş (takas)</DialogTitle>
           <DialogDescription>
-            <code className="font-mono text-xs">{copyName}</code> devreye alınır,{" "}
-            <code className="font-mono text-xs">{liveDatabase}</code> kenara çekilir.
+            <code className="font-mono text-sm">{copyName}</code> devreye alınır,{" "}
+            <code className="font-mono text-sm">{liveDatabase}</code> kenara çekilir.
             İki yeniden adlandırma; <code>DATABASE_URL</code> değişmez.
           </DialogDescription>
         </DialogHeader>
@@ -107,7 +107,7 @@ export function SwapCommandDialog({
                     {rollbackCopied ? "Tekrar kopyala" : "Geri alma komutunu kopyala"}
                   </Button>
                 </div>
-                <pre className="max-h-40 overflow-auto rounded-lg border bg-muted/40 p-2 font-mono text-[11px]">
+                <pre className="max-h-40 overflow-auto rounded-lg border bg-muted/40 p-2 font-mono text-sm">
                   {cmds.rollback}
                 </pre>
               </div>
@@ -116,7 +116,7 @@ export function SwapCommandDialog({
                 <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   2) Takas komutu
                 </h4>
-                <pre className="max-h-56 overflow-auto rounded-lg border bg-muted/40 p-2 font-mono text-[11px]">
+                <pre className="max-h-56 overflow-auto rounded-lg border bg-muted/40 p-2 font-mono text-sm">
                   {cmds.forward}
                 </pre>
               </div>

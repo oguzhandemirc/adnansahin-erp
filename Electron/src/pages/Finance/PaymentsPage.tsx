@@ -109,7 +109,7 @@ export function PaymentsPage() {
         ) : (
           <div className="overflow-hidden rounded-md border">
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+              <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2 text-left">Belge No</th>
                   <th className="px-3 py-2 text-left">Yön</th>
@@ -125,7 +125,7 @@ export function PaymentsPage() {
               <tbody>
                 {rows.map((p) => (
                   <tr key={p.id} className={`border-t ${p.status === "CANCELLED" ? "opacity-60" : ""}`}>
-                    <td className="px-3 py-2 font-mono text-xs">{p.docNo}</td>
+                    <td className="px-3 py-2 font-mono text-sm">{p.docNo}</td>
                     <td className="px-3 py-2">
                       <Badge variant="outline" className={p.direction === "IN" ? "text-emerald-600" : "text-amber-700"}>
                         {p.direction === "IN" ? "Tahsilat" : "Ödeme"}
@@ -226,7 +226,7 @@ export function PaymentsPage() {
 function CashLedgerLink({ docNo }: { docNo: string }) {
   const drill = useDrillTarget(cashTxnSearchPath(docNo));
   return (
-    <button type="button" className="font-mono text-xs text-primary hover:underline" title="Kasa defteri satırını aç" onClick={drill.onClick} onAuxClick={drill.onAuxClick} onContextMenu={drill.onContextMenu}>
+    <button type="button" className="font-mono text-sm text-primary hover:underline" title="Kasa defteri satırını aç" onClick={drill.onClick} onAuxClick={drill.onAuxClick} onContextMenu={drill.onContextMenu}>
       {docNo}
     </button>
   );

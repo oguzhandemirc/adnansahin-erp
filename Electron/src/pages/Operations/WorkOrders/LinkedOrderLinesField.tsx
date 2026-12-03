@@ -119,7 +119,7 @@ export function LinkedOrderLinesField({
               <div className="truncate text-sm font-semibold leading-tight">
                 Bağlı Sipariş Kalemleri
               </div>
-              <div className="text-[11px] leading-tight text-muted-foreground">
+              <div className="text-xs leading-tight text-muted-foreground">
                 Bu iş emrinin karşıladığı kalemler
               </div>
             </div>
@@ -156,7 +156,7 @@ export function LinkedOrderLinesField({
       </div>
 
       {lockedReason && (
-        <div className="shrink-0 border-b bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">{lockedReason}</div>
+        <div className="shrink-0 border-b bg-muted/30 px-3 py-2 text-xs text-muted-foreground">{lockedReason}</div>
       )}
 
       {/* Kalem listesi */}
@@ -219,7 +219,7 @@ function Stat({
         <Icon className="h-3 w-3 opacity-70" />
         <AnimatedNumber value={value} flash />
       </div>
-      <div className="mt-1 text-[10px] font-medium uppercase tracking-wide opacity-70">
+      <div className="mt-1 text-xs font-medium uppercase tracking-wide opacity-70">
         {label}
       </div>
     </div>
@@ -248,14 +248,14 @@ function LineCard({
         {/* Sipariş no + müşteri + kaldır */}
         <div className="flex items-start justify-between gap-1.5">
           <div className="min-w-0">
-            <span className="inline-block rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary">
+            <span className="inline-block rounded bg-primary/10 px-1.5 py-0.5 font-mono text-sm font-semibold text-primary">
               {line.orderNumber}
             </span>
             <div className="mt-1 truncate text-xs font-semibold text-foreground">
               {line.customerName}
             </div>
             {line.branchName && (
-              <div className="truncate text-[11px] font-normal text-muted-foreground">
+              <div className="truncate text-xs font-normal text-muted-foreground">
                 Şube: {line.branchName}
                 {line.branchCode ? ` (${line.branchCode})` : ""}
               </div>
@@ -277,7 +277,7 @@ function LineCard({
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs font-medium">{line.itemName}</span>
           {line.itemColorName && (
-            <Badge variant="muted" className="gap-1 text-[10px]">
+            <Badge variant="muted" className="gap-1 text-xs">
               {line.itemColorHex && (
                 <span
                   className="h-2 w-2 rounded-full border"
@@ -295,11 +295,11 @@ function LineCard({
             <span className="text-sm font-bold tabular-nums text-foreground">
               {fmt(line.quantity)}
             </span>
-            <span className="text-[10px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               m{line.width ? ` × ${line.width}cm` : ""}
             </span>
           </span>
-          <span className="text-[10px] font-medium tabular-nums text-muted-foreground">
+          <span className="text-xs font-medium tabular-nums text-muted-foreground">
             {line.openQty === null ? "Açık: ölçülmüyor" : `Açık ${fmt(line.openQty)} m`}
           </span>
         </div>
@@ -308,13 +308,13 @@ function LineCard({
         {(line.orderDeadline || line.requiredProperties.length > 0) && (
           <div className="flex flex-wrap items-center gap-1">
             {line.orderDeadline && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium text-warning">
+              <span className="inline-flex items-center gap-1 rounded-full bg-warning/10 px-1.5 py-0.5 text-xs font-medium text-warning">
                 <CalendarClock className="h-2.5 w-2.5" />
                 {new Date(line.orderDeadline).toLocaleDateString("tr-TR")}
               </span>
             )}
             {line.requiredProperties.map((rp) => (
-              <Badge key={rp.id} variant="outline" className="text-[10px]">
+              <Badge key={rp.id} variant="outline" className="text-xs">
                 {rp.name}
               </Badge>
             ))}

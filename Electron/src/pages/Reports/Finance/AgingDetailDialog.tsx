@@ -101,7 +101,7 @@ export function AgingDetailDialog({ row, asOf, open, onOpenChange }: Props) {
         ) : (
           <div className="max-h-[56vh] overflow-auto rounded-md border">
             <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-muted/80 text-[11px] uppercase text-muted-foreground backdrop-blur">
+              <thead className="sticky top-0 bg-muted/80 text-xs uppercase text-muted-foreground backdrop-blur">
                 <tr>
                   <th className="px-3 py-2 text-left">Belge No</th>
                   <th className="px-3 py-2 text-left">Tür</th>
@@ -117,7 +117,7 @@ export function AgingDetailDialog({ row, asOf, open, onOpenChange }: Props) {
               <tbody>
                 {items.map((it) => (
                   <tr key={it.invoiceId ?? `adj-${it.docNo}`} className="border-t">
-                    <td className="px-3 py-2 font-mono text-xs">{it.docNo}</td>
+                    <td className="px-3 py-2 font-mono text-sm">{it.docNo}</td>
                     <td className="px-3 py-2 text-muted-foreground">{typeLabel(it.type)}</td>
                     <td className="whitespace-nowrap px-3 py-2">{fmtDate(it.issueDate)}</td>
                     <td className="whitespace-nowrap px-3 py-2">

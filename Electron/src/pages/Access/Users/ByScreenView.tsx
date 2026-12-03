@@ -198,18 +198,18 @@ function ScreenCard({
           <div className="flex items-center gap-2">
             <span className="text-sm font-semibold">{screen.title}</span>
             {access === "open" && (
-              <Badge variant="default" className="text-[10px]">
+              <Badge variant="default" className="text-xs">
                 açık
               </Badge>
             )}
           </div>
-          <div className="font-mono text-[11px] text-muted-foreground">{screen.key}</div>
+          <div className="font-mono text-sm text-muted-foreground">{screen.key}</div>
         </div>
         <button
           type="button"
           disabled={disabled}
           onClick={() => onSetAll(screen, !allOn)}
-          className="shrink-0 rounded border px-2 py-1 text-[11px] text-muted-foreground hover:bg-muted disabled:opacity-50"
+          className="shrink-0 rounded border px-2 py-1 text-xs text-muted-foreground hover:bg-muted disabled:opacity-50"
         >
           {allOn ? "Hepsini kaldır" : "Hepsini ver"}
         </button>
@@ -218,7 +218,7 @@ function ScreenCard({
       {/* GİRİŞ İZNİ YOKKEN yetenek işaretlemek ETKİSİZDİR — sessizce bırakmak,
           yöneticiye yetki verdiğini sandırır. */}
       {access === "capability-only" && (
-        <div className="mt-2 flex items-start gap-1.5 rounded border border-amber-500/50 bg-amber-500/10 p-1.5 text-[11px] text-amber-800">
+        <div className="mt-2 flex items-start gap-1.5 rounded border border-amber-500/50 bg-amber-500/10 p-1.5 text-xs text-amber-800">
           <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
           <span>
             Bu ekranı açan yetki seçili değil — aşağıdaki yetenekler <b>etkisiz</b> kalır.
@@ -277,7 +277,7 @@ function Row({
 }) {
   return (
     <div>
-      <div className="text-[10px] uppercase tracking-wide text-muted-foreground/70">
+      <div className="text-xs uppercase tracking-wide text-muted-foreground/70">
         {label}
         {hint && <span className="ml-1 normal-case opacity-80">({hint})</span>}
       </div>
@@ -298,11 +298,11 @@ function Row({
               />
               <span className="min-w-0 text-xs">
                 <span className="font-medium">{labels?.[code] ?? perm?.description ?? code}</span>
-                <span className="ml-1.5 font-mono text-[10px] text-muted-foreground">{code}</span>
+                <span className="ml-1.5 font-mono text-sm text-muted-foreground">{code}</span>
                 {/* Ortak yetki uyarısı — yetkiyi çoğaltmamanın bedeli görünür olsun. */}
                 {others > 0 && (
                   <span
-                    className="ml-1.5 inline-flex items-center gap-0.5 rounded bg-muted px-1 py-px text-[10px] text-muted-foreground"
+                    className="ml-1.5 inline-flex items-center gap-0.5 rounded bg-muted px-1 py-px text-xs text-muted-foreground"
                     title={screensUsing(screens, code)
                       .map((s) => s.title)
                       .join(" · ")}

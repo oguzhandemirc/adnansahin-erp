@@ -77,7 +77,7 @@ export function PanoDagilim({ d }: { d: DistributionBox }) {
           <div className="flex flex-col items-center gap-4 @[20rem]:flex-row">
             <Ring size={132} thickness={18} label="Üretilen kumaş dağılımı" parts={d.dilimler.map((s, i) => ({ value: s.metre, stroke: CHART_STROKE[i % CHART_STROKE.length]! }))}>
               <span className="text-base font-bold tabular-nums">{metre(d.toplam)}</span>
-              <span className="text-[10px] text-muted-foreground">toplam</span>
+              <span className="text-xs text-muted-foreground">toplam</span>
             </Ring>
             <ul className="w-full min-w-0 space-y-1.5 text-xs">
               {d.dilimler.map((s, i) => (

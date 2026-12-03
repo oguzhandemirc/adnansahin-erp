@@ -47,7 +47,7 @@ export function RemovePermissionsConfirm({
       <ul className="divide-y rounded-md border text-xs">
         {rows.map((p) => (
           <li key={p.id} className="flex flex-col px-2 py-1">
-            <span className="whitespace-nowrap font-mono text-[11px] text-destructive">{p.code}</span>
+            <span className="whitespace-nowrap font-mono text-sm text-destructive">{p.code}</span>
             {p.description && <span className="text-muted-foreground">{p.description}</span>}
           </li>
         ))}

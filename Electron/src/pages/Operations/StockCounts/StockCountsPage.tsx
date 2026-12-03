@@ -183,7 +183,7 @@ export function StockCountsPage() {
                         className="cursor-pointer border-t hover:bg-muted/40"
                         onClick={(e) => openTarget(stockCountPath(r.id), e)}
                       >
-                        <td className="p-3 font-mono text-xs">{r.countNo}</td>
+                        <td className="p-3 font-mono text-sm">{r.countNo}</td>
                         <td className="p-3">
                           {format(new Date(r.createdAt), "dd MMM yyyy HH:mm", { locale: tr })}
                         </td>

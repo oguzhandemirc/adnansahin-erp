@@ -513,7 +513,7 @@ export function OrderPickerDialog({
                 <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Seçilenler
                 </div>
-                <div className="mt-0.5 text-[11px] text-muted-foreground">
+                <div className="mt-0.5 text-xs text-muted-foreground">
                   <span className="font-medium text-foreground">
                     {selectedArray.length} kalem
                   </span>{" "}
@@ -525,7 +525,7 @@ export function OrderPickerDialog({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="h-7 px-2 text-[11px]"
+                  className="h-7 px-2 text-xs"
                   onClick={clearAllSelected}
                 >
                   Temizle
@@ -542,10 +542,10 @@ export function OrderPickerDialog({
                   {selectedArray.map((l) => (
                     <li
                       key={l.lineId}
-                      className="group rounded-md border bg-card p-2 text-[11px]"
+                      className="group rounded-md border bg-card p-2 text-xs"
                     >
                       <div className="flex items-start justify-between gap-1">
-                        <span className="font-mono text-xs font-semibold">
+                        <span className="font-mono text-sm font-semibold">
                           {l.orderNumber}
                         </span>
                         <button
@@ -559,7 +559,7 @@ export function OrderPickerDialog({
                       </div>
                       <div className="mt-0.5 text-muted-foreground">{l.customerName}</div>
                       {l.branchName && (
-                        <div className="text-[10px] text-muted-foreground/80">
+                        <div className="text-xs text-muted-foreground/80">
                           Şube: {l.branchName}
                           {l.branchCode ? ` (${l.branchCode})` : ""}
                         </div>
@@ -567,7 +567,7 @@ export function OrderPickerDialog({
                       <div className="mt-1 flex flex-wrap items-center gap-1">
                         <span className="font-medium">{l.itemName}</span>
                         {l.itemColorName && (
-                          <Badge variant="muted" className="gap-1 text-[10px]">
+                          <Badge variant="muted" className="gap-1 text-xs">
                             {l.itemColorHex && (
                               <span
                                 className="h-2 w-2 rounded-full border"
@@ -658,7 +658,7 @@ function DeadlineBadge({ deadline }: { deadline: string | null }) {
         ? "border-warning/40 bg-warning/10 text-warning"
         : "";
   return (
-    <Badge variant={tone === "muted" ? "muted" : "outline"} className={`text-[10px] ${cls}`}>
+    <Badge variant={tone === "muted" ? "muted" : "outline"} className={`text-xs ${cls}`}>
       Termin: {new Date(deadline).toLocaleDateString("tr-TR")}
     </Badge>
   );
@@ -706,7 +706,7 @@ function FetchedOrderRow({
         <span className="text-muted-foreground">·</span>
         <span className="text-sm">{order.customer?.name}</span>
         {order.branch && (
-          <Badge variant="outline" className="gap-1 text-[10px] font-normal">
+          <Badge variant="outline" className="gap-1 text-xs font-normal">
             {order.branch.name}
             {order.branch.code && (
               <span className="font-mono text-muted-foreground">· {order.branch.code}</span>
@@ -739,7 +739,7 @@ function FetchedOrderRow({
                 />
                 <span className="font-medium">{line.item?.name ?? "—"}</span>
                 {line.color && (
-                  <Badge variant="muted" className="gap-1 text-[10px]">
+                  <Badge variant="muted" className="gap-1 text-xs">
                     {line.color.hex && (
                       <span
                         className="h-2 w-2 rounded-full border"
@@ -756,7 +756,7 @@ function FetchedOrderRow({
                 {incompatible && (
                   <Badge
                     variant="outline"
-                    className="border-warning/40 bg-warning/10 text-[10px] text-warning"
+                    className="border-warning/40 bg-warning/10 text-xs text-warning"
                   >
                     {reason}
                   </Badge>
@@ -767,7 +767,7 @@ function FetchedOrderRow({
                       <Badge
                         key={rp.propertyId}
                         variant="outline"
-                        className="text-[10px]"
+                        className="text-xs"
                       >
                         {rp.property.name}
                       </Badge>
@@ -799,11 +799,11 @@ function AnchorBanner({
         <span className="text-foreground">
           Bu seçim sadece eşleşen kalemlerle birleştirilebilir:
         </span>
-        <Badge variant="muted" className="text-[10px]">
+        <Badge variant="muted" className="text-xs">
           {anchor.itemName}
         </Badge>
         {anchor.colorId ? (
-          <Badge variant="muted" className="gap-1 text-[10px]">
+          <Badge variant="muted" className="gap-1 text-xs">
             {anchor.colorHex && (
               <span
                 className="h-2 w-2 rounded-full border"
@@ -813,11 +813,11 @@ function AnchorBanner({
             {anchor.colorName ?? "renk"}
           </Badge>
         ) : (
-          <Badge variant="outline" className="text-[10px]">
+          <Badge variant="outline" className="text-xs">
             renksiz
           </Badge>
         )}
-        <Badge variant="muted" className="text-[10px]">
+        <Badge variant="muted" className="text-xs">
           {anchor.width != null ? `${anchor.width} cm` : "en serbest"}
         </Badge>
       </div>
@@ -854,7 +854,7 @@ function SelectedOrderRow({
         <span className="text-muted-foreground">·</span>
         <span className="text-sm">{order.customerName}</span>
         {order.branchName && (
-          <Badge variant="outline" className="gap-1 text-[10px] font-normal">
+          <Badge variant="outline" className="gap-1 text-xs font-normal">
             {order.branchName}
             {order.branchCode && (
               <span className="font-mono text-muted-foreground">· {order.branchCode}</span>
@@ -877,7 +877,7 @@ function SelectedOrderRow({
             />
             <span className="font-medium">{l.itemName}</span>
             {l.itemColorName && (
-              <Badge variant="muted" className="gap-1 text-[10px]">
+              <Badge variant="muted" className="gap-1 text-xs">
                 {l.itemColorHex && (
                   <span
                     className="h-2 w-2 rounded-full border"
@@ -894,7 +894,7 @@ function SelectedOrderRow({
             {l.requiredProperties.length > 0 && (
               <span className="ml-auto flex flex-wrap gap-1">
                 {l.requiredProperties.map((rp) => (
-                  <Badge key={rp.id} variant="outline" className="text-[10px]">
+                  <Badge key={rp.id} variant="outline" className="text-xs">
                     {rp.name}
                   </Badge>
                 ))}

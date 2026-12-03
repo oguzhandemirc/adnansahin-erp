@@ -26,7 +26,7 @@ export function RollChecklist({ rolls, selected, onToggle, loading, emptyText }:
               {r.colorName ? ` · ${r.colorName}` : ""}
             </span>
             {/* Barkodsuz top MEŞRU — etiket basmayan kullanıcıda olağan. */}
-            <span className="font-mono text-xs text-muted-foreground">{r.barcode ?? "—"}</span>
+            <span className="font-mono text-sm text-muted-foreground">{r.barcode ?? "—"}</span>
             <span className="w-20 text-right tabular-nums">{r.qty} m</span>
           </label>
         ))

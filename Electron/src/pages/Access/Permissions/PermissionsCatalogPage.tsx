@@ -140,7 +140,7 @@ export function PermissionsCatalogPage() {
                 {atanmamis.map((p) => (
                   <code
                     key={p.id}
-                    className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[11px] text-amber-800 dark:text-amber-300"
+                    className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-sm text-amber-800 dark:text-amber-300"
                     title={p.description ?? undefined}
                   >
                     {p.code}
@@ -205,7 +205,7 @@ export function PermissionsCatalogPage() {
                                   <div className="flex min-w-0 items-center gap-1.5">
                                     <span
                                       className={cn(
-                                        "truncate font-mono text-xs",
+                                        "truncate font-mono text-sm",
                                         wild && "font-semibold text-destructive",
                                       )}
                                       title={p.code}
@@ -215,7 +215,7 @@ export function PermissionsCatalogPage() {
                                     {wild && (
                                       <Badge
                                         variant="destructive"
-                                        className="shrink-0 text-[10px]"
+                                        className="shrink-0 text-xs"
                                         title="Bu yetki, kategorideki tüm alt yetkileri otomatik kapsar."
                                       >
                                         tüm yetkiler

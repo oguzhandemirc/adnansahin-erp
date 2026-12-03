@@ -40,7 +40,7 @@ export function SavedViewsMenu({ compact = false }: { compact?: boolean } = {}) 
           <Bookmark className="h-3.5 w-3.5" />
           {compact ? null : "Görünümler"}
           {views.length > 0 && (
-            <span className="ml-0.5 rounded bg-muted px-1 text-[10px] tabular-nums">
+            <span className="ml-0.5 rounded bg-muted px-1 text-xs tabular-nums">
               {views.length}
             </span>
           )}

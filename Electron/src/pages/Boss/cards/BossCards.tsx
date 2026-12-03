@@ -88,7 +88,7 @@ export function UretimCard({ data }: { data: BossProduction }) {
       </div>
       {data.stations.length > 0 && (
         <div className="space-y-1 border-t pt-2.5">
-          <p className="text-[11px] text-muted-foreground">İstasyon doluluğu</p>
+          <p className="text-xs text-muted-foreground">İstasyon doluluğu</p>
           {data.stations.slice(0, 6).map((s) => (
             <div key={s.name} className="flex items-baseline justify-between gap-2 text-xs">
               <span className="truncate">{s.name}</span>

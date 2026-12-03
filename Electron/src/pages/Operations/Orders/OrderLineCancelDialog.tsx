@@ -131,21 +131,21 @@ export function OrderLineCancelDialog({ open, onOpenChange, orderId, lineId, onC
                 <ul className="space-y-1 text-sm">
                   {preview.affectedWorkOrders.map((w) => (
                     <li key={w.id} className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs">{w.workOrderNumber}</span>
+                      <span className="font-mono text-sm">{w.workOrderNumber}</span>
                       {w.willBecomeStock && (
-                        <Badge variant="muted" className="text-[10px]">
+                        <Badge variant="muted" className="text-xs">
                           son bağ → stok üretimine döner
                         </Badge>
                       )}
                       {w.blockedNoTargetItem && (
-                        <Badge variant="destructive" className="text-[10px]">
+                        <Badge variant="destructive" className="text-xs">
                           hedef kumaşı yok — dönemez
                         </Badge>
                       )}
                     </li>
                   ))}
                 </ul>
-                <p className="mt-1.5 text-[11px] text-muted-foreground">
+                <p className="mt-1.5 text-xs text-muted-foreground">
                   İş emirleri iptal edilmez, yalnız bu siparişle bağları kopar.
                 </p>
               </div>

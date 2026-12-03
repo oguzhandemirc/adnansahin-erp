@@ -58,7 +58,7 @@ export function OrdersDetailModal({
                 return (
                   <TableRow key={r.id}>
                     <TableCell className="font-medium">{r.customer}</TableCell>
-                    <TableCell className="font-mono text-xs">{r.orderNumber}</TableCell>
+                    <TableCell className="font-mono text-sm">{r.orderNumber}</TableCell>
                     <TableCell>{r.branch}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatNumber(r.qty, 0)} m</TableCell>
                     <TableCell className="text-right tabular-nums text-success">

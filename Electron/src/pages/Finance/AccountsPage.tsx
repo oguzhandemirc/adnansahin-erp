@@ -206,7 +206,7 @@ function AccountTable({
       )}
       <div className="overflow-hidden rounded-md border">
       <table className="w-full text-sm">
-        <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+        <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
           <tr>
             <th className="px-3 py-2 text-left">Kod</th>
             <th className="px-3 py-2 text-left">Ad</th>
@@ -218,12 +218,12 @@ function AccountTable({
         <tbody>
           {rows.map((a) => (
             <tr key={a.id} className={`border-t ${a.isActive ? "" : "opacity-60"}`}>
-              <td className="px-3 py-2 font-mono text-xs">{a.code}</td>
+              <td className="px-3 py-2 font-mono text-sm">{a.code}</td>
               <td className="px-3 py-2 font-medium">{a.name}</td>
               {showBank && (
                 <td className="px-3 py-2 text-muted-foreground">
                   {a.bankName ?? "—"}
-                  {a.iban ? <div className="font-mono text-xs">{a.iban}</div> : null}
+                  {a.iban ? <div className="font-mono text-sm">{a.iban}</div> : null}
                 </td>
               )}
               <td className="px-3 py-2">{a.currency}</td>

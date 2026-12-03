@@ -160,7 +160,7 @@ export function GoodsReceiptDetailSheet({ id, onOpenChange, sync }: Props) {
                   <dd className="flex items-center gap-1.5">
                     {supplierDisplayName(r)}
                     {supplierRefOf(r)?.kind === "SUBCONTRACTOR" && (
-                      <span className="rounded bg-muted px-1 py-0.5 text-[10px] uppercase text-muted-foreground">
+                      <span className="rounded bg-muted px-1 py-0.5 text-xs uppercase text-muted-foreground">
                         {SUPPLIER_KIND_TAG.SUBCONTRACTOR}
                       </span>
                     )}
@@ -207,7 +207,7 @@ export function GoodsReceiptDetailSheet({ id, onOpenChange, sync }: Props) {
                           fişin birimiyle geçer — yani anlaşılan fiyat sessizce
                           başka bir para biriminde faturalanır. */}
                       {r.purchaseOrder.currency !== r.currency && (
-                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
                           Sipariş {r.purchaseOrder.currency}, fiş {r.currency} — fiyatlar fişin para
                           biriminde faturalanır
                         </span>
@@ -234,7 +234,7 @@ export function GoodsReceiptDetailSheet({ id, onOpenChange, sync }: Props) {
                     <tbody>
                       {r.rolls.map((roll) => (
                         <tr key={roll.id} className="border-t">
-                          <td className="p-2 font-mono text-xs">{roll.barcode ?? "—"}</td>
+                          <td className="p-2 font-mono text-sm">{roll.barcode ?? "—"}</td>
                           <td className="p-2">
                             {roll.item.name}
                             {roll.color ? ` · ${roll.color.name}` : ""}
@@ -276,7 +276,7 @@ export function GoodsReceiptDetailSheet({ id, onOpenChange, sync }: Props) {
                             <td className="p-2">
                               {l.itemName}
                               {l.itemCode ? (
-                                <span className="ml-1 font-mono text-xs text-muted-foreground">{l.itemCode}</span>
+                                <span className="ml-1 font-mono text-sm text-muted-foreground">{l.itemCode}</span>
                               ) : null}
                               {reversed && (
                                 <Badge

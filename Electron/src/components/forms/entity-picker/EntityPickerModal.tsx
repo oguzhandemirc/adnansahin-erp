@@ -289,7 +289,7 @@ function PickerRow({
             {label}
           </div>
           {subLabel && (
-            <div className="truncate text-[11px] text-muted-foreground">{subLabel}</div>
+            <div className="truncate text-xs text-muted-foreground">{subLabel}</div>
           )}
         </div>
         {selected && <Check className="h-4 w-4 shrink-0 text-primary" />}

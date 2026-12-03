@@ -16,11 +16,11 @@ export function OrderOpenKpiBody({ fulfill }: { fulfill: LinkedFulfillment }) {
         <small>m</small>
       </div>
       <div className="kpi-sub" style={{ gap: "6px", flexWrap: "wrap" }}>
-        <span className="num" style={{ color: "var(--muted)", fontSize: "12px" }}>
+        <span className="num" style={{ color: "var(--muted)", fontSize: "0.75rem" }}>
           {formatNumber(fulfill.requested, 0)} istendi · {formatNumber(fulfill.shipped, 0)} sevk
         </span>
         {fulfill.unmeasured > 0 && (
-          <span style={{ color: "var(--muted)", fontSize: "12px" }}>
+          <span style={{ color: "var(--muted)", fontSize: "0.75rem" }}>
             · {fulfill.unmeasured} kalem metre dışı
           </span>
         )}

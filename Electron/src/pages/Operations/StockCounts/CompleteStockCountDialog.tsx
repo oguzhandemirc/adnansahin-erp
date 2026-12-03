@@ -133,7 +133,7 @@ export function CompleteStockCountDialog({ count, onOpenChange, onCompleted }: P
               <h3 className="text-sm font-semibold text-amber-900 dark:text-amber-200">
                 Muhtemelen atlanacak — {scope.outOfScope.length} satır
               </h3>
-              <p className="mt-1 text-[11px] text-amber-900/80 dark:text-amber-200/80">
+              <p className="mt-1 text-xs text-amber-900/80 dark:text-amber-200/80">
                 Eksik işaretli ama bu sırada durumu değişmiş toplar. Kayıttan DÜŞÜLMEZLER; sebepleri
                 tutanağa yazılır.
               </p>
@@ -163,7 +163,7 @@ export function CompleteStockCountDialog({ count, onOpenChange, onCompleted }: P
             </ul>
           </section>
 
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Yukarıdaki liste bir ÖNGÖRÜDÜR: son kararı sunucu, tamamlama anındaki taze veriyle
             verir. Bu arada sevk edilen / taşınan / çuvala giren toplar işlenmez ve sebebiyle
             tutanağa yazılır.

@@ -68,7 +68,7 @@ const detailColumns: ColumnDef<PlanDeviationDetailRow, unknown>[] = [
     accessorKey: "rollBarcode",
     header: "Top",
     cell: ({ row }) => (
-      <div className="font-mono text-xs">
+      <div className="font-mono text-sm">
         {row.original.rollBarcode ?? "—"}
         {row.original.childBarcode ? (
           <span className="text-muted-foreground"> → {row.original.childBarcode}</span>

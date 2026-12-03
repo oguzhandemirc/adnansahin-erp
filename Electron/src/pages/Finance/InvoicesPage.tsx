@@ -225,7 +225,7 @@ export function InvoicesPage() {
         ) : (
           <div className="overflow-hidden rounded-md border">
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+              <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2 text-left">Belge No</th>
                   <th className="px-3 py-2 text-left">Tür</th>
@@ -245,7 +245,7 @@ export function InvoicesPage() {
                   const st = settlementOf(inv);
                   return (
                     <tr key={inv.id} className={`border-t ${inv.status === "CANCELLED" ? "opacity-60" : ""}`}>
-                      <td className="px-3 py-2 font-mono text-xs">{inv.docNo}</td>
+                      <td className="px-3 py-2 font-mono text-sm">{inv.docNo}</td>
                       <td className="px-3 py-2">{INVOICE_TYPE_LABEL[inv.type]}</td>
                       <td className="px-3 py-2 font-medium">{partyName(inv.cari)}</td>
                       <td className="px-3 py-2 whitespace-nowrap">

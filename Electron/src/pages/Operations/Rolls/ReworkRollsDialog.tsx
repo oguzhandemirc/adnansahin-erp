@@ -275,7 +275,7 @@ export function ReworkRollsDialog({ open, onOpenChange, mode = "rework", rolls, 
               ))}
             </select>
             {steps.length > 0 && (
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {steps.map((s) => s.station?.name ?? "—").join(" → ")}
               </p>
             )}
@@ -379,7 +379,7 @@ export function ReworkRollsDialog({ open, onOpenChange, mode = "rework", rolls, 
               bu kayıtlar kapanır ve mal <strong>yeni bir barkodla</strong> döner. Eski etiketleri toptan
               sökün, yoksa sahada okutulamayan kâğıt kalır.
             </p>
-            <p className="mt-1 font-mono text-[11px]">{labelAtRisk.map((r) => r.barcode).join(" · ")}</p>
+            <p className="mt-1 font-mono text-sm">{labelAtRisk.map((r) => r.barcode).join(" · ")}</p>
           </div>
         )}
 
@@ -392,7 +392,7 @@ export function ReworkRollsDialog({ open, onOpenChange, mode = "rework", rolls, 
         <div className="max-h-40 divide-y overflow-auto rounded-md border text-sm">
           {rolls.map((r) => (
             <div key={r.id} className="flex items-center gap-3 px-3 py-1.5">
-              <span className="font-mono text-xs">{r.barcode ?? "—"}</span>
+              <span className="font-mono text-sm">{r.barcode ?? "—"}</span>
               <span className="flex-1 truncate">
                 {r.item?.name ?? "—"}
                 {r.color?.name ? ` · ${r.color.name}` : ""}

@@ -162,7 +162,7 @@ export function CancelPurchaseOrderDialog({ orderId, onOpenChange, onCancelled }
                 onChange={(e) => setReason(e.target.value)}
                 disabled={blocked || alreadyCancelled}
               />
-              <p className="mt-1 text-[11px] text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Sebep kaydın kendi satırına yazılır ve altı ay sonra da okunur — “neden iptal edildi”
                 sorusunun tek cevabı budur.
               </p>

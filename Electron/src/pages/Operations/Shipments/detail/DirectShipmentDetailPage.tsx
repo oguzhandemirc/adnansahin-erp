@@ -34,7 +34,7 @@ export function DirectShipmentDetailPage() {
       <PageHeader
         title={d?.shipmentNo ?? "Fasondan Sevk"}
         titleExtra={
-          <Badge variant="outline" className="border-amber-500/40 text-[10px] text-amber-600">
+          <Badge variant="outline" className="border-amber-500/40 text-xs text-amber-600">
             Fasondan Sevk
           </Badge>
         }

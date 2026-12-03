@@ -67,7 +67,7 @@ export function AgingBlockTable({ block, buckets, rows, storedComparable, onOpen
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+          <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
             <tr>
               <th className="px-3 py-2 text-left">Cari</th>
               {buckets.map((b) => (

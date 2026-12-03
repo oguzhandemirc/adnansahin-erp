@@ -128,7 +128,7 @@ export function OpenLinesPanel({
         <>
           <div className="overflow-hidden rounded-md border">
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+              <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2 text-left">Beklenen</th>
                   <th className="px-3 py-2 text-left">Ürün</th>
@@ -155,17 +155,17 @@ export function OpenLinesPanel({
                       <td className="px-3 py-2 whitespace-nowrap">
                         <span className={EXPECTED_TONE_CLASS[tone]}>{fmtDate(po.expectedDate)}</span>
                         {hint && (
-                          <div className={cn("text-[11px]", EXPECTED_TONE_CLASS[tone])}>{hint}</div>
+                          <div className={cn("text-xs", EXPECTED_TONE_CLASS[tone])}>{hint}</div>
                         )}
                       </td>
                       <td className="px-3 py-2">
                         <div className="font-medium">{r.item.name}</div>
-                        <div className="text-[11px] text-muted-foreground">{r.item.code}</div>
+                        <div className="text-xs text-muted-foreground">{r.item.code}</div>
                       </td>
                       <td className="px-3 py-2">{supplierDisplayName(po)}</td>
-                      <td className="px-3 py-2 font-mono text-xs">
+                      <td className="px-3 py-2 font-mono text-sm">
                         {po.orderNo}
-                        <div className="text-[11px] text-muted-foreground">{r.lineNo}. kalem</div>
+                        <div className="text-xs text-muted-foreground">{r.lineNo}. kalem</div>
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums">{fmtQty(r.qty, r.item.unit)}</td>
                       <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">
@@ -183,7 +183,7 @@ export function OpenLinesPanel({
             </table>
           </div>
 
-          <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
+          <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
             <Info className="mt-0.5 h-3 w-3 shrink-0" />
             {FIFO_HINT}
           </p>

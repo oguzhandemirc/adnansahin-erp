@@ -62,7 +62,7 @@ export function ItemSelect({ value, onChange, selected, placeholder = "Ürün se
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate">{text}</span>
           {row && (
-            <Badge variant="muted" className="shrink-0 px-1 py-0 text-[10px] font-normal">
+            <Badge variant="muted" className="shrink-0 px-1 py-0 text-xs font-normal">
               {ITEM_TYPE_LABEL[row.itemType]}
             </Badge>
           )}

@@ -23,7 +23,7 @@ export function OrderLinePriceField({ line, customerId, currency, onPatch }: { l
   return (
     <div>
       <Input className="w-full text-sm" type="number" step="0.01" min={0} placeholder="Birim fiyat" aria-label="Birim fiyat" value={line.unitPrice ?? ""} onChange={(e) => onPatch({ unitPrice: e.target.value })} />
-      {helper && <p className="mt-1 text-[10px] text-muted-foreground">{helper}</p>}
+      {helper && <p className="mt-1 text-xs text-muted-foreground">{helper}</p>}
     </div>
   );
 }

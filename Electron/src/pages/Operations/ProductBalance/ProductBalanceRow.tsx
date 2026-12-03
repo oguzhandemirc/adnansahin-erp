@@ -95,7 +95,7 @@ export const ProductBalanceRow = memo(function ProductBalanceRow({ group: g, isO
         >
           {fmt(g.ham)}
           {g.yariMamul > 0 && (
-            <span className="block text-[10px] text-cyan-700 dark:text-cyan-400">
+            <span className="block text-xs text-cyan-700 dark:text-cyan-400">
               + {fmt(g.yariMamul)} yarı mamul
             </span>
           )}
@@ -111,7 +111,7 @@ export const ProductBalanceRow = memo(function ProductBalanceRow({ group: g, isO
                 {fmt(g.uretilecek)} m
               </span>
               {g.malzemeAcigi > 0 && (
-                <span className="flex items-center gap-1 text-[10px] text-amber-600/80 dark:text-amber-400/80">
+                <span className="flex items-center gap-1 text-xs text-amber-600/80 dark:text-amber-400/80">
                   <AlertTriangle className="h-3 w-3" /> ham açığı{" "}
                   {fmt(g.malzemeAcigi)}
                 </span>
@@ -181,7 +181,7 @@ export const ProductBalanceRow = memo(function ProductBalanceRow({ group: g, isO
                                 <Button
                                   size="sm"
                                   variant="outline"
-                                  className="h-6 gap-1.5 text-[11px]"
+                                  className="h-6 gap-1.5 text-xs"
                                   onClick={() => onOpenWo(g, s)}
                                 >
                                   <Factory className="h-3 w-3" /> İş Emri
@@ -194,7 +194,7 @@ export const ProductBalanceRow = memo(function ProductBalanceRow({ group: g, isO
                     </tbody>
                   </table>
                 </div>
-                <p className="mt-1 text-[10px] text-muted-foreground">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Ham {fmt(g.ham)} m
                   {g.yariMamul > 0 ? ` + yarı mamul ${fmt(g.yariMamul)} m` : ""} bu
                   en'ler arasında ortaktır — yukarıdaki üretilecek toplamı{" "}
@@ -251,7 +251,7 @@ export const ProductBalanceRow = memo(function ProductBalanceRow({ group: g, isO
                       >
                         <span className="flex items-center gap-1.5">
                           <span className="font-mono">{w.batchNumber}</span>
-                          <Badge variant="muted" className="text-[10px]">
+                          <Badge variant="muted" className="text-xs">
                             {workOrderStatusLabels[w.status as WorkOrderStatus] ?? w.status}
                           </Badge>
                         </span>

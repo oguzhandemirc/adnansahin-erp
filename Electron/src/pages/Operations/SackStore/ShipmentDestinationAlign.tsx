@@ -36,13 +36,13 @@ export function ShipmentDestinationAlign({ shipment, onMutated }: { shipment: Sa
         <Globe className="h-3.5 w-3.5 text-muted-foreground" />
         {current}
         {lock.source && (
-          <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+          <span className="flex items-center gap-1 text-xs text-muted-foreground">
             <Lock className="h-3 w-3" /> {destinationSourceLabels[lock.source]} {destinationLabels[lock.destination]}
           </span>
         )}
         {differs && planned && (
           <PermissionGate permission="shipping:write">
-            <Button size="sm" variant="outline" className="h-6 text-[11px]" disabled={destMut.isPending} onClick={() => destMut.mutate({ d: lock.destination!, chosen: false })}>
+            <Button size="sm" variant="outline" className="h-6 text-xs" disabled={destMut.isPending} onClick={() => destMut.mutate({ d: lock.destination!, chosen: false })}>
               Karttaki yöne eşitle ({destinationLabels[lock.destination]})
             </Button>
           </PermissionGate>
@@ -77,7 +77,7 @@ export function ShipmentDestinationAlign({ shipment, onMutated }: { shipment: Sa
         )}
       </PermissionGate>
       {planned && lock && (
-        <span className="text-[10px] text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           Seçim {shipment.branch ? "şubenin" : "carinin"} kartına yazılır ve kilitlenir.
         </span>
       )}

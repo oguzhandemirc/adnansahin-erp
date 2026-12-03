@@ -80,7 +80,7 @@ export function FasonStepRollSelectModal({
             {mode === "dispatch" ? "'a sevk edilecek." : "'a aktarılacak."}
           </p>
           {mode === "transfer" && (
-            <p className="inline-flex items-start gap-1 text-[11px] text-warning">
+            <p className="inline-flex items-start gap-1 text-xs text-warning">
               <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
               Mevcut toplar kapatılıp doğan toplar {destinationName}'a sevk edilir; geri alma iki adımlı.
             </p>
@@ -94,7 +94,7 @@ export function FasonStepRollSelectModal({
             </span>
             <button
               type="button"
-              className="text-[11px] font-medium text-primary hover:underline"
+              className="text-xs font-medium text-primary hover:underline"
               onClick={() =>
                 setSelected(allSelected ? new Set() : new Set(rolls.map((r) => r.id)))
               }
@@ -117,13 +117,13 @@ export function FasonStepRollSelectModal({
                   <span className="flex min-w-0 flex-1 items-center gap-1.5">
                     <span className="font-mono">{r.barcode ?? "açık kumaş"}</span>
                     {r.batchNumber && (
-                      <Badge variant="outline" className="shrink-0 font-mono text-[10px]">
+                      <Badge variant="outline" className="shrink-0 font-mono text-sm">
                         {r.batchNumber}
                       </Badge>
                     )}
                     {r.item && <span className="truncate text-muted-foreground">{r.item.name}</span>}
                     {r.color && (
-                      <Badge variant="muted" className="text-[10px]">
+                      <Badge variant="muted" className="text-xs">
                         {r.color.name}
                       </Badge>
                     )}

@@ -319,17 +319,17 @@ function WOActionRow({
           tones={workOrderStatusTones}
         />
         {wo.targetQuantity != null && wo.targetQuantity > 0 && (
-          <Badge variant="muted" className="text-[10px]">
+          <Badge variant="muted" className="text-xs">
             {wo.targetQuantity.toLocaleString("tr-TR", { useGrouping: false })} m hedef
           </Badge>
         )}
         {wo.producedRollCount > 0 && (
-          <Badge variant="muted" className="text-[10px]">
+          <Badge variant="muted" className="text-xs">
             {wo.producedRollCount} rulo üretilmiş
           </Badge>
         )}
         {!wo.isSoleOrder && (
-          <Badge variant="outline" className="text-[10px]">
+          <Badge variant="outline" className="text-xs">
             +{wo.otherOrdersCount} başka sipariş bağlı
           </Badge>
         )}
@@ -340,7 +340,7 @@ function WOActionRow({
         {wo.isSoleOrder && selected !== "CANCEL_WO" && (
           <Badge
             variant="outline"
-            className="border-amber-500/40 text-[10px] text-amber-700 dark:text-amber-400"
+            className="border-amber-500/40 text-xs text-amber-700 dark:text-amber-400"
             title="Bu iş emrinin tek siparişi bu — bağ kalkınca iş emri Stok üretimine döner"
           >
             Stok üretimine döner

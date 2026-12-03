@@ -106,7 +106,7 @@ export function SackRow({
           )}
         />
         <span className="shrink-0 font-semibold">{sack.seqLabel ?? `Çuval #${sack.seq}`}</span>
-        <span className="shrink-0 font-mono text-xs text-muted-foreground">{sack.sackNo}</span>
+        <span className="shrink-0 font-mono text-sm text-muted-foreground">{sack.sackNo}</span>
         <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
           {sack.weightKg != null ? `${num(sack.weightKg)} kg` : "tartılmadı"} · {rolls.length} top
           {sack.returnedCount > 0 && (
@@ -115,7 +115,7 @@ export function SackRow({
         </span>
         {hint && <span className="min-w-0 truncate text-xs text-muted-foreground">{hint}</span>}
         {isFiltering && (
-          <span className="ml-auto shrink-0 rounded bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-medium text-amber-600">
+          <span className="ml-auto shrink-0 rounded bg-amber-500/10 px-1.5 py-0.5 text-xs font-medium text-amber-600">
             {rolls.length} eşleşen
           </span>
         )}
@@ -174,7 +174,7 @@ export function SackRow({
           )}
 
           {!isFiltering && sack.swatches.length > 0 && (
-            <div className="mt-2 space-y-0.5 border-t pt-1.5 text-[11px] text-muted-foreground">
+            <div className="mt-2 space-y-0.5 border-t pt-1.5 text-xs text-muted-foreground">
               {sack.swatches.map((sw) => (
                 <div key={sw.id} className="flex items-center justify-between gap-2">
                   <span className="truncate">

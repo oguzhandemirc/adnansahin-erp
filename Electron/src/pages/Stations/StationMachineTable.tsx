@@ -104,7 +104,7 @@ export function StationMachineTable({
                           Cihazlar
                           <span
                             className={cn(
-                              "ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold",
+                              "ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-semibold",
                               devices.length > 0
                                 ? "bg-primary/10 text-primary"
                                 : "bg-muted text-muted-foreground",

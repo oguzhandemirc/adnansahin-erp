@@ -104,18 +104,18 @@ export function DocVersionBar({
     <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-md border bg-background px-2 py-1.5">
       <div className="min-w-0">
         {/* Satır 1 — kimlik + durum (sade). */}
-        <div className="flex flex-wrap items-center gap-2 text-[12px]">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-mono font-semibold">{current.documentNo}</span>
           <Badge variant="outline">Rev.{current.version}</Badge>
           <Badge variant={meta.variant}>{meta.label}</Badge>
           {current.reconstructed && (
-            <span className="inline-flex items-center gap-1 text-[11px] text-amber-700">
+            <span className="inline-flex items-center gap-1 text-xs text-amber-700">
               <FileWarning className="h-3.5 w-3.5" /> geriye dönük
             </span>
           )}
         </div>
         {/* Satır 2 — donma zamanı + revizyon/iptal nedeni (soluk, ikincil). */}
-        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           <span>donduruldu: {safeFormat(current.snapshot.frozenAt, "dd.MM.yyyy HH:mm")}</span>
           {current.status === "ACTIVE" && current.reissueReason && (
             <span>· revizyon: «{current.reissueReason}»</span>
@@ -255,12 +255,12 @@ export function DocVersionHistory({
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-2">
-        <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           Versiyon Geçmişi
         </div>
-        {q.isLoading && <div className="p-2 text-[12px] text-muted-foreground">Yükleniyor…</div>}
+        {q.isLoading && <div className="p-2 text-xs text-muted-foreground">Yükleniyor…</div>}
         {!q.isLoading && versions.length === 0 && (
-          <div className="p-2 text-[12px] leading-relaxed text-muted-foreground">{emptyText}</div>
+          <div className="p-2 text-xs leading-relaxed text-muted-foreground">{emptyText}</div>
         )}
         <div className="max-h-72 space-y-1 overflow-auto">
           {versions.map((v) => (
@@ -271,7 +271,7 @@ export function DocVersionHistory({
                 onSelectVersion(v.version === currentVersion ? null : v.version);
                 setOpen(false);
               }}
-              className={`flex w-full flex-col gap-0.5 rounded border px-2 py-1.5 text-left text-[11px] hover:bg-muted ${
+              className={`flex w-full flex-col gap-0.5 rounded border px-2 py-1.5 text-left text-xs hover:bg-muted ${
                 v.version === currentVersion ? "border-primary bg-muted/40" : "border-transparent"
               }`}
             >

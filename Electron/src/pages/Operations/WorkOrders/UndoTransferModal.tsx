@@ -128,7 +128,7 @@ export function UndoTransferModal({ open, onOpenChange, workOrderId, dispatchId,
                         <span className="font-mono">{r.barcode ?? "açık kumaş"}</span>
                         <span className="truncate text-muted-foreground">{r.itemName}</span>
                         {r.colorName && (
-                          <Badge variant="muted" className="text-[10px]">
+                          <Badge variant="muted" className="text-xs">
                             {r.colorName}
                           </Badge>
                         )}

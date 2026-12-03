@@ -153,7 +153,7 @@ export function QuickCreateLookup({
         </Button>
       </div>
       <SimilarNamesWarning entity={cfg.apiEntity} name={name} />
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Kaydedilince <strong>kodu</strong> hücreye yazılır ve aynı değeri taşıyan diğer satırlar da
         güncellenir.
       </p>

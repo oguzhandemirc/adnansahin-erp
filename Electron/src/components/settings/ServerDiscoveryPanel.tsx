@@ -112,18 +112,18 @@ export function ServerDiscoveryPanel({
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">
-                  <Badge variant="outline" className="text-[10px]">
+                  <Badge variant="outline" className="text-xs">
                     {sourceLabel(c.via)}
                   </Badge>
                   {mismatch && (
-                    <Badge variant="destructive" className="text-[10px]">
+                    <Badge variant="destructive" className="text-xs">
                       <AlertTriangle className="mr-1 h-3 w-3" />
                       farklı kurulum
                     </Badge>
                   )}
                   {/* Kimlik YOKLUĞU uyuşmazlık DEĞİLDİR — eski sürüm olabilir. */}
                   {!c.identity && (
-                    <Badge variant="secondary" className="text-[10px]">
+                    <Badge variant="secondary" className="text-xs">
                       kimlik bilgisi yok
                     </Badge>
                   )}
@@ -135,7 +135,7 @@ export function ServerDiscoveryPanel({
                   <button
                     type="button"
                     onClick={() => setOpenKey(open ? null : g.key)}
-                    className="flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+                    className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
                   >
                     <Network className="h-3 w-3" />
                     {open
@@ -155,7 +155,7 @@ export function ServerDiscoveryPanel({
                               {a.host}:{a.port}
                               {` · ${a.rttMs} ms`}
                             </span>
-                            <Badge variant="outline" className="text-[10px]">
+                            <Badge variant="outline" className="text-xs">
                               {sourceLabel(a.via)}
                             </Badge>
                           </button>
@@ -171,7 +171,7 @@ export function ServerDiscoveryPanel({
       </ul>
 
       {state && (state.scan.ran || state.mdns.error) && (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {state.scan.ran
             ? `${state.scan.targets} adres tarandı (port ${(state.scan.ports ?? []).join(", ") || "—"}), ${state.scan.open} yanıt.`
             : ""}

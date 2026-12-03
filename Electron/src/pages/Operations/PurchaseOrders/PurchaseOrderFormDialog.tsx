@@ -281,7 +281,7 @@ export function PurchaseOrderFormDialog({ open, orderId, onOpenChange, onSaved }
               <div>
                 <Label>Beklenen tarih (opsiyonel)</Label>
                 <DatePickerInput className="mt-1" value={expectedDate} disabled={editBlocked} onChange={setExpectedDate} />
-                <p className="mt-1 text-[11px] text-muted-foreground">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Boş bırakılırsa sipariş “gecikmiş” sayılmaz.
                 </p>
               </div>

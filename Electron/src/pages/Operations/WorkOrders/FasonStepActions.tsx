@@ -154,7 +154,7 @@ export function FasonStepActions({ step, steps, workOrderId, withStationLabel = 
         )}
       >
         {withStationLabel && (
-          <span className="text-[11px] font-medium text-muted-foreground">{stationName}:</span>
+          <span className="text-xs font-medium text-muted-foreground">{stationName}:</span>
         )}
         {showBulk && (
           <div className="flex flex-col gap-0.5">
@@ -171,7 +171,7 @@ export function FasonStepActions({ step, steps, workOrderId, withStationLabel = 
               {plannedFirm && <span className="font-normal opacity-90">→ {plannedFirm}</span>}
             </Button>
             {bulkDisabled && (
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 Önce bu adıma fason firma planlayın.
               </span>
             )}
@@ -193,7 +193,7 @@ export function FasonStepActions({ step, steps, workOrderId, withStationLabel = 
               <span className="font-normal opacity-90">→ {nextStationName}</span>
             </Button>
             {transferDisabled && (
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 Sonraki fason firması planlanmamış.
               </span>
             )}

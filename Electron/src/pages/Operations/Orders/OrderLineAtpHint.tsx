@@ -38,7 +38,7 @@ export function OrderLineAtpHint({ itemId, colorId, width }: Props) {
   if (!itemId) return null;
 
   if (q.isLoading) {
-    return <p className="text-[10px] text-muted-foreground">Stok bakılıyor…</p>;
+    return <p className="text-xs text-muted-foreground">Stok bakılıyor…</p>;
   }
   if (!q.data?.data) return null;
 
@@ -51,7 +51,7 @@ export function OrderLineAtpHint({ itemId, colorId, width }: Props) {
 
   return (
     <p
-      className="text-[10px] text-muted-foreground"
+      className="text-xs text-muted-foreground"
       title="Anlık serbest stok — rezervasyon değildir"
     >
       {hasNone ? (

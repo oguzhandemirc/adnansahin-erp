@@ -20,7 +20,7 @@ const stationColumns: ColumnDef<WipStationRow, unknown>[] = [
       ) : (
         <div className="text-right font-medium tabular-nums">
           {fmtNum(row.original.waitingQty)} m
-          <div className="text-[10px] font-normal text-muted-foreground">
+          <div className="text-xs font-normal text-muted-foreground">
             {fmtInt(row.original.waitingCount)} top
           </div>
         </div>

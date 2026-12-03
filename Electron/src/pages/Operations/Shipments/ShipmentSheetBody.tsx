@@ -77,7 +77,7 @@ export function ShipmentSheetBody({
                 <span className="text-muted-foreground">termin {safeFormat(o.deadline, "dd.MM.yyyy")}</span>
               )}
             </div>
-            <table className="w-full text-[11px] tabular-nums">
+            <table className="w-full text-xs tabular-nums">
               <thead>
                 <tr className="text-muted-foreground [&>th]:px-1 [&>th]:py-0.5 [&>th]:font-medium">
                   <th className="text-left">Kumaş</th>
@@ -122,7 +122,7 @@ export function ShipmentSheetBody({
             <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
               <Undo2 className="h-3.5 w-3.5" /> Bu sevkiyattan iade edilenler ({d.summary.returnedCount})
             </div>
-            <div className="space-y-0.5 text-[11px]">
+            <div className="space-y-0.5 text-xs">
               {d.returnedRolls.map((r) => (
                 <div key={r.id} className="flex items-center justify-between gap-2">
                   <span className="font-mono">{r.barcode ?? "—"}</span>
@@ -145,7 +145,7 @@ export function ShipmentSheetBody({
               Çuval İçeriği ({q || onlyMatch ? `${filteredSacks.length}/${d.sacks.length}` : d.sacks.length})
             </div>
             {filteredSacks.length === 0 ? (
-              <div className="text-[11px] text-muted-foreground">Aramaya uyan top yok.</div>
+              <div className="text-xs text-muted-foreground">Aramaya uyan top yok.</div>
             ) : (
               <div className="space-y-2">
                 {filteredSacks.map(({ sack, rolls, matchedIds }) => (

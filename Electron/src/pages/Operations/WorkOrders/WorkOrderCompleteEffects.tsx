@@ -15,7 +15,7 @@ export function WorkOrderCompleteEffects({ remainingSteps, dispositionCount }: P
         {remainingSteps.length > 0 ? (
           <li>
             <span className="font-medium text-foreground">{remainingSteps.length}</span> kalan adım{" "}
-            <Badge variant="muted" className="text-[10px]">
+            <Badge variant="muted" className="text-xs">
               ATLANDI
             </Badge>{" "}
             olacak ({remainingSteps.map((s) => s.stationName).join(", ")})
@@ -31,7 +31,7 @@ export function WorkOrderCompleteEffects({ remainingSteps, dispositionCount }: P
         )}
         <li>
           İş emri durumu{" "}
-          <Badge variant="muted" className="text-[10px]">
+          <Badge variant="muted" className="text-xs">
             TAMAMLANDI
           </Badge>{" "}
           olacak

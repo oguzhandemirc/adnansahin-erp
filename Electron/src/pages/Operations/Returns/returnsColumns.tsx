@@ -19,7 +19,7 @@ export const returnColumns: ColumnDef<ReturnRow>[] = [
     header: "Belge No",
     cell: ({ row }) =>
       row.original.returnNo ? (
-        <span className="font-mono text-xs">{row.original.returnNo}</span>
+        <span className="font-mono text-sm">{row.original.returnNo}</span>
       ) : (
         <span className="text-muted-foreground">—</span>
       ),
@@ -31,7 +31,7 @@ export const returnColumns: ColumnDef<ReturnRow>[] = [
       <span className="flex items-center gap-1.5 text-xs">
         {safeFormat(row.original.createdAt, "dd.MM.yyyy HH:mm")}
         {row.original.cancelledAt && (
-          <Badge variant="destructive" className="px-1 py-0 text-[10px] leading-tight">
+          <Badge variant="destructive" className="px-1 py-0 text-xs leading-tight">
             İptal
           </Badge>
         )}
@@ -48,7 +48,7 @@ export const returnColumns: ColumnDef<ReturnRow>[] = [
     header: "Sipariş",
     cell: ({ row }) =>
       row.original.order ? (
-        <span className="font-mono text-xs">{row.original.order.orderNumber}</span>
+        <span className="font-mono text-sm">{row.original.order.orderNumber}</span>
       ) : (
         <span className="text-muted-foreground">—</span>
       ),
@@ -74,7 +74,7 @@ export const returnColumns: ColumnDef<ReturnRow>[] = [
     header: "Barkod",
     cell: ({ row }) =>
       row.original.roll?.barcode ? (
-        <span className="font-mono text-xs">{row.original.roll.barcode}</span>
+        <span className="font-mono text-sm">{row.original.roll.barcode}</span>
       ) : (
         <span className="text-muted-foreground">—</span>
       ),
@@ -116,7 +116,7 @@ export const returnColumns: ColumnDef<ReturnRow>[] = [
         <div className="flex flex-col gap-0.5">
           <span>{row.original.qualityGrade?.name ?? "—"}</span>
           {shelf && (
-            <Badge variant="outline" className="w-fit px-1 py-0 text-[10px] leading-tight">
+            <Badge variant="outline" className="w-fit px-1 py-0 text-xs leading-tight">
               {shelf}
             </Badge>
           )}

@@ -270,16 +270,16 @@ function InstructionEditor({
         className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
       />
       {locked ? (
-        <p className="mt-1 text-[11px] text-muted-foreground">
+        <p className="mt-1 text-xs text-muted-foreground">
           Sevk kabul/iptal edilmiş — talimat kilitli, değiştirilemez.
         </p>
       ) : !trimmed && stepNote?.trim() ? (
-        <p className="mt-1 text-[11px] text-muted-foreground">
+        <p className="mt-1 text-xs text-muted-foreground">
           Boş bırakılırsa adım talimatı basılır:{" "}
           <span className="font-medium text-orange-700">«{stepNote.trim()}»</span>
         </p>
       ) : (
-        <p className="mt-1 text-[11px] text-muted-foreground">
+        <p className="mt-1 text-xs text-muted-foreground">
           Fişe işlenir ve baskıda görünür. Genel sevk notundan ayrıdır.
         </p>
       )}

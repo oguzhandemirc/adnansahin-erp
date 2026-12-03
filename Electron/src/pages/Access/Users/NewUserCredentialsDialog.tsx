@@ -72,7 +72,7 @@ export function NewUserCredentialsDialog({ user, password, onOpenChange, onManag
               (cred?.cardCode ? (
                 <>
                   <QRCodeSVG value={cred.cardCode} size={168} level="M" />
-                  <div className="text-[10px] uppercase tracking-wide text-neutral-500">
+                  <div className="text-xs uppercase tracking-wide text-neutral-500">
                     QR Personel Kartı
                   </div>
                 </>

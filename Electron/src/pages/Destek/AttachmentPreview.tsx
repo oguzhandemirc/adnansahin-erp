@@ -51,7 +51,7 @@ export function AttachmentPreview({ a }: { a: TicketAttachment }) {
   const expired = thumb.error ? readDestekError(thumb.error).code === "ATTACHMENT_EXPIRED" : false;
   if (a.deleted || expired) {
     return (
-      <div className="flex items-center gap-2 rounded-md border border-dashed px-2 py-1.5 text-[11px] text-muted-foreground">
+      <div className="flex items-center gap-2 rounded-md border border-dashed px-2 py-1.5 text-xs text-muted-foreground">
         <ImageOff className="h-3.5 w-3.5 shrink-0" />
         <span>Ek süresi dolduğu için silindi · {a.name} · {formatBytes(a.size)}</span>
       </div>
@@ -82,7 +82,7 @@ export function AttachmentPreview({ a }: { a: TicketAttachment }) {
           </span>
         )}
       </button>
-      {error && <span className="text-[11px] text-destructive">{error}</span>}
+      {error && <span className="text-xs text-destructive">{error}</span>}
       {viewing && <ImageViewer a={a} onClose={() => setViewing(false)} />}
     </div>
   );

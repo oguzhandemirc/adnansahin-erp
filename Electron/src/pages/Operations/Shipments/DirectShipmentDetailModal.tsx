@@ -32,7 +32,7 @@ export function DirectShipmentDetailModal({ directShipmentId, open, onOpenChange
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <span className="font-mono">{d?.shipmentNo ?? "Fasondan Sevk"}</span>
-            <Badge variant="outline" className="border-amber-500/40 text-[10px] text-amber-600">
+            <Badge variant="outline" className="border-amber-500/40 text-xs text-amber-600">
               Fasondan Sevk
             </Badge>
           </DialogTitle>

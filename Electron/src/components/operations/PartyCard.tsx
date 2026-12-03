@@ -31,7 +31,7 @@ export function PartyCard({ customer, branch, emptyLabel = "—" }: Props) {
           <Building2 className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Müşteri
           </div>
           <div className="truncate text-base font-semibold leading-tight text-foreground">
@@ -39,7 +39,7 @@ export function PartyCard({ customer, branch, emptyLabel = "—" }: Props) {
           </div>
         </div>
         {customer?.code && (
-          <span className="shrink-0 self-start rounded-md border bg-background px-2 py-1 font-mono text-xs text-muted-foreground">
+          <span className="shrink-0 self-start rounded-md border bg-background px-2 py-1 font-mono text-sm text-muted-foreground">
             {customer.code}
           </span>
         )}
@@ -49,14 +49,14 @@ export function PartyCard({ customer, branch, emptyLabel = "—" }: Props) {
       {branch && (
         <div className="grid grid-cols-2 gap-px border-t bg-border">
           <div className="bg-background px-4 py-2.5">
-            <div className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+            <div className="flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
               <MapPin className="h-3 w-3" /> Şube
             </div>
             <div className="mt-0.5 truncate text-sm font-medium text-foreground">{branch.name}</div>
             {location && <div className="truncate text-xs text-muted-foreground">{location}</div>}
           </div>
           <div className="bg-background px-4 py-2.5">
-            <div className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+            <div className="flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
               <Hash className="h-3 w-3" /> İhracat Kodu
             </div>
             <div className="mt-0.5 truncate font-mono text-sm font-medium text-foreground">

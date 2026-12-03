@@ -19,7 +19,7 @@ export function stopColumns({ labelOf, nowMs, actions }: Deps): ColumnDef<Machin
       cell: ({ row }) => (
         <span className="flex flex-col">
           <span>{row.original.machine.name}</span>
-          <span className="text-muted-foreground font-mono text-xs">{row.original.machine.code}</span>
+          <span className="text-muted-foreground font-mono text-sm">{row.original.machine.code}</span>
         </span>
       ),
     },
@@ -37,14 +37,14 @@ export function stopColumns({ labelOf, nowMs, actions }: Deps): ColumnDef<Machin
         );
       },
     },
-    { id: "start", header: "Başlangıç", cell: ({ row }) => <span className="font-mono text-xs">{formatDateTime(row.original.startedAt)}</span> },
+    { id: "start", header: "Başlangıç", cell: ({ row }) => <span className="font-mono text-sm">{formatDateTime(row.original.startedAt)}</span> },
     {
       id: "duration",
       header: "Süre",
       cell: ({ row }) => {
         const r = row.original;
         return (
-          <span className={cn("font-mono text-xs", !r.endedAt && "text-amber-700 dark:text-amber-300")}>
+          <span className={cn("font-mono text-sm", !r.endedAt && "text-amber-700 dark:text-amber-300")}>
             {formatDuration(r.durationSec, r.startedAt, r.endedAt, nowMs)}
             {r.endedAt ? "" : " · sürüyor"}
           </span>

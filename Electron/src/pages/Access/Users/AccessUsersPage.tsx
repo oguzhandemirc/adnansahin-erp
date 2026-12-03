@@ -250,7 +250,7 @@ export function AccessUsersPage() {
             ) : (
               filtered.map((user) => (
                 <TableRow key={user.id} className={user.isActive ? undefined : "opacity-60"}>
-                  <TableCell className="font-mono text-xs">{user.username}</TableCell>
+                  <TableCell className="font-mono text-sm">{user.username}</TableCell>
                   <TableCell>{user.fullName}</TableCell>
                   <TableCell>
                     <Badge

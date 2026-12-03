@@ -170,7 +170,7 @@ export function RelabelPrintForCustomer({
 
       {/* Canlı önizleme — seçilen müşteriyle, AKTİF DİLDE (baskıyla birebir) */}
       {preview && (
-        <div className="text-[11px] text-muted-foreground">
+        <div className="text-xs text-muted-foreground">
           Aktif dil: <strong>{preview.language}</strong> ·{" "}
           {preview.mode === "text" ? "ham komut (görsel yok)" : "önizleme = baskı"}
         </div>
@@ -182,7 +182,7 @@ export function RelabelPrintForCustomer({
           Etiket alınamadı: {(previewQuery.error as Error).message}
         </div>
       ) : preview?.mode === "text" ? (
-        <pre className="h-[520px] w-full overflow-auto whitespace-pre-wrap break-all rounded border bg-muted/20 p-3 font-mono text-[11px] leading-relaxed">
+        <pre className="h-[520px] w-full overflow-auto whitespace-pre-wrap break-all rounded border bg-muted/20 p-3 font-mono text-sm leading-relaxed">
           {preview.content}
         </pre>
       ) : (
@@ -219,7 +219,7 @@ export function RelabelPrintForCustomer({
         )}
       </div>
       {!hasBarcode && (
-        <p className="text-[11px] text-amber-700">
+        <p className="text-xs text-amber-700">
           Bu topun barkodu yok (açık kumaş) — etiket basılamaz; önce Tambur'da kesilmeli.
         </p>
       )}

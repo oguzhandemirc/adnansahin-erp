@@ -1044,7 +1044,7 @@ function NumberRangeFilter({
       )}
       title={placeholder}
     >
-      <span className="text-[10px] text-muted-foreground">{def.label}</span>
+      <span className="text-xs text-muted-foreground">{def.label}</span>
       <Input
         type="number"
         inputMode="decimal"

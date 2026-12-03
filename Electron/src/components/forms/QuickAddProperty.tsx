@@ -95,7 +95,7 @@ export function QuickAddProperty({
       />
 
       <div>
-        <div className="mb-1 text-[11px] text-muted-foreground">
+        <div className="mb-1 text-xs text-muted-foreground">
           Bu özelliği hangi istasyon uygular? (zorunlu)
         </div>
         <div className="h-40">

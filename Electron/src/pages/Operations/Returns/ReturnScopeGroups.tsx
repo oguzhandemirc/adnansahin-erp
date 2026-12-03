@@ -117,7 +117,7 @@ function SackRows({
             <Package className="h-3.5 w-3.5 text-muted-foreground" />
             {s.sackNo}
           </button>
-          {s.packageNo != null && <span className="rounded bg-muted px-1.5 text-[11px]">Ambalaj {s.packageNo}</span>}
+          {s.packageNo != null && <span className="rounded bg-muted px-1.5 text-xs">Ambalaj {s.packageNo}</span>}
           {s.packingGroupName && <span className="text-muted-foreground">{s.packingGroupName}</span>}
           <span className="ml-auto tabular-nums text-muted-foreground">{n}/{ids.length} top</span>
         </div>

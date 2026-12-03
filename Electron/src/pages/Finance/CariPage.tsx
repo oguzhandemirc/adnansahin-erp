@@ -132,7 +132,7 @@ export function CariPage() {
             )}
             <div className="overflow-hidden rounded-md border">
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+              <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2 text-left">Kod</th>
                   <th className="px-3 py-2 text-left">Ünvan</th>
@@ -148,14 +148,14 @@ export function CariPage() {
               <tbody>
                 {rows.map((c) => (
                   <tr key={c.id} className="border-t">
-                    <td className="px-3 py-2 font-mono text-xs">{c.code}</td>
+                    <td className="px-3 py-2 font-mono text-sm">{c.code}</td>
                     <td className="px-3 py-2 font-medium">
                       <span className={c.isActive ? undefined : "text-muted-foreground"}>{c.name}</span>
                       {/* Pasifleştirme buradan yapılabildiği için görünür de olmalı:
                           rozetsiz satır "kaydettim ama hiçbir şey değişmedi" hissi
                           verir ve pasif cari yeni fatura/tahsilatı REDDEDER. */}
                       {!c.isActive && (
-                        <Badge variant="outline" className="ml-2 text-[10px] text-muted-foreground">
+                        <Badge variant="outline" className="ml-2 text-xs text-muted-foreground">
                           Pasif
                         </Badge>
                       )}

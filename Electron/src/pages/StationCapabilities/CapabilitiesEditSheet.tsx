@@ -181,7 +181,7 @@ export function CapabilitiesEditSheet({ station, open, onOpenChange }: Props) {
             <div className="mb-3 flex items-center gap-1.5 text-sm font-medium">
               <Sparkles className="h-3.5 w-3.5 text-muted-foreground" />
               Özellikler
-              <Badge variant="muted" className="ml-1 text-[10px]">
+              <Badge variant="muted" className="ml-1 text-xs">
                 {propertyIds.length}
               </Badge>
             </div>
@@ -209,7 +209,7 @@ export function CapabilitiesEditSheet({ station, open, onOpenChange }: Props) {
                     <span className="min-w-0 flex-1 truncate text-sm" title={row.name}>
                       {row.name}
                       {row.isNew && (
-                        <span className="ml-1 text-[10px] text-muted-foreground">(yeni)</span>
+                        <span className="ml-1 text-xs text-muted-foreground">(yeni)</span>
                       )}
                     </span>
                     <div className="flex shrink-0 gap-1">
@@ -224,7 +224,7 @@ export function CapabilitiesEditSheet({ station, open, onOpenChange }: Props) {
                             type="button"
                             size="sm"
                             variant={row.mode === m ? "default" : "outline"}
-                            className="h-7 px-2 text-[11px]"
+                            className="h-7 px-2 text-xs"
                             disabled={autoBlocked}
                             title={
                               autoBlocked

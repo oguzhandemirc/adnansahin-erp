@@ -170,11 +170,11 @@ export function KursunDagitimPage() {
                   <Badge variant="muted" className="tabular-nums">
                     {t.count}
                   </Badge>
-                  <span className="text-muted-foreground text-[11px] tabular-nums">
+                  <span className="text-muted-foreground text-xs tabular-nums">
                     {formatNumber(t.meters, 0)} m
                   </span>
                   {t.staleCount > 0 && (
-                    <Badge variant="outline" className="text-warning-foreground text-[10px]">
+                    <Badge variant="outline" className="text-warning-foreground text-xs">
                       {t.staleCount} bayat
                     </Badge>
                   )}

@@ -34,7 +34,7 @@ export function PurchaseOrderTable({ rows, onDetail, onEdit, onCancel }: Props) 
   return (
     <div className="overflow-hidden rounded-md border">
       <table className="w-full text-sm">
-        <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+        <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
           <tr>
             <th className="px-3 py-2 text-left">Sipariş No</th>
             <th className="px-3 py-2 text-left">Tedarikçi</th>
@@ -69,25 +69,25 @@ export function PurchaseOrderTable({ rows, onDetail, onEdit, onCancel }: Props) 
                 className={cn("cursor-pointer border-t hover:bg-muted/40", cancelled && "opacity-60")}
                 onClick={() => onDetail(o)}
               >
-                <td className="px-3 py-2 font-mono text-xs">
+                <td className="px-3 py-2 font-mono text-sm">
                   {o.orderNo}
-                  <div className="text-[11px] text-muted-foreground">{o.currency}</div>
+                  <div className="text-xs text-muted-foreground">{o.currency}</div>
                 </td>
                 <td className="px-3 py-2">
                   <div className="flex items-center gap-1.5">
                     <span className="font-medium">{sup?.name ?? "—"}</span>
                     {sup?.kind === "SUBCONTRACTOR" && (
-                      <span className="rounded bg-muted px-1 py-0.5 text-[10px] uppercase text-muted-foreground">
+                      <span className="rounded bg-muted px-1 py-0.5 text-xs uppercase text-muted-foreground">
                         {SUPPLIER_KIND_TAG.SUBCONTRACTOR}
                       </span>
                     )}
                   </div>
-                  {sup?.code && <div className="text-[11px] text-muted-foreground">{sup.code}</div>}
+                  {sup?.code && <div className="text-xs text-muted-foreground">{sup.code}</div>}
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">{fmtDate(o.orderDate)}</td>
                 <td className="px-3 py-2 whitespace-nowrap">
                   <span className={EXPECTED_TONE_CLASS[tone]}>{fmtDate(o.expectedDate)}</span>
-                  {hint && <div className={cn("text-[11px]", EXPECTED_TONE_CLASS[tone])}>{hint}</div>}
+                  {hint && <div className={cn("text-xs", EXPECTED_TONE_CLASS[tone])}>{hint}</div>}
                 </td>
                 <td className="px-3 py-2 text-right tabular-nums">{o._count.lines}</td>
                 <td className="px-3 py-2 text-right tabular-nums">
@@ -102,7 +102,7 @@ export function PurchaseOrderTable({ rows, onDetail, onEdit, onCancel }: Props) 
                   {/* Short-close AYRI söylenir (G2 dikişi): CLOSED rozetinin
                       "tüm kalemler karşılandı" ipucu short-closed siparişte
                       YALAN olurdu — kapanış kullanıcı kararıydı, karşılanma değil. */}
-                  <div className="mt-0.5 text-[11px] text-muted-foreground">
+                  <div className="mt-0.5 text-xs text-muted-foreground">
                     {o.shortClosedAt ? "kalanı gelmeyecek (kapatıldı)" : PO_STATUS_HINT[o.status]}
                   </div>
                 </td>

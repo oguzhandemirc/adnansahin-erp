@@ -1,6 +1,7 @@
 import { Check, Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
+import { FONT_SCALES, resolveFontScale } from "@/lib/font-scale";
 import { usePreferences } from "@/providers/PreferencesProvider";
 import { ACCENT_PRESETS, type DensityPref, type ThemePref } from "@/types/preferences";
 
@@ -23,6 +24,7 @@ const RAINBOW =
 export function AppearanceControls() {
   const { prefs, setPreference } = usePreferences();
   const { setTheme } = useTheme();
+  const fontScale = resolveFontScale(prefs.fontScale);
 
   const chooseTheme = (t: ThemePref) => {
     setTheme(t);
@@ -71,10 +73,27 @@ export function AppearanceControls() {
               onClick={() => setPreference({ density: d.key })}
             >
               <span className="font-medium">{d.label}</span>
-              <span className="text-[10px] opacity-70">{d.hint}</span>
+              <span className="text-xs opacity-70">{d.hint}</span>
             </Choice>
           ))}
         </div>
+      </Section>
+
+      <Section title="Yazı Boyutu">
+        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Yazı boyutu">
+          {FONT_SCALES.map((s) => (
+            <Choice
+              key={s.key}
+              active={fontScale === s.key}
+              onClick={() => setPreference({ fontScale: s.key })}
+              role="radio"
+            >
+              <span className={cn("font-semibold leading-none", s.sample)}>Aa</span>
+              <span>{s.label}</span>
+            </Choice>
+          ))}
+        </div>
+        <p className="mt-1.5 text-xs text-muted-foreground">Yalnız sizin hesabınızda geçerlidir.</p>
       </Section>
     </div>
   );
@@ -93,15 +112,19 @@ function Choice({
   active,
   onClick,
   children,
+  role,
 }: {
   active: boolean;
   onClick: () => void;
   children: React.ReactNode;
+  role?: "radio";
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      role={role}
+      aria-checked={role ? active : undefined}
       className={cn(
         "flex flex-col items-center justify-center gap-1 rounded-md border p-2 text-xs transition-colors",
         active

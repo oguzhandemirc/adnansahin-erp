@@ -67,7 +67,7 @@ export function BossShell() {
           <BossMenu onNavigate={(to) => navigateTabRouter(BOSS_TAB_ID, to)} />
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold leading-tight">Fabrika Özeti</p>
-            <p className="truncate text-[11px] text-muted-foreground">{user?.username}</p>
+            <p className="truncate text-xs text-muted-foreground">{user?.username}</p>
           </div>
         </div>
         <div className="app-no-drag flex shrink-0 items-center gap-1">

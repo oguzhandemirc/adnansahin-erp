@@ -35,7 +35,7 @@ export function LastBatchBadge({ className }: { className?: string }) {
     <span
       className={cn(
         "inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/10",
-        "px-2 py-0.5 text-[11px] font-semibold text-primary",
+        "px-2 py-0.5 text-xs font-semibold text-primary",
         className,
       )}
       title="Son verilmiş parti numarası. Sıradaki numarayı garanti etmez."

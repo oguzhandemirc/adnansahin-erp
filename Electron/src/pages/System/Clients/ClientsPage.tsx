@@ -107,7 +107,7 @@ export function ClientsPage() {
                       <TableRow key={c.instanceId}>
                         <TableCell className="font-medium">
                           {clientTitle(c.deviceName, c.instanceId)}
-                          <div className="font-mono text-[11px] text-muted-foreground">
+                          <div className="font-mono text-sm text-muted-foreground">
                             {c.instanceId.slice(0, 8)}
                           </div>
                         </TableCell>
@@ -121,7 +121,7 @@ export function ClientsPage() {
                             <span className="text-muted-foreground">—</span>
                           )}
                           {eski && (
-                            <div className="text-[11px] text-warning">
+                            <div className="text-xs text-warning">
                               güncel değil (yayında {c.expectedVersion})
                             </div>
                           )}
@@ -129,7 +129,7 @@ export function ClientsPage() {
                               yanıltır. Ayrıca kendi başına bulgu: künye başlıkları
                               2026-09-04'te geldi → beyan etmeyen kurulum zaten eski. */}
                           {!c.declared && (
-                            <div className="text-[11px] text-muted-foreground">
+                            <div className="text-xs text-muted-foreground">
                               sürümünü bildirmiyor — adres bilgisinden okundu
                             </div>
                           )}
@@ -138,7 +138,7 @@ export function ClientsPage() {
                           {c.lastUser ? (
                             <>
                               {c.lastUser.fullName ?? c.lastUser.username}
-                              <div className="text-[11px] text-muted-foreground">
+                              <div className="text-xs text-muted-foreground">
                                 {c.lastUser.username}
                                 {c.lastUser.isSystemAccount && " · en yetkili hesap"}
                               </div>
@@ -150,7 +150,7 @@ export function ClientsPage() {
                         </TableCell>
                         <TableCell className="text-sm">
                           {agoLabel(c.lastSeenAt, snap.now)}
-                          <div className="text-[11px] text-muted-foreground">
+                          <div className="text-xs text-muted-foreground">
                             {stamp(c.lastSeenAt)}
                           </div>
                         </TableCell>

@@ -28,7 +28,7 @@ export function CashTxnTable({ rows, onCancel }: Props) {
   return (
     <div className="overflow-hidden rounded-md border">
       <table className="w-full text-sm">
-        <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+        <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
           <tr>
             <th className="px-3 py-2 text-left">Belge No</th>
             <th className="px-3 py-2 text-left">Tür</th>
@@ -48,7 +48,7 @@ export function CashTxnTable({ rows, onCancel }: Props) {
             const amountText = withSign(r.direction, money(r.amount, r.currency));
             return (
               <tr key={r.id} className={`border-t ${cancelled ? "opacity-60" : ""}`}>
-                <td className="px-3 py-2 font-mono text-xs">{r.docNo}</td>
+                <td className="px-3 py-2 font-mono text-sm">{r.docNo}</td>
                 <td className="px-3 py-2">
                   <Badge variant="outline" className={DIRECTION_TONE[r.direction]}>
                     {KIND_LABEL[r.kind]}
@@ -96,7 +96,7 @@ function PaymentLink({ payment }: { payment: NonNullable<CashTxnRow["payment"]> 
   const drill = useDrillTarget(paymentSearchPath(payment.docNo));
   return (
     <button type="button" className="text-left text-primary hover:underline" title="Tahsilat/Ödeme kaydını aç" onClick={drill.onClick} onAuxClick={drill.onAuxClick} onContextMenu={drill.onContextMenu}>
-      <span className="font-mono text-xs">{payment.docNo}</span>
+      <span className="font-mono text-sm">{payment.docNo}</span>
       <span className="ml-1 text-xs text-muted-foreground">{payment.direction === "IN" ? "Tahsilat" : "Ödeme"} · {payment.cari.name}</span>
     </button>
   );

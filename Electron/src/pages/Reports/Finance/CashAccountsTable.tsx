@@ -51,7 +51,7 @@ export function CashAccountsTable({ report, selectedAccountId, onSelect }: Props
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+          <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
             <tr>
               <th className="px-3 py-2 text-left">Tür</th>
               <th className="px-3 py-2 text-left">Hesap</th>
@@ -86,7 +86,7 @@ export function CashAccountsTable({ report, selectedAccountId, onSelect }: Props
                         <span className="ml-1 text-xs font-normal text-muted-foreground">(pasif)</span>
                       ) : null}
                     </div>
-                    <div className="font-mono text-xs text-muted-foreground">{a.code}</div>
+                    <div className="font-mono text-sm text-muted-foreground">{a.code}</div>
                   </td>
                   <td className="px-3 py-2 text-muted-foreground">{a.currency}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">

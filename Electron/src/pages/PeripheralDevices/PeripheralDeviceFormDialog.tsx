@@ -321,7 +321,7 @@ export function PeripheralDeviceFormDialog({ open, onOpenChange, initial, onSubm
                     hint="1. grup = değer · sabit-satır için: (\d+\.\d+)B"
                     className="col-span-2"
                   >
-                    <Input className="font-mono text-xs" {...form.register("identifyPattern")} placeholder="(\d+(?:\.\d+)?)" />
+                    <Input className="font-mono text-sm" {...form.register("identifyPattern")} placeholder="(\d+(?:\.\d+)?)" />
                   </FormField>
                   <label className="flex items-center gap-2 self-end pb-2 text-sm">
                     <input type="checkbox" {...form.register("simulate")} /> Simülasyon (sahte değer)

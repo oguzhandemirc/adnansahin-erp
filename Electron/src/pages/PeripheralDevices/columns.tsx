@@ -46,7 +46,7 @@ function TestCell({ device }: { device: PeripheralDevice }) {
 }
 
 const mono = (v: string | null | undefined) =>
-  v ? <span className="font-mono text-xs">{v}</span> : <span className="text-muted-foreground">—</span>;
+  v ? <span className="font-mono text-sm">{v}</span> : <span className="text-muted-foreground">—</span>;
 
 /** Cihaz medyasını kısa metne çevir: "100×50 mm, 203dpi" (eksikse "sistem varsayılanı"). */
 function mediaSummary(d: PeripheralDevice): string {
@@ -63,7 +63,7 @@ export const peripheralColumns: ColumnDef<PeripheralDevice>[] = [
     cell: ({ row }) => (
       <div className="min-w-0">
         <div className="truncate">{row.original.name}</div>
-        <div className="font-mono text-[10px] text-muted-foreground">{row.original.code}</div>
+        <div className="font-mono text-sm text-muted-foreground">{row.original.code}</div>
       </div>
     ),
   },
@@ -74,7 +74,7 @@ export const peripheralColumns: ColumnDef<PeripheralDevice>[] = [
       <div className="min-w-0">
         <Badge variant="muted">{peripheralKindLabels[row.original.kind]}</Badge>
         {row.original.role ? (
-          <div className="mt-0.5 text-[10px] text-muted-foreground">{row.original.role}</div>
+          <div className="mt-0.5 text-xs text-muted-foreground">{row.original.role}</div>
         ) : null}
       </div>
     ),
@@ -111,7 +111,7 @@ export const peripheralColumns: ColumnDef<PeripheralDevice>[] = [
         <div className="text-xs">
           {row.original.languageOverride ?? "genel"}
         </div>
-        <div className="font-mono text-[10px] text-muted-foreground">
+        <div className="font-mono text-sm text-muted-foreground">
           {row.original.kind === "LABEL_PRINTER" ? mediaSummary(row.original) : "—"}
         </div>
       </div>

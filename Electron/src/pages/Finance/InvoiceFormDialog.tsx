@@ -274,7 +274,7 @@ function InvoiceLineRow({
         </Button>
       </div>
       {priceHelper && (
-        <p className="pl-1 text-[11px] text-muted-foreground">{priceHelper}</p>
+        <p className="pl-1 text-xs text-muted-foreground">{priceHelper}</p>
       )}
     </div>
   );
@@ -572,7 +572,7 @@ function InvoiceFormBody({
           <DialogTitle>{isEdit ? `Taslağı Düzenle — ${edit?.docNo}` : "Yeni Fatura (Taslak)"}</DialogTitle>
           <DialogDescription>
             {prefill?.sourceLabel && (
-              <span className="mr-1 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+              <span className="mr-1 rounded bg-muted px-1.5 py-0.5 font-mono text-sm text-foreground">
                 Kaynak: {prefill.sourceLabel}
               </span>
             )}
@@ -596,8 +596,8 @@ function InvoiceFormBody({
           <p
             className={
               prefill.notice.tone === "warn"
-                ? "rounded-md bg-amber-100 px-3 py-2 text-[12px] text-amber-900 dark:bg-amber-950 dark:text-amber-200"
-                : "rounded-md bg-muted px-3 py-2 text-[12px] text-muted-foreground"
+                ? "rounded-md bg-amber-100 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+                : "rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground"
             }
           >
             {prefill.notice.message}
@@ -651,7 +651,7 @@ function InvoiceFormBody({
             {/* Öneri SÖYLENİR: sessizce değişen bir para birimi, kullanıcının
                 fark etmeden onayladığı yanlış kur demektir. */}
             {!isEdit && terms.settled && terms.defaultCurrency && currency === appliedCurrency && (
-              <p className="mt-1 text-[11px] text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Cari kartından geldi ({terms.defaultCurrency}) — değiştirebilirsiniz.
               </p>
             )}
@@ -677,7 +677,7 @@ function InvoiceFormBody({
             <DatePickerInput aria-label="Vade tarihi (opsiyonel)" className="mt-1 w-44" value={dueDate} onChange={setDueDate} />
             {terms.settled && terms.termDays !== null && dueDate !== "" &&
               dueDate === appliedDueSuggestion && (
-                <p className="mt-1 text-[11px] text-muted-foreground">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Cari vadesinden önerildi ({terms.termDays} gün) — değiştirebilirsiniz.
                 </p>
               )}
@@ -709,7 +709,7 @@ function InvoiceFormBody({
         </div>
 
         <div className="rounded-md border">
-          <div className={`grid ${cols} gap-2 border-b bg-muted/50 px-3 py-2 text-[11px] font-medium uppercase text-muted-foreground`}>
+          <div className={`grid ${cols} gap-2 border-b bg-muted/50 px-3 py-2 text-xs font-medium uppercase text-muted-foreground`}>
             <span>Kalem</span>
             <span>Açıklama</span>
             <span>Miktar</span>

@@ -91,7 +91,7 @@ export function WeavingOrderLinesSection({ form, initialLines, required = false 
                 return (
                   <tr key={f.id} className="border-t" data-testid={`wo-ol-${f.orderLineId}`}>
                     <td className="p-1">
-                      <div className="font-mono text-xs">{m?.orderNumber ?? f.orderLineId}</div>
+                      <div className="font-mono text-sm">{m?.orderNumber ?? f.orderLineId}</div>
                       <div className="text-xs text-muted-foreground">{m?.customerName ?? "—"}</div>
                     </td>
                     <td className="p-1 text-xs">
@@ -100,7 +100,7 @@ export function WeavingOrderLinesSection({ form, initialLines, required = false 
                     </td>
                     <td className="p-1 text-right">
                       <Input {...form.register(`orderLines.${i}.allocatedM`)} inputMode="decimal" placeholder="boş = miktarsız" className="h-8 w-32 text-right" aria-label={`${m?.orderNumber ?? f.orderLineId} tahsis metresi`} />
-                      {err?.message && <div className="mt-0.5 text-right text-[11px] text-destructive">{String(err.message)}</div>}
+                      {err?.message && <div className="mt-0.5 text-right text-xs text-destructive">{String(err.message)}</div>}
                     </td>
                     <td className="p-1">
                       <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => remove(i)} aria-label={`${m?.orderNumber ?? f.orderLineId} bağını kaldır`}>

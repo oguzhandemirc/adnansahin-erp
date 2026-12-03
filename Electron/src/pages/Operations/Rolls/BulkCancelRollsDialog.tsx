@@ -264,14 +264,14 @@ export function BulkCancelRollsDialog({ open, onOpenChange, rolls, onDone }: Pro
           )}
           {allowed.map(({ roll, preview }) => (
             <div key={roll.id} className="flex items-center gap-3 px-3 py-1.5">
-              <span className="font-mono text-xs">{roll.barcode ?? "—"}</span>
+              <span className="font-mono text-sm">{roll.barcode ?? "—"}</span>
               <span className="flex-1 truncate">{roll.item?.name ?? "—"}</span>
               {preview?.requiresConfirm && (
                 /* Top bir istasyonda/iş emrinde AKTİF. Engel değil (pencere
                    onayı `confirmActive` ile veriyor) ama operatörün bilmesi
                    gereken somut etki: kaldırma o adımdan da çeker. */
                 <span
-                  className="flex items-center gap-1 text-[11px] text-sky-700 dark:text-sky-400"
+                  className="flex items-center gap-1 text-xs text-sky-700 dark:text-sky-400"
                   title={
                     preview.activeAt
                       ? `${preview.activeAt.stationName ?? "istasyon"} · ${preview.activeAt.batchNumber ?? ""}`
@@ -285,7 +285,7 @@ export function BulkCancelRollsDialog({ open, onOpenChange, rolls, onDone }: Pro
               {preview?.labelPrinted && (
                 /* BİLGİ, engel değil: hangi kâğıdı depodan toplayacağını gösterir. */
                 <span
-                  className="flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-400"
+                  className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400"
                   title={
                     preview.labelPrintedAt
                       ? `Etiket ${safeFormat(preview.labelPrintedAt, "dd.MM.yyyy HH:mm")} tarihinde basıldı`
@@ -301,7 +301,7 @@ export function BulkCancelRollsDialog({ open, onOpenChange, rolls, onDone }: Pro
           {blocked.map(({ roll, preview }) => (
             <div key={roll.id} className="flex items-start gap-2 bg-muted/40 px-3 py-1.5">
               <Ban className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              <span className="font-mono text-xs text-muted-foreground line-through">
+              <span className="font-mono text-sm text-muted-foreground line-through">
                 {roll.barcode ?? "—"}
               </span>
               {/* Backend'in KENDİ cümlesi — burada yeniden yazmak iki sözleşme demek. */}

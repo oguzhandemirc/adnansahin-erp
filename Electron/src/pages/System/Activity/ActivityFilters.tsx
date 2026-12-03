@@ -182,7 +182,7 @@ function PlainSelect({ value, onChange, options, width }: {
 function Field({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
     <div className={cn("flex flex-col gap-1", className)}>
-      <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{label}</span>
+      <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</span>
       {children}
     </div>
   );

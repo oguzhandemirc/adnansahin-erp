@@ -163,7 +163,7 @@ export function ManualMoveModal({ open, onOpenChange, workOrderId, source }: Pro
             <ArrowRightLeft className="h-4 w-4 text-primary" />
             Konumu Düzelt — {source?.batchNumber}
             {isBackflush && (
-              <span className="rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+              <span className="rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                 Milestone Atla
               </span>
             )}
@@ -204,7 +204,7 @@ export function ManualMoveModal({ open, onOpenChange, workOrderId, source }: Pro
               {(source?.rolls.length ?? 0) > 0 && (
                 <button
                   type="button"
-                  className="text-[11px] font-medium text-primary hover:underline"
+                  className="text-xs font-medium text-primary hover:underline"
                   onClick={() =>
                     setSelected(
                       allSelected ? new Set() : new Set(source!.rolls.map((r) => r.id)),
@@ -226,7 +226,7 @@ export function ManualMoveModal({ open, onOpenChange, workOrderId, source }: Pro
                       <span className="flex-1 truncate font-mono">
                         {r.barcode ?? <span className="italic text-muted-foreground">Açık kumaş</span>}
                       </span>
-                      <span className="shrink-0 rounded bg-muted px-1 text-[10px] text-muted-foreground">
+                      <span className="shrink-0 rounded bg-muted px-1 text-xs text-muted-foreground">
                         {r.positionLabel}
                       </span>
                       <span className="shrink-0 tabular-nums text-muted-foreground">
@@ -234,7 +234,7 @@ export function ManualMoveModal({ open, onOpenChange, workOrderId, source }: Pro
                       </span>
                     </div>
                     {block && (
-                      <div className="mt-0.5 flex items-center gap-1 pl-6 text-[11px] text-destructive">
+                      <div className="mt-0.5 flex items-center gap-1 pl-6 text-xs text-destructive">
                         <Ban className="h-3 w-3 shrink-0" /> {block}
                       </div>
                     )}
@@ -243,7 +243,7 @@ export function ManualMoveModal({ open, onOpenChange, workOrderId, source }: Pro
               })}
             </ul>
             {selected.size > 0 && (
-              <div className="mt-1 text-right text-[11px] text-muted-foreground">
+              <div className="mt-1 text-right text-xs text-muted-foreground">
                 Seçili: {formatNumber(selectedMeters, 0)} m
               </div>
             )}
@@ -251,7 +251,7 @@ export function ManualMoveModal({ open, onOpenChange, workOrderId, source }: Pro
 
           {/* Fasondaki toplar — inline gerçek-olay kısayolu (ham teleport HARD-STOP) */}
           {(preview?.openDispatches.length ?? 0) > 0 && (
-            <div className="space-y-2 rounded-md border border-warning/40 bg-warning/5 p-2.5 text-[11px]">
+            <div className="space-y-2 rounded-md border border-warning/40 bg-warning/5 p-2.5 text-xs">
               <div className="flex items-center gap-1.5 font-medium text-warning">
                 <AlertTriangle className="h-3.5 w-3.5" /> Seçili toplar fasonda (dışarıda)
               </div>
@@ -310,7 +310,7 @@ export function ManualMoveModal({ open, onOpenChange, workOrderId, source }: Pro
                         onChange={(e) => setCancelReason(e.target.value)}
                         placeholder="İptal sebebi (en az 3 karakter)"
                         maxLength={500}
-                        className="w-full rounded border bg-background px-2 py-1 text-[11px] outline-none focus:ring-2 focus:ring-ring"
+                        className="w-full rounded border bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring"
                       />
                       <div className="flex justify-end gap-1.5">
                         <button
@@ -374,7 +374,7 @@ export function ManualMoveModal({ open, onOpenChange, workOrderId, source }: Pro
 
           {/* İleri-atlama = Milestone Backflush bilgisi (yapılmış say) */}
           {isBackflush && !bf?.colorBlocked && (
-            <div className="space-y-1 rounded-md border border-primary/40 bg-primary/5 p-2.5 text-[11px]">
+            <div className="space-y-1 rounded-md border border-primary/40 bg-primary/5 p-2.5 text-xs">
               <div className="flex items-center gap-1.5 font-medium text-primary">
                 <ArrowRightLeft className="h-3.5 w-3.5" /> Milestone Atla — ara işlemler
                 yapılmış sayılır
@@ -389,14 +389,14 @@ export function ManualMoveModal({ open, onOpenChange, workOrderId, source }: Pro
           {/* İş emri ölü (iptal/devredilmiş) → HARD BLOCK. Taşıma topu "canlı ama
               kimsenin okutamadığı" çıkmaza sokardı (kart VOIDED). */}
           {preview?.woBlocked && (
-            <div className="flex items-start gap-1.5 rounded-md border border-destructive/40 bg-destructive/10 p-2.5 text-[11px] text-destructive">
+            <div className="flex items-start gap-1.5 rounded-md border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive">
               <Ban className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               {preview.woBlockReason}
             </div>
           )}
           {/* Renk-veren adım atlanıyor ama hedef renk yok → HARD BLOCK */}
           {bf?.colorBlocked && (
-            <div className="flex items-start gap-1.5 rounded-md border border-destructive/40 bg-destructive/10 p-2.5 text-[11px] text-destructive">
+            <div className="flex items-start gap-1.5 rounded-md border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive">
               <Ban className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               Bu iş emrinin hedef rengi tanımlı değil — renk veren adım (boyahane) atlanamaz.
               Önce iş emrine hedef rengi tanımlayın.
@@ -408,14 +408,14 @@ export function ManualMoveModal({ open, onOpenChange, workOrderId, source }: Pro
           {(preview?.warnings.length ?? 0) > 0 && (
             <div className="space-y-1 rounded-md border border-warning/40 bg-warning/10 p-2.5">
               {preview!.warnings.map((w, i) => (
-                <div key={i} className="flex items-start gap-1.5 text-[11px] text-warning">
+                <div key={i} className="flex items-start gap-1.5 text-xs text-warning">
                   <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" /> {w}
                 </div>
               ))}
             </div>
           )}
           {blockedInSelection && (
-            <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-2.5 text-[11px] text-destructive">
+            <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive">
               <Ban className="h-3.5 w-3.5 shrink-0" />
               <span className="flex-1">
                 Seçili {preview?.blockedCount} top bu hedefe taşınamaz (fasonda/çuvalda/sevkte/kesim).
@@ -443,7 +443,7 @@ export function ManualMoveModal({ open, onOpenChange, workOrderId, source }: Pro
               placeholder="Örn. Kurşun'da yanlış okutuldu, Tambur'a alındı."
               className="w-full resize-none rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
             />
-            <div className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+            <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
               <Info className="h-3 w-3" /> Audit'e yazılır (en az 3 karakter).
             </div>
           </div>

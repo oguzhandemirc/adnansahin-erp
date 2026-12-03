@@ -92,7 +92,7 @@ export function DirectShipmentDetailContent({
                 value={
                   <span>
                     {d.dispatch.subcontractor.name}{" "}
-                    <span className="font-mono text-xs text-muted-foreground">
+                    <span className="font-mono text-sm text-muted-foreground">
                       ({d.dispatch.dispatchNo})
                     </span>
                   </span>
@@ -122,11 +122,11 @@ export function DirectShipmentDetailContent({
                   <tbody>
                     {d.rolls.map((r) => (
                       <tr key={r.id} className="border-b last:border-0">
-                        <td className="px-3 py-2 font-mono text-xs">{r.barcode ?? "açık kumaş"}</td>
+                        <td className="px-3 py-2 font-mono text-sm">{r.barcode ?? "açık kumaş"}</td>
                         <td className="px-3 py-2">
                           <span className="text-muted-foreground">{r.itemName}</span>
                           {r.colorName && (
-                            <Badge variant="muted" className="ml-1.5 text-[10px]">
+                            <Badge variant="muted" className="ml-1.5 text-xs">
                               {r.colorName}
                             </Badge>
                           )}
@@ -159,7 +159,7 @@ export function DirectShipmentDetailContent({
                     <tbody>
                       {d.allocations.map((a, i) => (
                         <tr key={`${a.orderNumber}-${i}`} className="border-b last:border-0">
-                          <td className="px-3 py-2 font-mono text-xs">{a.orderNumber}</td>
+                          <td className="px-3 py-2 font-mono text-sm">{a.orderNumber}</td>
                           <td className="px-3 py-2 text-muted-foreground">
                             {a.itemName}
                             {a.colorName ? ` · ${a.colorName}` : ""}

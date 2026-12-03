@@ -23,7 +23,7 @@ export function InboxList({ items, hasMore, isFetchingMore, onLoadMore, onOpen }
     <div ref={rootRef} className="max-h-[26rem] overflow-y-auto">
       {groups.map((g) => (
         <section key={g.label} aria-label={g.label}>
-          <h3 className="sticky top-0 z-10 bg-popover/95 px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground backdrop-blur">
+          <h3 className="sticky top-0 z-10 bg-popover/95 px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground backdrop-blur">
             {g.label}
           </h3>
           <ul className="divide-y divide-border/60">
@@ -52,7 +52,7 @@ export function InboxList({ items, hasMore, isFetchingMore, onLoadMore, onOpen }
                       <span className="mt-0.5 line-clamp-2 break-words text-xs text-muted-foreground" title={it.body}>
                         {bodyWithoutAuthor(it.body, it.authorName)}
                       </span>
-                      <span className="mt-1 block text-[11px] text-muted-foreground/80">
+                      <span className="mt-1 block text-xs text-muted-foreground/80">
                         {it.authorName} · {formatDistanceToNow(new Date(it.createdAt), { addSuffix: true, locale: tr })}
                       </span>
                     </span>

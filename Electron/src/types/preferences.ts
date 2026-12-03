@@ -31,6 +31,8 @@ export interface AppPreferences {
   /** HSL kanalları "H S% L%" (CSS var formatı). null/boş = tema varsayılanı. */
   accent?: string | null;
   density?: DensityPref;
+  /** Kişisel ekran yazı boyutu (`@/lib/font-scale`); yok = "normal" = bugünkü boyut. */
+  fontScale?: "normal" | "large" | "xlarge";
   /** Sidebar favorileri (route listesi). */
   sidebar?: { favorites?: string[] };
   /** Tablo kayıtlı görünümleri — anahtar = sayfa pathname, değer = görünüm listesi. */

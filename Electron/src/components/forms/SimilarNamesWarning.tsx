@@ -185,13 +185,13 @@ function SimilarRow({ row: r }: { row: SimilarName }) {
         )}
       </span>
       {!r.isActive && !r.mergedIntoName && (
-        <span className="shrink-0 text-[11px] text-muted-foreground">pasif</span>
+        <span className="shrink-0 text-xs text-muted-foreground">pasif</span>
       )}
-      {r.code && <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{r.code}</span>}
+      {r.code && <span className="shrink-0 font-mono text-sm text-muted-foreground">{r.code}</span>}
       {!r.mergedIntoName && (
         <span
           className={cn(
-            "min-w-[5.5rem] shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-center text-[11px] font-medium tabular-nums",
+            "min-w-[5.5rem] shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-center text-xs font-medium tabular-nums",
             isExact
               ? "bg-red-500/10 text-red-700 dark:bg-red-500/15 dark:text-red-300"
               : "bg-muted text-muted-foreground",

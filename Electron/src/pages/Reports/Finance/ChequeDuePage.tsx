@@ -126,11 +126,11 @@ export function ChequeDuePage() {
               <div className="mt-3 flex flex-wrap gap-4">
                 {overdue.map((r) => (
                   <div key={`${r.kind}-${r.currency}`} className="min-w-40">
-                    <p className="text-[11px] text-muted-foreground">{DUE_KIND_LABEL[r.kind]}</p>
+                    <p className="text-xs text-muted-foreground">{DUE_KIND_LABEL[r.kind]}</p>
                     <p className="text-lg font-semibold tabular-nums text-destructive">
                       {moneyStr(r.amount, r.currency)}
                     </p>
-                    <p className="text-[11px] text-muted-foreground">{fmtInt(r.count)} adet</p>
+                    <p className="text-xs text-muted-foreground">{fmtInt(r.count)} adet</p>
                   </div>
                 ))}
               </div>
@@ -238,7 +238,7 @@ function PeriodTable({ title, hint, rows, source, isLoading, label }: PeriodTabl
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+            <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
               <tr>
                 <th className="px-3 py-2 text-left">Dönem</th>
                 <th className="px-3 py-2 text-left">Para</th>

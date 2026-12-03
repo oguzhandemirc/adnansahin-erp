@@ -87,7 +87,7 @@ export function RollLinesTable({ lines, status, onMark, highlightLineId, pending
                   pendingLineId === l.id && "opacity-60",
                 )}
               >
-                <td className="p-2 font-mono text-xs">{l.roll?.barcode ?? "—"}</td>
+                <td className="p-2 font-mono text-sm">{l.roll?.barcode ?? "—"}</td>
                 <td className="p-2">{lineLabel(l)}</td>
                 <td className="p-2 text-right tabular-nums">{qty(l.expectedQty)}</td>
                 <td className={cn("p-2 text-xs", ROLL_TONE[state])}>
@@ -220,7 +220,7 @@ function YarnLineRow({
       <td className="p-2">
         {line.item?.name ?? "—"}
         {line.item?.code && (
-          <span className="ml-1 font-mono text-xs text-muted-foreground">{line.item.code}</span>
+          <span className="ml-1 font-mono text-sm text-muted-foreground">{line.item.code}</span>
         )}
       </td>
       <td className="p-2 text-right tabular-nums">{qty(line.expectedQty)}</td>
@@ -242,7 +242,7 @@ function YarnLineRow({
                 }
               }}
             />
-            {hint && <span className="mt-0.5 max-w-[16rem] text-[11px] text-destructive">{hint}</span>}
+            {hint && <span className="mt-0.5 max-w-[16rem] text-xs text-destructive">{hint}</span>}
           </div>
         ) : (
           <span className="tabular-nums">{line.countedQty == null ? "—" : qty(line.countedQty)}</span>

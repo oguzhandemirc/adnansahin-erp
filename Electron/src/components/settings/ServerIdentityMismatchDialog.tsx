@@ -103,7 +103,7 @@ export function ServerIdentityMismatchDialog({
                 üretim kayıtları geri alınamaz.
               </p>
               {showDetails && (
-                <div className="rounded-md bg-muted p-3 font-mono text-xs">
+                <div className="rounded-md bg-muted p-3 font-mono text-sm">
                   <div>yeni kimlik: {found?.installationId?.slice(0, 8) ?? "—"}…</div>
                   <div>yeni sürüm: {found?.version || "—"}</div>
                   <div>adres: {candidate.baseUrl}</div>

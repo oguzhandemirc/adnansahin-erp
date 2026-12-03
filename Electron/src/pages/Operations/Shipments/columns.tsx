@@ -14,9 +14,9 @@ export const shipmentColumns: ColumnDef<ShipmentListItem>[] = [
       const s = row.original;
       return (
         <div className="flex items-center gap-1.5">
-          <span className="font-mono text-xs font-semibold">{s.shipmentNo}</span>
+          <span className="font-mono text-sm font-semibold">{s.shipmentNo}</span>
           {s.kind === "DIRECT" && (
-            <Badge variant="outline" className="border-amber-500/40 text-[10px] text-amber-600">
+            <Badge variant="outline" className="border-amber-500/40 text-xs text-amber-600">
               Fasondan Sevk
             </Badge>
           )}
@@ -36,7 +36,7 @@ export const shipmentColumns: ColumnDef<ShipmentListItem>[] = [
             <div className="truncate text-xs text-muted-foreground">
               {s.branch.name}
               {s.branch.code && (
-                <span className="ml-1 font-mono text-[10px] text-foreground/70">· {s.branch.code}</span>
+                <span className="ml-1 font-mono text-sm text-foreground/70">· {s.branch.code}</span>
               )}
             </div>
           )}
@@ -68,7 +68,7 @@ export const shipmentColumns: ColumnDef<ShipmentListItem>[] = [
           {row.original.matchRollCount != null && (
             <Badge
               variant="outline"
-              className="gap-0.5 border-amber-500/50 bg-amber-500/10 px-1 py-0 text-[10px] font-medium text-amber-600"
+              className="gap-0.5 border-amber-500/50 bg-amber-500/10 px-1 py-0 text-xs font-medium text-amber-600"
               title="Kumaş/renk filtresine uyan (eşleşen) top sayısı — detayda vurgulanır"
             >
               eşleşen: {row.original.matchRollCount} top
@@ -134,7 +134,7 @@ export const shipmentColumns: ColumnDef<ShipmentListItem>[] = [
       }
       if (!s.invoiceNo) {
         return (
-          <Badge variant="outline" className="whitespace-nowrap text-[10px] text-muted-foreground">
+          <Badge variant="outline" className="whitespace-nowrap text-xs text-muted-foreground">
             Kesilmedi
           </Badge>
         );
@@ -143,7 +143,7 @@ export const shipmentColumns: ColumnDef<ShipmentListItem>[] = [
         <div className="flex flex-col gap-0.5">
           <span className="whitespace-nowrap text-xs font-medium tabular-nums">{s.invoiceNo}</span>
           {s.invoicedAt && (
-            <span className="whitespace-nowrap text-[10px] tabular-nums text-muted-foreground">
+            <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
               {safeFormat(s.invoicedAt, "dd.MM.yyyy")}
             </span>
           )}

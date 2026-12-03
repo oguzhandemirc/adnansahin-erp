@@ -87,13 +87,13 @@ export function AssignedRow({
             </button>
           )}
 
-          <div className="bg-muted flex h-8 w-8 shrink-0 items-center justify-center rounded-md font-mono text-xs">
+          <div className="bg-muted flex h-8 w-8 shrink-0 items-center justify-center rounded-md font-mono text-sm">
             {index + 1}
           </div>
 
           <RowIdentity row={row} />
 
-          <div className="text-muted-foreground shrink-0 text-right text-[11px]">
+          <div className="text-muted-foreground shrink-0 text-right text-xs">
             <div>{safeFormat(row.assignedAt, "dd.MM HH:mm")}</div>
             <div>{row.assignedByName ?? "—"}</div>
           </div>
@@ -140,10 +140,10 @@ export function AssignedRow({
           </PermissionGate>
 
           {row.stale && (
-            <div className="text-warning-foreground border-warning/50 bg-warning/10 flex w-full items-start gap-2 rounded-md border p-2 text-[11px]">
+            <div className="text-warning-foreground border-warning/50 bg-warning/10 flex w-full items-start gap-2 rounded-md border p-2 text-xs">
               <AlertTriangle className="text-warning mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
-                <Badge variant="outline" className="mr-1 text-[10px]">
+                <Badge variant="outline" className="mr-1 text-xs">
                   Bayat dağıtım
                 </Badge>
                 {row.staleReason ?? "Bu atama artık anlamsız — kaldırılması önerilir."}
@@ -152,7 +152,7 @@ export function AssignedRow({
           )}
 
           {row.notes && (
-            <div className="text-muted-foreground w-full text-[11px]">
+            <div className="text-muted-foreground w-full text-xs">
               Not: {row.notes}
             </div>
           )}

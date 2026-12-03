@@ -14,7 +14,7 @@ export function MessageBubble({ m }: { m: TicketMessage }) {
   if (m.kind === "SYSTEM") {
     return (
       <li className="flex justify-center" data-kind="SYSTEM">
-        <span className="rounded-full bg-muted px-3 py-0.5 text-[11px] text-muted-foreground">
+        <span className="rounded-full bg-muted px-3 py-0.5 text-xs text-muted-foreground">
           {m.body} · {formatWhen(m.createdAt)}
         </span>
       </li>
@@ -29,7 +29,7 @@ export function MessageBubble({ m }: { m: TicketMessage }) {
           mine ? "rounded-br-sm border-primary/25 bg-primary/10" : "rounded-bl-sm bg-card",
         )}
       >
-        <div className="flex items-baseline justify-between gap-3 text-[11px] text-muted-foreground">
+        <div className="flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
           <span className="font-medium text-foreground">{m.authorName ?? (mine ? "Siz" : "Destek ekibi")}</span>
           {!mine && <span className="rounded bg-muted px-1">Destek ekibi</span>}
           <span>{formatWhen(m.createdAt)}</span>

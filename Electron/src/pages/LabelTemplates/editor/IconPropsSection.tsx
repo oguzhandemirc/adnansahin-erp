@@ -27,7 +27,7 @@ export function IconPropsSection({ element: el, onChange }: Props) {
   return (
     <>
       <div className="space-y-1">
-        <Label className="text-[10px] text-muted-foreground">Sembol</Label>
+        <Label className="text-xs text-muted-foreground">Sembol</Label>
         <Select value={el.icon} onValueChange={(v) => onChange({ icon: v } as Partial<LabelElement>)}>
           <SelectTrigger className="h-7 text-xs">
             {/* Katalog gelmeden/anahtar bilinmiyorken ham anahtar gösterilir. */}
@@ -40,7 +40,7 @@ export function IconPropsSection({ element: el, onChange }: Props) {
               return (
                 <div key={cat.key}>
                   {/* ui/select'te SelectGroup yok — kategori başlığı düz satır. */}
-                  <div className="px-2 pb-0.5 pt-1.5 text-[9px] font-semibold uppercase text-muted-foreground">
+                  <div className="px-2 pb-0.5 pt-1.5 text-xs font-semibold uppercase text-muted-foreground">
                     {cat.label}
                   </div>
                   {group.map((ic) => (
@@ -57,7 +57,7 @@ export function IconPropsSection({ element: el, onChange }: Props) {
 
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1">
-          <Label className="text-[10px] text-muted-foreground">Boyut (mm)</Label>
+          <Label className="text-xs text-muted-foreground">Boyut (mm)</Label>
           <Input
             type="number"
             className="h-7 text-xs"
@@ -74,7 +74,7 @@ export function IconPropsSection({ element: el, onChange }: Props) {
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-[10px] text-muted-foreground">Dönüş</Label>
+          <Label className="text-xs text-muted-foreground">Dönüş</Label>
           <Select value={String(el.rot ?? 0)} onValueChange={(v) => onChange({ rot: Number(v) as CanvasRotation } as Partial<LabelElement>)}>
             <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -84,7 +84,7 @@ export function IconPropsSection({ element: el, onChange }: Props) {
         </div>
       </div>
 
-      <p className="text-[10px] leading-snug text-muted-foreground">
+      <p className="text-xs leading-snug text-muted-foreground">
         Kare sembol: genişlik = yükseklik ({ICON_MIN_MM}-{ICON_MAX_MM} mm). ZPL + HTML
         basar; PPLA/PPLB dilinde atlanır — raster baskılı cihaz her zaman basar.
       </p>

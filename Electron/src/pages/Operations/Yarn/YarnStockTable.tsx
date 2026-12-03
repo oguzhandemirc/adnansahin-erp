@@ -33,7 +33,7 @@ export function YarnStockTable({ rows, showWarehouse, onOpenMovements, onAddMove
   return (
     <div className="overflow-hidden rounded-md border">
       <table className="w-full text-sm">
-        <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+        <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
           <tr>
             <th className="px-3 py-2 text-left">Stok Kodu</th>
             <th className="px-3 py-2 text-left">İplik</th>
@@ -52,7 +52,7 @@ export function YarnStockTable({ rows, showWarehouse, onOpenMovements, onAddMove
                 className="cursor-pointer border-t hover:bg-muted/40"
                 onClick={() => onOpenMovements(r)}
               >
-                <td className="px-3 py-2 font-mono text-xs">{r.item.code}</td>
+                <td className="px-3 py-2 font-mono text-sm">{r.item.code}</td>
                 <td className="px-3 py-2 font-medium">{r.item.name}</td>
                 {showWarehouse && <td className="px-3 py-2 text-muted-foreground">{r.warehouse.name}</td>}
                 <td className="px-3 py-2 text-right">
@@ -65,7 +65,7 @@ export function YarnStockTable({ rows, showWarehouse, onOpenMovements, onAddMove
                     {kg(r.balanceKg)}
                   </span>
                   {negative && (
-                    <div className="flex items-center justify-end gap-1 text-[11px] text-amber-700 dark:text-amber-500">
+                    <div className="flex items-center justify-end gap-1 text-xs text-amber-700 dark:text-amber-500">
                       <AlertTriangle className="h-3 w-3" />
                       eksi bakiye
                     </div>

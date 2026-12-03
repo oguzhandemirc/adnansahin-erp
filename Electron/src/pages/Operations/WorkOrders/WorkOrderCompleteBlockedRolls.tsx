@@ -23,10 +23,10 @@ export function WorkOrderCompleteBlockedRolls({ rolls }: Props) {
           <li key={r.id} className="flex items-start justify-between gap-2 text-xs">
             <span className="flex min-w-0 flex-col">
               <span className="font-mono">{r.barcode ?? "açık kumaş"}</span>
-              <span className="text-[10px] text-destructive">{r.blockReason}</span>
+              <span className="text-xs text-destructive">{r.blockReason}</span>
             </span>
             <span className="flex shrink-0 items-center gap-2">
-              <Badge variant="outline" className="text-[10px] text-destructive">
+              <Badge variant="outline" className="text-xs text-destructive">
                 {rollStatusLabels[r.status as RollStatus] ?? r.status}
               </Badge>
               <span className="tabular-nums text-muted-foreground">

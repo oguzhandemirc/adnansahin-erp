@@ -180,7 +180,7 @@ function AllocateLinksTable({
           return (
             <tr key={l.orderLineId} className="border-t">
               <td className="p-2">
-                <div className="font-mono text-xs">{orderNo}</div>
+                <div className="font-mono text-sm">{orderNo}</div>
                 <div className="text-xs text-muted-foreground">{ol?.order?.customer?.name ?? ""}</div>
               </td>
               <td className="p-2">
@@ -196,7 +196,7 @@ function AllocateLinksTable({
                   {open === null ? "—" : `${fmtM(open)} m`}
                 </div>
                 {ol?.quantity != null && (
-                  <div className="whitespace-nowrap text-[11px] text-muted-foreground">
+                  <div className="whitespace-nowrap text-xs text-muted-foreground">
                     {fmtM(Number(ol.quantity))} istendi{open === null ? " · metre dışı" : ""}
                   </div>
                 )}
@@ -211,7 +211,7 @@ function AllocateLinksTable({
                     placeholder={implicit?.orderLineId === l.orderLineId ? fmtM(implicit.qty) : undefined}
                   />
                 ) : (
-                  <div className="text-right text-[11px] text-muted-foreground">metre dışı</div>
+                  <div className="text-right text-xs text-muted-foreground">metre dışı</div>
                 )}
               </td>
             </tr>

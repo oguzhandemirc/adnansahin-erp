@@ -50,7 +50,7 @@ export function SystemEventsList({ items, loading, onSelect }: Props) {
       <div>
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-card/80 backdrop-blur">
-            <tr className="border-b text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+            <tr className="border-b text-left text-xs uppercase tracking-wider text-muted-foreground">
               <th className="px-6 py-2 font-medium">Tarih</th>
               <th className="px-3 py-2 font-medium">Kategori</th>
               <th className="px-3 py-2 font-medium">Olay</th>
@@ -112,11 +112,11 @@ const EventRow = memo(function EventRow({
           {eventActionLabel(item.action)}
         </Badge>
       </td>
-      <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+      <td className="px-3 py-2 font-mono text-sm text-muted-foreground">
         {item.recordId === "-" ? "" : item.recordId}
       </td>
       <td className="px-3 py-2 text-xs">{userLabel}</td>
-      <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+      <td className="px-3 py-2 font-mono text-sm text-muted-foreground">
         {item.ipAddress ?? ""}
       </td>
     </tr>

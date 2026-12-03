@@ -299,7 +299,7 @@ export function DirectShipModal({ open, onOpenChange, workOrderId, dispatchId, d
                     </span>
                     <button
                       type="button"
-                      className="text-[11px] font-medium text-primary hover:underline"
+                      className="text-xs font-medium text-primary hover:underline"
                       onClick={() =>
                         setSelected(
                           allSelected ? new Set() : new Set(preview.affectedRolls.map((r) => r.id)),
@@ -325,7 +325,7 @@ export function DirectShipModal({ open, onOpenChange, workOrderId, dispatchId, d
                             <span className="font-mono">{r.barcode ?? "açık kumaş"}</span>
                             <span className="truncate text-muted-foreground">{r.itemName}</span>
                             {r.colorName && (
-                              <Badge variant="muted" className="text-[10px]">
+                              <Badge variant="muted" className="text-xs">
                                 {r.colorName}
                               </Badge>
                             )}
@@ -345,10 +345,10 @@ export function DirectShipModal({ open, onOpenChange, workOrderId, dispatchId, d
                                   );
                                   setRollQtys((p) => ({ ...p, [r.id]: v }));
                                 }}
-                                className="w-14 rounded border bg-background px-1.5 py-0.5 text-right text-xs tabular-nums outline-none focus:ring-2 focus:ring-ring"
+                                className="w-16 rounded border bg-background px-1.5 py-0.5 text-right text-sm tabular-nums outline-none focus:ring-2 focus:ring-ring"
                                 title="Sevk metresi — topun tam metresinden azsa top bölünür"
                               />
-                              <span className="text-[10px] text-muted-foreground">
+                              <span className="text-xs text-muted-foreground">
                                 /{formatNumber(r.currentQty, 0)}m
                               </span>
                             </span>
@@ -362,7 +362,7 @@ export function DirectShipModal({ open, onOpenChange, workOrderId, dispatchId, d
                     })}
                   </ul>
                   {selectedCount < total && (
-                    <div className="mt-1 inline-flex items-center gap-1 text-[11px] text-warning">
+                    <div className="mt-1 inline-flex items-center gap-1 text-xs text-warning">
                       <AlertTriangle className="h-3 w-3" />
                       {total - selectedCount} top fasonda kalacak (kabulle döner)
                     </div>
@@ -473,12 +473,12 @@ export function DirectShipModal({ open, onOpenChange, workOrderId, dispatchId, d
                             <span className="flex min-w-0 flex-1 items-center gap-1.5">
                               <span className="font-mono">{l.orderNumber}</span>
                               {l.branchName && (
-                                <Badge variant="muted" className="text-[10px]">
+                                <Badge variant="muted" className="text-xs">
                                   {l.branchName}
                                 </Badge>
                               )}
                               {l.isWorkOrderLinked && (
-                                <Badge variant="outline" className="text-[10px]">
+                                <Badge variant="outline" className="text-xs">
                                   WO
                                 </Badge>
                               )}
@@ -511,7 +511,7 @@ export function DirectShipModal({ open, onOpenChange, workOrderId, dispatchId, d
                                     ),
                                   }))
                                 }
-                                className="w-[72px] shrink-0 rounded-md border bg-background px-2 py-1 text-right text-xs tabular-nums outline-none focus:ring-2 focus:ring-ring"
+                                className="w-20 shrink-0 rounded-md border bg-background px-2 py-1 text-right text-sm tabular-nums outline-none focus:ring-2 focus:ring-ring"
                                 title="Karşılanan metre (elle düzeltme)"
                               />
                             ) : (
@@ -534,7 +534,7 @@ export function DirectShipModal({ open, onOpenChange, workOrderId, dispatchId, d
                   )}
                   {/* Özet — fiziksel sevk vs siparişlere işlenen vs stok (siparişsiz). */}
                   {allocTotal > 0 && (
-                    <div className="mt-1.5 flex flex-wrap items-center justify-end gap-x-3 gap-y-0.5 text-[11px] tabular-nums">
+                    <div className="mt-1.5 flex flex-wrap items-center justify-end gap-x-3 gap-y-0.5 text-xs tabular-nums">
                       <span className="text-muted-foreground">
                         Sevk edilen: <b className="text-foreground">{formatNumber(shippedTotal, 0)} m</b>
                       </span>

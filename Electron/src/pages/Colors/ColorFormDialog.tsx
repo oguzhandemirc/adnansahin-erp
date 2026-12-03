@@ -157,7 +157,7 @@ function ColorCustomersField({ form }: { form: UseFormReturn<ColorFormValues> })
 
       {selectedIds.length > 0 && (
         <div className="space-y-1.5 rounded-md border bg-muted/30 p-2">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Müşterideki ad (opsiyonel)
           </div>
           {selectedIds.map((id) => (

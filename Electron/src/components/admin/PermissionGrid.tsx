@@ -140,7 +140,7 @@ export function PermissionGrid({
             {SCOPE_LABEL[sc]}
             <span
               className={
-                "ml-2 rounded-full px-1.5 py-0.5 text-[11px] " +
+                "ml-2 rounded-full px-1.5 py-0.5 text-xs " +
                 (scopeStats[sc].selected > 0
                   ? "bg-primary/15 text-primary font-semibold"
                   : "bg-muted-foreground/15 text-muted-foreground")
@@ -389,7 +389,7 @@ function PermissionRow({
       <TableCell className="py-1.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <span
-            className={cn("truncate font-mono text-xs", wild && "font-semibold text-destructive")}
+            className={cn("truncate font-mono text-sm", wild && "font-semibold text-destructive")}
             title={p.code}
           >
             {p.code}
@@ -397,7 +397,7 @@ function PermissionRow({
           {wild && (
             <Badge
               variant="destructive"
-              className="shrink-0 text-[10px]"
+              className="shrink-0 text-xs"
               title="Bu tek satır, kategorinin bugünkü VE gelecekte eklenecek tüm yetkilerini kapsar."
             >
               tüm yetkiler
@@ -406,7 +406,7 @@ function PermissionRow({
           {!wild && coveredByWildcard && (
             <Badge
               variant="muted"
-              className="shrink-0 text-[10px] font-normal"
+              className="shrink-0 text-xs font-normal"
               title="Seçili * yetkisi bunu zaten kapsıyor — ayrıca işaretlemek bir şey eklemez."
             >
               zaten kapsanıyor
@@ -418,13 +418,13 @@ function PermissionRow({
         {p.description}
         {p.roleNames && p.roleNames.length > 0 && (
           <div className="mt-1 flex flex-wrap items-center gap-1">
-            <span className="text-[10px] uppercase tracking-wide text-muted-foreground/70">
+            <span className="text-xs uppercase tracking-wide text-muted-foreground/70">
               roller
             </span>
             {p.roleNames.map((r) => (
               <span
                 key={r}
-                className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
                 title="Bu yetki bu rolün paketinde var — öneridir, zorunluluk değil."
               >
                 {r.replace(/^Mobil — |^Web — /, "")}

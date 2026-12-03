@@ -139,7 +139,7 @@ export function CashPeriodSection({ formOpen, onFormOpenChange }: Props) {
           )}
           <div className="overflow-hidden rounded-md border">
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+              <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2 text-left">Hesap</th>
                   <th className="px-3 py-2 text-left">Tür</th>
@@ -159,7 +159,7 @@ export function CashPeriodSection({ formOpen, onFormOpenChange }: Props) {
                     <tr key={r.id} className={`border-t ${reopened ? "opacity-60" : ""}`}>
                       <td className="px-3 py-2">
                         <div className="font-medium">{r.accountName}</div>
-                        <div className="font-mono text-xs text-muted-foreground">{r.accountCode}</div>
+                        <div className="font-mono text-sm text-muted-foreground">{r.accountCode}</div>
                       </td>
                       <td className="px-3 py-2">{CASH_KIND_LABEL[r.accountKind]}</td>
                       <td className="px-3 py-2 whitespace-nowrap">

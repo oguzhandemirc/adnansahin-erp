@@ -221,7 +221,7 @@ export function SettingsSurfacePage({
             <TabsList className="h-auto min-h-0 w-full flex-1 flex-col items-stretch justify-start gap-1 overflow-auto rounded-none bg-transparent p-3 pt-1">
               {railGroups.map((g) => (
                 <div key={g.section.id} className="mb-1">
-                  <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+                  <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">
                     {g.section.label}
                   </p>
                   {g.categories.map((cat) => {
@@ -237,7 +237,7 @@ export function SettingsSurfacePage({
                         <Icon className="h-4 w-4 shrink-0" />
                         <span className="truncate">{cat.label}</span>
                         {count > 0 && (
-                          <span className="ml-auto shrink-0 rounded bg-primary/15 px-1.5 text-[10px] font-semibold text-primary">
+                          <span className="ml-auto shrink-0 rounded bg-primary/15 px-1.5 text-xs font-semibold text-primary">
                             {count}
                           </span>
                         )}

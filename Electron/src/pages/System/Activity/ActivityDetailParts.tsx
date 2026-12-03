@@ -103,7 +103,7 @@ export function TechnicalBlock({ log }: { log: SystemLogDetail }) {
       <summary className="cursor-pointer text-xs uppercase tracking-wider text-muted-foreground">
         Teknik ayrıntılar
       </summary>
-      <div className="mt-2 space-y-1 font-mono text-[11px] text-muted-foreground">
+      <div className="mt-2 space-y-1 font-mono text-sm text-muted-foreground">
         <Row label="Kayıt kimliği">{log.recordId}</Row>
         <Row label="Tablo kodu">{log.tableName}</Row>
         {log.requestId && <Row label="İşlem no">{log.requestId}</Row>}

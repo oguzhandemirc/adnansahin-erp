@@ -198,7 +198,7 @@ export function PeriodClosePage() {
             )}
             <div className="overflow-hidden rounded-md border">
               <table className="w-full text-sm">
-                <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+                <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2 text-left">Cari</th>
                     <th className="px-3 py-2 text-left">Para</th>
@@ -217,7 +217,7 @@ export function PeriodClosePage() {
                       <tr key={r.id} className={`border-t ${reopened ? "opacity-60" : ""}`}>
                         <td className="px-3 py-2">
                           <div className="font-medium">{r.cariName}</div>
-                          <div className="font-mono text-xs text-muted-foreground">{r.cariCode}</div>
+                          <div className="font-mono text-sm text-muted-foreground">{r.cariCode}</div>
                         </td>
                         <td className="px-3 py-2 font-medium">{r.currency}</td>
                         <td className="px-3 py-2 whitespace-nowrap">

@@ -98,7 +98,7 @@ function EventRow({ event: e }: { event: SessionActivityEvent }) {
 
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
-      <span className="w-24 shrink-0 font-mono text-xs text-muted-foreground">
+      <span className="w-24 shrink-0 font-mono text-sm text-muted-foreground">
         {safeFormat(e.at, "dd.MM HH:mm:ss")}
       </span>
       <span className={`flex items-center gap-1.5 font-medium ${labelTone}`}>
@@ -106,7 +106,7 @@ function EventRow({ event: e }: { event: SessionActivityEvent }) {
         {eventLabel(e)}
       </span>
       <span className="font-medium">{rollLabel(e.roll)}</span>
-      {subLabel && <span className="font-mono text-xs text-muted-foreground">{subLabel}</span>}
+      {subLabel && <span className="font-mono text-sm text-muted-foreground">{subLabel}</span>}
       {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
       {moveOutInfo && <span className="text-xs text-muted-foreground">{moveOutInfo}</span>}
       {note &&

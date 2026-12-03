@@ -147,7 +147,7 @@ export function RawCodePanel({ kind, catalog, rawCode, onChange }: Props) {
             </Button>
           );
         })}
-        <Badge variant="muted" className="ml-auto text-[10px]">
+        <Badge variant="muted" className="ml-auto text-xs">
           {filledCount}/4 dilde özel kod
         </Badge>
       </div>
@@ -161,7 +161,7 @@ export function RawCodePanel({ kind, catalog, rawCode, onChange }: Props) {
                 type="button"
                 title={`{{${c.key}}} ekle`}
                 onClick={() => insertVar(c.key)}
-                className="rounded border bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] hover:bg-muted"
+                className="rounded border bg-muted/40 px-1.5 py-0.5 font-mono text-sm hover:bg-muted"
               >
                 {`{{${c.key}}}`}
               </button>
@@ -173,13 +173,13 @@ export function RawCodePanel({ kind, catalog, rawCode, onChange }: Props) {
             onChange={(e) => setCode(e.target.value)}
             spellCheck={false}
             placeholder={`${rawCodeLangLabels[lang]} kodunu buraya yaz… (boş = otomatik üretim)`}
-            className="h-[420px] w-full resize-none rounded-md border bg-background p-2 font-mono text-xs leading-relaxed outline-none focus:ring-1 focus:ring-ring"
+            className="h-[420px] w-full resize-none rounded-md border bg-background p-2 font-mono text-sm leading-relaxed outline-none focus:ring-1 focus:ring-ring"
           />
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               size="sm"
-              className="h-7 gap-1 text-[11px]"
+              className="h-7 gap-1 text-xs"
               disabled={loadingDefault}
               onClick={onFetchDefault}
             >
@@ -190,7 +190,7 @@ export function RawCodePanel({ kind, catalog, rawCode, onChange }: Props) {
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-7 text-[11px] text-destructive"
+                className="h-7 text-xs text-destructive"
                 onClick={() => setCode("")}
               >
                 Varsayılana dön (kodu sil)
@@ -198,14 +198,14 @@ export function RawCodePanel({ kind, catalog, rawCode, onChange }: Props) {
             )}
           </div>
           {issue && (
-            <div className="rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+            <div className="rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
               ⚠️ {issue}
             </div>
           )}
         </div>
 
         <div className="space-y-2">
-          <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Önizleme (sahte veri)
           </div>
           <div className="rounded-md border bg-muted/20 p-2">
@@ -229,7 +229,7 @@ export function RawCodePanel({ kind, catalog, rawCode, onChange }: Props) {
               />
             ) : (
               // Görselleştirilemeyen native (geçersiz kod / çizici yok) → ham komut.
-              <pre className="h-[400px] overflow-auto whitespace-pre-wrap break-all rounded bg-background p-2 font-mono text-[11px] leading-relaxed">
+              <pre className="h-[400px] overflow-auto whitespace-pre-wrap break-all rounded bg-background p-2 font-mono text-sm leading-relaxed">
                 {previewQ.data}
               </pre>
             )}

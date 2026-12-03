@@ -35,7 +35,7 @@ function LineRow({ l, checked, onToggle }: { l: AvailableOrderLine; checked: boo
         <Checkbox checked={checked} onCheckedChange={onToggle} aria-label={`${l.orderNumber} seç`} />
       </td>
       <td className="p-2">
-        <div className="font-mono text-xs">{l.orderNumber}</div>
+        <div className="font-mono text-sm">{l.orderNumber}</div>
         <div className="text-xs text-muted-foreground">{l.customerName}</div>
       </td>
       <td className="p-2">
@@ -47,8 +47,8 @@ function LineRow({ l, checked, onToggle }: { l: AvailableOrderLine; checked: boo
       </td>
       <td className="p-2 text-right tabular-nums">
         <div className="font-medium">{fmt(num(l.netOpenQty ?? l.openQty))}</div>
-        <div className="text-[11px] text-muted-foreground">{fmt(num(l.quantity))} istendi</div>
-        {l.hasWorkOrder && <Badge variant="muted" className="mt-0.5 text-[10px]">iş emri var</Badge>}
+        <div className="text-xs text-muted-foreground">{fmt(num(l.quantity))} istendi</div>
+        {l.hasWorkOrder && <Badge variant="muted" className="mt-0.5 text-xs">iş emri var</Badge>}
       </td>
       <td className="p-2 text-xs">{formatDay(l.deadline)}</td>
     </tr>

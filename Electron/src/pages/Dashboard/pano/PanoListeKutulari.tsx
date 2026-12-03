@@ -45,7 +45,7 @@ function InfoRow({ etiket, deger, ek, hedef, erisim, simge }: InfoRowProps) {
       {simge && <IconTile icon={simge.icon} tone={simge.tone} size="sm" />}
       <span className="min-w-0 flex-1 truncate text-muted-foreground">{etiket}</span>
       <span className="flex shrink-0 items-baseline gap-1.5">
-        {ek && <span className="text-[11px] tabular-nums text-muted-foreground">{ek}</span>}
+        {ek && <span className="text-xs tabular-nums text-muted-foreground">{ek}</span>}
         <span className="font-semibold tabular-nums">{deger}</span>
       </span>
       {go && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />}
@@ -92,7 +92,7 @@ export function PanoHizliIslemler({ erisim }: { erisim: PanoErisim }) {
         <div className="grid grid-cols-3 gap-x-2 gap-y-3 @[17rem]:grid-cols-4">
           {gorunen.map(({ e, fn }) => (
             <button key={e.key} type="button" onClick={fn} title={e.label}
-              className="group flex flex-col items-center gap-1.5 rounded-xl p-1.5 text-center text-[11px] font-medium leading-tight text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              className="group flex flex-col items-center gap-1.5 rounded-xl p-1.5 text-center text-xs font-medium leading-tight text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <IconTile icon={e.icon} tone={e.tone} size="lg" className="transition-transform group-hover:-translate-y-0.5" />
               <span className="line-clamp-2 break-words">{e.label}</span>
             </button>
@@ -121,7 +121,7 @@ export function PanoHareketler({ d, erisim }: { d: MovementBox; erisim: PanoEris
       {d.hareketler.length === 0 ? <PanoEmptyState icon={ListOrdered} metin="Henüz hareket yok" /> : (
         <table className="w-full table-fixed text-sm">
           <thead>
-            <tr className="border-y border-border/60 bg-muted/40 text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <tr className="border-y border-border/60 bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               <th className="w-20 py-1.5 pl-[var(--space-card)] font-semibold">Tür</th>
               <th className="w-36 py-1.5 font-semibold">Belge</th>
               <th className="py-1.5 font-semibold">Cari</th>
@@ -134,7 +134,7 @@ export function PanoHareketler({ d, erisim }: { d: MovementBox; erisim: PanoEris
               const fn = go(movementTarget(h));
               return (
                 <tr key={`${h.tur}-${h.id}`} onClick={fn} className={cn("whitespace-nowrap border-b border-border/40 last:border-0", fn && "cursor-pointer hover:bg-muted/50")}>
-                  <td className="py-1.5 pl-[var(--space-card)]"><span className={cn("icon-tile rounded-md px-1.5 py-0.5 text-[11px] font-semibold", TUR[h.tur].sinif)}>{TUR[h.tur].etiket}</span></td>
+                  <td className="py-1.5 pl-[var(--space-card)]"><span className={cn("icon-tile rounded-md px-1.5 py-0.5 text-xs font-semibold", TUR[h.tur].sinif)}>{TUR[h.tur].etiket}</span></td>
                   <td className="truncate py-1.5 font-medium tabular-nums">{h.belgeNo}</td>
                   <td className="truncate py-1.5 text-muted-foreground" title={h.cari ?? undefined}>{h.cari ?? "—"}</td>
                   <td className="py-1.5 text-right font-semibold tabular-nums">{miktar(h)}</td>

@@ -60,7 +60,7 @@ export function ConditionSection({ element: el, onChange }: {
 
   return (
     <div className="space-y-2 rounded-md border border-dashed p-2">
-      <Label className="text-[10px] font-semibold text-muted-foreground">Koşullu basım (kalite)</Label>
+      <Label className="text-xs font-semibold text-muted-foreground">Koşullu basım (kalite)</Label>
       <Select value={mode} onValueChange={(v) => setMode(v as Mode)}>
         <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
         <SelectContent>
@@ -73,7 +73,7 @@ export function ConditionSection({ element: el, onChange }: {
       {mode !== "always" && (
         <>
           <div className="space-y-1">
-            {isLoading && <p className="text-[10px] text-muted-foreground">Kaliteler yükleniyor…</p>}
+            {isLoading && <p className="text-xs text-muted-foreground">Kaliteler yükleniyor…</p>}
             {rows.map((r) => (
               <label key={r.code} className="flex items-center gap-1.5 text-xs">
                 <Checkbox
@@ -81,18 +81,18 @@ export function ConditionSection({ element: el, onChange }: {
                   onCheckedChange={(v) => toggle(r.code, v === true)}
                 />
                 <span className={r.isActive ? undefined : "text-muted-foreground"}>{r.name}</span>
-                <span className="font-mono text-[9px] text-muted-foreground">({r.code})</span>
-                {r.orphan && <span className="text-[9px] text-amber-600">katalogda yok</span>}
-                {!r.isActive && !r.orphan && <span className="text-[9px] text-muted-foreground">pasif</span>}
+                <span className="font-mono text-sm text-muted-foreground">({r.code})</span>
+                {r.orphan && <span className="text-xs text-amber-600">katalogda yok</span>}
+                {!r.isActive && !r.orphan && <span className="text-xs text-muted-foreground">pasif</span>}
               </label>
             ))}
           </div>
           {selected.size === 0 && (
-            <p className="rounded bg-amber-50 px-2 py-1 text-[10px] text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+            <p className="rounded bg-amber-50 px-2 py-1 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
               En az bir kalite seçin — seçim boşken koşul kaydedilmez (eleman her zaman basılır).
             </p>
           )}
-          <p className="text-[10px] leading-snug text-muted-foreground">
+          <p className="text-xs leading-snug text-muted-foreground">
             Kalite kodu topun üstüne YAZILDIĞI ANDAKİ koddur. Kalitesi belirlenmemiş
             topta (fason dönüşü / açık kumaş) koşullu eleman <strong>basılmaz</strong>.
             Etkisini görmek için önizlemedeki "Örnek kalite" seçimini değiştirin.

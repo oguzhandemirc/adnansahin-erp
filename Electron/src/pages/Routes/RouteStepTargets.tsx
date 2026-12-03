@@ -58,7 +58,7 @@ export function RouteStepTargets({
 
   if (!stationId) return null;
   if (capQ.isLoading) {
-    return <div className="text-[11px] text-muted-foreground">Yetenekler yükleniyor...</div>;
+    return <div className="text-xs text-muted-foreground">Yetenekler yükleniyor...</div>;
   }
 
   // Tek bayrak (2026-08-10) — bileşik `hasDefaultCategory && …` kalktı; bkz.
@@ -70,7 +70,7 @@ export function RouteStepTargets({
   // doldurulmamış bir istasyon, sistem öyle tasarlanmış sanılarak geçilmesin.
   if (!cap || (!appliesColor && !appliesProperty)) {
     return (
-      <div className="text-[11px] text-muted-foreground">
+      <div className="text-xs text-muted-foreground">
         Bu istasyon renk/özellik uygulamaz — sadece işlem yapar.
       </div>
     );
@@ -87,7 +87,7 @@ export function RouteStepTargets({
     <div className="space-y-2 rounded-md border border-dashed bg-muted/20 p-2">
       {appliesColor && (
         <div className="space-y-1">
-          <label className="text-[11px] text-muted-foreground">
+          <label className="text-xs text-muted-foreground">
             Bu adımda uygulanan renk{" "}
             <span className="text-muted-foreground/70">(opsiyonel)</span>
           </label>
@@ -102,11 +102,11 @@ export function RouteStepTargets({
 
       {appliesProperty && (
         <div className="space-y-1">
-          <label className="text-[11px] text-muted-foreground">
+          <label className="text-xs text-muted-foreground">
             Bu adımda uygulanan özellikler
           </label>
           {propertyListEmpty ? (
-            <div className="text-[11px] italic text-muted-foreground">
+            <div className="text-xs italic text-muted-foreground">
               Bu istasyonun yetenek listesi boş — henüz hiçbir özellik tanımlanmamış.
               Aşağıdan ekleyebilir ya da Tanımlar → Kumaş Özellikleri'nden bu istasyona
               atayabilirsiniz.
@@ -120,7 +120,7 @@ export function RouteStepTargets({
                     key={p.id}
                     variant={on ? "default" : "outline"}
                     className={cn(
-                      "cursor-pointer gap-1 text-[10px]",
+                      "cursor-pointer gap-1 text-xs",
                       on && "border-transparent bg-emerald-600 text-white hover:bg-emerald-600/85",
                     )}
                     onClick={() => toggle(p.id)}

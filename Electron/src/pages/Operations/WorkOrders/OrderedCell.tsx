@@ -32,7 +32,7 @@ export function OrderedCell({ wo }: { wo: WorkOrder }) {
               <span
                 tabIndex={0}
                 aria-label={unmeasuredNote(p.unmeasured)}
-                className="rounded border border-amber-500/40 bg-amber-500/10 px-1 text-[10px] font-semibold text-amber-700 outline-none focus-visible:ring-1 focus-visible:ring-ring dark:text-amber-300"
+                className="rounded border border-amber-500/40 bg-amber-500/10 px-1 text-xs font-semibold text-amber-700 outline-none focus-visible:ring-1 focus-visible:ring-ring dark:text-amber-300"
               >
                 +{p.unmeasured} kalem
               </span>

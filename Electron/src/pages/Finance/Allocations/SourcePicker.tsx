@@ -99,7 +99,7 @@ export function SourcePicker({
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs">{it.docNo}</span>
+                  <span className="font-mono text-sm">{it.docNo}</span>
                   <span className="text-sm font-medium">{money(fromKurus(it.freeKurus), currency)}</span>
                 </div>
                 <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">

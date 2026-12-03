@@ -115,7 +115,7 @@ function CashCategoryBlock({
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="bg-muted/60 text-[11px] uppercase text-muted-foreground">
+          <thead className="bg-muted/60 text-xs uppercase text-muted-foreground">
             <tr>
               <th className="px-3 py-2 text-left">Kaynak / Kategori</th>
               <th className="px-3 py-2 text-left">Tür</th>

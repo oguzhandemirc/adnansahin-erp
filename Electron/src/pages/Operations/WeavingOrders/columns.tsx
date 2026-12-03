@@ -8,7 +8,7 @@ export const weavingOrderColumns: ColumnDef<WeavingOrder>[] = [
   {
     accessorKey: "weavingOrderNumber",
     header: "Dokuma No",
-    cell: ({ row }) => <span className="font-mono text-xs">{row.original.weavingOrderNumber}</span>,
+    cell: ({ row }) => <span className="font-mono text-sm">{row.original.weavingOrderNumber}</span>,
   },
   {
     id: "item",
@@ -99,7 +99,7 @@ export const weavingOrderColumns: ColumnDef<WeavingOrder>[] = [
           {/* Açık koşum kapanışı ENGELLER — sayı görünür ki "kapat" neden reddedildi sorusu
               tıklamadan cevaplansın. */}
           {r.openRunCount > 0 && (
-            <span className="text-[11px] text-muted-foreground">{r.openRunCount} açık koşum</span>
+            <span className="text-xs text-muted-foreground">{r.openRunCount} açık koşum</span>
           )}
         </span>
       );

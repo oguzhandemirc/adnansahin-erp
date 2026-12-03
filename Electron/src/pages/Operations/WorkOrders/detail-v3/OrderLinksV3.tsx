@@ -52,7 +52,7 @@ export function OrderLinksV3({ wo }: { wo: WorkOrder }) {
               <div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
                 <span
                   className="mono"
-                  style={{ fontSize: "12px", fontWeight: 700, color: "var(--accent-ink)" }}
+                  style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--accent-ink)" }}
                 >
                   {order?.orderNumber ?? "—"}
                 </span>
@@ -84,7 +84,7 @@ export function OrderLinksV3({ wo }: { wo: WorkOrder }) {
                 <span
                   className="mono"
                   style={{
-                    fontSize: "12px",
+                    fontSize: "0.875rem",
                     fontWeight: 700,
                     color: "var(--accent-ink)",
                     textDecoration: "underline",
