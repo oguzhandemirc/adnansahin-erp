@@ -8,6 +8,45 @@ export const REASON_MAX = 500;
 /** Tek istekte en çok taşıma (sunucu 1..200). */
 export const MOVES_MAX = 200;
 
+/**
+ * Tek UYGULAMA isteğinde en çok sevkiyat — sunucu `CORRECTION_MAX_SHIPMENTS_PER_APPLY` aynası
+ * (aşan istek 400 `TOO_MANY_SHIPMENTS`). Seçim bu sınırdan parçalanıp ardışık gönderilir.
+ */
+export const SHIPMENTS_PER_APPLY = 10;
+
+/**
+ * Taşıma listesini SEVKİYAT sınırından parçalar: bir sevkiyatın hamleleri asla iki parçaya
+ * bölünmez, her parçada en çok `max` sevkiyat olur; sıra korunur. Sevkiyatı bilinmeyen
+ * hamle (önizlemede yoksa) kendi sevkiyatıymış gibi ayrı sayılır — fail-safe, tavanı aşmaz.
+ */
+export function chunkMovesByShipment(
+  moves: MisallocationMove[],
+  shipmentOf: ReadonlyMap<string, string>,
+  max: number = SHIPMENTS_PER_APPLY,
+): MisallocationMove[][] {
+  const groups = new Map<string, MisallocationMove[]>();
+  for (const m of moves) {
+    const sid = shipmentOf.get(m.allocationId) ?? `?${m.allocationId}`;
+    const g = groups.get(sid);
+    if (g) g.push(m);
+    else groups.set(sid, [m]);
+  }
+  const chunks: MisallocationMove[][] = [];
+  let cur: MisallocationMove[] = [];
+  let n = 0;
+  for (const g of groups.values()) {
+    if (n === max) {
+      chunks.push(cur);
+      cur = [];
+      n = 0;
+    }
+    cur.push(...g);
+    n++;
+  }
+  if (cur.length > 0) chunks.push(cur);
+  return chunks;
+}
+
 /** Listeyi tazelemeyi gerektiren hata kodları — satır bu arada değişti, ekrandaki bayat. */
 export const STALE_CODES = new Set([
   "ALLOCATION_STALE",

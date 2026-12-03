@@ -45,6 +45,13 @@ export type { CorrectionMove, CorrectionResultDto } from "./helpers/allocation-c
 
 export const CORRECTION_REASON_MIN = 10;
 export const CORRECTION_MAX_MOVES = 200;
+/**
+ * UYGULAMA isteği başına sevkiyat tavanı (2026-12-03 ölçümü): her sevkiyat kilit + irsaliye
+ * dondurma (+ gerekirse tembel v1) taşır; 100+ sevkiyatlık tek tx 20 sn tavanına yaklaşıyordu.
+ * Panel seçimi sevkiyat sınırından PARÇALAYIP ardışık gönderir (her parça kendi clientToken'ı).
+ * Önizleme yazmaz/dondurmaz → tek istekte kalır (birleşik önce→sonra doğru olsun diye).
+ */
+export const CORRECTION_MAX_SHIPMENTS_PER_APPLY = 10;
 
 /** Önizlemenin tx'i geri sarmak için fırlattığı taşıyıcı — dışarı sızmaz. */
 class PreviewRollback extends Error {
@@ -244,6 +251,12 @@ export async function applyMisallocationCorrection(
   });
   return replay.run(input.clientToken, async () => {
     const shipmentIds = await shipmentIdsOf(moves.map((m) => m.allocationId));
+    if (shipmentIds.length > CORRECTION_MAX_SHIPMENTS_PER_APPLY) {
+      throw AppError.badRequest(
+        `Tek seferde en çok ${CORRECTION_MAX_SHIPMENTS_PER_APPLY} sevkiyat düzeltilebilir (seçimde ${shipmentIds.length} var) — seçimi parçalara bölün`,
+        { code: "TOO_MANY_SHIPMENTS", max: CORRECTION_MAX_SHIPMENTS_PER_APPLY, count: shipmentIds.length },
+      );
+    }
     const enTolerans = await readShippingAllocWidthToleranceCm();
     const baselines: { id: string; documentNo: string; shipmentId: string }[] = [];
     const result = await prisma.$transaction(async (tx) => {

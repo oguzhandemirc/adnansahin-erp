@@ -18,6 +18,8 @@
 //               düzeltilmemişte/yalnız önizlenmişte null; engel değil (canUndo)
 // §9 TEMBEL v1 — hiç donmuş irsaliyesi olmayan sevkiyatta düzeltme: v1 reconstructed (ÖNCESİ)
 //               + v2 (SONRASI); basılmışta yalnız v+1
+// §10 TAVAN   — uygulama isteği başına en çok CORRECTION_MAX_SHIPMENTS_PER_APPLY sevkiyat (aşan 400
+//               TOO_MANY_SHIPMENTS, yazmaz); önizleme tavansız; parçalı gönderim kabul
 // =============================================================================
 // ⭐ NEGATİF SONDALAR (2026-12-03, ölçüldü; her biri md5 ile geri alındı):
 //   1) clearAllocationsByIdTx where'inden `...ACTIVE_SACK_ALLOCATION` kaldır → §7 KIRMIZI
@@ -26,6 +28,7 @@
 //   4) syncShipmentOrdersTx'te kaynak çıkarmayı kaldır → §4 küme + §6 KIRMIZI
 //   5) loadAllocationCorrectedMark hep null dönsün → §8 iki satır KIRMIZI
 //   6) correctTx'te `onLocked` (ensureBaselineVersionTx) çağrısını kaldır → §9 basılmamış KIRMIZI (yalnız v1)
+//   7) applyMisallocationCorrection'dan sevkiyat tavanı kontrolünü kaldır → §10 KIRMIZI
 // =============================================================================
 import { randomUUID } from "node:crypto";
 import { ItemType, RollStatus } from "@prisma/client";
@@ -34,6 +37,7 @@ import { ShippingService } from "../src/services/shipping.service";
 import { listMisallocatedAllocations } from "../src/services/misallocated-allocation.service";
 import {
   applyMisallocationCorrection,
+  CORRECTION_MAX_SHIPMENTS_PER_APPLY,
   previewMisallocationCorrection,
 } from "../src/services/shipment-allocation-correction.service";
 import { fixtureWarehouseId } from "./fixture-warehouse";
@@ -267,6 +271,26 @@ async function main(): Promise<void> {
     d6.map((d) => `v${d.version}${d.reconstructed ? "R" : ""}`).join(","));
   const d1 = await docs(SH1);
   check("§9 basılmış sevkiyat: yalnız v+1, tembel kayıt doğmadı", d1.length === v0 + 1 && d1.every((d) => d.reconstructed === false), d1.map((d) => `v${d.version}${d.reconstructed ? "R" : ""}`).join(","));
+
+  // ═══ §10 SEVKİYAT TAVANI — uygulama isteği başına en çok CORRECTION_MAX_SHIPMENTS_PER_APPLY ═══
+  const MAXS = CORRECTION_MAX_SHIPMENTS_PER_APPLY;
+  const R = await mkOrder(c1, 10000);
+  const T2 = await mkOrder(c1, 10000);
+  const bt = await mkWoBatch([T2.line]);
+  const many: { allocationId: string; toOrderLineId: string }[] = [];
+  for (let i = 0; i <= MAXS; i++) {
+    const sk = await mkSack(c1, 10, bt);
+    await mkShipment(c1, [sk], [R.id]);
+    many.push({ allocationId: (await allocOf(sk)).id, toOrderLineId: T2.line });
+  }
+  const pv11 = await previewMisallocationCorrection({ moves: many }).catch((e) => e);
+  check(`§10 önizleme tavan dışı: ${MAXS + 1} sevkiyat tek istekte önizlenir`, (pv11 as { data?: { moves?: unknown[] } }).data?.moves?.length === MAXS + 1, String((pv11 as { data?: { moves?: unknown[] } }).data?.moves?.length));
+  const over = await applyMisallocationCorrection({ moves: many, reason: `${STAMP} tavan sondası`, clientToken: randomUUID() }, ADMIN).catch((e) => e);
+  check(`§10 ${MAXS + 1} sevkiyat tek istekte → 400 TOO_MANY_SHIPMENTS, hiçbir şey yazılmadı`,
+    status(over) === 400 && code(over) === "TOO_MANY_SHIPMENTS" && Number((await ord(T2.id)).shippedQty) === 0, code(over));
+  await applyMisallocationCorrection({ moves: many.slice(0, MAXS), reason: `${STAMP} tavan parça 1`, clientToken: randomUUID() }, ADMIN);
+  await applyMisallocationCorrection({ moves: many.slice(MAXS), reason: `${STAMP} tavan parça 2`, clientToken: randomUUID() }, ADMIN);
+  check(`§10 parçalı gönderim (${MAXS} + 1) kabul, toplam metre hedefte`, Number((await ord(T2.id)).shippedQty) === 10 * (MAXS + 1), String((await ord(T2.id)).shippedQty));
 }
 
 type Mark = { count: number; lastAt: string; workOrderPriorityOn: boolean } | null;
