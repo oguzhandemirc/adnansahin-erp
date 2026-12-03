@@ -358,8 +358,10 @@ export const DEFTER_BEYANI: DefterBeyani[] = [
   D("SackAllocation", "sipariş karşılama defteri — MALİ ETKİSİ OLAN tek tahsis defteri; damga clearedAt/clearedById, adres clearedShipmentId",
     { tur: "DAMGA", kolon: "clearedAt" },
     [{ dosya: "src/services/helpers/sack-allocation.helper.ts", sembol: "clearShipmentAllocationsTx" },
-     { dosya: "src/services/helpers/sack-allocation.helper.ts", sembol: "clearSackAllocationsTx" }],
-    ["src/services/shipping.service.ts"]),
+     { dosya: "src/services/helpers/sack-allocation.helper.ts", sembol: "clearSackAllocationsTx" },
+     // Sevk tahsisi düzeltmesi (2026-12-03): seçili tahsisleri damgalar, asıl kaleme yeni satır yazar.
+     { dosya: "src/services/helpers/sack-allocation.helper.ts", sembol: "clearAllocationsByIdTx" }],
+    ["src/services/shipping.service.ts", "src/services/shipment-allocation-correction.service.ts"]),
 
   // ⚠️ ESKİ BORÇ KAPANDI (2026-09-13) — ÖNCÜLÜ YANLIŞTI, koşulu sağlandığı için değil.
   // Not "aynı ilişki iki rejimle kapanıyor: deleteMany ve isActive:false" diyordu.
@@ -377,8 +379,9 @@ export const DEFTER_BEYANI: DefterBeyani[] = [
   D("ShipmentOrder", "sevkiyat ↔ sipariş bağı; isActive = shipment.status PLANNED denormu",
     { tur: "DAMGA", kolon: "isActive" },
     [{ dosya: "src/services/shipping.service.ts", sembol: "undoDispatch" }],
-    ["src/services/shipping.service.ts"],
-    { silen: ["src/services/shipping.service.ts"] }),
+    ["src/services/shipping.service.ts", "src/services/shipment-allocation-correction.service.ts"],
+    // Düzeltme (2026-12-03): kaynak sipariş, sevkiyatta etkin tahsisi kalmayınca kümeden çıkar (iz audit'te).
+    { silen: ["src/services/shipping.service.ts", "src/services/shipment-allocation-correction.service.ts"] }),
 
   // BORÇ KAPANDI (2026-09-14): elle kaldırma da soft — `applyTagsTx` remove/removeAll
   // `clearedAt`+`clearedById` damgalar (`clearedShipmentId` NULL = elle; sevk temizliği
@@ -541,6 +544,8 @@ export const DEFTER_BEYANI: DefterBeyani[] = [
   { model: "UserRecoveryCode", sinif: "DURUM", gerekce: "tek kullanımlık kurtarma kodu; tüketimi `usedAt` ile işaretlenir, defter değil" },
   { model: "CloudInboxReceipt", sinif: "DURUM",
     gerekce: "patron bulutu mesajının TEK KULLANIMLIK tüketim kaydı (idempotency makbuzu): iş sonucu varlığın KENDİ defterinde (sipariş/cari), ters yolu da onun ters yoludur (sipariş iptali · kart arşivi); makbuz silinmez, güncellenmez, geri alınmaz — silinse raporlanan sayı değişmez ama aynı mesaj ikinci varlık doğururdu" },
+  { model: "SackAllocationCorrection", sinif: "DURUM",
+    gerekce: "sevk tahsisi düzeltmesinin TEK KULLANIMLIK idempotency makbuzu (clientToken + gerekçe + donuk yanıt): iş sonucu `SackAllocation` defterinde (eski satır damgalı, yeni satır etkin), ters yolu da onun ters yoludur (yeni bir düzeltme); makbuz silinmez, güncellenmez — silinse raporlanan sayı değişmez ama çift gönderim ikinci taşıma denerdi" },
 ];
 
 // =============================================================================

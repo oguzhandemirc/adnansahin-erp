@@ -35,6 +35,7 @@ const S = "src/services/";
 export const TOKEN_YOLLARI: Record<string, TokenYolu> = {
   // ── Boğazda ─────────────────────────────────────────────────────────────────
   [`${S}warp-beam-consume.service.ts::consumeBeam`]: { giris: { [`${S}warp-beam-consume.service.ts::consumeBeam`]: "R" } },
+  [`${S}shipment-allocation-correction.service.ts::applyMisallocationCorrection`]: { giris: { [`${S}shipment-allocation-correction.service.ts::applyMisallocationCorrection`]: "R" } },
   [`${S}order.service.ts::prepareOrderCreate`]: { giris: { [`${S}order.service.ts::create`]: "R", [`${S}order.service.ts::quickOrderTx`]: "K" } },
   [`${S}order.service.ts::quickOrderFromRolls`]: { giris: { [`${S}order.service.ts::quickOrderTx`]: "K" } },
   // Patron bulutu gelen kutusu: sipariş + makbuz aynı tx; boğaz makbuz tablosu (`messageId`), siparişin token'ı = mesajId.
@@ -128,6 +129,7 @@ export const KIMLIK_BEYANI: Record<string, readonly string[]> = {
   [`${S}sack-search.service.ts::pickListReplay`]: ["çuvallar"],
   [`${S}shipping.service.ts::sackReplay`]: ["customerId", "branchId", "packingGroupId", "packageNo"],
   [`${S}shipping.service.ts::shipmentReplay`]: ["customerId", "branchId", "toplar", "cuvallar"],
+  [`${S}shipment-allocation-correction.service.ts::applyMisallocationCorrection`]: ["moves"],
   [`${S}subcontractor-beam.service.ts::returnReplay`]: ["kind", "dispatchId", "warpBeamId", "lengthM"],
   [`${S}subcontractor-weaving.service.ts::weavingReceiptReplay`]: ["weavingOrderId", "manifestNo"],
   [`${S}subcontractor.service.ts::receiptReplay`]: ["workOrderId", "stepId", "subcontractorId", "toplar", "metrajlar", "yeniToplar"],

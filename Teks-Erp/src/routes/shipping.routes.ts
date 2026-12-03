@@ -1,7 +1,16 @@
-import { Router } from "express";
+import { Router, Request, Response, NextFunction } from "express";
+import { z } from "zod";
 import { ShippingController } from "../controllers/shipping.controller";
 import { verifyToken } from "../middlewares/auth.middleware";
 import { requireAnyPermission } from "../middlewares/rbac.middleware";
+import { listMisallocatedAllocations, MISALLOCATED_MAX_LIMIT } from "../services/misallocated-allocation.service";
+import {
+  applyMisallocationCorrection,
+  CORRECTION_MAX_MOVES,
+  CORRECTION_REASON_MIN,
+  previewMisallocationCorrection,
+} from "../services/shipment-allocation-correction.service";
+import "../types/express-augment";
 
 const controller = new ShippingController();
 const router = Router();
@@ -445,6 +454,111 @@ router.post(
   REPAIR,
   controller.repairShipmentAllocation,
 );
+
+// ── YANLIŞ SİPARİŞE SAYILMIŞ SEVKLER (2026-12-03) — teşhis + düzeltme ─────────
+// Servisler: misallocated-allocation.service.ts (liste) · shipment-allocation-correction.service.ts.
+const misallocatedListSchema = z.object({
+  customerId: z.string().uuid("Geçersiz müşteri").optional(),
+  cursor: z.string().max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(MISALLOCATED_MAX_LIMIT).optional(),
+});
+const correctionMovesSchema = z
+  .array(z.object({ allocationId: z.string().uuid("Geçersiz tahsis"), toOrderLineId: z.string().uuid("Geçersiz sipariş kalemi") }))
+  .min(1, "Taşınacak tahsis seçilmedi")
+  .max(CORRECTION_MAX_MOVES);
+const correctionApplySchema = z.object({
+  moves: correctionMovesSchema,
+  reason: z.string().trim().min(CORRECTION_REASON_MIN, `Gerekçe en az ${CORRECTION_REASON_MIN} karakter olmalı`).max(500),
+  clientToken: z.string().uuid("Geçersiz istemci anahtarı"),
+});
+
+/**
+ * @openapi
+ * /api/shipping/repair/misallocated:
+ *   get:
+ *     tags: [Shipping]
+ *     summary: Yanlış siparişe sayılmış sevk tahsisleri (yazma yok) — topların iş emri başka kaleme bağlı
+ *     description: >
+ *       DISPATCHED sevkiyatlardaki ETKİN tahsislerden, çuvaldaki topların iş emirlerinin aktif bağlı
+ *       olduğu (iptalsiz, aynı müşteri+şube, kumaş/renk/en tutan) kalem kümesi dolu ve şu anki kalemi
+ *       içermeyenler. Tek aday `suggestedOrderLineId`, çok aday `needsChoice`. En yeni sevk önce.
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { in: query, name: customerId, schema: { type: string, format: uuid } }
+ *       - { in: query, name: cursor, schema: { type: string } }
+ *       - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 200 } }
+ *     responses:
+ *       200: { description: "{ success, data: MisallocatedRow[], pagination: { nextCursor, hasMore, limit } }" }
+ *       400: { description: "INVALID_CURSOR" }
+ */
+router.get("/repair/misallocated", verifyToken, REPAIR, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const q = misallocatedListSchema.parse(req.query ?? {});
+    res.status(200).json(await listMisallocatedAllocations(q));
+  } catch (e) { next(e); }
+});
+
+/**
+ * @openapi
+ * /api/shipping/repair/misallocated/preview:
+ *   post:
+ *     tags: [Shipping]
+ *     summary: Tahsis düzeltme önizlemesi — aynı motor koşar ve geri sarılır (yazma yok)
+ *     security: [{ bearerAuth: [] }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [moves]
+ *             properties:
+ *               moves: { type: array, items: { type: object, properties: { allocationId: { type: string, format: uuid }, toOrderLineId: { type: string, format: uuid } } } }
+ *     responses:
+ *       200: { description: "{ success, data: { moves, orders, shipments } }" }
+ *       400: { description: "TARGET_NOT_CANDIDATE · ALLOCATION_ALREADY_CORRECT · DUPLICATE_ALLOCATION" }
+ *       409: { description: "ALLOCATION_STALE" }
+ */
+router.post("/repair/misallocated/preview", verifyToken, REPAIR, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const body = z.object({ moves: correctionMovesSchema }).parse(req.body ?? {});
+    res.status(200).json(await previewMisallocationCorrection(body));
+  } catch (e) { next(e); }
+});
+
+/**
+ * @openapi
+ * /api/shipping/repair/misallocated/apply:
+ *   post:
+ *     tags: [Shipping]
+ *     summary: Yanlış siparişe sayılmış tahsisleri asıl kaleme taşı (irsaliye v+1, sipariş defteri yeniden hesaplanır)
+ *     description: >
+ *       Bütün tahsis taşınır; eski satır damgalanır (silinmez). Hedef sipariş sevkiyatın sipariş
+ *       kümesine eklenir, etkin tahsisi kalmayan kaynak sipariş çıkar. Elle kapatılmış sipariş
+ *       defter yetiyorsa otomatik COMPLETED olur. Aynı clientToken tek düzeltmedir.
+ *     security: [{ bearerAuth: [] }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [moves, reason, clientToken]
+ *             properties:
+ *               moves: { type: array, items: { type: object, properties: { allocationId: { type: string, format: uuid }, toOrderLineId: { type: string, format: uuid } } } }
+ *               reason: { type: string, minLength: 10, maxLength: 500 }
+ *               clientToken: { type: string, format: uuid }
+ *     responses:
+ *       200: { description: "{ success, data: { moves, orders, shipments }, message }" }
+ *       400: { description: "TARGET_NOT_CANDIDATE · ALLOCATION_ALREADY_CORRECT · DUPLICATE_ALLOCATION · REASON_REQUIRED" }
+ *       409: { description: "ALLOCATION_STALE · CLIENT_TOKEN_COLLISION" }
+ */
+router.post("/repair/misallocated/apply", verifyToken, REPAIR, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const body = correctionApplySchema.parse(req.body ?? {});
+    res.status(200).json(await applyMisallocationCorrection(body, req.user?.userId));
+  } catch (e) { next(e); }
+});
 router.post("/sacks/distribute/preview", verifyToken, WRITE, controller.previewDistributeSacks);
 /**
  * @swagger
