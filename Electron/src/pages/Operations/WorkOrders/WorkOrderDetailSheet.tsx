@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Ban, CheckCircle2, FileText, History, Link2, Maximize2, PackageCheck, Palette, Pencil, Ruler } from "lucide-react";
+import { FileText, Flag, History, Link2, Maximize2, PackageCheck, Palette, Pencil, Ruler } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { ConfirmDialog } from "@/components/forms/ConfirmDialog";
 import { PermissionGate } from "@/components/PermissionGate";
@@ -10,8 +10,8 @@ import { WorkOrderDocumentsDialog } from "./WorkOrderDocumentsDialog";
 import { WorkOrderEventsSheet } from "./WorkOrderEventsSheet";
 import { TravelerCardPrintDialog } from "./TravelerCardPrintDialog";
 import { FasonSevkPrintDialog } from "./FasonSevkPrintDialog";
-import { WorkOrderCancelDialog } from "./WorkOrderCancelDialog";
-import { WorkOrderCompleteDialog } from "./WorkOrderCompleteDialog";
+import { WorkOrderFinishWizard } from "./WorkOrderFinishWizard";
+import { canFinishWorkOrder } from "./finish-wizard";
 import { LinkOrderDialog } from "./LinkOrderDialog";
 import { useChangeTarget, WorkOrderChangeTargetDialog } from "./WorkOrderChangeTarget";
 import { AddBatchButton } from "./AddBatchButton";
@@ -66,8 +66,7 @@ export function WorkOrderDetailSheet({ workOrder, open, onOpenChange, onEdit }: 
   const [travelerCardOpen, setTravelerCardOpen] = useState(false);
   const [printDispatchId, setPrintDispatchId] = useState<string | null>(null);
   const [inProgressConfirmOpen, setInProgressConfirmOpen] = useState(false);
-  const [cancelOpen, setCancelOpen] = useState(false);
-  const [completeOpen, setCompleteOpen] = useState(false);
+  const [finishOpen, setFinishOpen] = useState(false);
   const openTarget = useOpenTarget();
 
   const detail = useQuery({
@@ -100,10 +99,7 @@ export function WorkOrderDetailSheet({ workOrder, open, onOpenChange, onEdit }: 
   const showOrders = hasOrders || wo?.type === "STOCK_PRODUCTION";
 
   const canEdit = Boolean(wo && onEdit && (wo.status === "PLANNED" || wo.status === "IN_PROGRESS"));
-  const canCancel = Boolean(
-    wo && wo.status !== "COMPLETED" && wo.status !== "CANCELLED" && wo.status !== "SUPERSEDED",
-  );
-  const canComplete = Boolean(wo && wo.status === "IN_PROGRESS");
+  const canFinish = canFinishWorkOrder(wo);
   // Plan değişikliği (renk/en) bitmiş/iptal/devredilmiş iş emrinde KAPALI
   // (2026-08-21 kullanıcı kararı); uyumlu "Sipariş Bağla" açık kalır (stoktan
   // siparişe). Backend aynı kuralı 409 ile uygular — buton yalnız aynayı gösterir.
@@ -216,31 +212,15 @@ export function WorkOrderDetailSheet({ workOrder, open, onOpenChange, onEdit }: 
                       <History className="h-3.5 w-3.5" /> Hareketler
                     </button>
 
-                    {canComplete && (
-                      <PermissionGate permission="workorder:write">
-                        <button
-                          type="button"
-                          className="btn"
-                          style={{
-                            color: "var(--ok)",
-                            borderColor: "color-mix(in srgb, var(--ok) 40%, var(--border-strong))",
-                          }}
-                          onClick={() => setCompleteOpen(true)}
-                        >
-                          <CheckCircle2 className="h-3.5 w-3.5" /> Kapat
-                        </button>
-                      </PermissionGate>
-                    )}
-
-                    {canCancel && (
+                    {canFinish && (
                       <PermissionGate permission="workorder:write">
                         <button
                           type="button"
                           className="btn danger"
                           style={{ marginLeft: "auto" }}
-                          onClick={() => setCancelOpen(true)}
+                          onClick={() => setFinishOpen(true)}
                         >
-                          <Ban className="h-3.5 w-3.5" /> İptal Et
+                          <Flag className="h-3.5 w-3.5" /> İş emrini bitir
                         </button>
                       </PermissionGate>
                     )}
@@ -331,21 +311,12 @@ export function WorkOrderDetailSheet({ workOrder, open, onOpenChange, onEdit }: 
           onOpenChange={(o) => !o && setPrintDispatchId(null)}
         />
 
-        <WorkOrderCancelDialog
-          open={cancelOpen}
-          onOpenChange={setCancelOpen}
-          workOrderId={wo?.id ?? null}
-          batchNumber={wo?.workOrderNumber}
-          onCancelled={() => onOpenChange(false)}
-          onSwitchToClose={() => setCompleteOpen(true)}
-        />
-
-        <WorkOrderCompleteDialog
-          open={completeOpen}
-          onOpenChange={setCompleteOpen}
+        <WorkOrderFinishWizard
+          open={finishOpen}
+          onOpenChange={setFinishOpen}
           workOrderId={wo?.id ?? null}
           workOrderNumber={wo?.workOrderNumber}
-          onCompleted={() => onOpenChange(false)}
+          onFinished={() => onOpenChange(false)}
         />
 
         <ConfirmDialog

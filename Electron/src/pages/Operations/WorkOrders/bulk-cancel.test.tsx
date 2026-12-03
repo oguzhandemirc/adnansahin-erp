@@ -83,7 +83,7 @@ describe("WorkOrderCancelMenuItem", () => {
 
   it("seçim dışı satıra sağ tık → yalnız o satır", async () => {
     const onCancel = renderMenu(wo("z"), [wo("a"), wo("b")]);
-    const item = await screen.findByText("İptal et");
+    const item = await screen.findByText("İş emrini bitir");
     expect(screen.queryByText(/Seçili/)).toBeNull();
     await userEvent.click(item);
     expect((onCancel.mock.calls[0]![0] as WorkOrder[]).map((w) => w.id)).toEqual(["z"]);
@@ -92,7 +92,7 @@ describe("WorkOrderCancelMenuItem", () => {
   it("seçim dışı tamamlanmış satırda öğe çizilmez (bugünkü davranış)", async () => {
     renderMenu(wo("z", "COMPLETED" as WorkOrder["status"]), [wo("a"), wo("b")]);
     await screen.findByText("satır z");
-    expect(screen.queryByText(/İptal et/)).toBeNull();
+    expect(screen.queryByText(/İş emrini bitir|İptal et/)).toBeNull();
   });
 });
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Ban, CheckCircle2, FileText, History, Link2, PackageCheck, Palette, Pencil, Ruler } from "lucide-react";
+import { FileText, Flag, History, Link2, PackageCheck, Palette, Pencil, Ruler } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RefreshButton } from "@/components/RefreshButton";
@@ -12,8 +12,8 @@ import { useTabsStore } from "@/store/tabs";
 import { WorkOrderDocumentsDialog } from "./WorkOrderDocumentsDialog";
 import { WorkOrderEventsSheet } from "./WorkOrderEventsSheet";
 import { TravelerCardPrintDialog } from "./TravelerCardPrintDialog";
-import { WorkOrderCancelDialog } from "./WorkOrderCancelDialog";
-import { WorkOrderCompleteDialog } from "./WorkOrderCompleteDialog";
+import { WorkOrderFinishWizard } from "./WorkOrderFinishWizard";
+import { canFinishWorkOrder } from "./finish-wizard";
 import { FasonSevkPrintDialog } from "./FasonSevkPrintDialog";
 import { FasonReceiveDialog } from "./FasonReceiveDialog";
 import { LinkOrderDialog } from "./LinkOrderDialog";
@@ -45,8 +45,7 @@ export function WorkOrderDetailHeader({
   const [documentsOpen, setDocumentsOpen] = useState(false);
   const [eventsOpen, setEventsOpen] = useState(false);
   const [travelerCardOpen, setTravelerCardOpen] = useState(false);
-  const [cancelOpen, setCancelOpen] = useState(false);
-  const [completeOpen, setCompleteOpen] = useState(false);
+  const [finishOpen, setFinishOpen] = useState(false);
   const [inProgressConfirmOpen, setInProgressConfirmOpen] = useState(false);
   const [printDispatchId, setPrintDispatchId] = useState<string | null>(null);
   // Dar kapılar (2026-08-17): yan panelle AYNI üç aksiyon — iki yüzey ayrışırsa
@@ -73,10 +72,8 @@ export function WorkOrderDetailHeader({
   };
 
   const canEdit = wo && (wo.status === "PLANNED" || wo.status === "IN_PROGRESS");
-  const canCancel =
-    wo && wo.status !== "COMPLETED" && wo.status !== "CANCELLED" && wo.status !== "SUPERSEDED";
-  // Manuel kapatma yalnız üretimdeki (IN_PROGRESS) WO'ya sunulur.
-  const canComplete = wo && wo.status === "IN_PROGRESS";
+  // İptal + kapatma TEK kapıdan (sihirbaz yolu sorar) — açık iş emrinde.
+  const canFinish = canFinishWorkOrder(wo);
   // Plan değişikliği (renk/en) bitmiş/iptal/devredilmiş iş emrinde KAPALI
   // (2026-08-21 kullanıcı kararı); uyumlu "Sipariş Bağla" açık kalır. Backend
   // aynı kuralı 409 ile uygular — buton yalnız aynayı gösterir. Yan panelle AYNI.
@@ -173,28 +170,16 @@ export function WorkOrderDetailHeader({
               <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => setEventsOpen(true)}>
                 <History className="h-3.5 w-3.5" /> Hareketler
               </Button>
-              {canComplete && (
-                <PermissionGate permission="workorder:write">
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="gap-1 border-transparent bg-success text-success-foreground hover:bg-success/90"
-                    onClick={() => setCompleteOpen(true)}
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Kapat
-                  </Button>
-                </PermissionGate>
-              )}
-              {canCancel && (
+              {canFinish && (
                 <PermissionGate permission="workorder:write">
                   <Button
                     type="button"
                     size="sm"
                     variant="destructive"
                     className="gap-1"
-                    onClick={() => setCancelOpen(true)}
+                    onClick={() => setFinishOpen(true)}
                   >
-                    <Ban className="h-3.5 w-3.5" /> İptal Et
+                    <Flag className="h-3.5 w-3.5" /> İş emrini bitir
                   </Button>
                 </PermissionGate>
               )}
@@ -250,24 +235,12 @@ export function WorkOrderDetailHeader({
           setDocumentsOpen(true);
         }}
       />
-      <WorkOrderCancelDialog
-        open={cancelOpen}
-        onOpenChange={setCancelOpen}
-        workOrderId={wo?.id ?? null}
-        batchNumber={wo?.workOrderNumber}
-        onCancelled={() => {
-          if (wo) qc.invalidateQueries({ queryKey: ["work-order-detail", wo.id] });
-        }}
-        // Fason dönüşü mal yüzünden iptal kapalıysa tek çıkış KAPATMA'dır —
-        // kullanıcıyı menüye geri göndermek yerine doğrudan oraya taşı.
-        onSwitchToClose={() => setCompleteOpen(true)}
-      />
-      <WorkOrderCompleteDialog
-        open={completeOpen}
-        onOpenChange={setCompleteOpen}
+      <WorkOrderFinishWizard
+        open={finishOpen}
+        onOpenChange={setFinishOpen}
         workOrderId={wo?.id ?? null}
         workOrderNumber={wo?.workOrderNumber}
-        onCompleted={() => {
+        onFinished={() => {
           if (wo) qc.invalidateQueries({ queryKey: ["work-order-detail", wo.id] });
         }}
       />

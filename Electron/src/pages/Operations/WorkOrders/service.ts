@@ -16,6 +16,7 @@ import type {
   WorkOrderNote,
 } from "./types";
 import { buildOutputRollsQuery, type OutputRollsParams, type OutputRollsResult } from "./detail-v3/output-rolls";
+import type { FinishPayload, FinishPreview } from "./finish-wizard";
 
 const base =createCrudService<WorkOrder>("/api/work-orders");
 
@@ -122,6 +123,21 @@ export const workOrderService = {
         `/api/work-orders/${id}/fason-quick-receive`,
         payload,
       )
+      .then((r) => r.data),
+
+  /** "İş emrini bitir" önizlemesi — karar grupları + dokunulmaz toplar (yan etkisiz). */
+  getFinishPreview: (id: string) =>
+    apiClient
+      .get<ApiResponse<FinishPreview>>(`/api/work-orders/${id}/finish-preview`)
+      .then((r) => r.data),
+
+  /**
+   * İş emrini bitir (iptal | kapatma). Hata tostu SİHİRBAZDA: `FINISH_SCOPE_CHANGED`
+   * genel tost yerine önizlemeyi yenileyip kısa bilgi verir.
+   */
+  finish: (id: string, payload: FinishPayload) =>
+    apiClient
+      .post<ApiResponse<WorkOrder>>(`/api/work-orders/${id}/finish`, payload, { suppressErrorToast: true })
       .then((r) => r.data),
 
   /** Manuel kapatma önizleme: atlanacak adımlar + dispozisyon bekleyen/engelleyen toplar. */

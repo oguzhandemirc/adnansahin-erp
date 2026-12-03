@@ -25,7 +25,7 @@ import { workOrderService } from "./service";
 import { WorkOrderDetailSheet } from "./WorkOrderDetailSheet";
 import { WorkOrdersFilterRow, workOrderPersistConfig } from "./WorkOrdersFilterRow";
 import { TravelerCardPrintDialog } from "./TravelerCardPrintDialog";
-import { WorkOrderCancelDialog } from "./WorkOrderCancelDialog";
+import { WorkOrderFinishWizard } from "./WorkOrderFinishWizard";
 import { WorkOrderBulkCancelDialog } from "./WorkOrderBulkCancelDialog";
 import { WorkOrderCancelMenuItem } from "./WorkOrderCancelMenuItem";
 import { WorkOrderBulkDocsDialog } from "./WorkOrderBulkDocsDialog";
@@ -274,13 +274,13 @@ export function WorkOrdersPage() {
         workOrders={bulkDocsFor ?? []}
         onDone={() => table.resetRowSelection()}
       />
-      <WorkOrderCancelDialog
+      <WorkOrderFinishWizard
         open={Boolean(cancelWo)}
         onOpenChange={(open) => !open && setCancelTargets(null)}
         workOrderId={cancelWo?.id ?? null}
-        batchNumber={cancelWo?.workOrderNumber}
-        onCancelled={() => {
-          // İptal edilen iş emri seçimdeyse seçim temizlenir (toplu akışla tutarlı).
+        workOrderNumber={cancelWo?.workOrderNumber}
+        onFinished={() => {
+          // Bitirilen iş emri seçimdeyse seçim temizlenir (toplu akışla tutarlı).
           if (cancelWo && table.getState().rowSelection[cancelWo.id]) table.resetRowSelection();
           setCancelTargets(null);
         }}

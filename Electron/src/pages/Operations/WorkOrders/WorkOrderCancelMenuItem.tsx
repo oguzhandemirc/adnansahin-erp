@@ -1,4 +1,4 @@
-import { Ban } from "lucide-react";
+import { Ban, Flag } from "lucide-react";
 import { ContextMenuItem } from "@/components/ui/context-menu";
 import { resolveMenuTargets } from "@/lib/bulk-run";
 import type { WorkOrder } from "./types";
@@ -16,7 +16,7 @@ interface Props {
 }
 
 /**
- * Satır menüsündeki "İptal et". Sağ tıklanan satır seçimin içindeyse eylem TÜM
+ * Satır menüsündeki "İş emrini bitir" (tekil → sihirbaz). Sağ tıklanan satır seçimin içindeyse eylem TÜM
  * seçime uygulanır ("Seçili N iş emrini iptal et"); dışındaysa yalnız o satıra.
  */
 export function WorkOrderCancelMenuItem({ workOrder, getSelected, onCancel }: Props) {
@@ -27,7 +27,7 @@ export function WorkOrderCancelMenuItem({ workOrder, getSelected, onCancel }: Pr
   if (!bulk && localWoCancelBlock(workOrder)) return null;
   return (
     <ContextMenuItem onSelect={() => onCancel(targets)} className="text-destructive focus:text-destructive">
-      <Ban /> {bulk ? `Seçili ${targets.length} iş emrini iptal et` : "İptal et"}
+      {bulk ? <Ban /> : <Flag />} {bulk ? `Seçili ${targets.length} iş emrini iptal et` : "İş emrini bitir"}
     </ContextMenuItem>
   );
 }
