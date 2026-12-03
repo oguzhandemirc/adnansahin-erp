@@ -1,8 +1,8 @@
 # Backend `2.15.0`
 
-**Paket:** _(paketleme doldurur)_
-**SHA256:** _(paketleme doldurur)_
-**Commit:** _(paketleme doldurur)_
+**Paket:** `tekserp-backend-20261203_230458-dd917a61.zip`
+**SHA256:** `93A31AFA0D5BFFBD32EAB43D305C341F70F668CC5C255265581124184B57D47D`
+**Commit:** `dd917a61`
 **İçerik:** 2.14.1 paketinin bütün içeriği + yanlış siparişe sayılmış sevk tahsislerinin teşhisi ve düzeltmesi (yeni tablo) + üç yeni ayar (her kalem ayrı sipariş · toplar önce üretildikleri siparişe · sevke hazır sayımına 2. kalite) + iş emri "Çıkan Toplar" (çıkış anı kalite/en dondurulur, yeni iki kolon) + iş emrini topları nerede olursa olsun bitirme uçları + "Nerede?" sadeleşmesi + Ürün Sevk Ekstresi raporu + kumaş kartı Sevkler / Müşteri Kumaş Adları + Sevkiyat Kur için `orderDate` ve "bu çuvallar için üretildi" siparişleri + okunur Sistem Kayıtları + "Toplar başka müşteriye gitti" durumu. Paketteki web paneli (`dist-web`) bu ekranları içerir; masaüstü panel 1.3.27 ve tablet 1.0.29 ayrıca, kendi sürüm notuyla (`surum-notlari.json` id `2026-12-03`) yayınlanır.
 **Önceki saha sürümü:** **2.14.1** — 2026-12-03 ölçüldü (`/health` → `UP/UP 2.14.1`, `app\PAKET.json` → `tekserp-backend-20261129_031409-6f0d45cd`, 373 migration). Kuran kurulumdan önce aynı ikisini YENİDEN ÖLÇER — farklıysa DUR.
 
@@ -112,7 +112,9 @@ fabrikada hesaplandığı için yeni kuralla gelir).
   - `20261203183445_roll_exit_quality_width`: `ALTER TABLE "rolls" ADD COLUMN IF NOT EXISTS "exitQualityGrade" TEXT,
     ADD COLUMN IF NOT EXISTS "exitWidth" DECIMAL(12,3)` — iki nullable, varsayılansız kolon → yalnız metadata (tablo
     yeniden yazılmaz), index yok, veri yazmıyor. `rolls` büyük tablodur ama kilit anlıktır → `statement_timeout` ayarı gerekmez.
-- **Prova:** aşağıdaki prova kaydına bakın.
+- **Prova (2026-12-03, fabrikanın `tekserp_yeni_20261203_030002.dump` yedeği, yerel kopya):** `migrate deploy` 0,9 sn
+  toplam; `sack_allocation_corrections` 8 ms, `roll_exit_quality_width` 1 ms (30 491 topluk `rolls`); 375/375,
+  `migrate status` "up to date".
 - **Ne zaman:** vardiya dışında (kısa kesinti; migration'lar anlık).
 - **Veri yazan adımlar:** migration'larda yok. Eski çıkan topların çıkış kalitesi/eni için ELLE betik var (§5) — kurulumda
   KOŞMAZ.
@@ -128,13 +130,13 @@ fabrikada hesaplandığı için yeni kuralla gelir).
   sırasıyla (Mac'ten; her biri önce kullanıcıya gösterilir):
   1. Ölçüm (salt okuma): `ssh sahinsrv "(Invoke-WebRequest -UseBasicParsing http://localhost:4000/health).Content"` →
      `2.14.1`; `ssh sahinsrv "Get-Content C:\TeksERP\app\PAKET.json"` → `migrationSayisi` 373.
-  2. Paketi taşı: `scp {zip} sahinsrv:C:/TeksERP/guncelleme/`
-  3. Özeti doğrula: `ssh sahinsrv "(Get-FileHash C:\TeksERP\guncelleme\{zip-adi} -Algorithm SHA256).Hash"` → yukarıdaki
+  2. Paketi taşı: `scp ~/tekserp-paket/adnansahin/tekserp-backend-20261203_230458-dd917a61.zip sahinsrv:C:/TeksERP/guncelleme/`
+  3. Özeti doğrula: `ssh sahinsrv "(Get-FileHash C:\TeksERP\guncelleme\tekserp-backend-20261203_230458-dd917a61.zip -Algorithm SHA256).Hash"` → yukarıdaki
      **SHA256** ile AYNI olmalı; değilse DUR.
   4. Betik özeti: `ssh sahinsrv "(Get-FileHash C:\TeksERP\kur.ps1 -Algorithm SHA256).Hash; (Get-FileHash C:\TeksERP\uzaktan-kos.ps1 -Algorithm SHA256).Hash"`
      → §2'deki değerler.
   5. Kurulum (yönetici SSH oturumunda, SYSTEM görevi):
-     `powershell -NoProfile -ExecutionPolicy Bypass -File C:\TeksERP\uzaktan-kos.ps1 -Betik C:\TeksERP\kur.ps1 -Argumanlar '-Kok C:\TeksERP -Paket C:\TeksERP\guncelleme\{zip-adi} -Zorla'`
+     `powershell -NoProfile -ExecutionPolicy Bypass -File C:\TeksERP\uzaktan-kos.ps1 -Betik C:\TeksERP\kur.ps1 -Argumanlar '-Kok C:\TeksERP -Paket C:\TeksERP\guncelleme\tekserp-backend-20261203_230458-dd917a61.zip -Zorla'`
      — `kur.ps1` `[3/9]`da `premigrate_` yedeğini kendisi alır, `[7/9]`da migration'ları uygular.
   6. §7 doğrulamaları (salt okuma).
 - **ELLE ADIM — çıkış kalitesi geriye doldurma (kurulumda KOŞMAZ; sırayı kullanıcı yürütür):** paketin içinden, kurulum
@@ -200,4 +202,15 @@ onları tersine çevirmez). Ayarlar açılmışsa satırları kalır ama 2.14.1 
 
 ## Prova kaydı (2026-12-03, yerel)
 
-Yazılacak.
+| Adım | Sonuç |
+|---|---|
+| Yedek | `tekserp_yeni_20261203_030002.dump` (gece 03:00 otomatik) → yerel `tekserp_adnan1203_prova2`; 373 migration, 30 491 top, 1 143 sipariş, 689 sevkiyat, 5 591 tahsis |
+| `migrate deploy` | GEÇTİ — 2 migration (8 ms + 1 ms), komut toplam 0,9 sn; `migrate status` güncel, 375 |
+| Tam backend paketi (ayrı `_test` DB, 5 HTTP sunucusu CI düzeninde) | 742/754 dosya; `npx tsc --noEmit` GEÇTİ. Kalan kırmızılar bilinen eski borç (`iplik`/`ticaret_regime_gate`, `module_flags` §3b, `settings_password_callers`, `type_assertion_ratchet`, `test_backend_surum` etiket) + karar bekleyen iki mandal (`quality_code_literal`, `script_guards` §6b). Bu turda düzeltilen: `test_depo_defteri_damgasi` (çıkış defteri okuyucusu `MOVEMENT_ASC`), `test_snapshot_kolonlari` (`Roll.exitQualityGrade` beyanı) |
+| Mobil | jest 205/205 suite (1 896 test) · `tsc --noEmit` GEÇTİ |
+| Paket | `deploy/` betikleri §2 SHA256'larıyla aynı; 375 migration; `dist/tools/backfill_roll_exit_quality.cjs` pakette |
+| Açılış (PAKETTEN çıkan `dist`, prova kopyası) | `/health` UP/UP 2.15.0; hata satırı yok |
+| Salt okuma uçları | `shipments` 200 · `open-orders` 200 · `system-logs` 200 (`q`, `sort=oldest` 200; `deviceId` tarihsiz 400) · `system-logs/devices` 200 (43) · `system-logs/:id` 200 · `repair/misallocated` 200 (559 satır, 9'u seçim ister, 163 ms) · `feature-flags` üç bayrak `false` · `orders` 200 · `work-orders` 200 |
+| İş emri uçları | `finish-preview` fasonda 13 topu olan açık İE'de 200 (tek grup `FASON` "Boyahane (Fason)", kapat/iptal açık) · tamamlanmış İE'de 200 (`canCancel/canClose` false, gerekçeli) · `output-rolls` 200 (tamamlanmış İE: 92 top / 3 452,1 m, satırda "Sevk edildi · SVK…") |
+| Geriye doldurma KURU | `node dist/tools/backfill_roll_exit_quality.cjs` → TOPLAM **20 926** (künyeden 20 663 · topun bugünkü değerinden 263), 486 ms; yazılan 0 |
+| 1. kalite ölçümü (`order.readyIncludesSecondQuality` kapalı → açık) | Ürün Dengesi "Depo" **5 299,1 m → 9 355,2 m** (kapalıyken 4 056,1 m az; depolu spec 75 → 132) · Açık Sipariş Karşılanma "depodan" **5 079,8 m → 9 041,2 m** (3 961,4 m az; oran %9,7 → %10,5; tam karşılanan kalem 71 → 82) · depodaki sevksiz havuz: 1. kalite 1 847 top / 64 542,4 m, 2. kalite (A1) **473 top / 5 307,6 m** (kapalıyken sayılmayan), fire 5 top / 63,7 m (hiç sayılmaz). Ayar ölçümden sonra geri kapatıldı (satır yok) |
