@@ -3,6 +3,7 @@ import { Columns3, FileSpreadsheet, FileText, FileType2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { InfoHint } from "@/components/ui/info-hint";
 import {
   Dialog,
   DialogContent,
@@ -174,8 +175,11 @@ export function ExportColumnsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Dışa aktarılacak sütunlar</DialogTitle>
-          <DialogDescription>
+          <div className="flex items-center gap-1.5">
+            <DialogTitle>Dışa aktarılacak sütunlar</DialogTitle>
+            <InfoHint text="Seçiminiz bu liste için hatırlanır. Ekrandaki sütunlar değişmez." />
+          </div>
+          <DialogDescription className="sr-only">
             Seçiminiz bu liste için hatırlanır. Ekrandaki sütunlar değişmez.
           </DialogDescription>
         </DialogHeader>

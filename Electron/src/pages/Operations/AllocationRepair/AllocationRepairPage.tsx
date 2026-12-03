@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell, PageBody } from "@/components/layout/PageShell";
 import { Skeleton } from "@/components/ui/skeleton";
+import { InfoHint } from "@/components/ui/info-hint";
 import { RefreshButton } from "@/components/RefreshButton";
 import { allocationRepairService, type RepairableShipment } from "./service";
 import { RepairPreviewDialog } from "./RepairPreviewDialog";
@@ -51,7 +52,9 @@ export function AllocationRepairPage() {
     <PageShell>
       <PageHeader
         title="Sevk Tahsis Onarımı"
-        description="Mal çıkmış ama sipariş defterine işlenmemiş ya da yanlış siparişe sayılmış sevkler."
+        titleExtra={
+          <InfoHint text="Mal çıkmış ama sipariş defterine işlenmemiş ya da yanlış siparişe sayılmış sevkler." />
+        }
         actions={
           <RefreshButton queryKey={tab === "misallocated" ? MISALLOCATED_QUERY_KEY : "allocation-repair"} />
         }

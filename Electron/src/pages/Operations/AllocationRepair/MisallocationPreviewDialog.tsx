@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Textarea } from "@/components/ui/textarea";
 import { useAttemptToken } from "@/lib/attemptToken";
 import { orderStatusLabels } from "@/types/enums";
@@ -80,9 +81,9 @@ export function MisallocationPreviewDialog({ moves, onOpenChange, onApplied, onS
       <DialogContent className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>{moves?.length ?? 0} sevk kaydını asıl siparişine taşı</DialogTitle>
-          <DialogDescription>
-            Metre asıl siparişe geçer; eski kayıt silinmez, ters kayıtla kapatılır. İrsaliyenin yeni sürümü
-            oluşur.
+          <DialogDescription className="flex items-center gap-1.5">
+            Metre asıl siparişe geçer.
+            <InfoHint text="Eski kayıt silinmez, ters kayıtla kapatılır. İrsaliyenin yeni sürümü oluşur." />
           </DialogDescription>
         </DialogHeader>
 

@@ -1,5 +1,6 @@
 import { Globe, Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { InfoHint } from "@/components/ui/info-hint";
 import { cn } from "@/lib/utils";
 import { destinationLabels, type ShipmentDestination } from "./types";
 import { destinationSourceLabels, type DestinationLock } from "./destinationDefault";
@@ -34,8 +35,8 @@ export function DestinationLockField({ lock, isLoading, picked, onPick, hasBranc
     );
   }
   return (
-    <div className="space-y-1" data-testid="destination-first-pick">
-      <div className="flex items-center gap-1 rounded-md border p-0.5 text-sm">
+    <div className="flex items-center gap-2" data-testid="destination-first-pick">
+      <div className="flex flex-1 items-center gap-1 rounded-md border p-0.5 text-sm">
         {(["DOMESTIC", "EXPORT"] as const).map((d) => (
           <button
             key={d}
@@ -50,9 +51,9 @@ export function DestinationLockField({ lock, isLoading, picked, onPick, hasBranc
           </button>
         ))}
       </div>
-      <p className="text-xs text-muted-foreground">
-        İlk sevk: bu seçim {hasBranch ? "şubenin" : "carinin"} kartına yazılır, sonraki sevklerde kilitli gelir.
-      </p>
+      <InfoHint
+        text={`İlk sevk: bu seçim ${hasBranch ? "şubenin" : "carinin"} kartına yazılır, sonraki sevklerde kilitli gelir.`}
+      />
     </div>
   );
 }

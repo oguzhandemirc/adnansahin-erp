@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Textarea } from "@/components/ui/textarea";
 import { bulkCancelSummaryOf, runSequential, type BulkRunResult } from "@/lib/bulk-run";
 import { workOrderService } from "./service";
@@ -229,9 +230,9 @@ export function WorkOrderBulkCancelDialog({ open, onOpenChange, workOrders, onDo
             <AlertTriangle className="h-5 w-5 text-destructive" />
             Seçili {workOrders.length} iş emrini iptal et
           </DialogTitle>
-          <DialogDescription>
-            Bu işlem geri alınamaz. Toplar tekil iptalin varsayılan kararıyla (ham stok) çözülür; top başına farklı karar
-            (fire, hatalı kayıt) veya fason kararı için iş emrini tek başına iptal edin.
+          <DialogDescription className="flex items-center gap-1.5">
+            Bu işlem geri alınamaz.
+            <InfoHint text="Toplar varsayılan kararla (ham stok) çözülür. Top başına farklı karar (fire, hatalı kayıt) ya da fason kararı için iş emrini tek başına iptal edin." />
           </DialogDescription>
         </DialogHeader>
         <PlanBody bulk={bulk} />

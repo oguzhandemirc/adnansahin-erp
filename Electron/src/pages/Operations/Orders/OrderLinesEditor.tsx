@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { InfoHint } from "@/components/ui/info-hint";
 import { usePricingEnabled } from "@/hooks/usePricingEnabled";
 import { usePulseSync } from "@/hooks/usePulseSync";
 import { useTransientFlag } from "@/hooks/useTransientFlag";
@@ -103,7 +104,7 @@ export function OrderLinesEditor({ value, onChange, error, lineErrors, customerI
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Sipariş Kalemleri ({value.length})</div>
-        {addDisabledReason && <span className="ml-auto mr-2 text-xs text-muted-foreground">{addDisabledReason}</span>}
+        {addDisabledReason && <InfoHint text={addDisabledReason} className="ml-auto mr-2" />}
         <Button
           type="button"
           size="sm"

@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { InfoHint } from "@/components/ui/info-hint";
 import { cn } from "@/lib/utils";
 import { safeFormat } from "@/lib/format";
 import { sackHubService } from "./service";
@@ -187,8 +188,8 @@ export function ShipmentOrderSelect({ customerId, branchId, selectedIds, onToggl
     body = (
       <p className="py-3 text-center text-xs text-muted-foreground">
         {debouncedSearch
-          ? `"${debouncedSearch}" ile eşleşen açık sipariş yok — aramayı temizleyin.`
-          : "Bu müşterinin açık siparişi yok — siparişsiz devam edin."}
+          ? `"${debouncedSearch}" ile eşleşen açık sipariş yok.`
+          : "Bu müşterinin açık siparişi yok."}
       </p>
     );
   } else {
@@ -273,8 +274,9 @@ export function ShipmentOrderSelect({ customerId, branchId, selectedIds, onToggl
       {toolbar}
       {body}
       {orders.length >= SERVER_CAP && (
-        <p className="mt-1.5 text-xs text-muted-foreground">
-          İlk {SERVER_CAP} açık sipariş gösteriliyor — aradığınız yoksa arama kutusunu kullanın.
+        <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+          İlk {SERVER_CAP} açık sipariş gösteriliyor
+          <InfoHint text="Aradığınız sipariş listede yoksa arama kutusunu kullanın." />
         </p>
       )}
       {notSelected.length > 0 && (
@@ -290,8 +292,8 @@ export function ShipmentOrderSelect({ customerId, branchId, selectedIds, onToggl
       {hiddenSelected.length > 0 && (
         <p className="mt-1.5 flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-500">
           <EyeOff className="h-3.5 w-3.5 shrink-0" />
-          {hiddenSelected.length} seçili sipariş süzgecin ya da aramanın dışında kaldı — seçim duruyor ve
-          sevkiyata yazılacak.
+          {hiddenSelected.length} seçili sipariş aramanın dışında kaldı
+          <InfoHint text="Süzgeç ya da arama yüzünden görünmüyor; seçim duruyor ve sevkiyata yazılacak." />
         </p>
       )}
     </div>

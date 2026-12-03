@@ -748,7 +748,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
       {
         key: "orderOneLinePerOrder",
         title: "Her kalem ayrı sipariş olarak kaydedilsin",
-        summary: "Bir sipariş tek kalem taşır; formda girilen her kalem ayrı sipariş numarası alır.",
+        summary: "Formdaki her kalem ayrı sipariş numarası alır.",
         defaultOn: false,
         audience: ["Planlamacı"],
         desc:
@@ -885,7 +885,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
       {
         key: "shippingPreferWorkOrderOrder",
         title: "Toplar önce üretildikleri siparişe yazılsın",
-        summary: "Sevkte top, iş emrinin bağlı olduğu siparişe en eski siparişten önce yazılır.",
+        summary: "Top önce iş emrinin bağlı olduğu siparişe yazılır.",
         defaultOn: false,
         audience: ["Sevkiyat", "Planlamacı"],
         group: "Sipariş eşleştirme",

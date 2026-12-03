@@ -196,7 +196,7 @@ describe("yanlış siparişe sayılan sevkler — liste", () => {
     expect(r.getByText("SIP-YANLIS")).toBeInTheDocument();
     expect(r.getByText("Kumaş X · Lacivert · 180 cm")).toBeInTheDocument();
     expect(r.getByText("SIP-DOGRU")).toBeInTheDocument();
-    expect(screen.getByText(/eski kayıt silinmez, ters kayıtla kapatılır/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /eski kayıt silinmez, ters kayıtla kapatılır/ })).toBeInTheDocument();
   });
 
   it("§1 boş liste açıklayıcı boş durum gösterir; müşteri süzgeci sunucuya gider", async () => {

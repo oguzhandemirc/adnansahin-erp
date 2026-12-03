@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
 import { PermissionGate } from "@/components/PermissionGate";
 import { ShipmentOrderSelect } from "@/pages/Operations/SackContentEdit/ShipmentOrderSelect";
 import { ShipmentPreviewPanel } from "@/pages/Operations/SackContentEdit/ShipmentPreviewPanel";
@@ -150,15 +151,23 @@ export function LinkOrdersDialog({ d, open, onOpenChange }: Props) {
           <ShipmentOrderSelect customerId={d.customer.id} branchId={d.branch?.id ?? null} selectedIds={selected} onToggle={toggle} />
           {orderIds.length > 0 && <ShipmentPreviewPanel preview={preview} isLoading={previewQ.isLoading} />}
           {zero && (
-            <Callout tone="danger">
-              Seçili siparişlere yazılacak metraj 0 m — sevkiyattaki topların kumaş/renk/en bilgisi sipariş
-              satırlarıyla tutmuyor. Bağ kurulsa da sipariş defteri değişmez; bu yüzden onay kapalı.
-            </Callout>
+            <Callout
+              tone="danger"
+              title={
+                <span className="flex items-center gap-1.5">
+                  0 m yazılacak — onay kapalı
+                  <InfoHint text="Sevkiyattaki topların kumaş/renk/en bilgisi seçili sipariş satırlarıyla tutmuyor. Bağ kurulsa da sipariş defteri değişmez." />
+                </span>
+              }
+            />
           )}
-          <Callout tone="info">{LINK_ORDERS_NOTE}</Callout>
           {mut.error && <Callout tone="danger">{errorText(mut.error)}</Callout>}
         </div>
-        <DialogFooter className="shrink-0">
+        <DialogFooter className="shrink-0 sm:items-center">
+          <span className="mr-auto flex items-center gap-1.5 text-xs text-muted-foreground">
+            İrsaliye yeni sürüm olur
+            <InfoHint text={LINK_ORDERS_NOTE} />
+          </span>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Vazgeç</Button>
           <Button disabled={!canConfirm} onClick={() => mut.mutate()}>
             {mut.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}

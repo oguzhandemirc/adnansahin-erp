@@ -20,7 +20,7 @@ export function RepairSummary({
     return (
       <div className="flex items-center gap-2 rounded-md border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm dark:border-emerald-800 dark:bg-emerald-950/40">
         <CheckCircle2 className="h-5 w-5" />
-        <span>Siparişe yazılamayan shipmentCount yok — defter temiz.</span>
+        <span>Siparişe yazılamayan sevkiyat yok — defter temiz.</span>
       </div>
     );
   }

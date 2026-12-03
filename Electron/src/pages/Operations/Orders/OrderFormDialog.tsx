@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { InfoHint } from "@/components/ui/info-hint";
 import { FormField } from "@/components/forms/FormField";
 import { DatePickerInput } from "@/components/forms/DatePickerInput";
 import { CustomerPickerField } from "@/components/forms/CustomerPickerField";
@@ -301,16 +302,17 @@ export function OrderFormDialog({ open, onOpenChange, order, onSubmit, isSubmitt
               />
             </div>
           ) : (
-            <div className="mx-2 rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">
-              <span className="font-medium text-foreground">Kalemler kilitli</span> · {lineSummary}.
-              İş emri açılmış kalemleri değiştirmek için önce iş emrini iptal et.
+            <div className="mx-2 flex items-center gap-1.5 rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">Kalemler kilitli</span> · {lineSummary}
+              <InfoHint text="İş emri açılmış kalemleri değiştirmek için önce iş emrini iptal edin." />
             </div>
           )}
 
           {splitReport && <SplitReportBox report={splitReport} />}
           {splitMode && lineCount > 1 && (
-            <p className="mx-2 shrink-0 rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-xs" data-testid="split-notice">
-              {splitNotice(lineCount)} Müşteri, şube ve termin her siparişe kopyalanır.
+            <p className="mx-2 flex shrink-0 items-center gap-1.5 rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-xs" data-testid="split-notice">
+              {splitNotice(lineCount)}
+              <InfoHint text="Müşteri, şube ve termin her siparişe kopyalanır." />
             </p>
           )}
 

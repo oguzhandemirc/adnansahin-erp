@@ -13,6 +13,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
+import { SelectionConflictCallout, UnweighedCallout } from "./CreateShipmentNotices";
 import { ShipmentMismatchSummary } from "./ContentMismatchBanner";
 import { ReferenceSelect } from "@/components/forms/ReferenceSelect";
 import { customerService } from "@/pages/Customers/service";
@@ -202,13 +204,7 @@ export function CreateShipmentDialog({ sacks, onOpenChange, onCreated }: Props) 
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-1">
-          {blocked && (
-            <Callout tone="danger" title="Seçim düzeltilmeli">
-              {customerConflict
-                ? "Seçili çuvallar farklı müşterilere ait — bir sevkiyat tek müşteriye kurulur."
-                : "Seçili çuvallar farklı şubelere ait — bir sevkiyat tek şubeye kurulur."}
-            </Callout>
-          )}
+          {blocked && <SelectionConflictCallout customerConflict={customerConflict} />}
 
           {/* Yorumlu çuval uyarısı — sevk kurmadan ÖNCE görülmesi en değerli yer
               ("bu çuvalı sevke koymayın" gibi notlar). Not sevki ENGELLEMEZ. */}
@@ -298,18 +294,21 @@ export function CreateShipmentDialog({ sacks, onOpenChange, onCreated }: Props) 
           <div className="rounded-md border p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-medium">Siparişler</span>
-              <label className="flex items-center gap-2 text-sm">
-                <Checkbox checked={orderless} onCheckedChange={(v) => setOrderless(!!v)} />
-                Siparişsiz devam et (mal hiçbir siparişe sayılmaz)
-              </label>
+              <div className="flex items-center gap-1.5">
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox checked={orderless} onCheckedChange={(v) => setOrderless(!!v)} />
+                  Siparişsiz devam et
+                </label>
+                <InfoHint text="Mal hiçbir siparişe sayılmaz." />
+              </div>
             </div>
             {/* `block` rejiminde bu kutu bir tercih değil TEK KAÇIŞ YOLUDUR —
                 sunucu siparişsiz kurulumu 400 ile reddeder. Kuralı burada
                 söylemek, kullanıcıyı 400'e kadar götürmekten iyidir. */}
             {orderRequirement === "block" && !orderless && orderIds.size === 0 && (
-              <p className="mb-2 text-xs text-amber-600 dark:text-amber-500">
-                Bu kurulumda sevkiyat siparişe bağlanmalı — sipariş seçin ya da "Siparişsiz
-                devam et"i işaretleyin.
+              <p className="mb-2 flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-500">
+                Sipariş seçin ya da siparişsiz devam edin
+                <InfoHint text="Bu kurulumda sevkiyat siparişe bağlanmalı; sipariş seçin ya da “Siparişsiz devam et”i işaretleyin." />
               </p>
             )}
             {!orderless &&
@@ -328,14 +327,7 @@ export function CreateShipmentDialog({ sacks, onOpenChange, onCreated }: Props) 
             <DestinationLockField lock={lockQ.data} isLoading={lockQ.isLoading} picked={picked} onPick={setPicked} hasBranch={!!effBranchId} />
           )}
           {(destination === "EXPORT" || weighRequired) && unweighed > 0 && (
-            <Callout tone="danger" title="Tartısız çuval var">
-              {unweighed} çuval tartılmadı —{" "}
-              {destination === "EXPORT"
-                ? "yurtdışı sevkte tüm çuvallar tartılı olmalı"
-                : "bu kurulumda sevk öncesi tüm çuvallar tartılmalı"}
-              , aksi halde backend reddeder. Tartılı bir çuvala sonradan top eklendiyse kg
-              sıfırlanmıştır — yeniden tartın.
-            </Callout>
+            <UnweighedCallout count={unweighed} destination={destination} />
           )}
           {/* Sunucunun engel-olmayan notları — sevkiyat KURULDU, ama bir şey
               söylenmesi gerekiyor. Diyalog bu liste görünürken kapanmaz. */}

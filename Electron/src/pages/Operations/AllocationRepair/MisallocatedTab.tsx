@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Wrench, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { InfoHint } from "@/components/ui/info-hint";
 import { AutoLoadMore } from "@/components/data-table/AutoLoadMore";
 import { CustomerPickerField } from "@/components/forms/CustomerPickerField";
 import { useInfiniteScroll } from "@/hooks/useInfiniteScroll";
@@ -96,11 +97,6 @@ export function MisallocatedTab({ scrollRoot }: { scrollRoot: HTMLElement | null
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        Toplar bir siparişin iş emrinde üretildiği hâlde sevkte başka bir siparişe sayılmış kayıtlar. Düzeltme
-        metreyi asıl siparişe taşır; eski kayıt silinmez, ters kayıtla kapatılır.
-      </p>
-
       <Toolbar
         customerId={customerId}
         onCustomer={(id) => {
@@ -166,6 +162,7 @@ function Toolbar({
       <div className="w-72">
         <CustomerPickerField value={customerId} onChange={onCustomer} placeholder="Tüm müşteriler" />
       </div>
+      <InfoHint text="Toplar bir siparişin iş emrinde üretildiği hâlde sevkte başka bir siparişe sayılmış kayıtlar. Düzeltme metreyi asıl siparişe taşır; eski kayıt silinmez, ters kayıtla kapatılır." />
       {customerId && (
         <Button variant="ghost" size="sm" className="gap-1" onClick={() => onCustomer(null)}>
           <X className="h-4 w-4" /> Süzgeci kaldır
@@ -190,8 +187,7 @@ function EmptyState({ filtered }: { filtered: boolean }) {
     <div className="flex items-center gap-2 rounded-md border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm dark:border-emerald-800 dark:bg-emerald-950/40">
       <CheckCircle2 className="h-5 w-5" />
       <span>
-        {filtered ? "Bu müşteride" : "Hiçbir müşteride"} yanlış siparişe sayılmış sevk yok — her top
-        üretildiği siparişe sayılıyor.
+        {filtered ? "Bu müşteride" : "Hiçbir müşteride"} yanlış siparişe sayılmış sevk yok.
       </span>
     </div>
   );

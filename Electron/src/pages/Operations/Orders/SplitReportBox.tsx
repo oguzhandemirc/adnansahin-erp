@@ -1,3 +1,4 @@
+import { InfoHint } from "@/components/ui/info-hint";
 // "Her kalem ayrı sipariş" kayıt özeti: oluşan sipariş numaraları + kaydedilemeyen kalemler ve nedenleri.
 // Kaydedilemeyen kalemler formda kalır; "yeniden dene" yalnız onları gönderir (aynı kalem token'larıyla).
 export interface SplitReportState {
@@ -18,8 +19,9 @@ export function SplitReportBox({ report }: { report: SplitReportState }) {
       )}
       {report.failed.length > 0 && (
         <>
-          <p className="font-medium text-destructive">
-            Kaydedilemeyen kalemler ({report.failed.length}) — formda kaldı, düzeltip yeniden kaydedin:
+          <p className="flex items-center gap-1.5 font-medium text-destructive">
+            Kaydedilemeyen kalemler ({report.failed.length})
+            <InfoHint text="Bu kalemler formda kaldı; düzeltip yeniden kaydedin. Yalnız bunlar gönderilir." />
           </p>
           <ul className="list-disc pl-5">
             {report.failed.map((f) => (

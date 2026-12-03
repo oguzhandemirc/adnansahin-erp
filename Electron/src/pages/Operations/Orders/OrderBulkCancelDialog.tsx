@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { InfoHint } from "@/components/ui/info-hint";
 import { reasonPresetService } from "@/pages/ReasonPresets/service";
 import { orderService, type OrderCancelAction } from "./service";
 import type { Order } from "./types";
@@ -289,9 +290,9 @@ export function OrderBulkCancelDialog({ open, onOpenChange, orders, onDone }: Pr
             <AlertTriangle className="h-5 w-5 text-destructive" />
             Seçili {orders.length} siparişi iptal et
           </DialogTitle>
-          <DialogDescription>
-            Bu işlem geri alınamaz. İptal edilecek ve edilemeyecek siparişler aşağıda tek tek listelendi.
-            Bağlı iş emirleri yazan işlemle uygulanır; farklı işlem seçmek için siparişi tek başına iptal edin.
+          <DialogDescription className="flex items-center gap-1.5">
+            Bu işlem geri alınamaz.
+            <InfoHint text="Bağlı iş emirleri yazan işlemle uygulanır; farklı işlem seçmek için siparişi tek başına iptal edin." />
           </DialogDescription>
         </DialogHeader>
         <PlanBody bulk={bulk} />

@@ -111,9 +111,9 @@ describe("LinkOrdersDialog", () => {
     renderWithProviders(<LinkOrdersDialog d={shipment()} open onOpenChange={() => {}} />);
     expect(screen.getByRole("button", { name: /^Bağla/ })).toBeDisabled();
     await user.click(await screen.findByRole("checkbox"));
-    expect(await screen.findByText(/yazılacak metraj 0 m/)).toBeInTheDocument();
+    expect(await screen.findByText(/0 m yazılacak/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Bağla/ })).toBeDisabled();
-    expect(screen.getByText(LINK_ORDERS_NOTE)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: LINK_ORDERS_NOTE })).toBeInTheDocument();
     expect(post).not.toHaveBeenCalledWith("/api/shipping/shipments/sh1/orders", expect.anything());
   });
 
