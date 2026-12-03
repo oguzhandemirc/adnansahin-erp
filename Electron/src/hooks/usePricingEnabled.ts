@@ -124,6 +124,12 @@ export function useDemoModeEnabled(): boolean {
   return q.data?.data?.demoModeEnabled ?? false;
 }
 
+/** Her kalem ayrı sipariş mi (`order.oneLinePerOrder`)? Yükte yoksa (eski sunucu) bugünkü davranış: false. */
+export function useOrderOneLinePerOrder(): boolean {
+  const q = useFeatureFlags();
+  return q.data?.data?.orderOneLinePerOrder ?? false;
+}
+
 export function useTargetQuantityEnabled(): boolean {
   const q = useFeatureFlags();
   return q.data?.data?.targetQuantityEnabled ?? false;

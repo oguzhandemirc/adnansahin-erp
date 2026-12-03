@@ -41,9 +41,11 @@ interface Props {
   customerId: string | null;
   /** Siparişin para birimi — SATIŞ fiyat önerisinin anahtarı; verilmezse öneri isteği atılmaz. */
   currency?: string;
+  /** Doluysa "Sipariş Kalemi Ekle" kapalıdır ve bu metin yanında yazar (`order.oneLinePerOrder` düzenlemesi). */
+  addDisabledReason?: string;
 }
 
-export function OrderLinesEditor({ value, onChange, error, lineErrors, customerId, currency }: Props) {
+export function OrderLinesEditor({ value, onChange, error, lineErrors, customerId, currency, addDisabledReason }: Props) {
   const qc = useQueryClient();
   const pricingEnabled = usePricingEnabled();
   const [quickAddForLine, setQuickAddForLine] = useState<string | null>(null);
@@ -101,10 +103,13 @@ export function OrderLinesEditor({ value, onChange, error, lineErrors, customerI
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Sipariş Kalemleri ({value.length})</div>
+        {addDisabledReason && <span className="ml-auto mr-2 text-xs text-muted-foreground">{addDisabledReason}</span>}
         <Button
           type="button"
           size="sm"
           onClick={addLine}
+          disabled={Boolean(addDisabledReason)}
+          title={addDisabledReason}
           className={cn(
             "gap-1.5 transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0",
             value.length === 0 ? cn("border-primary shadow-md shadow-primary/40 ring-2 ring-primary/30 hover:shadow-primary/50", breath) : "shadow-sm hover:shadow-primary/40",

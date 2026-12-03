@@ -350,6 +350,10 @@ export const SETTING_KEYS = {
   WORKORDER_PARTY_CODE_AUTO: "workorder.partyCodeAuto",
   /** Sipariş oluştururken termin (deadline) verilmediyse orderDate + N gün. Default 7. */
   ORDER_DEFAULT_DEADLINE_DAYS: "order.defaultDeadlineDays",
+  /** Her sipariş kalemi ayrı sipariş olarak kaydedilsin (fabrika kararı 2026-12-03). Default false
+   *  (bugünkü davranış: çok kalemli sipariş). Açıkken panel + tablet formu çok kalem alır ama kayıtta
+   *  kalem başına ayrı `POST /api/orders` atar (istemcide bölme; yaratma ucu DEĞİŞMEZ). */
+  ORDER_ONE_LINE_PER_ORDER: "order.oneLinePerOrder",
   /** İş emri oluştururken plannedEndDate verilmediyse plannedStartDate + N gün. Default 7. */
   WORKORDER_DEFAULT_PLAN_DURATION_DAYS: "workorder.defaultPlanDurationDays",
   /** Sahadaki operatör Fason Sevk'te fason talimatını telefondan girebilsin mi.
@@ -1541,6 +1545,9 @@ export interface FeatureFlags {
   /** ERP'nin kurulduğu firmanın adı (panel başlığı + uygulama geneli). */
   companyName: string;
   pricingEnabled: boolean;
+  /** Her kalem ayrı sipariş (`order.oneLinePerOrder`, default false = bugünkü çok kalemli sipariş).
+   *  Bölme istemcidedir: panel ve tablet N kalemi N ayrı tek kalemli `POST /api/orders` ile kaydeder. */
+  orderOneLinePerOrder: boolean;
   /** Ön muhasebe modülü (cari · fatura · tahsilat · kasa/banka) açık mı.
    *  Varsayılan KAPALI — üretici fabrika bu modülü kullanmıyor ve kapalıyken
    *  menüde tek satır bile görünmez. `pricingEnabled` ile bağımsız. */
@@ -2077,6 +2084,7 @@ export class SystemSettingService {
     const flags: FeatureFlags = {
       companyName: await readCompanyName(cacheClient),
       pricingEnabled: await readPricingEnabled(cacheClient),
+      orderOneLinePerOrder: await readOrderOneLinePerOrder(cacheClient),
       financeEnabled: await readFinanceEnabled(cacheClient),
       financeBlockNegativeCashEnabled: await readFinanceBlockNegativeCashEnabled(cacheClient),
       financeDefaultVatRate: await readFinanceDefaultVatRate(cacheClient),
@@ -2351,6 +2359,18 @@ export class SystemSettingService {
         SETTING_KEYS.FINANCE_PRICING_ENABLED,
         input.pricingEnabled,
         "Sipariş/sevkiyat ekranlarında para birimi + fiyat alanlarını göster",
+        userId
+      );
+    }
+
+    if (Object.prototype.hasOwnProperty.call(input, "orderOneLinePerOrder")) {
+      if (typeof input.orderOneLinePerOrder !== "boolean") {
+        throw AppError.badRequest("orderOneLinePerOrder boolean olmalı");
+      }
+      await this.set(
+        SETTING_KEYS.ORDER_ONE_LINE_PER_ORDER,
+        input.orderOneLinePerOrder,
+        "Sipariş formunda her kalem ayrı sipariş olarak kaydedilsin",
         userId
       );
     }
@@ -3996,6 +4016,21 @@ export async function readPricingEnabled(
   const client = tx ?? prisma;
   const setting = await client.systemSetting.findUnique({
     where: { key: SETTING_KEYS.FINANCE_PRICING_ENABLED },
+    select: { value: true },
+  });
+  return asBoolean(setting?.value);
+}
+
+/**
+ * Her sipariş kalemi ayrı sipariş olarak kaydedilsin mi? Default false = bugünkü davranış (bir sipariş
+ * çok kalem taşır). Backend'de enforcement YOK: yaratma ucu dokunulmazdır, bölme panel/tablet formunda.
+ */
+export async function readOrderOneLinePerOrder(
+  tx?: Pick<typeof prisma, "systemSetting">,
+): Promise<boolean> {
+  const client = tx ?? prisma;
+  const setting = await client.systemSetting.findUnique({
+    where: { key: SETTING_KEYS.ORDER_ONE_LINE_PER_ORDER },
     select: { value: true },
   });
   return asBoolean(setting?.value);

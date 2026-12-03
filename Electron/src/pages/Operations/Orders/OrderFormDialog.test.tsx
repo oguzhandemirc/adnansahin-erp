@@ -17,9 +17,15 @@ vi.mock("@/hooks/usePricingEnabled", () => ({ usePricingEnabled: () => false, us
 vi.mock("@/hooks/usePulseSync", () => ({ usePulseSync: () => false }));
 vi.mock("@/services/featureFlagService", () => ({ currencyService: { list: vi.fn() } }));
 // Kalem editörünün kendi bekçisi var (`OrderLinesEditor.test.tsx`); burada tek düğme geçerli bir satır girer.
+const stubLine = (n: number) => ({ clientId: `l${n}`, itemId: `i${n}`, colorId: null, quantity: 10 * n, width: null, unitPrice: "", customerItemName: "", customerColorName: "", requiredPropertyIds: [], cutNote: "" });
 vi.mock("./OrderLinesEditor", () => ({
-  OrderLinesEditor: ({ onChange }: { onChange: (l: unknown[]) => void }) => (
-    <button type="button" onClick={() => onChange([{ clientId: "l1", itemId: "i1", colorId: null, quantity: 10, width: null, unitPrice: "", customerItemName: "", customerColorName: "", requiredPropertyIds: [], cutNote: "" }])}>stub-satır-gir</button>
+  OrderLinesEditor: ({ value, onChange, addDisabledReason }: { value: { clientId: string }[]; onChange: (l: unknown[]) => void; addDisabledReason?: string }) => (
+    <div>
+      <button type="button" onClick={() => onChange([stubLine(1)])}>stub-satır-gir</button>
+      <button type="button" onClick={() => onChange([stubLine(1), stubLine(2), stubLine(3)])}>stub-3-satır</button>
+      <span data-testid="stub-lines">{value.map((l) => l.clientId).join(",")}</span>
+      {addDisabledReason && <span data-testid="stub-add-blocked">{addDisabledReason}</span>}
+    </div>
   ),
 }));
 vi.mock("@/pages/Customers/BranchSelect", () => ({ BranchSelect: () => null }));
@@ -106,6 +112,69 @@ describe("OrderFormDialog — Sipariş No (②)", () => {
     const { toast } = await import("sonner");
     expect(vi.mocked(toast.error)).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Sipariş Oluştur" })).not.toBeDisabled();
+  });
+});
+
+// "Her kalem ayrı sipariş" (`order.oneLinePerOrder`, 2026-12-03). Negatif sonda (kırmızı görüldü):
+// `applySplitResults`te `form.setValue("lines", remaining)` silinince "yalnız düşen kalem formda kalır" ❌;
+// düzenlemede `addDisabledReason` koşulu `isEdit &&` olmadan yazılınca yeni siparişte düğme kapanır ❌.
+describe("OrderFormDialog — her kalem ayrı sipariş", () => {
+  const renderSplit = (onSubmit: (v: unknown) => Promise<unknown>, order?: unknown) =>
+    renderWithProviders(<OrderFormDialog open onOpenChange={() => {}} onSubmit={onSubmit as never} oneLinePerOrder order={order as never} />);
+  const pickCustomer = async () => {
+    await userEvent.click(screen.getByRole("button", { name: "Müşteri seç (liste)" }));
+    const dialog = (await screen.findAllByRole("dialog")).find((d) => within(d).queryByText("Müşteri seç"))!;
+    await userEvent.click(await within(dialog).findByText("Alfa Tekstil"));
+  };
+
+  it("⭐ 3 kalem → bilgi + '3 Sipariş Oluştur'; biri düşer → oluşanlar listelenir, yalnız düşen formda kalır (neden + kod)", async () => {
+    const onSubmit = vi.fn().mockResolvedValue([
+      { ok: true, key: "l1", orderId: "o1", orderNumber: "SIP-001" },
+      { ok: false, key: "l2", message: "Kalem kartı pasif", code: "ITEM_INACTIVE" },
+      { ok: true, key: "l3", orderId: "o3", orderNumber: "SIP-003" },
+    ]);
+    renderSplit(onSubmit);
+    await pickCustomer();
+    await userEvent.click(screen.getByText("stub-3-satır"));
+    expect(screen.getByTestId("split-notice")).toHaveTextContent("3 kalem → 3 ayrı sipariş oluşturulacak.");
+    await userEvent.click(screen.getByRole("button", { name: "3 Sipariş Oluştur" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    const report = await screen.findByTestId("split-report");
+    expect(report).toHaveTextContent("Oluşturulan siparişler (2): SIP-001, SIP-003");
+    expect(report).toHaveTextContent("1. kalem: Kalem kartı pasif (ITEM_INACTIVE)");
+    expect(screen.getByTestId("stub-lines")).toHaveTextContent(/^l2$/);
+    expect(screen.queryByTestId("split-notice")).toBeNull();
+    expect(screen.getByRole("button", { name: "Sipariş Oluştur" })).not.toBeDisabled();
+  });
+
+  it("⭐ çok kalemde elle sipariş no → alan hatası, kayıt çağrılmaz", async () => {
+    const onSubmit = vi.fn();
+    renderSplit(onSubmit);
+    await pickCustomer();
+    const input = screen.getByLabelText("Sipariş No");
+    await userEvent.click(input);
+    await userEvent.type(input, "SIP-EL");
+    await userEvent.click(screen.getByText("stub-3-satır"));
+    await userEvent.click(screen.getByRole("button", { name: "3 Sipariş Oluştur" }));
+    expect(await screen.findByText(/sipariş numaraları otomatik atanır/)).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("bayrak kapalı → bilgi yok, düğme bugünkü ('Sipariş Oluştur'), yeni kalem kısıtı yok", async () => {
+    render();
+    await userEvent.click(screen.getByText("stub-3-satır"));
+    expect(screen.queryByTestId("split-notice")).toBeNull();
+    expect(screen.getByRole("button", { name: "Sipariş Oluştur" })).toBeInTheDocument();
+    expect(screen.queryByTestId("stub-add-blocked")).toBeNull();
+  });
+
+  it("⭐ düzenlemede bayrak açık → yeni kalem düğmesi kapalı + açıklama; yeni siparişte kapalı DEĞİL", () => {
+    const order = { id: "o1", orderNumber: "SIP-1", customerId: "c1", branchId: null, currency: "TRY", deadline: null, status: "OPEN", lines: [{ id: "x1", itemId: "i1", colorId: null, quantity: 5, unit: "MT", width: null, unitPrice: null, workOrderLinks: [] }] };
+    const { unmount } = renderSplit(vi.fn(), order);
+    expect(screen.getByTestId("stub-add-blocked")).toHaveTextContent("Her kalem ayrı sipariş — yeni kalem için yeni sipariş açın.");
+    unmount();
+    renderSplit(vi.fn());
+    expect(screen.queryByTestId("stub-add-blocked")).toBeNull();
   });
 });
 
