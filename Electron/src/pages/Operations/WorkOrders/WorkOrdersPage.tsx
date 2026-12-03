@@ -26,6 +26,8 @@ import { WorkOrderDetailSheet } from "./WorkOrderDetailSheet";
 import { WorkOrdersFilterRow, workOrderPersistConfig } from "./WorkOrdersFilterRow";
 import { TravelerCardPrintDialog } from "./TravelerCardPrintDialog";
 import { WorkOrderCancelDialog } from "./WorkOrderCancelDialog";
+import { WorkOrderBulkCancelDialog } from "./WorkOrderBulkCancelDialog";
+import { WorkOrderCancelMenuItem } from "./WorkOrderCancelMenuItem";
 import { WorkOrderBulkDocsDialog } from "./WorkOrderBulkDocsDialog";
 import type { BulkWorkOrder } from "./bulkDocs";
 import { useTargetQuantityEnabled } from "@/hooks/usePricingEnabled";
@@ -104,7 +106,10 @@ export function WorkOrdersPage() {
   const targetQuantityEnabled = useTargetQuantityEnabled();
   const [selected, setSelected] = useState<WorkOrder | null>(null);
   const [printWo, setPrintWo] = useState<WorkOrder | null>(null);
-  const [cancelWo, setCancelWo] = useState<WorkOrder | null>(null);
+  // İptal hedefi: 1 iş emri → top kararlı tekil diyalog; >1 → toplu diyalog.
+  const [cancelTargets, setCancelTargets] = useState<WorkOrder[] | null>(null);
+  const cancelWo = cancelTargets?.length === 1 ? cancelTargets[0]! : null;
+  const bulkCancelWos = cancelTargets && cancelTargets.length > 1 ? cancelTargets : null;
   // Toplu belge: diyalog AÇILDIĞI ANDAKİ seçim dondurulur. Canlı `table`
   // seçimini okumak, kullanıcı arkada satır tıklarsa hazırlanan kümeyi
   // altından değiştirirdi.
@@ -196,20 +201,34 @@ export function WorkOrdersPage() {
         emptyText="İş emri bulunamadı."
         onRowClick={setSelected}
         exportName="İş Emirleri"
-        selectionHint="Toplu belge çıkarmak için satırları seçin (refakat kartı, fason çeki, makbuz…)."
+        selectionHint="Toplu belge çıkarmak veya iptal etmek için satırları seçin (refakat kartı, fason çeki, makbuz…)."
         bulkActions={(rows) => (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 gap-1.5"
-            disabled={rows.length === 0}
-            onClick={() =>
-              setBulkDocsFor(rows.map((w) => ({ id: w.id, workOrderNumber: w.workOrderNumber })))
-            }
-          >
-            <FileStack className="h-3.5 w-3.5" />
-            Belgeleri Çıkar
-          </Button>
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5"
+              disabled={rows.length === 0}
+              onClick={() =>
+                setBulkDocsFor(rows.map((w) => ({ id: w.id, workOrderNumber: w.workOrderNumber })))
+              }
+            >
+              <FileStack className="h-3.5 w-3.5" />
+              Belgeleri Çıkar
+            </Button>
+            <PermissionGate permission="workorder:write">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 text-destructive hover:text-destructive"
+                disabled={rows.length === 0}
+                onClick={() => setCancelTargets(rows)}
+              >
+                <Ban className="h-3.5 w-3.5" />
+                İptal et{rows.length > 0 ? ` (${rows.length})` : ""}
+              </Button>
+            </PermissionGate>
+          </>
         )}
         rowContextMenu={(wo) => (
           <>
@@ -225,14 +244,13 @@ export function WorkOrdersPage() {
               <ContextMenuItem onSelect={() => handleEdit(wo)}>
                 <Pencil /> Düzenle
               </ContextMenuItem>
-              {wo.status !== "COMPLETED" && wo.status !== "CANCELLED" && wo.status !== "SUPERSEDED" && (
-                <ContextMenuItem
-                  onSelect={() => setCancelWo(wo)}
-                  className="text-destructive focus:text-destructive"
-                >
-                  <Ban /> İptal et
-                </ContextMenuItem>
-              )}
+              {/* Seçimin içindeki satırda eylem TÜM seçime uygulanır (saha hatası 2026-12-03). */}
+              <WorkOrderCancelMenuItem
+                workOrder={wo}
+                getSelected={() => table.getSelectedRowModel().rows.map((r) => r.original)}
+                onCancel={setCancelTargets}
+              />
+
             </PermissionGate>
             <ContextMenuSeparator />
             <CopyMenuItem label="İş Emri No" value={wo.workOrderNumber} />
@@ -258,10 +276,20 @@ export function WorkOrdersPage() {
       />
       <WorkOrderCancelDialog
         open={Boolean(cancelWo)}
-        onOpenChange={(open) => !open && setCancelWo(null)}
+        onOpenChange={(open) => !open && setCancelTargets(null)}
         workOrderId={cancelWo?.id ?? null}
         batchNumber={cancelWo?.workOrderNumber}
-        onCancelled={() => setCancelWo(null)}
+        onCancelled={() => {
+          // İptal edilen iş emri seçimdeyse seçim temizlenir (toplu akışla tutarlı).
+          if (cancelWo && table.getState().rowSelection[cancelWo.id]) table.resetRowSelection();
+          setCancelTargets(null);
+        }}
+      />
+      <WorkOrderBulkCancelDialog
+        open={Boolean(bulkCancelWos)}
+        onOpenChange={(open) => !open && setCancelTargets(null)}
+        workOrders={bulkCancelWos ?? []}
+        onDone={() => table.resetRowSelection()}
       />
     </PageShell>
   );

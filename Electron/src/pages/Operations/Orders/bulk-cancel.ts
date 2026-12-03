@@ -3,18 +3,12 @@ import { apiErrorMessage } from "@/services/apiClient";
 import { shipmentStatusLabels, type ShipmentStatus } from "@/pages/Operations/Shipments/types";
 import { orderService, type OrderCancelPreviewWO } from "./service";
 import type { Order } from "./types";
+import { bulkCancelSummaryOf } from "@/lib/bulk-run";
 
-/**
- * SAĞ-TIK HEDEFİ (masaüstü standardı, 2026-12-03 saha hatası: "hepsini seçip
- * sağ tık → iptal desek bile yalnız tıkladığım iptal oluyor").
- *
- * Sağ tıklanan satır SEÇİMİN İÇİNDEYSE eylem tüm seçime uygulanır; seçimin
- * DIŞINDAYSA yalnız o satıra. Sıra seçimdeki sıradır (listede görünen sıra).
- */
-export function resolveMenuTargets<T extends { id: string }>(clicked: T, selected: readonly T[]): T[] {
-  if (selected.length > 1 && selected.some((s) => s.id === clicked.id)) return [...selected];
-  return [clicked];
-}
+// Sağ-tık hedefi, sıralı koşu ve `details.code` okuma İş Emirleri toplu
+// iptaliyle ORTAK — tek kaynak `@/lib/bulk-run`; buradan yeniden ihraç edilir.
+export { resolveMenuTargets, runSequential, apiErrorCode } from "@/lib/bulk-run";
+export type { BulkRunResult as BulkCancelResult } from "@/lib/bulk-run";
 
 /**
  * İptal sebebi gövdesi — tekil ve toplu iptalin TEK kaynağı.
@@ -38,50 +32,9 @@ export function localCancelBlock(order: Pick<Order, "status">): string | null {
   return null;
 }
 
-/** Hata kodu `details.code` altında yaşar (`body.code` hep undefined). */
-export function apiErrorCode(e: unknown): string | null {
-  const code = (e as { response?: { data?: { details?: { code?: unknown } } } } | undefined)?.response?.data
-    ?.details?.code;
-  return typeof code === "string" ? code : null;
-}
-
-export interface BulkCancelResult<T> {
-  item: T;
-  ok: boolean;
-  /** Başarısızsa kullanıcıya gösterilen neden (sunucu mesajı). */
-  error?: string;
-  /** Başarısızsa `details.code` (varsa). */
-  code?: string | null;
-}
-
-/**
- * Tekil iptal ucunu SIRAYLA (paralel DEĞİL) çağırır; bir hatada durmaz, her
- * sonucu toplar. Paralel çağrı aynı iş emrine bağlı siparişlerde kilit
- * çekişmesi (409 "tekrar deneyin") doğururdu.
- */
-export async function runSequential<T>(
-  items: readonly T[],
-  fn: (item: T) => Promise<unknown>,
-  onProgress?: (done: number) => void,
-): Promise<BulkCancelResult<T>[]> {
-  const results: BulkCancelResult<T>[] = [];
-  for (const item of items) {
-    try {
-      await fn(item);
-      results.push({ item, ok: true });
-    } catch (e) {
-      results.push({ item, ok: false, error: apiErrorMessage(e), code: apiErrorCode(e) });
-    }
-    onProgress?.(results.length);
-  }
-  return results;
-}
-
 /** "8 iptal edildi, 2 iptal edilemedi" — ön engelli olanlar da "edilemedi"ye sayılır. */
 export function bulkCancelSummary(okCount: number, failCount: number): string {
-  if (failCount === 0) return `${okCount} sipariş iptal edildi.`;
-  if (okCount === 0) return `Hiçbir sipariş iptal edilmedi; ${failCount} iptal edilemedi.`;
-  return `${okCount} iptal edildi, ${failCount} iptal edilemedi.`;
+  return bulkCancelSummaryOf("sipariş", okCount, failCount);
 }
 
 export interface Planned {
