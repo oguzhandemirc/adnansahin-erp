@@ -85,6 +85,62 @@ export function FinishReasonStep({
   );
 }
 
+/**
+ * Genel sebep — kısa serbest metin (katalog yok). Öneri düğmeleri YALNIZ metni doldurur;
+ * kod taşımaz, doğrudan ilerlemez (operatör metni düzeltebilir).
+ */
+export function FinishFreeReasonStep({
+  question,
+  suggestions,
+  value,
+  onSubmit,
+}: {
+  question: string;
+  suggestions: readonly string[];
+  value: string;
+  onSubmit: (text: string) => void;
+}) {
+  const [text, setText] = useState(value);
+  const textOk = text.trim().length >= MIN_FINISH_REASON;
+  const submit = () => {
+    if (textOk) onSubmit(text.trim());
+  };
+  return (
+    <div className="space-y-3">
+      <h3 className="text-base font-semibold">{question}</h3>
+      <div className="flex items-center gap-2">
+        <Input
+          autoFocus
+          aria-label="Sebep"
+          maxLength={300}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") submit();
+          }}
+          placeholder="Kısaca yaz"
+        />
+        <Button type="button" disabled={!textOk} onClick={submit}>
+          İleri
+        </Button>
+      </div>
+      <div className="flex flex-wrap gap-2" aria-label="Hazır sebepler">
+        {suggestions.map((s) => (
+          <Button
+            key={s}
+            type="button"
+            size="sm"
+            className="bg-slate-600 text-white hover:bg-slate-700"
+            onClick={() => setText(s)}
+          >
+            {s}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function needsText(presets: ReasonPreset[], code: string): boolean {
   return Boolean(presets.find((p) => p.code === code)?.requiresText);
 }

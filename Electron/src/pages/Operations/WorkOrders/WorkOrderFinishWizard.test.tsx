@@ -98,7 +98,12 @@ describe("WorkOrderFinishWizard — adım akışı", () => {
     expect(await screen.findByText("Fire neden?")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Top başı" }));
     expect(await screen.findByText("Neden iptal ediliyor?")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Mükerrer" }));
+    // Genel sebep katalogsuz: ROLL_CANCEL seçenekleri burada YOK; öneri yalnız metni doldurur.
+    expect(screen.queryByRole("button", { name: "Mükerrer" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Müşteri vazgeçti" }));
+    expect(screen.getByRole("textbox", { name: "Sebep" })).toHaveValue("Müşteri vazgeçti");
+    expect(screen.queryByTestId("finish-summary")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "İleri" }));
     expect(await screen.findByText("2 top fire (fabrika)")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "İptal et" }));
     await waitFor(() => expect(svc.finish).toHaveBeenCalledTimes(1));
@@ -106,11 +111,27 @@ describe("WorkOrderFinishWizard — adım akışı", () => {
     expect(id).toBe("w1");
     expect(body).toMatchObject({
       mode: "CANCEL",
-      reason: "Mükerrer",
-      reasonCode: "MUKERRER",
+      reason: "Müşteri vazgeçti",
+      reasonCode: null,
       scrapReasonCode: "TOP_BASI",
       groups: [{ key: "FASON:f1", rollIds: ["a", "b"], action: "SCRAP", scrapParty: "FACTORY" }],
     });
+  });
+
+  it("Hatalı kayıt kararı → ROLL_CANCEL sebebi ayrı adım; kodu gövdede, genel sebep serbest metin", async () => {
+    svc.getFinishPreview.mockResolvedValue(preview());
+    render();
+    await userEvent.click(await screen.findByRole("button", { name: "Vazgeçildi" }));
+    const row = await screen.findByTestId("finish-group-FASON:f1");
+    await userEvent.click(within(row).getByRole("radio", { name: "Hatalı kayıt" }));
+    await userEvent.click(screen.getByRole("button", { name: "İleri" }));
+    expect(await screen.findByText("Hatalı kayıt neden?")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Mükerrer" }));
+    expect(await screen.findByText("Neden iptal ediliyor?")).toBeInTheDocument();
+    await userEvent.type(screen.getByRole("textbox", { name: "Sebep" }), "Yanlış açıldı{Enter}");
+    await userEvent.click(await screen.findByRole("button", { name: "İptal et" }));
+    await waitFor(() => expect(svc.finish).toHaveBeenCalledTimes(1));
+    expect(svc.finish.mock.calls[0]![1]).toMatchObject({ reason: "Yanlış açıldı", reasonCode: "MUKERRER" });
   });
 
   it("Bitti → kapatma yolu; boyalı grupta 'Stoğa geri' yok, seçim yapılmadan İleri kapalı", async () => {
@@ -150,7 +171,7 @@ describe("WorkOrderFinishWizard — adım akışı", () => {
     render();
     await userEvent.click(await screen.findByRole("button", { name: "Vazgeçildi" }));
     await userEvent.click(await screen.findByRole("button", { name: "İleri" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Mükerrer" }));
+    await userEvent.type(await screen.findByRole("textbox", { name: "Sebep" }), "Yanlış açıldı{Enter}");
     await userEvent.click(await screen.findByRole("button", { name: "İptal et" }));
     await waitFor(() => expect(svc.getFinishPreview).toHaveBeenCalledTimes(2));
     expect(toastMock.info).toHaveBeenCalledTimes(1);
@@ -164,7 +185,7 @@ describe("WorkOrderFinishWizard — adım akışı", () => {
     render();
     await userEvent.click(await screen.findByRole("button", { name: "Vazgeçildi" }));
     await userEvent.click(await screen.findByRole("button", { name: "İleri" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Mükerrer" }));
+    await userEvent.type(await screen.findByRole("textbox", { name: "Sebep" }), "Yanlış açıldı{Enter}");
     await userEvent.click(await screen.findByRole("button", { name: "İptal et" }));
     await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("Fire sebebi seçilmeli"));
     expect(svc.getFinishPreview).toHaveBeenCalledTimes(1);

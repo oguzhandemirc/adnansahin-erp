@@ -36,6 +36,9 @@ interface Props {
 }
 
 /** "Toplar ne olacak?" — her grup tek satır, tek bölmeli seçim. Top top ezme ikincil açılırda. */
+/** Sunucunun `untouched` sayısı: bu iş emrinde üretilmiş, depoda ya da sevk edilmiş canlı toplar. */
+const UNTOUCHED_HINT = "Bu iş emrinin ürettiği, depodaki ya da sevk edilmiş toplar. Bu işlem onlara dokunmaz.";
+
 export function FinishRollsStep(p: Props) {
   const needGrades = p.groups.some((g) => {
     const a = p.choices[g.key]?.action;
@@ -57,8 +60,9 @@ export function FinishRollsStep(p: Props) {
           <GroupRow key={g.key} group={g} grades={grades} {...p} />
         ))}
         {p.untouched.count > 0 && (
-          <li className="px-3 py-2 text-sm text-muted-foreground" data-testid="finish-untouched">
-            Depoda {p.untouched.count} top · dokunulmaz
+          <li className="flex items-center gap-1 px-3 py-2 text-sm text-muted-foreground" data-testid="finish-untouched">
+            Üretilen {p.untouched.count} top · dokunulmaz
+            <InfoHint text={UNTOUCHED_HINT} />
           </li>
         )}
       </ul>

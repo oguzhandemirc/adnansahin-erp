@@ -149,7 +149,19 @@ export function hasTransfer(groups: FinishGroup[], choices: GroupChoices, overri
   return groups.some((g) => g.rollIds.some((rid) => decisionOfRoll(rid, g, choices, overrides).action === "TRANSFER"));
 }
 
-export type FinishStep = "mode" | "rolls" | "scrapReason" | "reason" | "summary";
+/** "Hatalı kayıt" kararı var mı — varsa ROLL_CANCEL kataloğundan ayrı sebep sorulur. */
+export function hasCancelled(groups: FinishGroup[], choices: GroupChoices, overrides: RollOverrides): boolean {
+  return groups.some((g) => g.rollIds.some((rid) => decisionOfRoll(rid, g, choices, overrides).action === "CANCELLED"));
+}
+
+/**
+ * Genel sebep kataloğa bağlı DEĞİL (ROLL_CANCEL top odaklı, WORK_ORDER_PLAN_CHANGE renk/en
+ * düzeltmesi, ORDER_CANCEL sipariş iptali — hiçbiri iş emrini bitirmenin sebebi değil).
+ * Kısa serbest metin; bu öneriler yalnız metni doldurur, kod taşımaz.
+ */
+export const FINISH_REASON_SUGGESTIONS = ["Müşteri vazgeçti", "Yanlış açıldı", "Üretim bitti"] as const;
+
+export type FinishStep = "mode" | "rolls" | "scrapReason" | "cancelReason" | "reason" | "summary";
 
 /** Adım listesi — kararlara göre dinamik (fire sebebi yalnız fire varsa). */
 export function stepsFor(
@@ -161,6 +173,7 @@ export function stepsFor(
   if (!preview.noProduction) steps.push("mode");
   if (preview.groups.length > 0) steps.push("rolls");
   if (hasScrap(preview.groups, choices, overrides)) steps.push("scrapReason");
+  if (hasCancelled(preview.groups, choices, overrides)) steps.push("cancelReason");
   steps.push("reason", "summary");
   return steps;
 }
@@ -179,6 +192,7 @@ export function buildFinishPayload(a: {
   choices: GroupChoices;
   overrides: RollOverrides;
   reason: string;
+  /** "Hatalı kayıt" topların ROLL_CANCEL kodu — yalnız öyle bir karar varsa gider. */
   reasonCode: string | null;
   scrapReasonCode: string | null;
   scrapReasonText: string | null;
@@ -189,7 +203,7 @@ export function buildFinishPayload(a: {
   const payload: FinishPayload = {
     mode: a.mode,
     reason: a.reason.trim(),
-    reasonCode: a.reasonCode,
+    reasonCode: hasCancelled(a.preview.groups, a.choices, a.overrides) ? a.reasonCode : null,
     // Önizlemedeki küme AYNEN — sunucu farkı 409 FINISH_SCOPE_CHANGED ile yakalar.
     groups: a.preview.groups.map((g) => ({
       key: g.key,

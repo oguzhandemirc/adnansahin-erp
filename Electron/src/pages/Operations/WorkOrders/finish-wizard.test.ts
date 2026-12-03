@@ -61,6 +61,12 @@ describe("stepsFor", () => {
       "scrapReason",
     );
   });
+  it("hatalı kayıt seçilince ROLL_CANCEL sebebi adımı genel sebepten ÖNCE girer", () => {
+    const g = station();
+    expect(stepsFor({ noProduction: false, groups: [g] }, { [g.key]: { action: "STOCK" } }, {})).not.toContain("cancelReason");
+    const steps = stepsFor({ noProduction: false, groups: [g] }, { [g.key]: { action: "STOCK" } }, { r1: { action: "CANCELLED" } });
+    expect(steps.slice(-3)).toEqual(["cancelReason", "reason", "summary"]);
+  });
 });
 
 describe("defaultChoices", () => {
@@ -86,8 +92,25 @@ describe("buildFinishPayload", () => {
     });
     expect(p.groups[0]!.rollIds).toBe(g.rollIds);
     expect(p.reason).toBe("Mükerrer");
+    // Hatalı kayıt kararı yoksa ROLL_CANCEL kodu gitmez (genel sebep katalogsuz).
+    expect(p.reasonCode).toBeNull();
     expect(p.scrapReasonCode).toBeUndefined();
     expect(p.rolls).toBeUndefined();
+  });
+
+  it("hatalı kayıt kararı varsa ROLL_CANCEL kodu gider", () => {
+    const g = station();
+    const p = buildFinishPayload({
+      mode: "CANCEL",
+      preview: { groups: [g], orderLinked: false },
+      choices: { [g.key]: { action: "CANCELLED" } },
+      overrides: {},
+      reason: "Yanlış açıldı",
+      reasonCode: "MUKERRER",
+      scrapReasonCode: null,
+      scrapReasonText: null,
+    });
+    expect(p.reasonCode).toBe("MUKERRER");
   });
 
   it("fason firesinde taraf varsayılanı fasoncu; seçilirse fabrika", () => {

@@ -8,7 +8,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { cn } from "@/lib/utils";
 import { reasonPresetService } from "@/pages/ReasonPresets/service";
 import { workOrderService } from "./service";
-import { ChoiceButton, FinishReasonStep, type PickedReason } from "./FinishReasonStep";
+import { ChoiceButton, FinishFreeReasonStep, FinishReasonStep, type PickedReason } from "./FinishReasonStep";
 import { FinishRollsStep } from "./FinishRollsStep";
 import {
   allDecided,
@@ -16,6 +16,7 @@ import {
   defaultChoices,
   finishErrorCode,
   finishErrorMessage,
+  FINISH_REASON_SUGGESTIONS,
   hasTransfer,
   stepsFor,
   summaryLines,
@@ -55,7 +56,8 @@ export function WorkOrderFinishWizard({
   const [overrides, setOverrides] = useState<RollOverrides>({});
   const [keepOrderLink, setKeepOrderLink] = useState<boolean | null>(null);
   const [scrapReason, setScrapReason] = useState<PickedReason | null>(null);
-  const [reason, setReason] = useState<PickedReason | null>(null);
+  const [cancelReason, setCancelReason] = useState<PickedReason | null>(null);
+  const [reason, setReason] = useState<string | null>(null);
 
   const previewQ = useQuery({
     queryKey: ["work-order-finish-preview", workOrderId],
@@ -86,6 +88,7 @@ export function WorkOrderFinishWizard({
     setOverrides({});
     setKeepOrderLink(null);
     setScrapReason(null);
+    setCancelReason(null);
     setReason(null);
   }, [open, workOrderId]);
 
@@ -127,8 +130,8 @@ export function WorkOrderFinishWizard({
           preview: preview as FinishPreview,
           choices,
           overrides,
-          reason: reason?.text ?? "",
-          reasonCode: reason?.code ?? null,
+          reason: reason ?? "",
+          reasonCode: cancelReason?.code ?? null,
           scrapReasonCode: scrapReason?.code ?? null,
           scrapReasonText: scrapReason?.text ?? null,
           keepOrderLink: keepOrderLink ?? undefined,
@@ -222,15 +225,26 @@ export function WorkOrderFinishWizard({
                 goNext();
               }}
             />
-          ) : current === "reason" ? (
+          ) : current === "cancelReason" ? (
             <FinishReasonStep
+              key="cancel"
+              question="Hatalı kayıt neden?"
+              presets={cancelPresets}
+              value={cancelReason}
+              addOther={!cancelPresets.some((p) => p.requiresText)}
+              onPick={(r) => {
+                setCancelReason(r);
+                goNext();
+              }}
+            />
+          ) : current === "reason" ? (
+            <FinishFreeReasonStep
               key="reason"
               question={effMode === "CLOSE" ? "Neden kapatılıyor?" : "Neden iptal ediliyor?"}
-              presets={cancelPresets}
-              value={reason}
-              addOther
-              onPick={(r) => {
-                setReason(r);
+              suggestions={FINISH_REASON_SUGGESTIONS}
+              value={reason ?? typedText(cancelReason, cancelPresets)}
+              onSubmit={(t) => {
+                setReason(t);
                 goNext();
               }}
             />
@@ -238,7 +252,7 @@ export function WorkOrderFinishWizard({
             <SummaryStep
               lines={summaryLines(effMode, preview.groups, choices, overrides)}
               untouched={preview.untouched.count}
-              reason={reason?.text ?? ""}
+              reason={reason ?? ""}
             />
           ) : null}
         </div>
@@ -280,6 +294,16 @@ export function WorkOrderFinishWizard({
       </DialogContent>
     </Dialog>
   );
+}
+
+/**
+ * Hatalı kayıt sebebinde elle yazılan metin (Diğer / metin isteyen kod) genel sebebe ön dolar:
+ * sunucu topun metnine genel sebebi yazar, yazılan açıklama kaybolmasın.
+ */
+function typedText(r: PickedReason | null, presets: { code: string; requiresText: boolean }[]): string {
+  if (!r) return "";
+  const typed = r.code === null || presets.some((p) => p.code === r.code && p.requiresText);
+  return typed ? r.text : "";
 }
 
 /** Seçilemeyen yolun düğmesi ÇİZİLMEZ; nedeni sorunun yanındaki ⓘ içinde. */
@@ -331,7 +355,7 @@ function SummaryStep({ lines, untouched, reason }: { lines: string[]; untouched:
             {l}
           </li>
         ))}
-        {untouched > 0 && <li className="text-muted-foreground">Depoda {untouched} top · dokunulmaz</li>}
+        {untouched > 0 && <li className="text-muted-foreground">Üretilen {untouched} top · dokunulmaz</li>}
       </ul>
       <div className="border-t pt-2 text-sm text-muted-foreground">Sebep: {reason}</div>
     </div>
