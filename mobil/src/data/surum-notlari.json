@@ -127,6 +127,11 @@
         {
           "kapsam": "panel",
           "tip": "iyilestirme",
+          "metin": "Sipariş yan paneli sadeleşti: müşteri, kumaş, miktarlar (sipariş / sevk edilen / açık) ve tarihler tek tabloda sabit sırada; aynı bilgi iki kez yazılmıyor, açıklamalar ⓘ içinde."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
           "metin": "Sipariş detayındaki \"Nerede?\" kartı sadeleşti: yalnız bitmemiş iş görünür (fasonda / aşamada); iş bittiyse \"Üretim bitti\" yazar. Tambura girmemiş açık kumaş \"dökme\" olarak sayılır."
         },
         {
