@@ -32,6 +32,27 @@ export function actionLabel(action: string): string {
   return isDomainAction(action) ? actionLabels[action] : action;
 }
 
+/**
+ * Elle yazılmış audit yüklerinin `newData.kind` alanı → Türkçe "ne yapıldı"
+ * cümlesi. Genel "Sevkiyat kaydını düzenledi" satırı sipariş bağının kurulduğunu
+ * söylemez; detayda bu cümle görünür. Bilinmeyen kind → null (satır çizilmez).
+ * Sipariş numarası yükte (`orderNumbers`) varsa o basılır, yoksa id kalır.
+ */
+export function auditKindLabel(tableName: string, data: unknown): string | null {
+  if (!data || typeof data !== "object") return null;
+  const d = data as Record<string, unknown>;
+  if (tableName === "SHIPMENT" && d.kind === "SET_ORDERS") {
+    const ids = Array.isArray(d.orderIds) ? d.orderIds.filter((x): x is string => typeof x === "string") : [];
+    if (ids.length === 0) return "Sevkiyatın sipariş bağı kaldırıldı";
+    const nums = Array.isArray(d.orderNumbers)
+      ? d.orderNumbers.filter((x): x is string => typeof x === "string" && x.length > 0)
+      : [];
+    const refs = nums.length === ids.length ? nums : ids;
+    return `Sevkiyat siparişe bağlandı: ${refs.join(", ")}${d.dispatched === true ? " (sevk sonrası)" : ""}`;
+  }
+  return null;
+}
+
 export function actionVariant(
   action: string,
 ): "default" | "secondary" | "destructive" {

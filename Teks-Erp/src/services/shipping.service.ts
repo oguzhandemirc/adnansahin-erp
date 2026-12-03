@@ -3048,12 +3048,19 @@ export class ShippingService {
     });
 
     await this.flushAllocationAudit(izSet, userId);
+    // Aktivite ekranı ham id yerine sipariş numarasını bassın diye numaralar da
+    // yüke girer (orderIds sırasıyla). Ayak izidir; karar buradan türetilmez.
+    const numRows = orderIds.length
+      ? await prisma.order.findMany({ where: { id: { in: orderIds } }, select: { id: true, orderNumber: true } })
+      : [];
+    const numById = new Map(numRows.map((o) => [o.id, o.orderNumber]));
+    const orderNumbers = orderIds.map((id) => numById.get(id) ?? id);
     await AuditService.log({
       userId,
       action: "UPDATE",
       tableName: "SHIPMENT",
       recordId: shipmentId,
-      newData: { kind: "SET_ORDERS", orderIds, dispatched },
+      newData: { kind: "SET_ORDERS", orderIds, orderNumbers, dispatched },
     });
     return {
       success: true,

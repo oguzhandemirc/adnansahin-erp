@@ -8,7 +8,7 @@ import { systemLogService } from "@/services/systemLogService";
 import type { AuditChange } from "@/types/systemLog";
 import { AuditDataBlock } from "@/components/AuditDataBlock";
 import { AuditChangeList } from "@/components/AuditChangeList";
-import { tableLabel, actionLabel, actionVariant } from "./labels";
+import { tableLabel, actionLabel, actionVariant, auditKindLabel } from "./labels";
 
 interface Props {
   logId: string | null;
@@ -34,6 +34,7 @@ export function ActivityDetailSheet({ logId, onClose, source = "active" }: Props
   const log = query.data;
   const changes = (log?.changes ?? []) as AuditChange[];
   const reasonText = pickReason(log?.newData);
+  const kindText = log ? auditKindLabel(log.tableName, log.newData) : null;
 
   // ── AYNI İŞLEMDEKİ DİĞER KAYITLAR (2026-08-19) ──────────────────────────
   // Bir kaydetme tuşu birden çok audit satırı üretir (iş emri + adımlar +
@@ -82,6 +83,7 @@ export function ActivityDetailSheet({ logId, onClose, source = "active" }: Props
                     {actionLabel(query.data.action)}
                   </Badge>
                 </Row>
+                {kindText && <Row label="Ne yapıldı">{kindText}</Row>}
                 <Row label="Kayıt ID">
                   <span className="font-mono text-xs">{query.data.recordId}</span>
                 </Row>
