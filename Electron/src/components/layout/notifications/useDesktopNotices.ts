@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { deliveryIdFromTag, desktopTag, pickDesktopNotices } from "./inbox-model";
+import { deliveryIdFromTag, desktopTag, isForeground, pickFreshDeliveries, routeNotices } from "./inbox-model";
 import type { InboxItem } from "./types";
 
 interface Options {
@@ -12,22 +12,29 @@ interface Options {
   onOpenItem: (item: InboxItem) => void;
   /** Özet köşe bildirimine tıklandı. */
   onOpenSummary: () => void;
+  /** Pencere öndeyken gelen yeniler (uygulama içi baloncuk); verilmezse önde de hiçbir şey gösterilmez. */
+  onInApp?: (items: InboxItem[]) => void;
 }
 
 function desktopApi() {
   return typeof window !== "undefined" ? window.api?.desktopNotification : undefined;
 }
 
+function foregroundNow(): boolean {
+  return typeof document !== "undefined" && isForeground(document);
+}
+
 /**
- * Yeni gelen bildirimleri işletim sistemi köşesinde gösterir (yalnız masaüstü uygulaması; web
- * panelinde `window.api` yok → hiçbir şey yapmaz). Karar `pickDesktopNotices`te: ilk yükleme
- * yağmursuz, her teslim bir kez, kalabalıkta tek özet. Tıklanınca main pencereyi öne getirir.
+ * Yeni gelen bildirimleri gösterir. Yenilik kararı `pickFreshDeliveries`te (ilk yükleme yağmursuz, her
+ * teslim bir kez), yer kararı `routeNotices`te: pencere önde → uygulama içi baloncuk (`onInApp`); arkada →
+ * işletim sistemi köşesi (yalnız masaüstü uygulaması; web panelinde `window.api` yok). Köşe bildirimine
+ * tıklanınca main pencereyi öne getirir.
  */
-export function useDesktopNotices({ userId, firstPageItems, enabled, onOpenItem, onOpenSummary }: Options): void {
+export function useDesktopNotices({ userId, firstPageItems, enabled, onOpenItem, onOpenSummary, onInApp }: Options): void {
   const seenRef = useRef<Set<string> | null>(null);
   const shownRef = useRef(new Map<string, InboxItem>());
-  const handlersRef = useRef({ onOpenItem, onOpenSummary });
-  handlersRef.current = { onOpenItem, onOpenSummary };
+  const handlersRef = useRef({ onOpenItem, onOpenSummary, onInApp });
+  handlersRef.current = { onOpenItem, onOpenSummary, onInApp };
 
   // Oturum değişince görülenler sıfırlanır: yeni kişinin ilk yüklemesi yine yağmursuzdur.
   useEffect(() => {
@@ -37,11 +44,14 @@ export function useDesktopNotices({ userId, firstPageItems, enabled, onOpenItem,
 
   useEffect(() => {
     if (!firstPageItems) return;
-    const { notices, seen } = pickDesktopNotices(seenRef.current, firstPageItems, enabled);
+    const { fresh, seen } = pickFreshDeliveries(seenRef.current, firstPageItems, enabled);
     seenRef.current = seen;
+    if (fresh.length === 0) return;
+    const { inApp, desktop } = routeNotices(fresh, foregroundNow());
+    if (inApp.length > 0) handlersRef.current.onInApp?.(inApp);
     const api = desktopApi();
     if (!api) return;
-    for (const n of notices) {
+    for (const n of desktop) {
       if (n.type === "single") shownRef.current.set(n.item.id, n.item);
       const opts =
         n.type === "single"

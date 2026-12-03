@@ -127,6 +127,16 @@
         {
           "kapsam": "panel",
           "tip": "yeni",
+          "metin": "Yeni bildirim gelince zilin altında bir baloncuk açılır; tıklarsanız ilgili kayda gider ve okundu olur, çarpı yalnız kapatır."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "yeni",
+          "metin": "Bildirim listesinde satırın üstüne gelince çıkan tik ile tek bildirimi kayda gitmeden okundu yapabilirsiniz."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "yeni",
           "metin": "Yazı boyutunu kendiniz seçebilirsiniz: sağ üstteki Görünüm menüsünde Yazı Boyutu → Normal / Büyük / Çok büyük. Seçim yalnız sizin hesabınızda geçerlidir; basılan belgeler değişmez. Komut paletinden (Ctrl+K) de değiştirilebilir."
         },
         {
