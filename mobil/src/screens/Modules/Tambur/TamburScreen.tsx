@@ -32,6 +32,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ScreenChrome from '../../../components/ScreenChrome';
 import CutActionBar from './CutActionBar';
 import WorkOrderOutputPanel from './WorkOrderOutputPanel';
+import { useTamburReprintActions } from './useTamburReprintActions';
 import { LabelNamePreview } from './LabelNamePreview';
 import TamburFieldFix from './TamburFieldFix';
 import { usePermissions } from '../../../hooks/usePermission';
@@ -1222,21 +1223,15 @@ export default function TamburScreen() {
   const printKindForRoll = (roll: Roll): 'ROLL_RAW' | 'ROLL_FINISHED' | null =>
     roll.status === 'WAREHOUSE' || roll.status === 'A1_STOCK' ? 'ROLL_FINISHED' : null;
 
-  // "Etiketi Tekrar Bas" — varolan etiketi AYNEN bas, "kime?" SORMA.
-  // labelContext=undefined → backend topun mevcut snapshot/effective etiketini
-  // basar (yeni hedef seçilmez). Müşteri değiştirmek = "Etiket Değiştir" akışı.
-  const reprintLabel = (roll: Roll) => {
-    setLabelContext(undefined);
-    startPrint(roll, printKindForRoll(roll));
-  };
-
-  // "Müşterisiz (Stok)" — müşteri bilgisi OLMADAN bas. labelContext={stock:true}
-  // → backend müşteriyi zorla null bırakır (snapshot/WO atlanır); önizleme/geçmiş
-  // reprint'inde tek dokunuşta müşterisiz etiket.
-  const reprintLabelStock = (roll: Roll) => {
-    setLabelContext({ stock: true });
-    startPrint(roll, printKindForRoll(roll));
-  };
+  // TEKRAR BASMA eylemleri — "Çıkanlar"dan yeniden basım kullanıcının kişisel
+  // tekrar basma adedini taşır (yoksa sistem ayarı). Envanter ve kapsam dışı
+  // yollar `useTamburReprintActions` başlığında. "Müşterisiz (Stok)":
+  // labelContext={stock:true} → backend müşteriyi zorla null bırakır.
+  const { reprintLabel, reprintLabelStock, printStock, shownCopies } = useTamburReprintActions({
+    startPrint,
+    setLabelContext,
+    printKindForRoll,
+  });
 
   // ── Mutations ──
   // Online-only (kuyruğa GİRMEZ): doğan parça toplarının barkodunu SUNUCU üretir
@@ -4492,8 +4487,9 @@ export default function TamburScreen() {
         onPrintStock={(roll) => {
           // "Müşterisiz (Stok)" → doğrudan stok bas. "Kime?" sheet'i açılmaz →
           // çakışma yok → batch listesi AÇIK kalır, operatör sıradaki parçayı da
-          // tek dokunuşla müşterisiz basabilir.
-          reprintLabelStock(roll);
+          // tek dokunuşla müşterisiz basabilir. İLK basım → sistem adedi
+          // (kişisel tekrar basma adedi yalnız çıkmış topun yeniden basımında).
+          printStock(roll);
         }}
         printingRollId={activePrintRoll?.id ?? null}
       />
@@ -4852,6 +4848,7 @@ export default function TamburScreen() {
       {/* Tambur'dan çıkmış toplar listesi — geçmişten etiket yeniden basımı */}
       <RecentOutputModal
         grades={qualityGrades}
+        reprintCopies={shownCopies}
         visible={recentOutputOpen}
         onDismiss={() => setRecentOutputOpen(false)}
         // TOPLU baskı — hedef zaten yazıldı, kuyruğa ver ve listeyi kapat.
@@ -5855,6 +5852,7 @@ function RecentOutputModal({
   onPrintStock,
   onBulkPrint,
   onUndone,
+  reprintCopies,
 }: {
   /** Kalite kataloğu — rozet rengi alt satıra buradan iner. */
   grades: readonly QualityGrade[];
@@ -5882,6 +5880,8 @@ function RecentOutputModal({
    * kalıyor ve operatör elle "yenile"ye basmak zorunda kalıyordu.
    */
   onUndone: () => void;
+  /** "Bas" / "Müşterisiz" düğmesindeki tekrar basma adedi (×N rozeti). */
+  reprintCopies: number;
 }) {
   const { width: winW, height: winH } = useWindowDimensions();
   const isCompactPortrait = winH > winW;
@@ -6297,6 +6297,7 @@ function RecentOutputModal({
       {/* Etiket önizleme — "Bas" mevcut etiketi aynen basar, "Yeni Etiket"
           yönlendirir (kime? → yeni etiket). İkisi de listeyi kapatıp parent'a verir. */}
       <LabelPreviewSheet
+        printCopies={reprintCopies}
         visible={previewRoll !== null}
         rollId={previewRoll?.id ?? null}
         onDismiss={() => setPreviewRoll(null)}

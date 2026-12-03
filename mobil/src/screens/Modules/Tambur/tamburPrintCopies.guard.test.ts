@@ -40,6 +40,18 @@ describe('Tambur baskı adedi', () => {
     for (const c of auto) expect(c).not.toMatch(/copies/);
   });
 
+  it('Çıkanlar penceresi tekrar basma eylemlerine bağlı; yeni doğan top listesi ilk basım', () => {
+    // Çıkanlar: "Bas" → reprintLabel, "Müşterisiz" → reprintLabelStock (kişisel adet).
+    const recent = src.slice(src.indexOf('<RecentOutputModal'), src.indexOf('onUndone={', src.indexOf('<RecentOutputModal')));
+    expect(recent).toMatch(/reprintCopies=\{shownCopies\}/);
+    expect(recent).toMatch(/onPrint=\{\(roll\) => \{[\s\S]*?reprintLabel\(roll\);/);
+    expect(recent).toMatch(/onPrintStock=\{\(roll\) => \{[\s\S]*?reprintLabelStock\(roll\);/);
+    // LabelPrintModal (finalize/post-split yeni toplar) → ilk basım, sistem adedi.
+    const fresh = src.slice(src.indexOf('<LabelPrintModal'), src.indexOf('/>', src.indexOf('printingRollId=', src.indexOf('<LabelPrintModal'))));
+    expect(fresh).toMatch(/printStock\(roll\);/);
+    expect(fresh).not.toMatch(/reprintLabel/);
+  });
+
   it('adet taşıyan tek çağrı tekrar bas paneli', () => {
     const withCopies = startPrintCalls(src).filter((c) => /copies/.test(c));
     expect(withCopies).toEqual(['startPrint(r, printKindForRoll(r), { copies })']);
