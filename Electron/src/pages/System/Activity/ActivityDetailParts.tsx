@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { lowerTr } from "@/lib/tr-case";
 import type { SystemLogDetail, SystemLogListItem } from "@/types/systemLog";
 import { activityDeviceName, activityUserName } from "./ActivityFeed";
+import { auditKindLabel } from "./labels";
 
 /** Parçalı cümleyi basar (kayıt numarası kalın). */
 export function Sentence({ segments, className }: { segments: SummarySegment[]; className?: string }) {
@@ -29,6 +30,8 @@ export function DetailSummaryCard({ log }: { log: SystemLogDetail }) {
   const recordText = log.recordLabel
     ? `${log.recordLabel} (${moduleName(log.tableName)})`
     : `Numarası olmayan ${lowerTr(moduleName(log.tableName))} kaydı`;
+  // Elle yazılmış audit yükünün `kind`ı (ör. sevkiyat SET_ORDERS) → "ne yapıldı".
+  const kindText = auditKindLabel(log.tableName, log.newData);
   return (
     <div className="space-y-3 rounded-md border bg-card/40 p-3 text-sm">
       <Sentence
@@ -41,6 +44,7 @@ export function DetailSummaryCard({ log }: { log: SystemLogDetail }) {
         <Row label="Ne zaman">{format(new Date(log.createdAt), "d MMMM yyyy, EEEE HH:mm:ss", { locale: tr })}</Row>
         <Row label="Kayıt">{recordText}</Row>
         <Row label="İşlem">{ACTION_NAMES[log.action] ?? "Diğer"}</Row>
+        {kindText && <Row label="Ne yapıldı">{kindText}</Row>}
       </div>
     </div>
   );
