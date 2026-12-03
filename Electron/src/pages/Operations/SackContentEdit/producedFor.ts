@@ -50,13 +50,18 @@ export function preselectIds(
     .map((p) => p.orderId);
 }
 
-/** Toplar BAŞKA müşterinin siparişi için üretildiyse o siparişler (iptal sunucuda zaten dışarıda). */
+/**
+ * Toplar BAŞKA müşterinin AÇIK siparişi için üretildiyse o siparişler (iptal sunucuda zaten
+ * dışarıda). Tamamlanmış sipariş uyarı doğurmaz: o sipariş artık mal beklemiyor, artan topun
+ * başka müşteriye gitmesi olağan (görsel tur 2026-12-03: kapanmış İSABELLA siparişi ELİS
+ * HOME çuvalında yanıltıcı kırmızı uyarı çıkarıyordu).
+ */
 export function otherCustomerProducedFor(
   list: readonly ProducedForOrder[] | undefined,
   customerId: string | undefined,
 ): ProducedForOrder[] {
   if (!customerId) return [];
-  return (list ?? []).filter((p) => p.customerId !== customerId);
+  return (list ?? []).filter((p) => p.customerId !== customerId && !CLOSED.has(p.status));
 }
 
 /** Renk: ikisi de doluysa eşit olmalı, biri boşsa gevşek (sunucu `specMatch` ile aynı; en bakılmaz). */

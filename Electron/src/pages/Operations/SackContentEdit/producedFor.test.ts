@@ -106,6 +106,14 @@ describe("producedFor — uyarılar", () => {
     expect(otherCustomerProducedFor(list, undefined)).toEqual([]);
   });
 
+  it("§4b başka müşterinin TAMAMLANMIŞ siparişi uyarı doğurmaz", () => {
+    const list = [
+      pf({ orderId: "kapali", customerId: "c2", status: "COMPLETED" }),
+      pf({ orderId: "acik", customerId: "c2", status: "APPROVED" }),
+    ];
+    expect(otherCustomerProducedFor(list, "c1").map((p) => p.orderId)).toEqual(["acik"]);
+  });
+
   it("§5 aynı kumaş/renkte başka sipariş seçili, iş emri siparişi değil → uyarı", () => {
     const list = [pf({ orderId: "wo" })];
     const orders = [openOrder("old", "mitra", "krem"), openOrder("wo", "mitra", "krem"), openOrder("bej", "mitra", "bej")];
