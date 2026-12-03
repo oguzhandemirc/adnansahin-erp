@@ -75,7 +75,7 @@ const BellButton = forwardRef<HTMLButtonElement, BellButtonProps>(({ badge, unre
     {badge && (
       <span
         data-testid="bildirim-rozeti"
-        className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground"
+        className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[0.625rem] font-semibold text-destructive-foreground"
       >
         {badge}
       </span>
