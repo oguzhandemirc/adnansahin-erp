@@ -52,12 +52,12 @@
         {
           "kapsam": "her-ikisi",
           "tip": "yeni",
-          "metin": "Yeni ayar: \"Her kalem ayrı sipariş olarak kaydedilsin\". Açıkken çok kalemli sipariş kayıtta kalem başına ayrı numara alır; telefondan ve Excel'den gelen siparişler de böyle olur. Varsayılan kapalı."
+          "metin": "Yeni ayar: her kalem ayrı sipariş olarak kaydedilebilir (telefon ve Excel dahil). Varsayılan kapalı."
         },
         {
           "kapsam": "her-ikisi",
           "tip": "yeni",
-          "metin": "Yeni ayar: \"Toplar önce üretildikleri siparişe yazılsın\". Açıkken sevkte metre önce topun iş emrinin siparişine yazılır. Sevkiyat Kur'da bu siparişler \"Bu çuvallar için üretildi\" etiketiyle en üstte çıkar. Varsayılan kapalı."
+          "metin": "Yeni ayar: sevkte metre önce topun üretildiği siparişe yazılabilir; o sipariş Sevkiyat Kur'da en üstte çıkar."
         },
         {
           "kapsam": "panel",
@@ -182,7 +182,7 @@
         {
           "kapsam": "tablet",
           "tip": "yeni",
-          "metin": "Tamburda yazdır düğmesine basılı tutarak tekrar basılacak etiket adedini kendinize göre ayarlayabilirsiniz (ör. 1); Çıkanlar penceresinden tekrar basma da aynı adedi kullanır. Kesip basan mor düğme sistemdeki adedi basmaya devam eder."
+          "metin": "Tamburda yazdır düğmesine basılı tutup tekrar basılacak etiket adedini ayarlayabilirsiniz."
         },
         {
           "kapsam": "tablet",
@@ -192,7 +192,7 @@
         {
           "kapsam": "tablet",
           "tip": "duzeltme",
-          "metin": "Yalnız sevkiyat yetkisiyle girenlerde çuval süzgecindeki Kumaş ve Kalite seçicileri artık dolu geliyor."
+          "metin": "Yalnız sevkiyat yetkisiyle girişte Kumaş ve Kalite seçicileri artık dolu."
         }
       ]
     },
