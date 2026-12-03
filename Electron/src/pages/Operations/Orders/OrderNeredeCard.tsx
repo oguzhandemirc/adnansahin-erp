@@ -64,11 +64,14 @@ export function OrderNeredeCard({
   orderId,
   status,
   open,
+  showSevk = true,
 }: {
   orderId: string;
   /** Onaysız/iptal siparişte sunucu cümlesi yerine durum etiketi yazılır (`orderSevkCardText`). */
   status: OrderStatus;
   open: boolean;
+  /** "Müşteriye: …" sevk satırı. Sevk miktarını zaten yazan yüzey (sipariş yan paneli künyesi) `false` geçer. */
+  showSevk?: boolean;
 }) {
   const q = useQuery({
     queryKey: ["orders", "nerede", orderId],
@@ -91,7 +94,11 @@ export function OrderNeredeCard({
           )}
         </div>
         {data.progress ? <ProgressBody progress={data.progress} /> : <NeredeCell order={data} />}
-        <div className="text-xs">{orderSevkCardText({ status, sevk: data.sevk })}</div>
+        {showSevk && (
+          <div data-testid="nerede-sevk" className="text-xs">
+            {orderSevkCardText({ status, sevk: data.sevk })}
+          </div>
+        )}
       </CardContent>
     </Card>
   );

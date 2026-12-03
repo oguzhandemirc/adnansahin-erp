@@ -529,8 +529,11 @@ export function OrderDetailSheet({
             )}
 
             {/* Nerede? (c4 kartı; iç mantığı ayrı) — yalnız süren siparişte: kapanmış/iptal siparişte
-                kart başlık rozetini ve künyeyi tekrar eder ("Sipariş iptal edildi" üç kez yazılıyordu). */}
-            {!closedOrCancelled && <OrderNeredeCard orderId={order.id} status={order.status} open={open} />}
+                kart başlık rozetini ve künyeyi tekrar eder ("Sipariş iptal edildi" üç kez yazılıyordu).
+                Sevk edilen miktar künyede yazılı → kartın "Müşteriye: …" satırı burada gizli. */}
+            {!closedOrCancelled && (
+              <OrderNeredeCard orderId={order.id} status={order.status} open={open} showSevk={false} />
+            )}
 
             {/* Bağlı iş emirleri — İE numaraları YALNIZ burada (kalemde tekrar edilmez). */}
             <LinkedWorkOrdersCard lines={order.lines} onNavigate={() => onOpenChange(false)} />

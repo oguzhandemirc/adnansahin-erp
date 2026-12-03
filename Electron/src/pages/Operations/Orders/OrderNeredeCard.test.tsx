@@ -119,6 +119,21 @@ describe("OrderNeredeCard — yan panel (yalnız bitmemiş iş)", () => {
     expect(screen.queryByText("Henüz gönderilmedi")).toBeNull();
   });
 
+  it("showSevk varsayılan (true): 'Müşteriye: …' satırı var", async () => {
+    getNerede.mockResolvedValue({ success: true, data: RUNNING });
+    renderWithProviders(<OrderNeredeCard orderId="o1" status="APPROVED" open />);
+    expect(await screen.findByTestId("nerede-sevk")).toHaveTextContent("Müşteriye: henüz gönderilmedi");
+  });
+
+  it("showSevk=false: 'Müşteriye: …' satırı yok, iş cümleleri durur", async () => {
+    getNerede.mockResolvedValue({ success: true, data: DONE });
+    renderWithProviders(<OrderNeredeCard orderId="o1" status="PARTIAL_SHIPPED" open showSevk={false} />);
+    expect(await screen.findByTestId("nerede-progress-text")).toHaveTextContent("Üretim bitti");
+    expect(screen.queryByTestId("nerede-sevk")).toBeNull();
+    expect(screen.queryByText(/Müşteriye/)).toBeNull();
+    expect(screen.queryByText(/305 \/ 400 m/)).toBeNull();
+  });
+
   it("kapalı panelde istek atılmaz", () => {
     renderWithProviders(<OrderNeredeCard orderId="o1" status="APPROVED" open={false} />);
     expect(getNerede).not.toHaveBeenCalled();
