@@ -17,6 +17,10 @@
 //     `siparisIdleri`nden), alıcılar arasında değildir; ilk sipariş eski yoldan çözülür.
 //  §9 Excel: bayrak KAPALI → aynı referanslı 3 satır TEK sipariş (önizleme 1 kayıt); AÇIK → 3 ayrı sipariş
 //     (önizleme 3 kayıt + "3 satır → 3 kayıt" uyarısı), uygulama 3 sipariş × 1 kalem açar.
+//  §10 Excel AÇIK, başlık devri (inceleme 2026-12-03): başlık (müşteri · şube · sipariş tarihi · termin · para birimi)
+//     yalnız ilk satırda → 3 sipariş, hepsi aynı başlık; dolu+farklı müşteri/para birimi → satır hatası "Aynı referansta
+//     farklı …", uygulama reddedilir (başka müşteriye sipariş açılmaz); harf farkı çelişki değil; KAPALI → bugünkü
+//     davranış (çelişki hata değil "yok sayıldı" uyarısı).
 //
 // DB: oturumun `_test` veritabanı (koşucu kapısı). Fixture `TEST-TKA` damgalı, `finally`de FK sırasıyla silinir;
 // bayrak ayarı koşum öncesi değerine döner.
@@ -26,6 +30,8 @@
 //   · bölünmüş siparişler makbuz tx'inin DIŞINDA yazıldı (`insertInboxOrderTx(prisma, …)`) → §5 ×3 ✗ (siparişler kaldı, numara boşluğu)
 //   · üreticinin `siparisIdleri` geri düşüşü kaldırıldı → §8 ✗ (yazar null · "Sistem")
 //   · motor `splitGroups`u yok saydı (`split = false`) → §9 açık ×3 ✗
+//   · (§10, 2026-12-03) başlık devri kapatıldı (`inheritSplitHeader` çağrılmadı) → §10 önizleme ✗ + uygulama çöküşü
+//   · (§10) çelişki hatası kapatıldı → §10 ×3 ✗ (farklı müşteri / para birimi hatasız, cari2'ye sipariş YAZILDI)
 // =============================================================================
 import { randomBytes, randomUUID } from "node:crypto";
 import * as bcrypt from "bcryptjs";
@@ -42,6 +48,7 @@ import { PATRON_CLOUD_USER_SETTING_KEY } from "../src/constants/reserved-setting
 import { SETTING_KEYS, readOrderOneLinePerOrder } from "../src/services/system-setting.service";
 import { produceNotification } from "../src/services/notifications/producer";
 import { ImportService } from "../src/services/import/import.service";
+import type { ImportRowInput } from "../src/services/import/import.types";
 import { ensureTestAdmin } from "./fixture-test-user";
 import { PASSWORD_POLICY_VERSION } from "../src/services/helpers/password-policy.helper";
 import { cleanupTestCustomers } from "./fixture-customer-cleanup";
@@ -64,6 +71,7 @@ const itemIds: string[] = [];
 const colorIds: string[] = [];
 const authorUserIds: string[] = [];
 const importRunIds: string[] = [];
+const branchIds: string[] = [];
 
 async function setFlag(on: boolean): Promise<void> {
   await prisma.systemSetting.upsert({ where: { key: FLAG }, update: { value: on }, create: { key: FLAG, value: on } });
@@ -278,6 +286,65 @@ async function main(): Promise<void> {
     onIds.forEach((id) => orderIds.add(id));
     const perOrder = await Promise.all(onIds.map((id) => prisma.orderLine.count({ where: { orderId: id } })));
     check("⭐ açık: 3 sipariş × 1 kalem", apOn.created === 3 && onIds.length === 3 && perOrder.every((n) => n === 1), `${apOn.created}/${perOrder.join(",")}`);
+
+    // ── §10 Excel bölme: başlık devri ────────────────────────────────────────
+    console.log("\n§10 Excel AÇIK: başlık yalnız ilk satırda → hepsi devralır; çelişkili başlık → satır hatası");
+    const branch = await prisma.customerBranch.create({ data: { customerId: cust, name: `${STAMP} Şube ${letters(5)}` }, select: { id: true, name: true } });
+    branchIds.push(branch.id);
+    const cust2Res = await customerService.create({ name: `${STAMP} Cari2 ${letters(10)}`, isCustomerRole: true }, admin.id);
+    const cust2 = String((cust2Res.data as { id: string }).id);
+    customerIds.add(cust2);
+    const custCode2 = (await prisma.customer.findUniqueOrThrow({ where: { id: cust2 }, select: { code: true } })).code ?? "";
+    const ref10 = `${STAMP}-REF-${letters(5)}`;
+    const head10 = { customerCode: custCode, branchName: branch.name, orderDate: "01.12.2026", deadline: "31.12.2026", currency: "USD" };
+    const rows10 = [itemA, itemB, itemC].map((it, i) => ({
+      rowNo: i + 2,
+      cells: { ref: ref10, ...(i === 0 ? head10 : {}), itemCode: it.code, quantity: String(20 + i) },
+    }));
+    await setFlag(true);
+    const pv10 = await ImportService.preview("order", rows10, {}, admin.id);
+    check("⭐ önizleme: 3 kayıt, hiçbir satırda hata yok (müşteri zorunluluğu devirle karşılandı)", pv10.summary.total === 3 && pv10.rows.every((r) => r.errors.length === 0),
+      JSON.stringify(pv10.rows.flatMap((r) => r.errors)).slice(0, 300));
+    const ap10 = await ImportService.apply("order", rows10, {}, admin.id);
+    if (ap10.runId) importRunIds.push(ap10.runId);
+    const ids10 = (ap10.rows ?? []).map((r) => r.targetId).filter((x): x is string => !!x);
+    ids10.forEach((id) => orderIds.add(id));
+    const o10 = await prisma.order.findMany({ where: { id: { in: ids10 } }, select: { customerId: true, branchId: true, currency: true, deadline: true, orderDate: true } });
+    const same = (f: (o: (typeof o10)[number]) => unknown): boolean => o10.length === 3 && new Set(o10.map((o) => canon(f(o)))).size === 1;
+    check("⭐ 3 sipariş, hepsi aynı müşteri + şube", ap10.created === 3 && same((o) => o.customerId) && o10[0]?.customerId === cust && same((o) => o.branchId) && o10[0]?.branchId === branch.id,
+      JSON.stringify(o10.map((o) => [o.customerId === cust, o.branchId === branch.id])));
+    check("⭐ hepsi aynı para birimi (USD) + termin + sipariş tarihi", same((o) => o.currency) && o10[0]?.currency === "USD" && same((o) => o.deadline) && o10[0]?.deadline != null && same((o) => o.orderDate),
+      JSON.stringify(o10.map((o) => [o.currency, o.deadline, o.orderDate])));
+
+    const ref10b = `${STAMP}-REF-${letters(5)}`;
+    const rows10b: ImportRowInput[] = [
+      { rowNo: 2, cells: { ref: ref10b, customerCode: custCode, currency: "USD", itemCode: itemA.code, quantity: "5" } },
+      { rowNo: 3, cells: { ref: ref10b, customerCode: custCode2, itemCode: itemB.code, quantity: "6" } },
+      { rowNo: 4, cells: { ref: ref10b, customerCode: custCode.toLowerCase(), currency: "USD", itemCode: itemC.code, quantity: "7" } },
+      { rowNo: 5, cells: { ref: ref10b, currency: "EUR", itemCode: itemC.code, quantity: "8" } },
+    ];
+    const pv10b = await ImportService.preview("order", rows10b, {}, admin.id);
+    const errOf = (rowNo: number) => pv10b.rows.find((r) => r.rowNo === rowNo)?.errors ?? [];
+    check("⭐ farklı müşteri → satır hatası 'Aynı referansta farklı Müşteri Kodu'", errOf(3).some((e) => e.column === "customerCode" && e.message.includes("Aynı referansta farklı Müşteri Kodu")),
+      JSON.stringify(errOf(3)));
+    check("farklı para birimi → satır hatası", errOf(5).some((e) => e.column === "currency" && e.message.includes("Aynı referansta farklı")), JSON.stringify(errOf(5)));
+    check("ilk satır hatasız; aynı kod (harf farkı) çelişki sayılmaz", errOf(2).length === 0 && errOf(4).length === 0, JSON.stringify([errOf(2), errOf(4)]));
+    const ap10b = await ImportService.apply("order", rows10b, {}, admin.id).then(
+      (r) => {
+        // Sonda/hata durumunda yazılanlar da temizliğe girsin (finally FK sırası).
+        if (r.runId) importRunIds.push(r.runId);
+        (r.rows ?? []).map((x) => x.targetId).filter((x): x is string => !!x).forEach((id) => orderIds.add(id));
+        return "YAZILDI";
+      },
+      (e: unknown) => (e instanceof Error ? e.message : String(e)),
+    );
+    check("⭐ uygulama reddedildi, çelişkili satır başka müşteriye sessizce yazılmadı", ap10b.includes("satırda hata var") && (await prisma.order.count({ where: { customerId: cust2 } })) === 0, ap10b);
+
+    await setFlag(false);
+    const pv10off = await ImportService.preview("order", rows10b, {}, admin.id);
+    check("⭐ kapalı: bugünkü davranış — 1 kayıt, çelişki HATA değil 'yok sayıldı' uyarısı", pv10off.summary.total === 1 && pv10off.rows[0]!.errors.length === 0 &&
+      pv10off.rows[0]!.warnings.some((w) => w.column === "customerCode" && w.message.includes("yok sayıldı")) &&
+      !pv10off.rows[0]!.errors.some((e) => e.message.includes("Aynı referansta")), JSON.stringify(pv10off.rows[0]?.errors));
   } finally {
     await temizlik(createdTech);
     if (flagBefore) await prisma.systemSetting.update({ where: { key: FLAG }, data: { value: flagBefore.value as Prisma.InputJsonValue } }).catch(() => undefined);
@@ -306,6 +373,7 @@ async function temizlik(createdTechId: string | null): Promise<void> {
   const custs = [...customerIds];
   await prisma.customerItemAlias.deleteMany({ where: { customerId: { in: custs } } });
   await prisma.customerColorAlias.deleteMany({ where: { customerId: { in: custs } } });
+  await prisma.customerBranch.deleteMany({ where: { id: { in: branchIds } } });
   await cleanupTestCustomers(custs);
   await prisma.item.deleteMany({ where: { id: { in: itemIds } } });
   await prisma.color.deleteMany({ where: { id: { in: colorIds } } });

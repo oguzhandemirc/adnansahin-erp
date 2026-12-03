@@ -131,6 +131,39 @@ function comparable(v: unknown): unknown {
 }
 
 /**
+ * BÖLÜNMÜŞ GRUP BAŞLIK DEVRİ (2026-12-03) — gruplama kapalıyken (`splitGroups`, ör.
+ * `order.oneLinePerOrder`) aynı anahtarı taşıyan satır, BOŞ başlık hücrelerini grubun
+ * ilk satırından devralır: kullanıcı müşteri/şube/termini yalnız ilk satıra yazmış olabilir
+ * (gruplu şablonun alışkanlığı). Dolu ve FARKLI değer sessizce devralınmaz → satır hatası.
+ * Dönüştürme hatası taşıyan hücreye devir yapılmaz (hatayı örterdi). Karşılaştırma
+ * kod/ad katlamasıyla (`importKey`): "mus-1" ile "MUS-1" aynı müşteridir.
+ */
+function inheritSplitHeader(first: PreparedRow, row: PreparedRow, headerCols: readonly ImportColumn[]): void {
+  const norm = (v: unknown): unknown => {
+    const c = comparable(v);
+    return typeof c === "string" ? importKey(c) : c;
+  };
+  for (const col of headerCols) {
+    if (row.result.errors.some((e) => e.column === col.key)) continue;
+    const own = row.values[col.key];
+    const inherited = first.values[col.key];
+    if (own === undefined) {
+      if (inherited !== undefined) row.values[col.key] = inherited;
+      continue;
+    }
+    if (inherited !== undefined && norm(own) !== norm(inherited)) {
+      row.result.errors.push({
+        column: col.key,
+        message:
+          `Aynı referansta farklı ${col.label}: ${first.input.rowNo}. satırda "${first.input.cells?.[col.key] ?? ""}", ` +
+          `bu satırda "${row.input.cells?.[col.key] ?? ""}". Aynı referansın satırları aynı başlığı taşımalı ` +
+          "ya da hücreyi boş bırakmalı (boş hücre ilk satırdan devralınır).",
+      });
+    }
+  }
+}
+
+/**
  * Satırları dönüştürür + kararlarını verir. HİÇBİR ŞEY YAZMAZ.
  * `preview` ve `apply` ikisi de bunu çağırır — tek doğrulama noktası.
  */
@@ -183,6 +216,10 @@ async function prepareRows(
     // Gruplama bu koşumda kapalı mı (adaptör beyanı; yoksa bugünkü gruplama). Kapalıyken her satır kendi kaydı.
     const split = adapter.splitGroups ? await adapter.splitGroups() : false;
     const sharedKeyRows = new Map<string, number>();
+    // Bölünmüş koşumda aynı anahtarın İLK satırı: sonraki satırların BOŞ başlık hücreleri
+    // ondan devralınır (dolu + farklı = satır hatası). Gruplu koşumda kullanılmaz.
+    const firstOfKey = new Map<string, PreparedRow>();
+    const headerCols = adapter.columns.filter((c) => !c.child && !c.readOnly && c.key !== keyCol);
     units = [];
     for (const p of prepared) {
       const key = p.result.key;
@@ -197,7 +234,12 @@ async function prepareRows(
         continue;
       }
       const baseKey = importKey(key);
-      if (split) sharedKeyRows.set(baseKey, (sharedKeyRows.get(baseKey) ?? 0) + 1);
+      if (split) {
+        sharedKeyRows.set(baseKey, (sharedKeyRows.get(baseKey) ?? 0) + 1);
+        const first = firstOfKey.get(baseKey);
+        if (first) inheritSplitHeader(first, p, headerCols);
+        else firstOfKey.set(baseKey, p);
+      }
       const norm = split ? `${baseKey}\u0000${p.input.rowNo}` : baseKey;
       const childValues: Record<string, unknown> = {};
       for (const c of childCols) if (p.values[c] !== undefined) childValues[c] = p.values[c];
@@ -233,7 +275,7 @@ async function prepareRows(
         if (n > 1) {
           u.result.warnings.push({
             column: keyCol,
-            message: `Bu anahtarı ${n} satır taşıyor; gruplama kapalı olduğundan her satır AYRI kayıt olarak açılır (${n} satır → ${n} kayıt).`,
+            message: `Bu anahtarı ${n} satır taşıyor; gruplama kapalı olduğundan her satır AYRI kayıt olarak açılır (${n} satır → ${n} kayıt). Boş başlık hücreleri grubun ilk satırından devralınır.`,
           });
         }
       }
