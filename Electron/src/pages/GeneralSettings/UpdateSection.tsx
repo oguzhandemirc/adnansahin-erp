@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Callout } from "@/components/ui/callout";
 import type { UpdateStatus } from "@shared/ipc-contract";
 import { useUpdater } from "@/hooks/useUpdater";
+import { guardedInstall } from "@/components/layout/tabs/unsaved-guard";
 import { useClientPolicy } from "@/hooks/useClientPolicy";
 import { isBelowMinimum } from "@/lib/version-compare";
 
@@ -126,7 +127,7 @@ export function UpdateSection() {
             Şimdi kontrol et
           </Button>
           {status.state === "ready" && (
-            <Button size="sm" className="gap-1.5" onClick={install}>
+            <Button size="sm" className="gap-1.5" onClick={() => guardedInstall(install)}>
               <Download className="h-3.5 w-3.5" />
               Kur ve yeniden başlat
             </Button>

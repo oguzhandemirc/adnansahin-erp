@@ -12,7 +12,12 @@ import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import { useAuthStore } from "@/store/auth";
 import { fetchPreferences, savePreferences } from "@/services/preferencesService";
-import { DEFAULT_PREFERENCES, type AppPreferences } from "@/types/preferences";
+import {
+  DEFAULT_PREFERENCES,
+  resolveTabOpenMode,
+  type AppPreferences,
+  type TabOpenMode,
+} from "@/types/preferences";
 import { clearPanoTercih } from "@/pages/Dashboard/pano/usePanoTercih";
 
 const SAVE_DEBOUNCE_MS = 600;
@@ -139,6 +144,16 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   );
 
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
+}
+
+/**
+ * Üst düzey gezinmenin sekme modu. `usePreferences`'ın aksine sağlayıcı dışında FIRLATMAZ:
+ * menü/palet/kart gibi her yerde kullanılan açıcılar sağlayıcısız testlerde de çalışsın.
+ * Sağlayıcı yoksa ya da tercih henüz yüklenmediyse varsayılan (`same`).
+ */
+export function useTabOpenMode(): TabOpenMode {
+  const ctx = useContext(PreferencesContext);
+  return resolveTabOpenMode(ctx?.prefs);
 }
 
 export function usePreferences(): PreferencesContextValue {

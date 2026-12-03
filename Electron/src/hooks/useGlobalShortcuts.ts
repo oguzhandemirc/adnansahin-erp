@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { useTabsStore } from "@/store/tabs";
 import { isTyping } from "@/lib/scanner/is-typing";
+import { guardedBackActive, guardedNavigateActive } from "@/components/layout/tabs/unsaved-guard";
 
 // "g" sonrası tuş → hedef route (g-then-key gezinme deseni).
 const GO: Record<string, string> = {
@@ -34,8 +34,6 @@ interface Options {
  * ekranı) düşürebilirdi. Geri kararı tek yerden verilir: `backActive`.
  */
 export function useGlobalShortcuts({ onOpenCommand, onOpenHelp, isScannerCapturing }: Options) {
-  const navigateActive = useTabsStore((s) => s.navigateActive);
-  const backActive = useTabsStore((s) => s.backActive);
 
   useEffect(() => {
     let goPending = false;
@@ -52,7 +50,7 @@ export function useGlobalShortcuts({ onOpenCommand, onOpenHelp, isScannerCapturi
       // fazlasını kaybettirir (form durumu gider).
       if (e.altKey && e.key === "ArrowLeft" && !e.ctrlKey && !e.metaKey && !isTyping(e.target)) {
         e.preventDefault();
-        backActive();
+        guardedBackActive();
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -69,7 +67,7 @@ export function useGlobalShortcuts({ onOpenCommand, onOpenHelp, isScannerCapturi
         clearGo();
         if (dest) {
           e.preventDefault();
-          navigateActive(dest);
+          guardedNavigateActive(dest);
         }
         return;
       }
@@ -95,7 +93,7 @@ export function useGlobalShortcuts({ onOpenCommand, onOpenHelp, isScannerCapturi
     const mouseHandler = (e: MouseEvent) => {
       if (e.button !== 3 && e.button !== 4) return;
       e.preventDefault();
-      if (e.button === 3) backActive();
+      if (e.button === 3) guardedBackActive();
       // İleri (4) bilinçli olarak BOŞ: sekme geçmişinde ileri gitmenin bir yüzeyi
       // yok; yine de varsayılanı iptal ediyoruz ki webContents geri/ileri sarmasın.
     };
@@ -107,5 +105,5 @@ export function useGlobalShortcuts({ onOpenCommand, onOpenHelp, isScannerCapturi
       window.removeEventListener("mousedown", mouseHandler);
       clearGo();
     };
-  }, [navigateActive, backActive, onOpenCommand, onOpenHelp, isScannerCapturing]);
+  }, [onOpenCommand, onOpenHelp, isScannerCapturing]);
 }

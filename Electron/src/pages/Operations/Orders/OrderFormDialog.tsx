@@ -31,6 +31,7 @@ import {
   orderFormSchema,
   type OrderFormValues,
 } from "./schema";
+import { useUnsavedChanges } from "@/components/layout/tabs/unsaved-changes";
 
 interface Props {
   open: boolean;
@@ -102,6 +103,8 @@ export function OrderFormDialog({ open, onOpenChange, order, onSubmit, isSubmitt
     resolver: zodResolver(orderFormSchema as any) as unknown as Resolver<OrderFormValues>,
     defaultValues: orderFormDefaults,
   });
+  // Yerinde gezinme / sekme kapatma bu formu sormadan ezmesin (`unsaved-guard.ts`).
+  useUnsavedChanges(open && form.formState.isDirty, "Sipariş formu");
 
   // "Her kalem ayrı sipariş" (yalnız YENİ siparişte bölünür; düzenlemede yalnız yeni kalem eklenmez).
   const splitMode = !isEdit && oneLinePerOrder;

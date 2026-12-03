@@ -5,8 +5,8 @@ import { useUpdater } from "@/hooks/useUpdater";
 import { guncellemeRozeti } from "@/lib/updater-durum";
 import { RELEASE_NOTES_PATH } from "@/pages/ReleaseNotes/release-notes-path";
 import { useAppVersion } from "@/hooks/useAppVersion";
-import { useTabsStore } from "@/store/tabs";
 import { useServerClock } from "@/hooks/useServerClock";
+import { guardedNavigateActive } from "@/components/layout/tabs/unsaved-guard";
 
 // Sunucu saatini yerel TZ'de biçimlendiren sabit formatlayıcılar (tek-site'de
 // client TZ = sunucu TZ → sunucunun duvar saati). Modül seviyesinde 1 kez kurulur.
@@ -100,7 +100,6 @@ export function SidebarBrand({ collapsed }: { collapsed: boolean }) {
 export function SidebarFooter({ collapsed }: { collapsed: boolean }) {
   const version = useAppVersion();
   const { status } = useUpdater();
-  const navigateActive = useTabsStore((s) => s.navigateActive);
   // ⚠️ Eşleme tek kaynaktan (`@/lib/updater-durum`) — eskiden bu dosyada ve
   // `SurumRozeti`de BİREBİR kopyalanmıştı; kopyalar ayrışsa aynı makine aynı
   // anda iki farklı şey derdi.
@@ -132,7 +131,7 @@ export function SidebarFooter({ collapsed }: { collapsed: boolean }) {
           doğal yol. */}
       <button
         type="button"
-        onClick={() => navigateActive(RELEASE_NOTES_PATH)}
+        onClick={() => guardedNavigateActive(RELEASE_NOTES_PATH)}
         title="Sürüm notları — bu sürümde neler değişti"
         className="block w-full truncate text-left text-[10px] font-semibold leading-tight text-muted-foreground transition-colors hover:text-foreground"
       >

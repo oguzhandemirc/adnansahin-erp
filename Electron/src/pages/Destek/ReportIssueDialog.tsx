@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useTabsStore } from "@/store/tabs";
+import { useTopLevelOpen } from "@/components/layout/tabs/use-tab-target";
 import { AnnotateDialog } from "./annotate/AnnotateDialog";
 import { AttachmentField, filesFromClipboard } from "./AttachmentField";
 import { useDestekStore } from "./destek-store";
@@ -19,10 +19,10 @@ import type { TicketView } from "./types";
 
 const EMPTY: TicketFormValues = { type: "BUG", subject: "", message: "" };
 
-function announceCreated(t: TicketView) {
+function announceCreated(t: TicketView, openTop: (path: string) => void) {
   toast.success(`Talebiniz alındı · ${t.number}`, {
     description: "Yanıt geldiğinde Destek düğmesinde işaret göreceksiniz.",
-    action: { label: "Görüntüle", onClick: () => useTabsStore.getState().openTab(`/destek?talep=${t.id}`) },
+    action: { label: "Görüntüle", onClick: () => openTop(`/destek?talep=${t.id}`) },
   });
 }
 
@@ -30,13 +30,14 @@ function announceCreated(t: TicketView) {
 export function ReportIssueDialog() {
   const report = useDestekStore((s) => s.report);
   const closeReport = useDestekStore((s) => s.closeReport);
+  const openTop = useTopLevelOpen();
   const [values, setValues] = useState<TicketFormValues>(EMPTY);
   const [fieldErrors, setFieldErrors] = useState<TicketFormErrors>({});
   const drafts = useAttachmentDrafts();
   const shots = useScreenshotActions(drafts);
   const { submit, isPending, error } = useCreateTicket(report.open, (t) => {
     closeReport();
-    announceCreated(t);
+    announceCreated(t, openTop);
   });
 
   // Her açılış yeni bir form: alanlar boş, açılış anındaki ekran görüntüsü ilk ek.

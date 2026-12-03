@@ -7,6 +7,7 @@ import { useFavorites } from "@/hooks/useFavorites";
 import { findBreadcrumbParent, findCommandEntry } from "./command-entries";
 import { useTabId } from "./tabs/tab-active";
 import { canGoBackTab } from "./tabs/history-depth";
+import { confirmLeave } from "./tabs/unsaved-prompt";
 
 interface Props {
   /** Düz metin ya da hazır düğüm (ör. kutulu kimlik) — h1 içinde çizilir. */
@@ -56,11 +57,13 @@ export function PageHeader({ title, titleExtra, description, actions, className,
   const canGoBack = tabId ? canGoBackTab(tabId) : location.key !== "default";
 
   /** Tek karar noktası: açık hedef > sekme geçmişi > mantıksal üst sayfa. */
-  const goBack = () => {
+  const goBackNow = () => {
     if (onBack) return onBack();
     if (canGoBack) return navigate(-1);
     if (parent) return navigate(parent.to);
   };
+  // Sekmede kaydedilmemiş form varsa geri/kırıntı önce sorar ("at ve geç / vazgeç").
+  const goBack = () => confirmLeave(tabId, goBackNow);
   // Üçünden biri varsa göster — yani çizilen ok HER ZAMAN bir şey yapar.
   const showBack = Boolean(onBack || parent || canGoBack);
 
@@ -90,7 +93,7 @@ export function PageHeader({ title, titleExtra, description, actions, className,
           {parent && (
             <button
               type="button"
-              onClick={() => navigate(parent.to)}
+              onClick={() => confirmLeave(tabId, () => navigate(parent.to))}
               className="mb-0.5 flex items-center gap-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
             >
               {parent.label}

@@ -10,7 +10,7 @@ import { systemLogService } from "@/services/systemLogService";
 import { actionLabel, tableLabel } from "@/pages/System/Activity/labels";
 import { useRoleAccess } from "@/hooks/useRoleAccess";
 import { matchesPermission } from "@/types/auth";
-import { useTabsStore } from "@/store/tabs";
+import { guardedNavigateActive } from "@/components/layout/tabs/unsaved-guard";
 
 const SEEN_KEY = "notifications.lastSeen";
 const LIMIT = 12;
@@ -24,7 +24,6 @@ const LIMIT = 12;
  */
 export function RecentActivityButton() {
   const { permissions } = useRoleAccess();
-  const navigateActive = useTabsStore((s) => s.navigateActive);
   const [lastSeen, setLastSeen] = useState<string>(() => localStorage.getItem(SEEN_KEY) ?? "");
 
   // İzin ölçümü TEK YÜKLEMDEN geçer (`matchesPermission`): düz `includes` zinciri
@@ -97,7 +96,7 @@ export function RecentActivityButton() {
         </div>
         <button
           type="button"
-          onClick={() => navigateActive("/system/activity")}
+          onClick={() => guardedNavigateActive("/system/activity")}
           className="block w-full border-t px-3 py-2 text-center text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
           Tüm aktiviteyi gör

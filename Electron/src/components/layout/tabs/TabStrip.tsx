@@ -26,7 +26,6 @@ export function TabStrip() {
   const tabs = useTabsStore((s) => s.tabs);
   const activeId = useTabsStore((s) => s.activeId);
   const setActive = useTabsStore((s) => s.setActive);
-  const closeTab = useTabsStore((s) => s.closeTab);
   const openTab = useTabsStore((s) => s.openTab);
   const reorder = useTabsStore((s) => s.reorder);
 
@@ -64,7 +63,7 @@ export function TabStrip() {
                 tab={tab}
                 active={tab.id === activeId}
                 onSelect={() => setActive(tab.id)}
-                onClose={() => closeTab(tab.id)}
+                onClose={() => closeTabsWithUndo("self", tab.id)}
               />
             ))}
           </div>

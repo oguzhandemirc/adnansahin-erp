@@ -19,8 +19,8 @@ import {
 } from "@/lib/surum-notlari";
 import { SON_GORULEN_ANAHTAR, sonGorulenOku, sonGorulenYaz } from "@/lib/surum-notu-isaret";
 import { useSurumNotuStore } from "@/store/surum-notu";
-import { useTabsStore } from "@/store/tabs";
 import { RELEASE_NOTES_PATH } from "@/pages/ReleaseNotes/release-notes-path";
+import { guardedNavigateActive } from "@/components/layout/tabs/unsaved-guard";
 
 const dateFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric" });
 
@@ -96,7 +96,6 @@ function YayinKarti({ yayin }: { yayin: SurumNotuYayini }) {
  */
 export function SurumNotlariDialog({ kuruluSurum }: { kuruluSurum: string | null }) {
   const { acik, kapat } = useSurumNotuStore();
-  const navigateActive = useTabsStore((s) => s.navigateActive);
   const [gosterilen, setGosterilen] = useState<{ liste: SurumNotuYayini[]; gizlenen: number }>({
     liste: [],
     gizlenen: 0,
@@ -117,7 +116,7 @@ export function SurumNotlariDialog({ kuruluSurum }: { kuruluSurum: string | null
 
   const openAllNotes = () => {
     kapatVeDamgala();
-    navigateActive(RELEASE_NOTES_PATH);
+    guardedNavigateActive(RELEASE_NOTES_PATH);
   };
 
   const bos = gosterilen.liste.length === 0;

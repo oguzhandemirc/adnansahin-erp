@@ -33,6 +33,7 @@ import {
 import type { ProductRecipe } from "./types";
 
 import { SimilarNamesWarning } from "@/components/forms/SimilarNamesWarning";
+import { useUnsavedChanges } from "@/components/layout/tabs/unsaved-changes";
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -70,6 +71,8 @@ export function ProductRecipeFormDialog({
     resolver: zodResolver(recipeFormSchema as any) as unknown as Resolver<RecipeFormValues>,
     defaultValues: buildDefaults(initial),
   });
+  // Yerinde gezinme / sekme kapatma bu formu sormadan ezmesin (`unsaved-guard.ts`).
+  useUnsavedChanges(open && form.formState.isDirty, "Ürün reçetesi formu");
 
   // İş emri modalındaki aynı inline rota editörü.
   const {

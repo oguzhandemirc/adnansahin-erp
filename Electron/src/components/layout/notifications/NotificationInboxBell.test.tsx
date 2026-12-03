@@ -11,6 +11,9 @@ import { useDesktopNotices } from "./useDesktopNotices";
 const get = vi.fn();
 const post = vi.fn();
 const openTab = vi.fn();
+// Üst düzey açılış `useTopLevelOpen` üzerinden (sekme tercihi, 2026-12-03); mod/odak kararı
+// `tabs/use-tab-target.test.tsx`in sorusu — burada yalnız HANGİ hedefin açıldığı ölçülür.
+vi.mock("@/components/layout/tabs/use-tab-target", () => ({ useTopLevelOpen: () => openTab }));
 
 vi.mock("@/services/apiClient", () => ({
   default: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a) },

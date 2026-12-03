@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Bell, BellOff, CheckCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useTabsStore } from "@/store/tabs";
+import { useTopLevelOpen } from "@/components/layout/tabs/use-tab-target";
 import { badgeText, panelRouteFor } from "./inbox-model";
 import { InboxList } from "./InboxList";
 import { notificationInboxService } from "./service";
@@ -49,12 +49,12 @@ function InboxBody({ inbox, showList, noAssignment, onOpen }: { inbox: Inbox; sh
 
 /**
  * Topbar bildirim zili (2.13.0 D3): kişiye teslim edilen bildirimler. Rozet okunmamış sayısı;
- * satıra tıklayınca okundu + ilgili kayıt yeni sekmede/odakta açılır. Yeni gelenler işletim
+ * satıra tıklayınca okundu + ilgili kayıt sekme tercihine göre (aynı/yeni sekme; açıksa odak) açılır. Yeni gelenler işletim
  * sistemi köşesinde de gösterilir (`useDesktopNotices`). Herkese çizilir (uç yalnız oturum ister).
  */
 export function NotificationInboxBell() {
   const inbox = useNotificationInbox();
-  const openTab = useTabsStore((s) => s.openTab);
+  const openTop = useTopLevelOpen();
   const [open, setOpen] = useState(false);
   const { markRead, trimToFirstPage } = inbox;
 
@@ -64,9 +64,9 @@ export function NotificationInboxBell() {
       const route = panelRouteFor(item.kind, item.entityId, item.route);
       setOpen(false);
       trimToFirstPage();
-      if (route) openTab(route);
+      if (route) openTop(route);
     },
-    [markRead, openTab, trimToFirstPage],
+    [markRead, openTop, trimToFirstPage],
   );
 
   useDesktopNotices({

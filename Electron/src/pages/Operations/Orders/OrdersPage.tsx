@@ -32,6 +32,7 @@ import { OrderCancelMenuItem } from "./OrderCancelMenuItem";
 import { BulkCreateWorkOrderAction } from "./BulkCreateWorkOrderAction";
 import { useTabsStore } from "@/store/tabs";
 import { useIsTabActive } from "@/components/layout/tabs/tab-active";
+import { useTabTarget } from "@/components/layout/tabs/use-tab-target";
 import type { Order } from "./types";
 import { type OrderFormValues } from "./schema";
 import { useAttemptToken } from "@/lib/attemptToken";
@@ -170,6 +171,8 @@ function buildUpdatePayload(
 export function OrdersPage() {
   const qc = useQueryClient();
   const openTab = useTabsStore((s) => s.openTab);
+  // Kısa yol ekranı menüyle aynı sözleşme: sol tık sekme tercihine göre, Ctrl/sağ tık yeni sekme.
+  const repairTarget = useTabTarget("/operations/allocation-repair");
   // Panel Radix portal'ı (document.body) — pasif sekme `invisible` olsa da portal
   // kaçar. Yalnız Siparişler sekmesi aktifken göster; `selected` korunur, kullanıcı
   // sekmeye dönünce panel yeniden açılır.
@@ -347,7 +350,7 @@ export function OrdersPage() {
                 variant="outline"
                 className="gap-1.5"
                 title="Siparişe yazılamayan ya da yanlış siparişe sayılan sevkler"
-                onClick={() => openTab("/operations/allocation-repair")}
+                {...repairTarget}
               >
                 <Wrench className="h-4 w-4" />
                 Tahsis Onarımı

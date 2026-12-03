@@ -11,6 +11,7 @@ import { FormField } from "@/components/forms/FormField";
 import { PermissionGrid } from "@/components/admin/PermissionGrid";
 import { permissionCatalogService } from "@/services/permissionCatalogService";
 import type { PermissionTemplate } from "@/services/permissionTemplateService";
+import { useUnsavedChanges } from "@/components/layout/tabs/unsaved-changes";
 
 const schema = z.object({
   name: z.string().min(1, "Ad gerekli").max(120),
@@ -35,6 +36,8 @@ export function TemplateFormDialog({ open, onOpenChange, initial, onSubmit, isSu
     resolver: zodResolver(schema as any) as never,
     defaultValues: { name: initial?.name ?? "", description: initial?.description ?? "" },
   });
+  // Yerinde gezinme / sekme kapatma bu formu sormadan ezmesin (`unsaved-guard.ts`).
+  useUnsavedChanges(open && form.formState.isDirty, "Şablon formu");
 
   const [permissionIds, setPermissionIds] = useState<string[]>(
     initial?.permissions.map((p) => p.permissionId) ?? [],

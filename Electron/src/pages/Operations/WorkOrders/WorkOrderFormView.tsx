@@ -63,6 +63,7 @@ import { LastBatchBadge } from "./LastBatchBadge";
 import { CreateAllocationSection, useCreateAllocation } from "./CreateAllocationSection";
 import { allocationErrorText, isAllocationRejection } from "./order-allocation";
 import type { WorkOrderFormMeta } from "./workOrderPayload";
+import { useUnsavedChanges } from "@/components/layout/tabs/unsaved-changes";
 
 /**
  * react-hook-form hata ağacından tüm mesajları toplar (toast özeti için). Her
@@ -141,6 +142,8 @@ export function WorkOrderFormView({
     resolver: zodResolver(workOrderFormSchema) as Resolver<WorkOrderFormValues>,
     defaultValues: workOrderFormDefaults,
   });
+  // Yerinde gezinme / sekme kapatma bu formu sormadan ezmesin (`unsaved-guard.ts`).
+  useUnsavedChanges(form.formState.isDirty, "İş emri formu");
 
   /**
    * Parti kodu alanından çıkıldığında (blur) backend'e "bu kod daha önce

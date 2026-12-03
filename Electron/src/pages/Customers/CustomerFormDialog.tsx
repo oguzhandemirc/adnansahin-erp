@@ -34,6 +34,7 @@ import type { Customer } from "./types";
 import { RecordInfoButton } from "@/components/RecordInfoButton";
 import { SimilarNamesWarning } from "@/components/forms/SimilarNamesWarning";
 import { CustomerSubcontractorRole, SUBCONTRACTOR_ROLE_LABEL } from "./CustomerSubcontractorRole";
+import { useUnsavedChanges } from "@/components/layout/tabs/unsaved-changes";
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -97,6 +98,8 @@ export function CustomerFormDialog({
     resolver: zodResolver(customerFormSchema as any) as unknown as Resolver<CustomerFormValues>,
     defaultValues: defaults,
   });
+  // Yerinde gezinme / sekme kapatma bu formu sormadan ezmesin (`unsaved-guard.ts`).
+  useUnsavedChanges(open && form.formState.isDirty, "Müşteri formu");
 
   const [confirmClose, setConfirmClose] = useState(false);
   const [activeTab, setActiveTab] = useState("info");

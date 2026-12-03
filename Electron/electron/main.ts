@@ -5,6 +5,7 @@ import log from "electron-log/main.js";
 import { registerIpcHandlers } from "./ipc/index.js";
 import { startDiscoveryIfNeeded } from "./ipc/discovery.ipc.js";
 import { buildAppMenu } from "./menu.js";
+import { attachUnloadGuard } from "./unload-guard.js";
 import { APP_ID, WINDOW_TITLE } from "@shared/channel";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -72,6 +73,9 @@ async function createMainWindow(): Promise<void> {
   mainWindow.once("ready-to-show", () => mainWindow?.show());
   // Pencere başlığı yalnız kanaldan gelir: splash'in ve renderer'ın <title>'ı onu ezmesin.
   mainWindow.on("page-title-updated", (event) => event.preventDefault());
+
+  // Kaydedilmemiş form varken kapanış/yenileme sorusu; güncelleme kurulumu sormaz (unload-guard.ts).
+  attachUnloadGuard(() => mainWindow);
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url);
