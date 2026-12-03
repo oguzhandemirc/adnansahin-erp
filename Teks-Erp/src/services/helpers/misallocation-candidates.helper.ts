@@ -13,6 +13,8 @@
 // ile AYNI tanım. Şube kuralı `assertOrdersBelong` ile aynı (biri NULL ise serbest).
 // Liste ucu ve düzeltme ucunun tx içi doğrulaması BU sorguyu paylaşır (id kipi).
 // Ham SQL `"clearedAt" IS NULL` taşır (test_sack_allocation_cleared §4d).
+// Hız: CTE'ler MATERIALIZED ve agg base'e geri self-join yapmaz (tahsis künyesi roll_wo'da
+// taşınır) — prova verisinde liste ~270 ms → ~46 ms, çıktı birebir (2026-12-03 ölçümü).
 // =============================================================================
 import { Prisma } from "@prisma/client";
 
@@ -65,7 +67,7 @@ export async function loadMisallocationRows(
   const join = q.mode === "ids" ? Prisma.sql`LEFT JOIN` : Prisma.sql`JOIN`;
 
   return db.$queryRaw<MisallocationRawRow[]>`
-    WITH base AS (
+    WITH base AS MATERIALIZED (
       SELECT a.id AS alloc_id, a."sackId" AS sack_id, COALESCE(a."sackNo", s."sackNo") AS sack_no, a.qty,
              a."orderLineId" AS cur_line_id, sh.id AS shipment_id, sh."shipmentNo" AS shipment_no,
              COALESCE(sh."dispatchedAt", sh."createdAt") AS ts, sh."customerId" AS customer_id,
@@ -77,8 +79,9 @@ export async function loadMisallocationRows(
       JOIN order_lines cl ON cl.id = a."orderLineId"
       WHERE a."clearedAt" IS NULL ${filterSql}
     ),
-    roll_wo AS (
-      SELECT DISTINCT b.alloc_id, v.wo_id
+    roll_wo AS MATERIALIZED (
+      SELECT DISTINCT b.alloc_id, b.cur_line_id, b.customer_id, b.branch_id, b.cur_item, b.cur_color,
+             b.cur_width, v.wo_id
       FROM base b
       JOIN rolls r ON r."sackId" = b.sack_id
       CROSS JOIN LATERAL (
@@ -90,24 +93,19 @@ export async function loadMisallocationRows(
         AND (r."colorId" IS NULL OR b.cur_color IS NULL OR r."colorId" = b.cur_color)
         AND (r.width IS NULL OR b.cur_width IS NULL OR abs(r.width - b.cur_width) <= ${tol})
     ),
-    cand AS (
-      SELECT DISTINCT rw.alloc_id, l.id AS line_id
+    agg AS MATERIALIZED (
+      SELECT rw.alloc_id, array_agg(DISTINCT l.id ORDER BY l.id)::text[] AS cand_ids,
+             bool_or(l.id = rw.cur_line_id) AS cur_in
       FROM roll_wo rw
-      JOIN base b ON b.alloc_id = rw.alloc_id
       JOIN work_order_to_order_lines wl ON wl."workOrderId" = rw.wo_id AND wl."unlinkedAt" IS NULL
       JOIN order_lines l ON l.id = wl."orderLineId" AND l."cancelledAt" IS NULL
       JOIN orders o ON o.id = l."orderId" AND o.status <> 'CANCELLED'::"OrderStatus"
-      WHERE o."customerId" = b.customer_id
-        AND (b.branch_id IS NULL OR o."branchId" IS NULL OR o."branchId" = b.branch_id)
-        AND l."itemId" = b.cur_item
-        AND l."colorId" IS NOT DISTINCT FROM b.cur_color
-        AND (l.width IS NULL OR b.cur_width IS NULL OR abs(l.width - b.cur_width) <= ${tol})
-    ),
-    agg AS (
-      SELECT c.alloc_id, array_agg(c.line_id::text ORDER BY c.line_id) AS cand_ids,
-             bool_or(c.line_id = b.cur_line_id) AS cur_in
-      FROM cand c JOIN base b ON b.alloc_id = c.alloc_id
-      GROUP BY c.alloc_id
+      WHERE o."customerId" = rw.customer_id
+        AND (rw.branch_id IS NULL OR o."branchId" IS NULL OR o."branchId" = rw.branch_id)
+        AND l."itemId" = rw.cur_item
+        AND l."colorId" IS NOT DISTINCT FROM rw.cur_color
+        AND (l.width IS NULL OR rw.cur_width IS NULL OR abs(l.width - rw.cur_width) <= ${tol})
+      GROUP BY rw.alloc_id
     )
     SELECT b.alloc_id::text AS "allocId", b.sack_id::text AS "sackId", b.sack_no AS "sackNo", b.qty,
            b.shipment_id::text AS "shipmentId", b.shipment_no AS "shipmentNo", b.ts,
