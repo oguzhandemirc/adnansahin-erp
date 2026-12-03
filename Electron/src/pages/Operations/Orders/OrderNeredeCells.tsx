@@ -12,7 +12,8 @@ export function NeredeCell({ order }: { order: Pick<Order, "nerede"> }) {
   const n = order.nerede;
   if (!n) return <span className="text-muted-foreground text-xs">—</span>;
   return (
-    <div className="flex flex-wrap items-center gap-1">
+    // Alt sınır rem: geniş listede sütun daralınca rozet harf harf kırılmasın ("Üretim bitti" tek satır).
+    <div className="flex min-w-[9rem] flex-wrap items-center gap-1">
       <StatusBadge
         status={n.text}
         tones={{ [n.text]: neredeTone(n.tone) }}

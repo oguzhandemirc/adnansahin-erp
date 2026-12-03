@@ -31,7 +31,7 @@ function SortHeader({ col, sortBy, sortOrder, onSort }: { col: (typeof COLUMNS)[
   const active = sortBy === col.key;
   const Icon = sortOrder === "asc" ? ArrowUp : ArrowDown;
   return (
-    <th className={cn("px-2 py-1.5 font-medium", col.right && "text-right")} aria-sort={active ? (sortOrder === "asc" ? "ascending" : "descending") : "none"}>
+    <th className={cn("whitespace-nowrap px-2 py-1.5 font-medium", col.right && "text-right")} aria-sort={active ? (sortOrder === "asc" ? "ascending" : "descending") : "none"}>
       <button type="button" className="inline-flex items-center gap-1 hover:text-foreground" onClick={() => onSort(col.key)}>
         {col.label}
         {active && <Icon className="h-3 w-3" />}
@@ -62,7 +62,7 @@ function RollRow({ item, onOpenRoll }: { item: OutputRollItem; onOpenRoll: Props
         onClick={clickable ? () => onOpenRoll(item.id) : undefined}
         data-testid="output-roll-row"
       >
-        <td className="px-2 py-1.5 font-mono">
+        <td className="whitespace-nowrap px-2 py-1.5 font-mono">
           {sub.length > 0 ? (
             <button
               type="button"
@@ -79,10 +79,10 @@ function RollRow({ item, onOpenRoll }: { item: OutputRollItem; onOpenRoll: Props
           ) : null}
           {item.barcode ?? "—"}
         </td>
-        <td className="px-2 py-1.5 font-mono">{item.batchNumber ?? "—"}</td>
-        <td className="px-2 py-1.5 tabular-nums">{fmtDateTime(item.exitAt)}</td>
-        <td className="px-2 py-1.5">{item.exitQualityLabel}</td>
-        <td className="px-2 py-1.5 text-right tabular-nums">{formatNumber(item.exitQtyM, 1)}</td>
+        <td className="whitespace-nowrap px-2 py-1.5 font-mono">{item.batchNumber ?? "—"}</td>
+        <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{fmtDateTime(item.exitAt)}</td>
+        <td className="whitespace-nowrap px-2 py-1.5">{item.exitQualityLabel}</td>
+        <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{formatNumber(item.exitQtyM, 1)}</td>
         <td className="px-2 py-1.5">
           <NowCell now={item.now} />
         </td>
@@ -95,14 +95,14 @@ function RollRow({ item, onOpenRoll }: { item: OutputRollItem; onOpenRoll: Props
             onClick={clickable ? () => onOpenRoll(node.id) : undefined}
             data-testid="output-roll-subrow"
           >
-            <td className="py-1 pr-2 font-mono" style={{ paddingLeft: 8 + depth * 16 }}>
+            <td className="whitespace-nowrap py-1 pr-2 font-mono" style={{ paddingLeft: `${0.5 + depth}rem` }}>
               <CornerDownRight className="mr-1 inline h-3 w-3" />
               {node.barcode ?? "—"}
             </td>
             <td className="px-2 py-1" colSpan={3}>
               Kesimden
             </td>
-            <td className="px-2 py-1 text-right tabular-nums">{formatNumber(node.qtyM, 1)}</td>
+            <td className="whitespace-nowrap px-2 py-1 text-right tabular-nums">{formatNumber(node.qtyM, 1)}</td>
             <td className="px-2 py-1 text-foreground">
               <NowCell now={node.now} />
             </td>
@@ -121,7 +121,7 @@ export function OutputRollsTable({ items, sortBy, sortOrder, onSort, onOpenRoll 
             {COLUMNS.slice(0, 3).map((c) => (
               <SortHeader key={c.key} col={c} sortBy={sortBy} sortOrder={sortOrder} onSort={onSort} />
             ))}
-            <th className="px-2 py-1.5 font-medium">Kalite</th>
+            <th className="whitespace-nowrap px-2 py-1.5 font-medium">Kalite</th>
             <SortHeader col={COLUMNS[3]!} sortBy={sortBy} sortOrder={sortOrder} onSort={onSort} />
             <SortHeader col={{ key: "now", label: "Şu an" }} sortBy={sortBy} sortOrder={sortOrder} onSort={onSort} />
           </tr>

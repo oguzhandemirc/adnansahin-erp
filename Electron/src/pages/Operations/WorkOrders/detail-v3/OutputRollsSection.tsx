@@ -130,7 +130,7 @@ export function OutputRollsSection({ workOrderId, focus }: { workOrderId: string
   return (
     <div ref={attachRoot} id={OUTPUT_ROLLS_ANCHOR}>
       <V3Section title="Çıkan Toplar" count={first ? `${first.total} top` : undefined}>
-        <div className="card space-y-2">
+        <div className="card info space-y-2">
           {first && <SummaryStrip data={first} onBatch={(id) => setBatchIds([id])} />}
           <OutputRollsFilters
             options={first?.options}
