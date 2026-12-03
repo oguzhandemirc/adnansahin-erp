@@ -35,6 +35,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ItemType, Prisma, RollStatus, RollEntrySource, SystemLogCategory } from "@prisma/client";
 import prisma from "../src/lib/prisma";
+import { firstGrade } from "./fixture-quality-grade";
 import { systemLogListQuerySchema } from "../src/routes/admin.routes";
 import { SystemLogService } from "../src/services/system-log.service";
 import { ShippingService } from "../src/services/shipping.service";
@@ -128,7 +129,7 @@ async function main(): Promise<void> {
       const r = await prisma.roll.create({
         data: {
           barcode, itemId: item.id, colorId: null, width: 150, initialQty: 50, currentQty: 50,
-          status: RollStatus.WAREHOUSE, qualityGrade: "1.KALITE", entrySource: RollEntrySource.SUPPLIER_RECEIPT,
+          status: RollStatus.WAREHOUSE, qualityGrade: (await firstGrade()).code, entrySource: RollEntrySource.SUPPLIER_RECEIPT,
         },
         select: { id: true },
       });
