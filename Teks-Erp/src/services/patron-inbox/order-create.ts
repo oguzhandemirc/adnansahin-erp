@@ -11,6 +11,7 @@
 // resolveSeriesFormat · readOrderDefaultDeadlineDays · CustomerAliasService. Telefon gövdesinde olmayan dallar
 // (elle sipariş no · requiredPropertyIds · totalAmount · orderDate · fiyat) kopyalanmadı.
 // =============================================================================
+import { createHash } from "node:crypto";
 import { OrderStatus, Prisma, type ItemUnit } from "@prisma/client";
 import prisma from "../../lib/prisma";
 import { AppError } from "../../utils/app-error";
@@ -187,6 +188,35 @@ export async function prepareInboxOrder(data: Record<string, unknown>, clientTok
   };
   prismaData.clientToken = clientToken;
   return { prismaData, checks, destination, today, fmt };
+}
+
+/**
+ * `order.oneLinePerOrder` AÇIKKEN kalem başına sipariş (2026-12-03): kalem `i`nin token'ı. İlk kalem mesajın kendi
+ * kimliğini taşır (mesajId = clientToken, tek kalemli mesajla aynı); sonrakiler mesajId + sıra no'dan DETERMİNİSTİK
+ * türetilir (SHA-1 → RFC 4122 sürüm 5 biçimi; `Order.clientToken` `@db.Uuid` olduğu için `${mesajId}:${i}` yazılamaz).
+ * Tekrar ve yarışın boğazı yine makbuzdur (`messageId` UNIQUE + 8036); türetilmiş token yalnız ikinci seddir.
+ */
+export function inboxLineToken(messageId: string, index: number): string {
+  if (index === 0) return messageId;
+  const h = createHash("sha1").update(`patron-inbox:${messageId.toLowerCase()}:kalem:${index}`).digest();
+  h[6] = (h[6]! & 0x0f) | 0x50;
+  h[8] = (h[8]! & 0x3f) | 0x80;
+  const x = h.subarray(0, 16).toString("hex");
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20, 32)}`;
+}
+
+/**
+ * Hazırlanmış (bütün kapıları TAM mesaj üstünde geçmiş) siparişi kalem başına N hazır siparişe böler: başlık
+ * (müşteri, şube, döviz, termin, yön) aynen kopyalanır, her parça tek kalem + kendi token'ı + yalnız o kalemin
+ * kullanım denetimini taşır. Yazmaz; doğrulama burada TEKRAR koşmaz (aynı veri, aynı an).
+ */
+export function splitPreparedInboxOrder(p: PreparedInboxOrder, messageId: string): PreparedInboxOrder[] {
+  const lines = ((p.prismaData.lines as { create?: unknown } | undefined)?.create ?? []) as Array<Record<string, unknown>>;
+  return lines.map((line, i) => ({
+    ...p,
+    prismaData: { ...p.prismaData, lines: { create: [line] }, clientToken: inboxLineToken(messageId, i) },
+    checks: p.checks.filter((c) => c.itemId === line.itemId),
+  }));
 }
 
 /** tx İÇİ yarı: kart kilitleri (8030, çağıranın 8036'sından SONRA) → sıra no tx içinde → TEK insert. */

@@ -252,6 +252,12 @@ export interface ImportAdapter {
    * ⚠️ Çocuk listesi REPLACE semantiğidir: dosyadaki adımlar neyse o kalır.
    */
   grouped?: boolean;
+  /**
+   * Yalnız `grouped` adaptörde: true dönerse gruplama BU KOŞUMDA kapanır — her satır kendi tek çocuklu
+   * kaydıdır (aynı anahtar artık birleştirmez, mükerrer hatası da vermez). Önizleme ve uygulama ayrı ayrı sorar
+   * (uygulama güncel değeri görür). Sipariş: `order.oneLinePerOrder` (her kalem ayrı sipariş, 2026-12-03).
+   */
+  splitGroups?(): Promise<boolean>;
 
   /** Anahtar değerine göre mevcut kayıtları toplu getirir (N+1 yok). */
   findExisting(keys: string[]): Promise<Map<string, Record<string, unknown>>>;

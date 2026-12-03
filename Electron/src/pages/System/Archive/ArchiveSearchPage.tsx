@@ -1,41 +1,23 @@
-import { useCallback, useMemo, useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell, PageBody } from "@/components/layout/PageShell";
 import { AutoLoadMore } from "@/components/data-table/AutoLoadMore";
 import { useInfiniteScroll } from "@/hooks/useInfiniteScroll";
 import { RefreshButton } from "@/components/RefreshButton";
-import { systemLogService } from "@/services/systemLogService";
 import type { SystemLogListItem } from "@/types/systemLog";
 import { ActivityFilters, type ActivityFilterState } from "../Activity/ActivityFilters";
 import { ActivityFeed } from "../Activity/ActivityFeed";
 import { ActivityDetailSheet } from "../Activity/ActivityDetailSheet";
+import { SearchResultBanner, emptyTextFor } from "../Activity/SearchResultBanner";
+import { useActivityList } from "../Activity/useActivityList";
 
 const QUERY_KEY = "system-logs-archive";
-const PAGE_SIZE = 50;
 
+/** Arşiv Tarama — Aktivite Günlüğü'nün arşiv görünümü (aynı filtre, satır ve detay). */
 export function ArchiveSearchPage() {
   const [filters, setFilters] = useState<ActivityFilterState>({});
   const [detailId, setDetailId] = useState<string | null>(null);
-
-  const query = useInfiniteQuery({
-    queryKey: [QUERY_KEY, filters],
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) =>
-      systemLogService.listArchive({
-        ...filters,
-        category: "DOMAIN", // Arşiv Tarama da Activity Page'in arşiv görünümü
-        cursor: pageParam,
-        limit: PAGE_SIZE,
-      }),
-    getNextPageParam: (last) => last.pagination.nextCursor ?? undefined,
-    staleTime: 30_000,
-  });
-
-  const items = useMemo<SystemLogListItem[]>(
-    () => query.data?.pages.flatMap((p) => p.data) ?? [],
-    [query.data],
-  );
+  const { query, items, search } = useActivityList("archive", filters);
 
   // Perf: ActivityFeed'in React.memo'lu satırları için stabil referans.
   const handleSelect = useCallback((item: SystemLogListItem) => setDetailId(item.id), []);
@@ -53,9 +35,10 @@ export function ArchiveSearchPage() {
         actions={<RefreshButton queryKey={QUERY_KEY} />}
       />
       <ActivityFilters value={filters} onChange={setFilters} />
+      <SearchResultBanner state={search} />
 
       <PageBody ref={rootRef}>
-        <ActivityFeed items={items} loading={query.isLoading} onSelect={handleSelect} />
+        <ActivityFeed items={items} loading={query.isLoading} onSelect={handleSelect} emptyText={emptyTextFor(search)} />
         {items.length > 0 && (
           <AutoLoadMore
             ref={sentinelRef}

@@ -1,5 +1,6 @@
 import { PackageCheck } from "lucide-react";
 import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { CreateShipmentPreview } from "./types";
@@ -92,7 +93,8 @@ export function ShipmentPreviewPanel({ preview, isLoading }: Props) {
         </div>
       ) : (
         <div className="flex items-center gap-2 rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
-          <PackageCheck className="h-4 w-4" /> Sipariş satırı tahsisi yok — mal siparişe sayılmadan çıkacak.
+          <PackageCheck className="h-4 w-4" /> Sipariş tahsisi yok
+          <InfoHint text="Mal hiçbir siparişe sayılmadan çıkacak." />
         </div>
       )}
     </div>

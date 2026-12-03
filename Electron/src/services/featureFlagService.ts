@@ -235,6 +235,9 @@ export interface FeatureFlags {
   /** ERP'nin kurulduğu firmanın adı — panel başlığı + uygulama geneli. */
   companyName: string;
   pricingEnabled: boolean;
+  /** Her kalem ayrı sipariş (`order.oneLinePerOrder`, varsayılan false). Açıkken yeni sipariş formu
+   *  N kalemi N ayrı tek kalemli siparişe böler; mevcut siparişe kalem eklenmez. */
+  orderOneLinePerOrder: boolean;
   /** Ön muhasebe modülü (cari · fatura · tahsilat · kasa/banka). Varsayılan
    *  KAPALI — kapalıyken menüde tek satır bile çizilmez ve route 403 verir.
    *  ⚠️ `pricingEnabled` ile bağımsız: o OPERASYON ekranlarındaki fiyat
@@ -457,6 +460,8 @@ export interface FeatureFlags {
   shippingAllocWidthToleranceCm: number;
   /** Tahsis sipariş miktarını aşabilir mi — fazla sevk deftere yazılır (default false). */
   shippingAllowOverAllocation: boolean;
+  /** Sevk tahsisinde top önce iş emri siparişine yazılsın mı (default false = FIFO). Eski backend göndermez → kapalı. */
+  shippingPreferWorkOrderOrder: boolean;
   /** Müşteri şubeleri (sevk noktaları) UI'da açık mı (true=default). Kapalıyken müşteri
    *  formundaki Şubeler sekmesi/taslağı ve sipariş formundaki şube seçimi gizlenir.
    *  Salt UI rehberi — mevcut kayıtlardaki branchId verisi korunur. */

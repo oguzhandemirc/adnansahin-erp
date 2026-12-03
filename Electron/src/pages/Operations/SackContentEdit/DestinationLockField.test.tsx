@@ -17,12 +17,12 @@ describe("DestinationLockField", () => {
   it("⭐ zincir boş → seçici + 'carinin kartına yazılır'; tık seçimi bildirir", () => {
     const onPick = vi.fn();
     render(<DestinationLockField lock={{ destination: null, source: null, exportCode: null, quickShipBlockedReason: null }} isLoading={false} picked={null} onPick={onPick} hasBranch={false} />);
-    expect(screen.getByText(/carinin kartına yazılır/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /carinin kartına yazılır/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Yurtdışı" }));
     expect(onPick).toHaveBeenCalledWith("EXPORT");
   });
   it("şubeli ilk sevk → 'şubenin kartına'", () => {
     render(<DestinationLockField lock={{ destination: null, source: null, exportCode: null, quickShipBlockedReason: null }} isLoading={false} picked={null} onPick={() => {}} hasBranch />);
-    expect(screen.getByText(/şubenin kartına yazılır/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /şubenin kartına yazılır/ })).toBeInTheDocument();
   });
 });

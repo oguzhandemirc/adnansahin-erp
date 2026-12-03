@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ClipboardList, Undo2 } from "lucide-react";
+import { LinkOrdersAction } from "./LinkOrdersDialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { safeFormat, formatNumber } from "@/lib/format";
@@ -22,8 +23,7 @@ const int = (v: number | null | undefined) => formatNumber(v, 0);
  */
 export function ShipmentDetailMeta({ d }: { d: ShipmentDetail }) {
   const [ordersOpen, setOrdersOpen] = useState(false);
-  const [returnsOpen, setReturnsOpen] = useState(false);
-  const hasReturns = d.summary.returnedCount > 0;
+  const [returnsOpen, setReturnsOpen] = useState(false);  const hasReturns = d.summary.returnedCount > 0;
 
   return (
     <div className="shrink-0 pb-3">
@@ -50,6 +50,7 @@ export function ShipmentDetailMeta({ d }: { d: ShipmentDetail }) {
             >
               <ClipboardList className="h-3.5 w-3.5" /> Siparişler ({d.orders.length})
             </Button>
+            <LinkOrdersAction d={d} />
             <Button
               type="button"
               variant="outline"
@@ -96,8 +97,7 @@ export function ShipmentDetailMeta({ d }: { d: ShipmentDetail }) {
       </div>
 
       <OrdersModal d={d} open={ordersOpen} onOpenChange={setOrdersOpen} />
-      <ReturnsModal d={d} open={returnsOpen} onOpenChange={setReturnsOpen} />
-    </div>
+      <ReturnsModal d={d} open={returnsOpen} onOpenChange={setReturnsOpen} />    </div>
   );
 }
 

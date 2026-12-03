@@ -172,6 +172,7 @@ export const FLAG_MODULE: Readonly<Record<FlagRowKey | SystemSettingKey, FlagOwn
   // yazılı. Muhasebeye asmak, muhasebesiz kurulumda sipariş fiyatını
   // ulaşılamaz yapardı.
   pricingEnabled: "cekirdek",
+  orderOneLinePerOrder: "cekirdek",
   customerBranchesEnabled: "cekirdek",
   duplicatesFuzzyEnabled: "cekirdek",
   duplicatesFuzzyThresholdPct: "cekirdek",
@@ -211,6 +212,7 @@ export const FLAG_MODULE: Readonly<Record<FlagRowKey | SystemSettingKey, FlagOwn
   shippingAllocWidthToleranceEnabled: "cekirdek",
   shippingAllocWidthToleranceCm: "cekirdek",
   shippingAllowOverAllocation: "cekirdek",
+  shippingPreferWorkOrderOrder: "cekirdek",
   shippingSimulatedWeightEnabled: "cekirdek",
   returnGradingEnabled: "cekirdek",
   [SETTING_KEYS.SHIPPING_TOLERANCE_METERS]: "cekirdek",

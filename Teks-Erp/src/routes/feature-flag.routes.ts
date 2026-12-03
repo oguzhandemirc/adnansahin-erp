@@ -219,6 +219,8 @@ export const updateSchema = z.strictObject({
   // ERP'nin kurulduğu firmanın adı (panel başlığı + uygulama geneli).
   companyName: z.string().trim().max(120).optional(),
   pricingEnabled: z.boolean().optional(),
+  // Her kalem ayrı sipariş (fabrika kararı 2026-12-03; bölme istemcide).
+  orderOneLinePerOrder: z.boolean().optional(),
   // ⚠️ strictObject — burada olmayan anahtar PATCH'i 400 yapar; bayrak eklerken
   // asıl tehlike açamamak değil KAPATAMAMAKtır (2026-08-05 kk1 dersi).
   financeEnabled: z.boolean().optional(),
@@ -417,6 +419,8 @@ export const updateSchema = z.strictObject({
   shippingAllocWidthToleranceCm: z.number().positive().max(10).nullable().optional(),
   // shipping.allowOverAllocation — fazla sevk deftere yazilsin mi (default false).
   shippingAllowOverAllocation: z.boolean().optional(),
+  // shipping.preferWorkOrderOrder — top önce iş emri siparişine yazılsın mı (default false = FIFO).
+  shippingPreferWorkOrderOrder: z.boolean().optional(),
   // customers.branchesEnabled — müşteri şubeleri (sevk noktaları) UI'da açık mı (default true, UI rehberi).
   customerBranchesEnabled: z.boolean().optional(),
   // tambur.overQuantityEnabled — çıkan top metresi giriş metresini aşabilsin mi (ENFORCE).

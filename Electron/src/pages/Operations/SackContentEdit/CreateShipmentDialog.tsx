@@ -13,6 +13,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
+import { SelectionConflictCallout, UnweighedCallout } from "./CreateShipmentNotices";
 import { ShipmentMismatchSummary } from "./ContentMismatchBanner";
 import { ReferenceSelect } from "@/components/forms/ReferenceSelect";
 import { customerService } from "@/pages/Customers/service";
@@ -25,6 +27,7 @@ import {
 import { sackHubService } from "./service";
 import { invalidateSackHub } from "./useSackData";
 import { ShipmentOrderSelect } from "./ShipmentOrderSelect";
+import { toggleInSet } from "./shipmentOrderRows";
 import { ShipmentPreviewPanel } from "./ShipmentPreviewPanel";
 import type { SackSearchRow, ShipmentDestination } from "./types";
 import { resolveDestination, useDestinationLock } from "./destinationDefault";
@@ -33,6 +36,7 @@ import { shipmentService } from "@/pages/Operations/Shipments/service";
 import { ShipmentSackCountField } from "./ShipmentSackCountField";
 import { serverSuccessText } from "@/lib/serverNotes";
 import { useAttemptToken } from "@/lib/attemptToken";
+import { OtherCustomerProducedFor, useProducedForOrders } from "./ProducedForNotice";
 
 /**
  * Diyaloğun GERÇEKTEN okuduğu çuval alanları.
@@ -120,6 +124,9 @@ export function CreateShipmentDialog({ sacks, onOpenChange, onCreated }: Props) 
     staleTime: 3_000,
   });
 
+  // İş emri siparişleri ("Bu çuvallar için üretildi") + bayrak açıkken ön-seçim — `ProducedForNotice`.
+  const producedFor = useProducedForOrders({ open, sackIds, sackKey, customerId: effCustomerId, branchId: effBranchId ?? null, setOrderIds });
+
   const unweighed = rows.filter((s) => s.weightKg == null).length;
 
   // Araca yüklenen gerçek çuval adedi — gerekçe `ShipmentSackCountField` başlığında.
@@ -180,44 +187,33 @@ export function CreateShipmentDialog({ sacks, onOpenChange, onCreated }: Props) 
   const blocked = customerConflict || branchConflict;
   const canCreate = !!effCustomerId && !blocked && !createMut.isPending && destination != null;
 
-  const toggleOrder = (id: string) =>
-    setOrderIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const toggleOrder = (id: string) => setOrderIds((prev) => toggleInSet(prev, id));
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !createMut.isPending && onOpenChange(false)}>
-      <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col">
+      {/* Geniş + ekranı dolduran gövde (2026-12-03 kullanıcı isteği): sipariş
+          tablosu 7 sütun taşır. `max-h` verilmez → sekmeye gömülü (scoped)
+          modalın kendi sınırı (`calc(100%-1.5rem)`) ezilmez. */}
+      <DialogContent className="flex h-[90vh] max-w-6xl flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Truck className="h-5 w-5 text-primary" /> Sevkiyat Kur — {rows.length} çuval
           </DialogTitle>
-          <DialogDescription>
-            Sevk onayı kapalıysa (varsayılan) çuvallar <strong>doğrudan sevk edilir</strong> ve stok anında düşer; açıksa yalnız planlı (PLANNED) sevkiyat kurulur. Seçili siparişlerin açık satırlarına dağıtılır; kalan mal siparişe sayılmaz.
-          </DialogDescription>
+          {/* Görünür açıklama paragrafı kaldırıldı (sade ekran isteği); erişilebilir ad kalır. */}
+          <DialogDescription className="sr-only">Seçili çuvallardan sevkiyat kurulur.</DialogDescription>
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-1">
-          {blocked && (
-            <Callout tone="danger" title="Seçim düzeltilmeli">
-              {customerConflict
-                ? "Seçili çuvallar farklı müşterilere ait — bir sevkiyat tek müşteriye kurulur."
-                : "Seçili çuvallar farklı şubelere ait — bir sevkiyat tek şubeye kurulur."}
-            </Callout>
-          )}
+          {blocked && <SelectionConflictCallout customerConflict={customerConflict} />}
 
           {/* Yorumlu çuval uyarısı — sevk kurmadan ÖNCE görülmesi en değerli yer
               ("bu çuvalı sevke koymayın" gibi notlar). Not sevki ENGELLEMEZ. */}
           {notedRows.length > 0 && (
             <Callout tone="warning" icon={MessageSquareText} title={`${notedRows.length} çuvalda not var`}>
-              <ul className="mt-1 space-y-0.5 text-xs">
+              <ul className="mt-1 max-h-24 space-y-0.5 overflow-auto text-xs">
                 {notedRows.map((s) => (
                   <li key={s.id}>
-                    <span className="font-mono">{s.sackNo}</span>
-                    <span className="text-muted-foreground"> — {s.notePreview}</span>
+                    <span className="font-mono">{s.sackNo}</span> <span className="text-muted-foreground">— {s.notePreview}</span>
                   </li>
                 ))}
               </ul>
@@ -229,9 +225,9 @@ export function CreateShipmentDialog({ sacks, onOpenChange, onCreated }: Props) 
               araca yüklenmedi. ⚠️ Sevki ENGELLEMEZ — kural gereği uyarıdır. */}
           <ShipmentMismatchSummary sackIds={sackIds} />
 
-          {/* Müşteri / şube */}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
+          {/* Müşteri · şube · çuval adedi — TEK satır (çuval adedi küçük input). */}
+          <div className="flex flex-wrap items-start gap-3">
+            <div className="min-w-[16rem] flex-1">
               <span className="mb-1 block text-xs font-medium text-muted-foreground">Müşteri</span>
               {lockedCustomerId ? (
                 <div className="flex h-9 items-center gap-2 rounded-md border bg-muted/40 px-3 text-sm">
@@ -265,7 +261,7 @@ export function CreateShipmentDialog({ sacks, onOpenChange, onCreated }: Props) 
               )}
             </div>
             {(branchesEnabled || lockedBranchId) && (
-            <div>
+            <div className="min-w-[12rem] flex-1">
               <span className="mb-1 block text-xs font-medium text-muted-foreground">Şube</span>
               {lockedBranchId ? (
                 <div className="flex h-9 items-center rounded-md border bg-muted/40 px-3 text-sm text-muted-foreground">
@@ -283,33 +279,41 @@ export function CreateShipmentDialog({ sacks, onOpenChange, onCreated }: Props) 
               )}
             </div>
             )}
+            <ShipmentSackCountField
+              value={manualSackText}
+              onChange={setManualSackText}
+              systemCount={sackIds.length}
+              invalid={manualSackGecersiz}
+            />
           </div>
 
-          <ShipmentSackCountField
-            value={manualSackText}
-            onChange={setManualSackText}
-            systemCount={sackIds.length}
-            invalid={manualSackGecersiz}
-          />
+          {/* Toplar BAŞKA müşterinin siparişi için üretildi — ayrı ve belirgin; engel değil. */}
+          <OtherCustomerProducedFor list={producedFor} customerId={effCustomerId} />
 
           {/* Sipariş seçimi */}
           <div className="rounded-md border p-3">
-            <label className="mb-2 flex items-center gap-2 text-sm font-medium">
-              <Checkbox checked={orderless} onCheckedChange={(v) => setOrderless(!!v)} />
-              Siparişsiz devam et (mal hiçbir siparişe sayılmaz)
-            </label>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-medium">Siparişler</span>
+              <div className="flex items-center gap-1.5">
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox checked={orderless} onCheckedChange={(v) => setOrderless(!!v)} />
+                  Siparişsiz devam et
+                </label>
+                <InfoHint text="Mal hiçbir siparişe sayılmaz." />
+              </div>
+            </div>
             {/* `block` rejiminde bu kutu bir tercih değil TEK KAÇIŞ YOLUDUR —
                 sunucu siparişsiz kurulumu 400 ile reddeder. Kuralı burada
                 söylemek, kullanıcıyı 400'e kadar götürmekten iyidir. */}
             {orderRequirement === "block" && !orderless && orderIds.size === 0 && (
-              <p className="mb-2 text-xs text-amber-600 dark:text-amber-500">
-                Bu kurulumda sevkiyat siparişe bağlanmalı — sipariş seçin ya da yukarıdaki
-                kutuyu işaretleyip siparişsiz sevk niyetini beyan edin.
+              <p className="mb-2 flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-500">
+                Sipariş seçin ya da siparişsiz devam edin
+                <InfoHint text="Bu kurulumda sevkiyat siparişe bağlanmalı; sipariş seçin ya da “Siparişsiz devam et”i işaretleyin." />
               </p>
             )}
             {!orderless &&
               (effCustomerId ? (
-                <ShipmentOrderSelect customerId={effCustomerId} branchId={effBranchId ?? null} selectedIds={orderIds} onToggle={toggleOrder} />
+                <ShipmentOrderSelect customerId={effCustomerId} branchId={effBranchId ?? null} selectedIds={orderIds} onToggle={toggleOrder} producedFor={producedFor} />
               ) : (
                 <p className="py-2 text-center text-xs text-muted-foreground">Sipariş seçmek için önce müşteri seçin.</p>
               ))}
@@ -323,23 +327,14 @@ export function CreateShipmentDialog({ sacks, onOpenChange, onCreated }: Props) 
             <DestinationLockField lock={lockQ.data} isLoading={lockQ.isLoading} picked={picked} onPick={setPicked} hasBranch={!!effBranchId} />
           )}
           {(destination === "EXPORT" || weighRequired) && unweighed > 0 && (
-            <Callout tone="danger" title="Tartısız çuval var">
-              {unweighed} çuval tartılmadı —{" "}
-              {destination === "EXPORT"
-                ? "yurtdışı sevkte tüm çuvallar tartılı olmalı"
-                : "bu kurulumda sevk öncesi tüm çuvallar tartılmalı"}
-              , aksi halde backend reddeder. Tartılı bir çuvala sonradan top eklendiyse kg
-              sıfırlanmıştır — yeniden tartın.
-            </Callout>
+            <UnweighedCallout count={unweighed} destination={destination} />
           )}
           {/* Sunucunun engel-olmayan notları — sevkiyat KURULDU, ama bir şey
               söylenmesi gerekiyor. Diyalog bu liste görünürken kapanmaz. */}
           {postWarnings.length > 0 && (
             <Callout tone="warning" title="Sevkiyat kuruldu — dikkat">
               <ul className="list-disc space-y-1 pl-4">
-                {postWarnings.map((w) => (
-                  <li key={w}>{w}</li>
-                ))}
+                {postWarnings.map((w) => <li key={w}>{w}</li>)}
               </ul>
             </Callout>
           )}

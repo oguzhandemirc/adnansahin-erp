@@ -23,6 +23,8 @@ import {
 /** Liste `defaultInclude` şeklinin okunan parçası. */
 export interface NeredeOrderRow extends NeredeOrderInput {
   id: string;
+  /** Siparişin müşterisi — "Toplar başka müşteriye gitti" karşılaştırması (yoksa o dal kapalı). */
+  customerId?: string;
   lines?: Array<NeredeLineInput & { workOrderLinks?: Array<{ workOrder: { id: string; status: WorkOrderStatus } }> }>;
 }
 /** Yükleyicinin okuduğu parça: yalnız sipariş kimliği + aktif bağların İE durumu (patron bulutu `siparis.uretim` de bunu verir). */
@@ -53,6 +55,16 @@ export interface NeredeLoad {
   liveRolls: LiveRoll[];
   rollsByWo: Map<string, LiveRoll[]>;
   woWithAnyRoll: Set<string>;
+  /**
+   * Canlı topu olmayan İE id → sevk edilmiş (SHIPPED) toplarının gittiği müşteriler (sevkiyat ya da fasondan
+   * doğrudan sevk). Yalnız `shipCustomers` istenince dolar; patron bulutu `uretim` bunu okumaz.
+   */
+  shipCustomersByWo: Map<string, Set<string>>;
+}
+
+export interface NeredeLoadOptions {
+  /** Sevk edilmiş topların müşterilerini de yükle (panel "Nerede?" listesi + yan panel). Sayfa başına +1 sorgu. */
+  shipCustomers?: boolean;
 }
 
 function activeWoIdsOf(row: NeredeLoadRow): string[] {
@@ -65,8 +77,8 @@ function activeWoIdsOf(row: NeredeLoadRow): string[] {
   return [...set];
 }
 
-/** Sayfadaki bütün siparişler için SABİT sayıda sorgu (en çok 3). */
-export async function loadNeredeContext(rows: readonly NeredeLoadRow[]): Promise<NeredeLoad> {
+/** Sayfadaki bütün siparişler için SABİT sayıda sorgu (en çok 3; `shipCustomers` ile en çok 4). */
+export async function loadNeredeContext(rows: readonly NeredeLoadRow[], opts: NeredeLoadOptions = {}): Promise<NeredeLoad> {
   const woIdsByOrder = new Map<string, string[]>();
   const allWo = new Set<string>();
   for (const r of rows) {
@@ -77,7 +89,8 @@ export async function loadNeredeContext(rows: readonly NeredeLoadRow[]): Promise
   const woIds = [...allWo];
   const rollsByWo = new Map<string, LiveRoll[]>();
   const woWithAnyRoll = new Set<string>();
-  if (woIds.length === 0) return { woIdsByOrder, liveRolls: [], rollsByWo, woWithAnyRoll };
+  const shipCustomersByWo = new Map<string, Set<string>>();
+  if (woIds.length === 0) return { woIdsByOrder, liveRolls: [], rollsByWo, woWithAnyRoll, shipCustomersByWo };
 
   const raw = await prisma.roll.findMany({
     where: { AND: [{ status: { in: NEREDE_LIVE } }, whereRollsOfWorkOrders(woIds)] },
@@ -154,8 +167,58 @@ export async function loadNeredeContext(rows: readonly NeredeLoadRow[]): Promise
       select: { id: true },
     });
     had.forEach((w) => woWithAnyRoll.add(w.id));
+    if (opts.shipCustomers) await loadShipCustomers(noLive, shipCustomersByWo);
   }
-  return { woIdsByOrder, liveRolls, rollsByWo, woWithAnyRoll };
+  return { woIdsByOrder, liveRolls, rollsByWo, woWithAnyRoll, shipCustomersByWo };
+}
+
+/**
+ * Elde topu kalmamış İE'lerin SEVK EDİLMİŞ topları kime gitti — sayfa başına TEK sorgu (İE listesiyle).
+ * Ham SQL: Prisma ilişki seçimi (adım/parti/sevkiyat/doğrudan sevk) 6 ayrı sorguya bölünür ve bütün sevkli
+ * topları taşır; burada yalnız DISTINCT (İE, müşteri) çifti döner. Top→İE üç yolu `whereRollsOfWorkOrders`
+ * ile AYNI (üretildiği adım · durduğu adım · parti; emsal `misallocation-candidates.helper.ts`).
+ */
+async function loadShipCustomers(woIds: string[], out: Map<string, Set<string>>): Promise<void> {
+  const pairs = await prisma.$queryRaw<Array<{ woId: string; customerId: string }>>`
+    WITH rw AS (
+      SELECT st."workOrderId" AS wo_id, r."shipmentId", r."directShipmentId"
+        FROM work_order_steps st JOIN rolls r ON r."producedInStepId" = st.id AND r.status = 'SHIPPED'
+       WHERE st."workOrderId" = ANY(${woIds}::uuid[])
+      UNION
+      SELECT st."workOrderId", r."shipmentId", r."directShipmentId"
+        FROM work_order_steps st JOIN rolls r ON r."currentStepId" = st.id AND r.status = 'SHIPPED'
+       WHERE st."workOrderId" = ANY(${woIds}::uuid[])
+      UNION
+      SELECT b."workOrderId", r."shipmentId", r."directShipmentId"
+        FROM batches b JOIN rolls r ON r."batchId" = b.id AND r.status = 'SHIPPED'
+       WHERE b."workOrderId" = ANY(${woIds}::uuid[])
+    )
+    SELECT DISTINCT rw.wo_id::text AS "woId", COALESCE(s."customerId", ds."customerId")::text AS "customerId"
+      FROM rw
+      LEFT JOIN shipments s ON s.id = rw."shipmentId"
+      LEFT JOIN direct_shipments ds ON ds.id = rw."directShipmentId"
+     WHERE COALESCE(s."customerId", ds."customerId") IS NOT NULL`;
+  for (const p of pairs) {
+    const set = out.get(p.woId) ?? new Set<string>();
+    set.add(p.customerId);
+    out.set(p.woId, set);
+  }
+}
+
+/**
+ * Elde top yokken: siparişin İE'lerinden sevk edilen toplar YALNIZ başka müşterilere mi gitti? Bir top bile
+ * siparişin müşterisine gittiyse ya da sevk edilmiş topun müşterisi bilinmiyorsa false (bugünkü cümle kalır).
+ */
+export function shippedElsewhereOf(ctx: NeredeLoad, orderId: string, customerId: string | undefined): boolean {
+  if (!customerId) return false;
+  let other = false;
+  for (const w of ctx.woIdsByOrder.get(orderId) ?? []) {
+    for (const c of ctx.shipCustomersByWo.get(w) ?? []) {
+      if (c === customerId) return false;
+      other = true;
+    }
+  }
+  return other;
 }
 
 /**
@@ -207,6 +270,7 @@ export function neredeOfRow(row: NeredeOrderRow, ctx: NeredeLoad, now: Date = ne
       activeWoCount: wos.length,
       places: placesOf(rollsOfOrder(ctx, row.id), now),
       anyRoll: wos.some((w) => ctx.woWithAnyRoll.has(w)),
+      shippedElsewhere: shippedElsewhereOf(ctx, row.id, row.customerId),
     },
     now,
   );
@@ -216,6 +280,6 @@ export function neredeOfRow(row: NeredeOrderRow, ctx: NeredeLoad, now: Date = ne
 /** Liste sayfasını zenginleştirir (offset + cursor). Satır başına sorgu YOK. */
 export async function attachNerede<T>(rows: T[], now: Date = new Date()): Promise<T[]> {
   const typed = rows as unknown as NeredeOrderRow[];
-  const ctx = await loadNeredeContext(typed);
+  const ctx = await loadNeredeContext(typed, { shipCustomers: true });
   return typed.map((r) => ({ ...r, ...neredeOfRow(r, ctx, now) })) as unknown as T[];
 }

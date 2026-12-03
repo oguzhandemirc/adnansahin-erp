@@ -55,6 +55,30 @@ export async function clearSackAllocationsTx(
 }
 
 /**
+ * SEÇİLİ tahsisleri damgalar — sevk tahsisi düzeltmesinin ATOMİK CLAIM'i (2026-12-03).
+ * Yalnız hâlâ ETKİN ve sevkiyatı hâlâ DISPATCHED olan satırlar damgalanır; çağıran
+ * dönen sayıyı beklenenle karşılaştırır (eksikse 409 — bu arada storno/yenileme oldu).
+ * Tek çağıran: `shipment-allocation-correction.service.ts`.
+ */
+export async function clearAllocationsByIdTx(
+  tx: Prisma.TransactionClient,
+  shipmentId: string,
+  allocationIds: string[],
+  userId: string | null | undefined,
+): Promise<number> {
+  if (allocationIds.length === 0) return 0;
+  const r = await tx.sackAllocation.updateMany({
+    where: {
+      id: { in: allocationIds },
+      sack: { shipmentId, shipment: { status: "DISPATCHED" } },
+      ...ACTIVE_SACK_ALLOCATION,
+    },
+    data: { clearedAt: new Date(), clearedShipmentId: shipmentId, clearedById: userId ?? null },
+  });
+  return r.count;
+}
+
+/**
  * ÇUVAL SERT SİLİNMEDEN HEMEN ÖNCE — tahsis geçmişinin TEK boğazı (2026-11-17).
  *
  * Bir kez sevkiyata girip çıkmış çuvalın DAMGALI tahsis satırları durur (silinmez, tarih);

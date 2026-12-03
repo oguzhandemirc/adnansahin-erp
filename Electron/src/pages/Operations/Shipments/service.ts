@@ -58,6 +58,19 @@ export const shipmentService = {
       })
       .then((r) => r.data),
 
+  /**
+   * Sevkiyatı siparişe bağla — PLANNED ya da sevk EDİLMİŞ (DISPATCHED) sevkiyatta.
+   * Backend `setShipmentOrders`: tahsisi yeniden kurar, sevk edilmişte irsaliyeyi
+   * v+1 dondurur (numara değişmez). ⚠️ Boş dizi "bağı kaldır" demektir — bu
+   * istemci boş diziyle ÇAĞIRMAZ (çağıran yüzey seçimsiz onayı kapatır).
+   */
+  setOrders: (id: string, orderIds: string[]): Promise<ApiResponse<{ shipmentId: string; orderIds: string[] }>> => {
+    if (orderIds.length === 0) return Promise.reject(new Error("En az bir sipariş seçilmeli"));
+    return apiClient
+      .post<ApiResponse<{ shipmentId: string; orderIds: string[] }>>(`/api/shipping/shipments/${id}/orders`, { orderIds })
+      .then((r) => r.data);
+  },
+
   /** Storno önizlemesi — geri dönecek çuval/top + engel varsa sebebi (`blockReason`). */
   undoDispatchPreview: (id: string): Promise<ApiResponse<UndoDispatchPreview>> =>
     apiClient

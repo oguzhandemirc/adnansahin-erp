@@ -7299,6 +7299,26 @@ model SackAllocation {
   @@map("sack_allocations")
 }
 
+/// SEVK TAHSİSİ DÜZELTME MAKBUZU (2026-12-03) — yanlış siparişe sayılmış ETKİN tahsislerin
+/// açık eşlemeyle (tahsis → asıl kalem) taşınmasının TEK KULLANIMLIK kaydı: idempotency anahtarı
+/// + gerekçe + sonuç. İş sonucu `SackAllocation` defterindedir (eski satır damgalı, yeni satır
+/// etkin); makbuz silinmez, güncellenmez, geri alınmaz (`CloudInboxReceipt` emsali, DURUM sınıfı).
+/// Yazan tek yol `shipment-allocation-correction.service.ts`.
+model SackAllocationCorrection {
+  id          String   @id @default(uuid()) @db.Uuid
+  /// İstemci mantıksal deneme başına bir kez üretir — çift gönderim tek düzeltmedir.
+  clientToken String   @unique @db.Uuid
+  reason      String   @db.VarChar(500)
+  /// Replay kimliği: `allocationId>toOrderLineId` çiftleri, sıralı, virgülle.
+  movesKey    String   @db.Text
+  /// Yanıtın donuk hâli: taşınan tahsisler + etkilenen siparişler (önce → sonra).
+  result      Json
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz
+
+  @@map("sack_allocation_corrections")
+}
+
 /// İADE DEFTERİ — müşteriden geri dönen topun kaydı. Append-only; izlenebilirliğin
 /// omurgası. Sevk muhasebesine (OrderLine.shippedQty / SackAllocation) DOKUNMAZ
 /// → sipariş kapalı (COMPLETED) kalır. "Hangi siparişten / hangi üründen / ne kadar

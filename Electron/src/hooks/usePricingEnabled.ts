@@ -124,6 +124,12 @@ export function useDemoModeEnabled(): boolean {
   return q.data?.data?.demoModeEnabled ?? false;
 }
 
+/** Her kalem ayrı sipariş mi (`order.oneLinePerOrder`)? Yükte yoksa (eski sunucu) bugünkü davranış: false. */
+export function useOrderOneLinePerOrder(): boolean {
+  const q = useFeatureFlags();
+  return q.data?.data?.orderOneLinePerOrder ?? false;
+}
+
 export function useTargetQuantityEnabled(): boolean {
   const q = useFeatureFlags();
   return q.data?.data?.targetQuantityEnabled ?? false;
@@ -200,6 +206,16 @@ export function useShipmentManualSackCountEnabled(): boolean {
 export function useShippingWeighRequiredEnabled(): boolean {
   const q = useFeatureFlags();
   return q.data?.data?.shippingWeighRequiredEnabled ?? false;
+}
+
+/**
+ * `shipping.preferWorkOrderOrder` — sevkte top önce iş emri siparişine yazılsın mı.
+ * Panelde yalnız Sevkiyat Kur'un ÖN-SEÇİMİNİ açar; tahsis önceliğini sunucu uygular.
+ * Eski backend alanı göndermez → `false` (bugünkü davranış: ön-seçim yok).
+ */
+export function useShippingPreferWorkOrderOrder(): boolean {
+  const q = useFeatureFlags();
+  return q.data?.data?.shippingPreferWorkOrderOrder ?? false;
 }
 
 /**

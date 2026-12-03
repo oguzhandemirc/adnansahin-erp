@@ -39,6 +39,9 @@ export interface FeatureFlags {
   /** Açıkken levent planı/sarımı bir dokuma işine bağlanmalı (`devere.beamWeavingLinkRequired`) — default FALSE. */
   devereBeamWeavingLinkRequired: boolean;
   pricingEnabled: boolean;
+  /** Her kalem ayrı sipariş (`order.oneLinePerOrder`) — default FALSE (backend satır-yok değeri = bugünkü
+   *  çok kalemli sipariş). Açıkken Yeni Sipariş sihirbazı N kalemi N ayrı tek kalemli sipariş olarak kaydeder. */
+  orderOneLinePerOrder: boolean;
   targetQuantityEnabled: boolean;
   /** KK1 ham kumaş girişinde "en (cm)" alanı gösterilsin mi (default false). */
   rawWidthEnabled: boolean;
@@ -177,6 +180,9 @@ export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   dokumaRunWeavingOrderRequired: false,
   devereBeamWeavingLinkRequired: false,
   pricingEnabled: false,
+  // Backend satır-yok değeri FALSE = bugünkü davranış: bayrak yüklenemezse sipariş tek kayıtta çok kalem taşır
+  // (bölme bir kolaylık kararıdır; yüklenemeyen bayrak yüzünden yanlışlıkla N sipariş açılmasın).
+  orderOneLinePerOrder: false,
   targetQuantityEnabled: false,
   rawWidthEnabled: false,
   kk1WeightEntryEnabled: false,

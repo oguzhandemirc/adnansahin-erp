@@ -6,6 +6,11 @@ import {
   buildCsvContent,
   type ExportColumn,
 } from "./list-export";
+import {
+  loadExportSelection,
+  resolveExportSelection,
+  type ExportColumnOption,
+} from "./export-columns";
 
 // TanStack tablosunun dışa aktarım ADAPTÖRÜ. Üretimin kendisi `list-export.ts`te —
 // tablosuz ekranlar (kullanıcılar, cihazlar, yetenek matrisi…) aynı motoru kullanır;
@@ -28,6 +33,12 @@ declare module "@tanstack/react-table" {
     /** Kolonun hemen ardına eklenen YALNIZ-EXPORT sütunlar (ör. "İE sayısı") —
      *  ekranda rozet içinde duran sayının dosyada ayrı, süzülebilir sütunu. */
     exportExtra?: { label: string; value: (row: TData) => unknown; summable?: boolean }[];
+  }
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  interface TableMeta<TData extends RowData> {
+    /** Dışa aktarım sütun seçiminin hatırlandığı tablo kimliği (`useDataTable` → `queryKey`,
+     *  sütun görünürlüğü/kalıcı süzgeçle AYNI anahtar). */
+    exportKey?: string;
   }
 }
 
@@ -56,14 +67,52 @@ function rawCellValue<T>(col: Column<T, unknown>, original: T): unknown {
   return (original as Record<string, unknown>)?.[col.id];
 }
 
-/** Görünür kolonlar (select/actions hariç) — export'lar paylaşır. */
-function tableExportCols<T>(table: Table<T>): Column<T, unknown>[] {
-  return table.getVisibleLeafColumns().filter((c) => c.id !== "select" && c.id !== "actions");
+const isDataColumn = <T,>(c: Column<T, unknown>) => c.id !== "select" && c.id !== "actions";
+
+/** Dışa aktarılabilir TÜM kolonlar (ekranda gizliler dahil, select/actions hariç), EKRAN sırasıyla. */
+function allExportCols<T>(table: Table<T>): Column<T, unknown>[] {
+  // getAllLeafColumns kullanıcının sütun sırasını (columnOrder) uygular.
+  return table.getAllLeafColumns().filter(isDataColumn);
 }
 
-/** Görünür TanStack kolonları → motorun anladığı sütun tarifleri. */
-function toExportColumns<T>(table: Table<T>): ExportColumn<T>[] {
-  return tableExportCols(table).flatMap((c) => [
+/** Sütun seçim listesi (ekran sırası) — "Dışa aktarılacak sütunlar" modalı. */
+export function tableExportOptions<T>(table: Table<T>): ExportColumnOption[] {
+  return allExportCols(table).map((c) => ({ id: c.id, label: columnLabel(c) }));
+}
+
+/** Ekranda görünen dışa aktarılabilir kolon kimlikleri. */
+export function tableVisibleExportIds<T>(table: Table<T>): string[] {
+  return table.getVisibleLeafColumns().filter(isDataColumn).map((c) => c.id);
+}
+
+/** Seçimin hatırlandığı anahtar: tablonun kalıcı kimliği; yoksa dosya adı tabanı; ikisi de yoksa null. */
+export function tableExportKey<T>(table: Table<T>, fallbackName?: string): string | null {
+  const key = table.options.meta?.exportKey;
+  if (key) return `t:${key}`;
+  return fallbackName ? `n:${fallbackName}` : null;
+}
+
+/** Bu tablo için bugün geçerli dışa aktarım seçimi (hatırlanan → ekrandakiler). */
+export function resolveTableExportIds<T>(table: Table<T>, fallbackName?: string): string[] {
+  return resolveExportSelection(
+    tableExportOptions(table),
+    tableVisibleExportIds(table),
+    loadExportSelection(tableExportKey(table, fallbackName)),
+  );
+}
+
+/** Dışa aktarılacak kolonlar. `columnIds` verilirse o küme (ekran sırasıyla, gizliler dahil);
+ *  verilmezse tablonun hatırlanan seçimi, o da yoksa görünür kolonlar. */
+function tableExportCols<T>(table: Table<T>, columnIds?: string[]): Column<T, unknown>[] {
+  const ids = columnIds ?? (table.options.meta?.exportKey ? resolveTableExportIds(table) : null);
+  if (!ids) return table.getVisibleLeafColumns().filter(isDataColumn);
+  const set = new Set(ids);
+  return allExportCols(table).filter((c) => set.has(c.id));
+}
+
+/** Seçili TanStack kolonları → motorun anladığı sütun tarifleri. */
+function toExportColumns<T>(table: Table<T>, columnIds?: string[]): ExportColumn<T>[] {
+  return tableExportCols(table, columnIds).flatMap((c) => [
     {
       label: columnLabel(c),
       value: (row: T) => rawCellValue(c, row),
@@ -118,8 +167,9 @@ export async function exportTableToXlsx<T>(
   table: Table<T>,
   rows: T[],
   filename = "tablo",
+  columnIds?: string[],
 ): Promise<void> {
-  await exportRowsToXlsx(toExportColumns(table), rows, filename);
+  await exportRowsToXlsx(toExportColumns(table, columnIds), rows, filename);
 }
 
 /**
@@ -131,8 +181,9 @@ export async function exportTableToPdf<T>(
   table: Table<T>,
   rows: T[],
   filename = "tablo",
+  columnIds?: string[],
 ): Promise<boolean> {
-  return exportRowsToPdf(toExportColumns(table), rows, filename);
+  return exportRowsToPdf(toExportColumns(table, columnIds), rows, filename);
 }
 
 /** Verilen satırları .csv olarak kaydeder (; ayraç + ondalık virgül + BOM). */
@@ -140,11 +191,12 @@ export async function exportTableToCsv<T>(
   table: Table<T>,
   rows: T[],
   filename = "tablo",
+  columnIds?: string[],
 ): Promise<boolean> {
-  return exportRowsToCsv(toExportColumns(table), rows, filename);
+  return exportRowsToCsv(toExportColumns(table, columnIds), rows, filename);
 }
 
 /** CSV metni (dosyaya yazmadan) — test/önizleme için. */
-export function buildCsv<T>(table: Table<T>, rows: T[]): string {
-  return buildCsvContent(toExportColumns(table), rows);
+export function buildCsv<T>(table: Table<T>, rows: T[], columnIds?: string[]): string {
+  return buildCsvContent(toExportColumns(table, columnIds), rows);
 }

@@ -1,16 +1,34 @@
 import { fieldLabel, formatAuditValue } from "@/lib/audit-labels";
+import { TECHNICAL_FIELDS, isUuid } from "@/lib/activity-summary";
+
+type RefLabels = Record<string, string> | undefined;
+
+/**
+ * Teknik alan mı? Denetçi için anlamsız alanlar (`labelDirty`, `clientToken`…)
+ * ve ADA ÇEVRİLEMEYEN kimlikler (UUID) ayrı "Teknik ayrıntılar" katına gider —
+ * adli inceleme için kaybolmaz, günlük okumada görünmez.
+ */
+function isTechnicalEntry(key: string, value: unknown, refLabels: RefLabels): boolean {
+  if (TECHNICAL_FIELDS.has(key)) return true;
+  if (isUuid(value)) return !refLabels?.[value as string];
+  if (Array.isArray(value) && value.length > 0 && value.every(isUuid)) {
+    return !value.some((v) => refLabels?.[v as string]);
+  }
+  return false;
+}
 
 /**
  * Audit kaydının oldData/newData snapshot'ını okunur Türkçe bir alan-değer
  * tablosu olarak gösterir: alan adları {@link fieldLabel} ile, değerler
  * {@link formatAuditValue} ile (tarih/enum/boolean biçimlenir) çevrilir.
- * Düz nesne değilse (dizi/skaler) ham JSON'a düşer. Aktivite Günlüğü ve Sistem
- * Kayıtları detay çekmecelerinin ortak bloğu — eski ham `JSON.stringify` yerine.
+ * Kimlikler `refLabels` ile ada çevrilir. Düz nesne değilse (dizi/skaler) ham
+ * JSON'a düşer. Aktivite Günlüğü ve Sistem Kayıtları detay çekmecelerinin ortak bloğu.
  */
 export function AuditDataBlock({
   title,
   data,
   tableName,
+  refLabels,
 }: {
   title: string;
   data: unknown;
@@ -21,6 +39,8 @@ export function AuditDataBlock({
    * verilmezse global sözlük kullanılır — davranış bugünküyle aynı.
    */
   tableName?: string | null;
+  /** Sunucunun çözdüğü kimlik → ad eşlemi (detay ucu `refLabels`). */
+  refLabels?: Record<string, string>;
 }) {
   if (data == null) return null;
   if (typeof data !== "object" || Array.isArray(data)) {
@@ -28,25 +48,42 @@ export function AuditDataBlock({
   }
   const entries = Object.entries(data as Record<string, unknown>);
   if (entries.length === 0) return <RawJsonBlock title={title} data={data} />;
+  const main = entries.filter(([k, v]) => !isTechnicalEntry(k, v, refLabels));
+  const technical = entries.filter(([k, v]) => isTechnicalEntry(k, v, refLabels));
 
   return (
     <div>
       <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {title}
       </div>
-      <div className="overflow-hidden rounded-md border bg-muted/30 text-[11px]">
-        {entries.map(([key, value]) => (
-          <div
-            key={key}
-            className="flex gap-3 border-b px-3 py-1.5 last:border-b-0"
-          >
-            <span className="w-40 shrink-0 text-muted-foreground">
-              {fieldLabel(key)}
-            </span>
-            <AuditValue value={value} tableName={tableName} field={key} />
+      {main.length > 0 && <EntryTable entries={main} tableName={tableName} refLabels={refLabels} />}
+      {technical.length > 0 && (
+        <details className="mt-1">
+          <summary className="cursor-pointer text-[11px] text-muted-foreground">
+            Teknik ayrıntılar ({technical.length})
+          </summary>
+          <div className="mt-1">
+            <EntryTable entries={technical} tableName={tableName} refLabels={refLabels} />
           </div>
-        ))}
-      </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function EntryTable({ entries, tableName, refLabels }: {
+  entries: Array<[string, unknown]>;
+  tableName?: string | null;
+  refLabels: RefLabels;
+}) {
+  return (
+    <div className="overflow-hidden rounded-md border bg-muted/30 text-[11px]">
+      {entries.map(([key, value]) => (
+        <div key={key} className="flex gap-3 border-b px-3 py-1.5 last:border-b-0">
+          <span className="w-40 shrink-0 text-muted-foreground">{fieldLabel(key)}</span>
+          <AuditValue value={value} tableName={tableName} field={key} refLabels={refLabels} />
+        </div>
+      ))}
     </div>
   );
 }
@@ -55,11 +92,24 @@ function AuditValue({
   value,
   tableName,
   field,
+  refLabels,
 }: {
   value: unknown;
   tableName?: string | null;
   field: string;
+  refLabels: RefLabels;
 }) {
+  // Kimlik → sunucunun çözdüğü ad (ham kimlik `title`da kalır).
+  if (typeof value === "string" && refLabels?.[value]) {
+    return <span className="min-w-0 flex-1 break-words font-mono" title={value}>{refLabels[value]}</span>;
+  }
+  if (Array.isArray(value) && refLabels && value.length > 0 && value.every(isUuid)) {
+    return (
+      <span className="min-w-0 flex-1 break-words">
+        {value.map((v) => refLabels[v as string] ?? "tanımsız kayıt").join(", ")}
+      </span>
+    );
+  }
   // İç içe nesne/dizi → kompakt JSON (alan adı yine Türkçe üstte).
   if (value !== null && typeof value === "object") {
     return (

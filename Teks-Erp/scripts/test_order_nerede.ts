@@ -8,6 +8,12 @@
 //   §3 Süzgeçler: her sekme + fason firma + gün; liste = /stats sayımı; 400'ler.
 //   §4 Sorgu bütçesi: zenginleştirme ve yan panel sorgu sayısı sipariş/İE sayısından bağımsız.
 //   §5 Yan panel ucu şekli.
+//   2026-12-03 "Toplar başka müşteriye gitti" (SHIPPED_ELSEWHERE): elde top yok + İE'nin sevkli toplarının
+//   hiçbiri siparişin müşterisine gitmemiş → gri yeni cümle; biri bile gittiyse "Üretilen toplar gönderildi".
+//   Negatif sondalar (2026-12-03, md5 ile geri alındı):
+//     S1 `shippedElsewhereOf` müşteri eşitliği (`c === customerId → false`) silindi → §2 (b) kırmızı.
+//     S2 sipariş müşterisi karşılaştırmaya verilmedi (`customerId` yerine undefined) → §2 (a) + §5 kırmızı.
+//     S3 sevk müşterisi sorgusu İE başına döngüye çevrildi → §4 (c) kırmızı (10 / 13).
 // Temizlik finally'de, yalnız kendi ürettiklerini siler (FK sırası).
 // =============================================================================
 import type { Request } from "express";
@@ -77,7 +83,9 @@ function pureChecks(): void {
   check("§1 İE yok", deriveOrderNerede(open, none).text === "İş emri açılmadı");
   check("§1 İE var top yok", deriveOrderNerede(open, one).text === "İşe başlanmadı");
   check("§1 toplar gitmiş", deriveOrderNerede(open, { ...one, anyRoll: true }).text === "Üretilen toplar gönderildi");
-  const pl = (kind: NeredePlace["kind"], name: string, rollCount: number, sequence: number, days: number | null = null): NeredePlace => ({
+  const elsewhere = deriveOrderNerede(open, { ...one, anyRoll: true, shippedElsewhere: true });
+  check("§1 toplar başka müşteriye gitti (gri)", elsewhere.kind === "SHIPPED_ELSEWHERE" && elsewhere.tone === "gray" && elsewhere.text === "Toplar başka müşteriye gitti", elsewhere.text);
+  const pl =(kind: NeredePlace["kind"], name: string, rollCount: number, sequence: number, days: number | null = null): NeredePlace => ({
     kind, key: `${kind}:${name}`, name, rollCount, sequence, days,
   });
   const fason = deriveOrderNerede(open, { ...one, places: [pl("FASON", "Akın Boya", 8, 2, 3)] });
@@ -91,6 +99,8 @@ function pureChecks(): void {
   check("§1 eşitlikte hazır önde + K", tie.text === "Sevke hazır · 2 top · +2 yerde daha" && tie.extraPlaces === 2, tie.text);
   const tie2 = deriveOrderNerede(open, { ...one, places: [pl("STEP", "Ham kontrol", 3, 1), pl("STEP", "Tambur", 3, 4)] });
   check("§1 aynı türde büyük rota sırası önde", tie2.text === "Tambur aşamasında · 3 top · +1 yerde daha", tie2.text);
+  const liveWins = deriveOrderNerede(open, { ...one, anyRoll: true, shippedElsewhere: true, places: [pl("READY", "", 1, Number.MAX_SAFE_INTEGER)] });
+  check("§1 elde top varsa yer cümlesi önde (başka müşteri dalı yalnız top yokken)", liveWins.kind === "READY", liveWins.text);
 
   const start = factoryDayStart(now);
   check("§1 termin bugün → geçmedi", !deriveOrderNerede({ ...open, deadline: start }, none, now).overdue);
@@ -118,7 +128,7 @@ async function main(): Promise<void> {
 
   const ts = Date.now();
   const P = `TEST-NRD-${ts}`;
-  const ids = { customers: [] as string[], items: [] as string[], stations: [] as string[], orders: [] as string[], wos: [] as string[], batches: [] as string[], rolls: [] as string[], dispatches: [] as string[] };
+  const ids = { customers: [] as string[], items: [] as string[], stations: [] as string[], orders: [] as string[], wos: [] as string[], batches: [] as string[], rolls: [] as string[], dispatches: [] as string[], shipments: [] as string[] };
   const DAY = 86_400_000;
 
   try {
@@ -177,11 +187,11 @@ async function main(): Promise<void> {
       return { id: wo.id, s1: wo.steps[0]!.id, s2: wo.steps[1]!.id, batchId: b.id };
     };
     type RS = "IN_PRODUCTION" | "AT_SUBCONTRACTOR" | "WAREHOUSE" | "SHIPPED";
-    const mkRoll = async (status: RS, opts: { batchId?: string; stepId?: string; qty?: number }) => {
+    const mkRoll = async (status: RS, opts: { batchId?: string; stepId?: string; qty?: number; shipmentId?: string }) => {
       const r = await prisma.roll.create({
         data: {
           itemId: item.id, initialQty: opts.qty ?? 100, currentQty: opts.qty ?? 100, width: 300, status,
-          batchId: opts.batchId ?? null, currentStepId: opts.stepId ?? null,
+          batchId: opts.batchId ?? null, currentStepId: opts.stepId ?? null, shipmentId: opts.shipmentId ?? null,
         },
         select: { id: true },
       });
@@ -228,6 +238,25 @@ async function main(): Promise<void> {
     // Çok İE'li sipariş: üç İE'nin toplarını birlikte görür (paylaşılan İE bilgisi her siparişte).
     const oThree = await mkOrder("APPROVED", 900, 0);
     for (const w of [woMulti, woReady, woTie]) await prisma.workOrderToOrderLine.create({ data: { workOrderId: w.id, orderLineId: oThree.lineId } });
+    // İE topları BAŞKA müşteriye sevk (saha: AUROLİS siparişinin 16 topu) — müşteri hâlâ mal bekler.
+    const other = await prisma.customer.create({ data: { code: `TNRDO${ts}`, name: `${P} DIGER` }, select: { id: true } });
+    ids.customers.push(other.id);
+    const mkShipment = async (customerId: string) => {
+      const s = await prisma.shipment.create({ data: { shipmentNo: `${P}-SH${ids.shipments.length}`, customerId, status: "DISPATCHED", dispatchedAt: now }, select: { id: true } });
+      ids.shipments.push(s.id);
+      return s.id;
+    };
+    const shOther = await mkShipment(other.id);
+    const shOwn = await mkShipment(customer.id);
+    const oElse = await mkOrder("APPROVED", 300, 0);
+    const woElse = await mkWo("COMPLETED", [oElse.lineId]);
+    await mkRoll("SHIPPED", { batchId: woElse.batchId, shipmentId: shOther });
+    await mkRoll("SHIPPED", { batchId: woElse.batchId, shipmentId: shOther });
+    // En az biri kendi müşterisine gitti → bugünkü cümle kalır.
+    const oMine = await mkOrder("PARTIAL_SHIPPED", 300, 100);
+    const woMine = await mkWo("COMPLETED", [oMine.lineId]);
+    await mkRoll("SHIPPED", { batchId: woMine.batchId, shipmentId: shOther });
+    await mkRoll("SHIPPED", { batchId: woMine.batchId, shipmentId: shOwn });
 
     // ── §2 liste ──────────────────────────────────────────────────────────
     const list = async (q: Record<string, string> = {}) =>
@@ -241,7 +270,7 @@ async function main(): Promise<void> {
     const all = await list();
     const by = new Map(all.data.map((r) => [r.id, r]));
     const t = (o: { id: string }) => by.get(o.id)?.nerede?.text ?? "(yok)";
-    check("§2 tüm satırlarda nerede+sevk", all.data.length === 9 && all.data.every((r) => r.nerede && r.sevk), String(all.data.length));
+    check("§2 tüm satırlarda nerede+sevk", all.data.length === 11 &&all.data.every((r) => r.nerede && r.sevk), String(all.data.length));
     check("§2 iptal", t(oCancel) === "Sipariş iptal edildi", t(oCancel));
     check("§2 hepsi gönderildi", t(oDone) === "Hepsi gönderildi" && by.get(oDone.id)?.sevk?.kind === "ALL", t(oDone));
     check("§2 İE yok + Termini geçti", t(oNoWo) === "İş emri açılmadı" && by.get(oNoWo.id)?.nerede?.overdueText === "Termini geçti", t(oNoWo));
@@ -252,8 +281,11 @@ async function main(): Promise<void> {
     check("§2 parti yoluyla bağlı hazır toplar", t(oReady) === "Sevke hazır · 2 top", t(oReady));
     check("§2 eşitlikte hazır > fason", t(oTie) === "Sevke hazır · 1 top · +1 yerde daha", t(oTie));
     check("§2 çok İE'li sipariş birleşik sayım", t(oThree) === "Sevke hazır · 3 top · +2 yerde daha", t(oThree));
+    const neElse = by.get(oElse.id)?.nerede;
+    check("§2 (a) İE topları yalnız başka müşteriye → Toplar başka müşteriye gitti (gri)", neElse?.text === "Toplar başka müşteriye gitti" && neElse.kind === "SHIPPED_ELSEWHERE" && neElse.tone === "gray", t(oElse));
+    check("§2 (b) en az biri kendi müşterisine → Üretilen toplar gönderildi", t(oMine) === "Üretilen toplar gönderildi" && by.get(oMine.id)?.nerede?.kind === "PRODUCED_SHIPPED", t(oMine));
     const cur = (await orderService.findAll({ query: { "filter[customerId]": customer.id, mode: "cursor", limit: "50" } } as unknown as Request)) as unknown as { data: Row[] };
-    check("§2 cursor modunda da zenginleşir", cur.data.length === 9 && cur.data.every((r) => r.nerede?.text === by.get(r.id)?.nerede?.text));
+    check("§2 cursor modunda da zenginleşir", cur.data.length === 11 &&cur.data.every((r) => r.nerede?.text === by.get(r.id)?.nerede?.text));
 
     // ── §3 süzgeçler ──────────────────────────────────────────────────────
     const expectSet = async (label: string, q: Record<string, string>, want: { id: string }[]) => {
@@ -263,11 +295,11 @@ async function main(): Promise<void> {
       const st = await stats(q);
       check(`§3 ${label}`, JSON.stringify(got) === JSON.stringify(exp) && r.pagination.total === exp.length && st === exp.length, `liste=${got.length} beklenen=${exp.length} stats=${st}`);
     };
-    const openAll = [oNoWo, oPlanned, oShipped, oMulti, oReady, oTie, oThree];
+    const openAll = [oNoWo, oPlanned, oShipped, oMulti, oReady, oTie, oThree, oElse, oMine];
     await expectSet("BEKLEYEN", { "filter[nerede]": "BEKLEYEN" }, openAll);
     await expectSet("FASONDA", { "filter[nerede]": "FASONDA" }, [oMulti, oTie, oThree]);
     await expectSet("SEVKE_HAZIR", { "filter[nerede]": "SEVKE_HAZIR" }, [oReady, oTie, oThree]);
-    await expectSet("KISMEN", { "filter[nerede]": "KISMEN" }, [oShipped]);
+    await expectSet("KISMEN", { "filter[nerede]": "KISMEN" }, [oShipped, oMine]);
     await expectSet("GECIKEN", { "filter[nerede]": "GECIKEN" }, [oNoWo]);
     await expectSet("fasonFirma", { "filter[fasonFirma]": dye.id }, [oMulti, oTie, oThree]);
     await expectSet("fasonGun=3 (5 gündür olan)", { "filter[fasonGun]": "3" }, [oMulti, oThree]);
@@ -284,12 +316,17 @@ async function main(): Promise<void> {
     // ── §4 sorgu bütçesi ──────────────────────────────────────────────────
     const rows = all.data as unknown as Record<string, unknown>[];
     const small = rows.filter((r) => r.id === oMulti.id || r.id === oShipped.id);
+    // `small`ta canlı topu olmayan TEK sipariş (oShipped), `rows`ta üç (oShipped · oElse · oMine): sevk müşterisi
+    // sorgusu sipariş/İE başına dönseydi sayılar ayrışırdı.
     const q2 = await countQueries(() => attachNerede(small));
     const q9 = await countQueries(() => attachNerede(rows));
-    check("§4 zenginleştirme: 2 sipariş = 9 sipariş sorgu sayısı", q2 === q9 && q9 > 0 && q9 <= 12, `${q2} / ${q9}`);
+    check("§4 (c) zenginleştirme: 2 sipariş = 11 sipariş sorgu sayısı", q2 === q9 && q9 > 0 && q9 <= 12, `${q2} / ${q9}`);
     const d1 = await countQueries(() => orderService.getNerede(oMulti.id));
     const d3 = await countQueries(() => orderService.getNerede(oThree.id));
     check("§4 yan panel: 1 İE = 3 İE sorgu sayısı", d1 === d3 && d1 > 0, `${d1} / ${d3}`);
+    const dShipped = await countQueries(() => orderService.getNerede(oShipped.id));
+    const dElse = await countQueries(() => orderService.getNerede(oElse.id));
+    check("§4 yan panel: topu kalmamış siparişte de sabit", dShipped === dElse && dElse > 0, `${dShipped} / ${dElse}`);
 
     // ── §5 yan panel ──────────────────────────────────────────────────────
     const det = (await orderService.getNerede(oMulti.id)).data as {
@@ -304,6 +341,10 @@ async function main(): Promise<void> {
     check("§5 son hareket fabrika saatiyle", typeof w?.lastMovementText === "string" && /^\d\d\.\d\d\.\d{4} \d\d:\d\d$/.test(w.lastMovementText ?? ""), String(w?.lastMovementText));
     const det3 = (await orderService.getNerede(oThree.id)).data as { workOrders: Array<{ ready: { rollCount: number } }> };
     check("§5 üç İE kartı, hazır toplam 3", det3.workOrders.length === 3 && det3.workOrders.reduce((a, x) => a + x.ready.rollCount, 0) === 3);
+    const detElse = (await orderService.getNerede(oElse.id)).data as { nerede: { kind: string; text: string } };
+    check("§5 detay: başka müşteriye gitti = liste", detElse.nerede.kind === "SHIPPED_ELSEWHERE" && detElse.nerede.text === t(oElse), detElse.nerede.text);
+    const detMine = (await orderService.getNerede(oMine.id)).data as { nerede: { text: string } };
+    check("§5 detay: kendi müşterisine giden varsa = liste", detMine.nerede.text === "Üretilen toplar gönderildi", detMine.nerede.text);
     const nf = await errorCode(() => orderService.getNerede("00000000-0000-4000-8000-000000000000"));
     check("§5 olmayan sipariş 404", nf.startsWith("404"), nf);
   } finally {
@@ -312,6 +353,7 @@ async function main(): Promise<void> {
     await prisma.systemLog.deleteMany({ where: { recordId: { in: [...ids.wos, ...ids.rolls] } } }).catch(() => {});
     await prisma.rollMovement.deleteMany({ where: { rollId: { in: ids.rolls } } }).catch(() => {});
     await prisma.roll.deleteMany({ where: { id: { in: ids.rolls } } });
+    await prisma.shipment.deleteMany({ where: { id: { in: ids.shipments } } });
     await prisma.batch.deleteMany({ where: { id: { in: ids.batches } } });
     await prisma.workOrderToOrderLine.deleteMany({ where: { workOrderId: { in: ids.wos } } });
     await prisma.travelerCard.deleteMany({ where: { workOrderId: { in: ids.wos } } });

@@ -27,7 +27,7 @@ describe("DataTableTools", () => {
 
     await user.click(screen.getByRole("button", { name: /Dışa aktar/ }));
     const items = screen.getAllByRole("menuitem").map((el) => el.textContent?.trim());
-    expect(items).toEqual(["Excel", "PDF", "CSV"]);
+    expect(items).toEqual(["Excel", "PDF", "CSV", "Sütunları seç…1 / 1"]);
   });
 
   it("ekranın ek seçeneği Excel'in hemen altında; seçilince çağrılır", async () => {
@@ -45,6 +45,7 @@ describe("DataTableTools", () => {
       "Excel (stok kalemi bazında)…",
       "PDF",
       "CSV",
+      "Sütunları seç…1 / 1",
     ]);
     await user.click(screen.getByRole("menuitem", { name: /stok kalemi/ }));
     expect(onSelect).toHaveBeenCalledOnce();

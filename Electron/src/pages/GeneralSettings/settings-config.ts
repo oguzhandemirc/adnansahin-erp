@@ -729,10 +729,10 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     id: "orders",
     label: "Siparişler",
     icon: Banknote,
-    description: "Sipariş ekranlarındaki fiyat alanları, varsayılan termin ve 'tamamlandı' sayma toleransı.",
+    description: "Sipariş ekranlarındaki fiyat alanları, her kalemin ayrı sipariş olması, varsayılan termin ve 'tamamlandı' sayma toleransı.",
     keywords:
       "fiyat para birimi birim fiyat tutar döviz kur pricing sipariş termin deadline gün süre varsayılan vade teslim tarih " +
-      "tolerans eksik sevk tamamlandı kapanma metre karşılanma",
+      "tolerans eksik sevk tamamlandı kapanma metre karşılanma kalem ayrı sipariş tek kalem böl",
     kind: "flags",
     section: "sales",
     permissionAny: [SETTINGS_ADMIN_PERMISSION, "settings:orders"],
@@ -744,6 +744,18 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
         defaultOn: false,
         audience: ["Planlamacı", "Muhasebeci"],
         desc: "Kapalıyken sipariş ekranlarında para birimi, birim fiyat ve toplam tutar gizlenir. Mevcut değerler korunur; veri kaybı yok.",
+      },
+      {
+        key: "orderOneLinePerOrder",
+        title: "Her kalem ayrı sipariş olarak kaydedilsin",
+        summary: "Formdaki her kalem ayrı sipariş numarası alır.",
+        defaultOn: false,
+        audience: ["Planlamacı"],
+        desc:
+          "Açıkken yeni sipariş ekranında (panel ve tablet) yine birden çok kalem girilebilir — ekran sipariş almayı kolaylaştırır — " +
+          "ama kaydedince her kalem müşteri, şube ve termin bilgisi kopyalanarak AYRI bir sipariş olur ve kendi sipariş numarasını alır. " +
+          "Biri kaydedilemezse ötekiler kalır; ekran hangisinin neden kaydedilmediğini gösterir. Mevcut siparişe yeni kalem eklenmez. " +
+          "Eski çok kalemli siparişlere dokunulmaz. Kapalıyken (varsayılan) bir sipariş birden çok kalem taşır.",
       },
       {
         key: "itemPhaseOutNewPlan",
@@ -869,6 +881,15 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
         audience: ["Sevkiyat", "Muhasebeci"],
         group: "Sipariş eşleştirme",
         desc: "Açıkken siparişten fazla gönderilen metraj da siparişe “fazla sevk” olarak yazılır. Kapalıyken (varsayılan) tahsis sipariş miktarını aşamaz; fazlası hiçbir satıra işlenmez ve sipariş açık kalır.",
+      },
+      {
+        key: "shippingPreferWorkOrderOrder",
+        title: "Toplar önce üretildikleri siparişe yazılsın",
+        summary: "Top önce iş emrinin bağlı olduğu siparişe yazılır.",
+        defaultOn: false,
+        audience: ["Sevkiyat", "Planlamacı"],
+        group: "Sipariş eşleştirme",
+        desc: "Açıkken sevkiyatta seçili siparişler arasında top önce iş emrinin bağlı olduğu siparişe (kumaş ve renk aynıysa) yazılır; o sipariş dolunca kalan metre termin sırasıyla diğer seçili siparişlere gider. Sevkiyat Kur ekranında bu sipariş kendiliğinden seçili gelir. Kapalıyken (varsayılan) metre termin ve sipariş tarihi sırasıyla en eski siparişe yazılır. Top ile sipariş arasında kalıcı bağ kurulmaz.",
       },
       {
         key: "shippingAllocWidthToleranceEnabled",

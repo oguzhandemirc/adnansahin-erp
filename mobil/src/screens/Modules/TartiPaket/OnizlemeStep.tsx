@@ -66,7 +66,7 @@ export function OnizlemeStep({ s }: { s: SevkKurState }) {
       data={model.rows}
       keyExtractor={(r) => r.id}
       renderItem={({ item }) => <PreviewSackItem row={item} onOpen={onOpen} />}
-      ListHeaderComponent={<PreviewHeader totals={model.totals} lines={model.lines} notes={model.notes.notes} more={model.notes.more} />}
+      ListHeaderComponent={<PreviewHeader totals={model.totals} lines={model.lines} notes={model.notes.notes} more={model.notes.more} mismatch={model.mismatch} />}
       contentContainerStyle={styles.content}
     />
   );

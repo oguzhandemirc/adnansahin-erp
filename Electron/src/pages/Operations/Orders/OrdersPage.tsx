@@ -14,7 +14,8 @@ import { RefreshButton } from "@/components/RefreshButton";
 import { PermissionGate } from "@/components/PermissionGate";
 import { useDataTable } from "@/hooks/useDataTable";
 import { SHOW_CANCELLED_PARAM, useHideCancelledInUrl } from "@/hooks/useHideCancelled";
-import { usePricingEnabled, useFeatureFlags } from "@/hooks/usePricingEnabled";
+import { usePricingEnabled, useFeatureFlags, useOrderOneLinePerOrder } from "@/hooks/usePricingEnabled";
+import { useSplitOrderCreate } from "./useSplitOrderCreate";
 import { OrdersFilterRow } from "./OrdersFilterRow";
 import { ORDER_FILTERS, orderPersistConfig } from "./orders-filter-defs";
 import { DataTableTools } from "@/components/data-table/DataTableTools";
@@ -26,6 +27,8 @@ import { orderService } from "./service";
 import { OrderDetailSheet } from "./OrderDetailSheet";
 import { OrderFormDialog } from "./OrderFormDialog";
 import { OrderCancelDialog } from "./OrderCancelDialog";
+import { OrderBulkCancelDialog } from "./OrderBulkCancelDialog";
+import { OrderCancelMenuItem } from "./OrderCancelMenuItem";
 import { BulkCreateWorkOrderAction } from "./BulkCreateWorkOrderAction";
 import { useTabsStore } from "@/store/tabs";
 import { useIsTabActive } from "@/components/layout/tabs/tab-active";
@@ -172,7 +175,10 @@ export function OrdersPage() {
   // sekmeye dönünce panel yeniden açılır.
   const isTabActive = useIsTabActive();
   const [selected, setSelected] = useState<Order | null>(null);
-  const [cancelOrder, setCancelOrder] = useState<Order | null>(null);
+  // İptal hedefi: 1 sipariş → iş emri kararlı tekil diyalog; >1 → toplu diyalog.
+  const [cancelTargets, setCancelTargets] = useState<Order[] | null>(null);
+  const cancelOrder = cancelTargets?.length === 1 ? cancelTargets[0]! : null;
+  const bulkCancelOrders = cancelTargets && cancelTargets.length > 1 ? cancelTargets : null;
   const [formOpen, setFormOpen] = useState(false);
   const [stockLineOpen, setStockLineOpen] = useState(false);
   const [editing, setEditing] = useState<Order | null>(null);
@@ -184,6 +190,10 @@ export function OrdersPage() {
   useEffect(() => {
     if (formOpen && !editing) createAttempt.renew();
   }, [formOpen, editing, createAttempt]);
+  // "Her kalem ayrı sipariş" (`order.oneLinePerOrder`): açıkken create yolu kalem başına ayrı çağrıdır
+  // (kalem başına token, `order-split.ts`); kapalıyken yukarıdaki tek çağrı bayt-bayt bugünkü.
+  const oneLinePerOrder = useOrderOneLinePerOrder();
+  const splitCreate = useSplitOrderCreate(formOpen && !editing);
 
   // Deep-link: `?focus=<orderId>` (İE detayından "bağlı sipariş" tıklaması, Dashboard
   // yaklaşan siparişler vb.) → siparişi çekip detay panelini otomatik aç. Param sonra
@@ -336,11 +346,11 @@ export function OrdersPage() {
                 size="sm"
                 variant="outline"
                 className="gap-1.5"
-                title="Mal çıkmış ama sipariş defterine işlenmemiş sevkiyatlar"
+                title="Siparişe yazılamayan ya da yanlış siparişe sayılan sevkler"
                 onClick={() => openTab("/operations/allocation-repair")}
               >
                 <Wrench className="h-4 w-4" />
-                Yazılamayanlar
+                Tahsis Onarımı
               </Button>
             </PermissionGate>
             <PermissionGate permission="order:write">
@@ -431,14 +441,12 @@ export function OrdersPage() {
               <ContextMenuItem onSelect={() => handleEdit(order)}>
                 <Pencil /> Düzenle
               </ContextMenuItem>
-              {order.status !== "COMPLETED" && order.status !== "CANCELLED" && (
-                <ContextMenuItem
-                  onSelect={() => setCancelOrder(order)}
-                  className="text-destructive focus:text-destructive"
-                >
-                  <Ban /> İptal et
-                </ContextMenuItem>
-              )}
+              {/* Seçimin içindeki satırda eylem TÜM seçime uygulanır (saha hatası 2026-12-03). */}
+              <OrderCancelMenuItem
+                order={order}
+                getSelected={() => table.getSelectedRowModel().rows.map((r) => r.original)}
+                onCancel={setCancelTargets}
+              />
             </PermissionGate>
             <ContextMenuSeparator />
             <CopyMenuItem label="Sipariş no" value={order.orderNumber} />
@@ -446,19 +454,31 @@ export function OrdersPage() {
         )}
         selectionHint={
           canBulkCreateWorkOrder(productionEnabled)
-            ? "İş emri açmak için bir veya daha fazla sipariş seçin."
-            : null
+            ? "İş emri açmak veya iptal etmek için bir veya daha fazla sipariş seçin."
+            : "Toplu iptal için bir veya daha fazla sipariş seçin."
         }
-        bulkActions={
-          canBulkCreateWorkOrder(productionEnabled)
-            ? (rows) => (
-                <BulkCreateWorkOrderAction
-                  orders={rows}
-                  onDone={() => table.resetRowSelection()}
-                />
-              )
-            : undefined
-        }
+        bulkActions={(rows) => (
+          <>
+            {canBulkCreateWorkOrder(productionEnabled) && (
+              <BulkCreateWorkOrderAction
+                orders={rows}
+                onDone={() => table.resetRowSelection()}
+              />
+            )}
+            <PermissionGate permission="order:write">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 text-destructive hover:text-destructive"
+                disabled={rows.length === 0}
+                onClick={() => setCancelTargets(rows)}
+              >
+                <Ban className="h-3.5 w-3.5" />
+                İptal et{rows.length > 0 ? ` (${rows.length})` : ""}
+              </Button>
+            </PermissionGate>
+          </>
+        )}
       />
 
       <OrderDetailSheet
@@ -479,27 +499,52 @@ export function OrdersPage() {
 
       <OrderCancelDialog
         open={Boolean(cancelOrder)}
-        onOpenChange={(open) => !open && setCancelOrder(null)}
+        onOpenChange={(open) => !open && setCancelTargets(null)}
         orderId={cancelOrder?.id ?? null}
         orderNumber={cancelOrder?.orderNumber}
-        onCancelled={() => setCancelOrder(null)}
+        onCancelled={() => {
+          // İptal edilen sipariş seçimdeyse seçim temizlenir (toplu akışla tutarlı);
+          // seçim dışı tek satır iptalinde kullanıcının seçimi korunur.
+          if (cancelOrder && table.getState().rowSelection[cancelOrder.id]) table.resetRowSelection();
+          setCancelTargets(null);
+        }}
+      />
+
+      <OrderBulkCancelDialog
+        open={Boolean(bulkCancelOrders)}
+        onOpenChange={(open) => !open && setCancelTargets(null)}
+        orders={bulkCancelOrders ?? []}
+        onDone={() => table.resetRowSelection()}
       />
 
       <OrderFormDialog
         open={formOpen}
         onOpenChange={handleFormClose}
         order={editing}
+        oneLinePerOrder={oneLinePerOrder}
         onSubmit={async (v) => {
           if (editing) {
             await updateMut.mutateAsync({
               id: editing.id,
               payload: buildUpdatePayload(v, pricingEnabled, editing),
             });
+          } else if (oneLinePerOrder) {
+            // Token'ı kalem başına `splitCreate` verir; buradaki boş token yüke yazılmaz.
+            const results = await splitCreate.submit(
+              buildCreatePayload(v, pricingEnabled, ""),
+              v.lines.map((l) => l.clientId),
+            );
+            if (results.every((r) => r.ok)) {
+              const numbers = results.map((r) => (r.ok ? r.orderNumber : null)).filter(Boolean).join(", ");
+              toast.success(results.length === 1 ? "Sipariş oluşturuldu." : `${results.length} sipariş oluşturuldu: ${numbers}`);
+              setFormOpen(false);
+            }
+            return results;
           } else {
             await createMut.mutateAsync(buildCreatePayload(v, pricingEnabled, createAttempt.token()));
           }
         }}
-        isSubmitting={createMut.isPending || updateMut.isPending}
+        isSubmitting={createMut.isPending || updateMut.isPending || splitCreate.pending}
       />
     </PageShell>
   );

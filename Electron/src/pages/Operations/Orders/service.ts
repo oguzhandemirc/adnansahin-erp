@@ -127,6 +127,12 @@ export const orderService = {
   create: (data: Partial<Order>): Promise<ApiResponse<Order>> =>
     apiClient.post<ApiResponse<Order>>("/api/orders", data, { suppressErrorToast: Boolean((data as { orderNumber?: string }).orderNumber) }).then((r) => r.data),
   /**
+   * "Her kalem ayrı sipariş" bölmesinin tek kalemli yaratma çağrısı — AYNI uç (`POST /api/orders`), yalnız genel
+   * hata toast'ı bastırılır: N çağrının sonucu formda tek özet olarak gösterilir (`order-split.ts`).
+   */
+  createSplitPart: (data: Partial<Order>): Promise<ApiResponse<Order>> =>
+    apiClient.post<ApiResponse<Order>>("/api/orders", data, { suppressErrorToast: true }).then((r) => r.data),
+  /**
    * Özet şeridi sayıları — listeyle AYNI query parametrelerini alır.
    * Backend where'i `buildListWhere` ile kurar, yani liste ile sapamaz.
    */
@@ -180,9 +186,16 @@ export const orderService = {
    * Sipariş iptal preview — etkilenecek WO listesi. Operatöre confirm dialog'da
    * gösterilir. Her WO için izinli aksiyon set'i + default aksiyon döner.
    */
-  getCancelPreview: (id: string): Promise<ApiResponse<OrderCancelPreview>> =>
+  getCancelPreview: (
+    id: string,
+    opts?: { quiet?: boolean },
+  ): Promise<ApiResponse<OrderCancelPreview>> =>
     apiClient
-      .get<ApiResponse<OrderCancelPreview>>(`/api/orders/${id}/cancel-preview`)
+      .get<ApiResponse<OrderCancelPreview>>(
+        `/api/orders/${id}/cancel-preview`,
+        // Toplu iptal hatayı diyalogda sipariş başına listeler; N tost yağmuru olmaz.
+        opts?.quiet ? { suppressErrorToast: true } : undefined,
+      )
       .then((r) => r.data),
 
   /**
@@ -223,12 +236,15 @@ export const orderService = {
     id: string,
     workOrderActions: Array<{ workOrderId: string; action: OrderCancelAction }>,
     reason?: { reasonCode?: string | null; reasonText?: string | null },
+    opts?: { quiet?: boolean },
   ): Promise<ApiResponse<Order>> =>
     apiClient
-      .post<ApiResponse<Order>>(`/api/orders/${id}/cancel`, {
-        workOrderActions,
-        ...(reason ?? {}),
-      })
+      .post<ApiResponse<Order>>(
+        `/api/orders/${id}/cancel`,
+        { workOrderActions, ...(reason ?? {}) },
+        // Toplu iptal: her başarısızlık özet listesinde nedeniyle gösterilir.
+        opts?.quiet ? { suppressErrorToast: true } : undefined,
+      )
       .then((r) => r.data),
 
   suggestAliases: (

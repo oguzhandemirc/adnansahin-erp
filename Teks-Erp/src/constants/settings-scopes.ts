@@ -33,7 +33,7 @@ export const SETTINGS_SCOPES: readonly SettingsScope[] = [
   {
     permission: "settings:orders",
     // itemPhaseOut* — Siparişler kategorisindeki "Ürün yaşam döngüsü" grubu (URUN-YASAM-DONGUSU.md §4.1).
-    flagKeys: ["pricingEnabled", "itemPhaseOutNewOrder", "itemPhaseOutLineQty", "itemPhaseOutNewPlan"],
+    flagKeys: ["pricingEnabled", "orderOneLinePerOrder", "itemPhaseOutNewOrder", "itemPhaseOutLineQty", "itemPhaseOutNewPlan"],
     settingKeys: ["order.defaultDeadlineDays", "shipping.toleranceMeters"],
   },
   {
@@ -45,6 +45,7 @@ export const SETTINGS_SCOPES: readonly SettingsScope[] = [
       "returnGradingEnabled",
       "shippingSimulatedWeightEnabled",
       "shippingAllowOverAllocation",
+      "shippingPreferWorkOrderOrder",
       "shippingAllocWidthToleranceEnabled",
       "shippingAllocWidthToleranceCm",
       "shippingDocProductColorSplit",

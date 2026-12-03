@@ -246,6 +246,11 @@ export function useCustomerBranchesEnabled(): boolean {
   return useFeatureFlags().data?.customerBranchesEnabled ?? true;
 }
 
+/** Her kalem ayrı sipariş mi (`order.oneLinePerOrder`)? Yüklenemezse / eski sunucuda FALSE = bugünkü davranış. */
+export function useOrderOneLinePerOrder(): boolean {
+  return useFeatureFlags().data?.orderOneLinePerOrder ?? false;
+}
+
 /** Paketleme grubu (çalışma yaftası) açık mı? Default FALSE = bugünkü davranış
  *  (düz liste, "Hemen Sevk Et" havuzun tamamını gönderir). Fail-closed: bayrak
  *  yüklenemediyse grup şeridi çizilmez ve grup ucu hiç çağrılmaz. */

@@ -17,6 +17,66 @@
   ],
   "yayinlar": [
     {
+      "id": "2026-12-03",
+      "baslik": "Sevkiyat kurmak kolaylaştı, siparişler tek tek iptal edilmek zorunda değil",
+      "surumler": {
+        "panel": "1.3.27",
+        "tablet": "1.0.29"
+      },
+      "maddeler": [
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Sevkiyat Kur sadeleşti: siparişler tabloda tek satır, oluşturma tarihiyle. Başlığa tıklayınca sıralanır; \"Termini geçmiş\" ve \"Yalnız seçili\" süzgeçleri var."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Çuval adedi müşterinin yanında; açıklaması ⓘ simgesinin üstünde."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "yeni",
+          "metin": "Siparişsiz sevk edilen sevkiyat sonradan \"Siparişe bağla\" ile siparişe yazılır. Sevkiyat ve irsaliye numarası değişmez."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "yeni",
+          "metin": "Dışa aktarırken \"Sütunları seç…\" ile Excel/PDF'e girecek sütunlar seçilir. Seçim her liste için hatırlanır, ekrandaki sütunlar değişmez."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "duzeltme",
+          "metin": "Siparişlerde ve İş Emirlerinde toplu iptal artık seçilenlerin hepsine uygulanır. Önceden yalnız sağ tıklanan satır iptal oluyordu."
+        },
+        {
+          "kapsam": "her-ikisi",
+          "tip": "yeni",
+          "metin": "Yeni ayar: \"Her kalem ayrı sipariş olarak kaydedilsin\". Açıkken çok kalemli sipariş kayıtta kalem başına ayrı numara alır; telefondan ve Excel'den gelen siparişler de böyle olur. Varsayılan kapalı."
+        },
+        {
+          "kapsam": "her-ikisi",
+          "tip": "yeni",
+          "metin": "Yeni ayar: \"Toplar önce üretildikleri siparişe yazılsın\". Açıkken sevkte metre önce topun iş emrinin siparişine yazılır. Sevkiyat Kur'da bu siparişler \"Bu çuvallar için üretildi\" etiketiyle en üstte çıkar. Varsayılan kapalı."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "yeni",
+          "metin": "Yanlış siparişe sayılmış sevk metresi doğru siparişe taşınabilir (Operasyon → Sevk Tahsis Onarımı). Önizleme etkilenen her kaydı gösterir, gerekçe sorulur."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Siparişlerde \"Nerede?\" sütunu, toplar başka müşteriye gittiyse \"Toplar başka müşteriye gitti\" yazar."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Sistem Kayıtları sadeleşti: her satır tek Türkçe cümle; numarayla arama, cihaz süzgeci ve tarih sıralaması var."
+        }
+      ]
+    },
+    {
       "id": "2026-12-02d",
       "baslik": "Sevkiyat kısaldı, güncelleme uyarısı her ekranda",
       "surumler": {

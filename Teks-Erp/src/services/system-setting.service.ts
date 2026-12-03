@@ -350,6 +350,10 @@ export const SETTING_KEYS = {
   WORKORDER_PARTY_CODE_AUTO: "workorder.partyCodeAuto",
   /** Sipariş oluştururken termin (deadline) verilmediyse orderDate + N gün. Default 7. */
   ORDER_DEFAULT_DEADLINE_DAYS: "order.defaultDeadlineDays",
+  /** Her sipariş kalemi ayrı sipariş olarak kaydedilsin (fabrika kararı 2026-12-03). Default false
+   *  (bugünkü davranış: çok kalemli sipariş). Açıkken panel + tablet formu çok kalem alır ama kayıtta
+   *  kalem başına ayrı `POST /api/orders` atar (istemcide bölme; yaratma ucu DEĞİŞMEZ). */
+  ORDER_ONE_LINE_PER_ORDER: "order.oneLinePerOrder",
   /** İş emri oluştururken plannedEndDate verilmediyse plannedStartDate + N gün. Default 7. */
   WORKORDER_DEFAULT_PLAN_DURATION_DAYS: "workorder.defaultPlanDurationDays",
   /** Sahadaki operatör Fason Sevk'te fason talimatını telefondan girebilsin mi.
@@ -517,6 +521,8 @@ export const SETTING_KEYS = {
   SHIPPING_ALLOC_WIDTH_TOLERANCE_CM: "shipping.allocWidthToleranceCm",
   /** Tahsis sipariş miktarını AŞABİLİR mi (fazla sevk deftere yazılsın mı). Default false. */
   SHIPPING_ALLOW_OVER_ALLOCATION: "shipping.allowOverAllocation",
+  /** Sevk tahsisinde top önce ÜRETİLDİĞİ (iş emri) siparişe mi yazılsın. Default false = FIFO. */
+  SHIPPING_PREFER_WORK_ORDER_ORDER: "shipping.preferWorkOrderOrder",
   /** Müşteri şubeleri (sevk noktaları) UI'da gösterilsin mi. Default TRUE (açık —
    *  mevcut davranış). "Her şube = ayrı müşteri" düzenine geçen firma kapatır:
    *  müşteri formundaki Şubeler sekmesi/taslağı + sipariş formundaki şube seçimi
@@ -1054,6 +1060,16 @@ export const SHIPPING_ALLOC_WIDTH_TOLERANCE_MAX_CM = 10;
  * her yerden ölçülebilir — sessiz kalan bir sayı DEĞİL.
  */
 export const DEFAULT_SHIPPING_ALLOW_OVER_ALLOCATION = false;
+/**
+ * Sevk tahsisinde iş emri siparişi önceliği (`shipping.preferWorkOrderOrder`).
+ * Varsayılan KAPALI = bugünkü davranış (termin → sipariş tarihi FIFO), tahsis
+ * bayt-bayt aynı. Açıkken top, iş emrinin bağlı olduğu SEÇİLİ siparişin
+ * spec'i tutan kalemine önce yazılır; kalan metre FIFO'ya gider. Top↔sipariş
+ * bağı KURULMAZ — öncelik sevk anında iş emri bağından türetilir.
+ * Gerekçe (canlı ölçüm 2026-12-03): SIP2610260001 için üretilen 47 top eski
+ * SIP0109260029'a yazıldı (4.127,8/3.500 aşım, asıl sipariş 0/850 açık).
+ */
+export const DEFAULT_SHIPPING_PREFER_WORK_ORDER_ORDER = false;
 /** Token süresi dolunca otomatik çıkış varsayılanı — açık. */
 export const DEFAULT_AUTO_LOGOUT_ON_EXPIRY = true;
 /** Mobil idle ekran kilidi varsayılanı — açık. */
@@ -1541,6 +1557,9 @@ export interface FeatureFlags {
   /** ERP'nin kurulduğu firmanın adı (panel başlığı + uygulama geneli). */
   companyName: string;
   pricingEnabled: boolean;
+  /** Her kalem ayrı sipariş (`order.oneLinePerOrder`, default false = bugünkü çok kalemli sipariş).
+   *  Bölme istemcidedir: panel ve tablet N kalemi N ayrı tek kalemli `POST /api/orders` ile kaydeder. */
+  orderOneLinePerOrder: boolean;
   /** Ön muhasebe modülü (cari · fatura · tahsilat · kasa/banka) açık mı.
    *  Varsayılan KAPALI — üretici fabrika bu modülü kullanmıyor ve kapalıyken
    *  menüde tek satır bile görünmez. `pricingEnabled` ile bağımsız. */
@@ -1756,6 +1775,8 @@ export interface FeatureFlags {
   shippingAllocWidthToleranceCm: number;
   /** Tahsis sipariş miktarını aşabilir mi (fazla sevk deftere yazılır). Default false. */
   shippingAllowOverAllocation: boolean;
+  /** Sevk tahsisinde top önce iş emri siparişine yazılsın mı. Default false (FIFO). */
+  shippingPreferWorkOrderOrder: boolean;
   /** Müşteri şubeleri (sevk noktaları) UI'da açık mı (default TRUE). Kapalıyken
    *  müşteri formundaki Şubeler sekmesi/taslağı ve sipariş formundaki şube seçimi
    *  gizlenir. Salt UI rehberi — backend ENFORCE ETMEZ, mevcut branchId verisi korunur. */
@@ -2077,6 +2098,7 @@ export class SystemSettingService {
     const flags: FeatureFlags = {
       companyName: await readCompanyName(cacheClient),
       pricingEnabled: await readPricingEnabled(cacheClient),
+      orderOneLinePerOrder: await readOrderOneLinePerOrder(cacheClient),
       financeEnabled: await readFinanceEnabled(cacheClient),
       financeBlockNegativeCashEnabled: await readFinanceBlockNegativeCashEnabled(cacheClient),
       financeDefaultVatRate: await readFinanceDefaultVatRate(cacheClient),
@@ -2173,6 +2195,7 @@ export class SystemSettingService {
       shippingAllocWidthToleranceEnabled: await readShippingAllocWidthToleranceEnabled(cacheClient),
       shippingAllocWidthToleranceCm: await readShippingAllocWidthToleranceCm(cacheClient),
       shippingAllowOverAllocation: await readShippingAllowOverAllocation(cacheClient),
+      shippingPreferWorkOrderOrder: await readShippingPreferWorkOrderOrder(cacheClient),
       customerBranchesEnabled: await readCustomerBranchesEnabled(cacheClient),
       travelerCardConfig: await readTravelerCardConfig(cacheClient),
       companyLetterhead: await readCompanyLetterhead(cacheClient),
@@ -2351,6 +2374,18 @@ export class SystemSettingService {
         SETTING_KEYS.FINANCE_PRICING_ENABLED,
         input.pricingEnabled,
         "Sipariş/sevkiyat ekranlarında para birimi + fiyat alanlarını göster",
+        userId
+      );
+    }
+
+    if (Object.prototype.hasOwnProperty.call(input, "orderOneLinePerOrder")) {
+      if (typeof input.orderOneLinePerOrder !== "boolean") {
+        throw AppError.badRequest("orderOneLinePerOrder boolean olmalı");
+      }
+      await this.set(
+        SETTING_KEYS.ORDER_ONE_LINE_PER_ORDER,
+        input.orderOneLinePerOrder,
+        "Sipariş formunda her kalem ayrı sipariş olarak kaydedilsin",
         userId
       );
     }
@@ -3069,6 +3104,17 @@ export class SystemSettingService {
         SETTING_KEYS.SHIPPING_ALLOW_OVER_ALLOCATION,
         v,
         "Fazla sevk deftere yazılsın mı (kapalıysa sipariş miktarı aşılamaz)",
+        userId
+      );
+    }
+
+    if (Object.prototype.hasOwnProperty.call(input, "shippingPreferWorkOrderOrder")) {
+      const v = input.shippingPreferWorkOrderOrder;
+      if (typeof v !== "boolean") throw AppError.badRequest("İş emri siparişi önceliği true/false olmalı");
+      await this.set(
+        SETTING_KEYS.SHIPPING_PREFER_WORK_ORDER_ORDER,
+        v,
+        "Sevkte toplar önce üretildikleri (iş emri) siparişe yazılsın mı (kapalıysa termin FIFO)",
         userId
       );
     }
@@ -3996,6 +4042,21 @@ export async function readPricingEnabled(
   const client = tx ?? prisma;
   const setting = await client.systemSetting.findUnique({
     where: { key: SETTING_KEYS.FINANCE_PRICING_ENABLED },
+    select: { value: true },
+  });
+  return asBoolean(setting?.value);
+}
+
+/**
+ * Her sipariş kalemi ayrı sipariş olarak kaydedilsin mi? Default false = bugünkü davranış (bir sipariş
+ * çok kalem taşır). Backend'de enforcement YOK: yaratma ucu dokunulmazdır, bölme panel/tablet formunda.
+ */
+export async function readOrderOneLinePerOrder(
+  tx?: Pick<typeof prisma, "systemSetting">,
+): Promise<boolean> {
+  const client = tx ?? prisma;
+  const setting = await client.systemSetting.findUnique({
+    where: { key: SETTING_KEYS.ORDER_ONE_LINE_PER_ORDER },
     select: { value: true },
   });
   return asBoolean(setting?.value);
@@ -5053,6 +5114,20 @@ export async function readShippingAllowOverAllocation(
   return typeof setting?.value === "boolean"
     ? setting.value
     : DEFAULT_SHIPPING_ALLOW_OVER_ALLOCATION;
+}
+
+/** Sevk tahsisinde iş emri siparişi önceliği. Satır yoksa `false` (bugünkü FIFO). */
+export async function readShippingPreferWorkOrderOrder(
+  tx?: Pick<typeof prisma, "systemSetting">,
+): Promise<boolean> {
+  const client = tx ?? prisma;
+  const setting = await client.systemSetting.findUnique({
+    where: { key: SETTING_KEYS.SHIPPING_PREFER_WORK_ORDER_ORDER },
+    select: { value: true },
+  });
+  return typeof setting?.value === "boolean"
+    ? setting.value
+    : DEFAULT_SHIPPING_PREFER_WORK_ORDER_ORDER;
 }
 
 /**

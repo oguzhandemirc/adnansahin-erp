@@ -50,6 +50,7 @@ const ISTISNA: Record<string, string> = {
   shipments: "sevkiyat ailesi — invalidateSackHub({ shipment: true }) dalı",
   "shipment-detail": "sevkiyat ailesi — invalidateSackHub({ shipment: true }) dalı",
   "shipment-preview": "form önizlemesi, girdi değişince yeniden sorulur",
+  "shipment-produced-for": "Sevkiyat Kur iş emri siparişleri — yalnız çuval kümesine bağlı, modal açıkken sorulur",
   "sack-tags": "tek çuvalın ek bilgisi — editörün kendi mutasyonu tazeler",
   "sack-notes": "tek çuvalın ek bilgisi — editörün kendi mutasyonu tazeler",
   "feature-flags": "ayar, çuval listesi değil",

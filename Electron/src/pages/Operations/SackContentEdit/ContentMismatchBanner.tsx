@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Info } from "lucide-react";
 import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
 import apiClient from "@/services/apiClient";
 import type { ApiResponse } from "@/types/api";
 
@@ -149,7 +150,12 @@ export function ShipmentMismatchSummary({ sackIds }: { sackIds: string[] }) {
     <Callout
       tone="warning"
       icon={AlertTriangle}
-      title={`${rows.length} çuvalda ${total} top uygun olmayabilir`}
+      title={
+        <span className="flex items-center gap-1.5">
+          {`${rows.length} çuvalda ${total} top uygun olmayabilir`}
+          <InfoHint text="Sevki engellemez — kontrol edip devam edebilirsiniz." />
+        </span>
+      }
     >
       <ul className="mt-1 space-y-0.5 text-xs">
         {rows.slice(0, 6).flatMap((r) =>
@@ -161,9 +167,6 @@ export function ShipmentMismatchSummary({ sackIds }: { sackIds: string[] }) {
           )),
         )}
       </ul>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Sevki engellemez — kontrol edip devam edebilirsiniz.
-      </p>
     </Callout>
   );
 }

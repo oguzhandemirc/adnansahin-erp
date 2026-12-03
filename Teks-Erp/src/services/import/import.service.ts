@@ -180,6 +180,9 @@ async function prepareRows(
     // satırdan bir çocuk üretir. Mükerrer anahtar burada HATA DEĞİL, tasarımdır.
     const childCols = adapter.columns.filter((c) => c.child).map((c) => c.key);
     const byKey = new Map<string, PreparedRow>();
+    // Gruplama bu koşumda kapalı mı (adaptör beyanı; yoksa bugünkü gruplama). Kapalıyken her satır kendi kaydı.
+    const split = adapter.splitGroups ? await adapter.splitGroups() : false;
+    const sharedKeyRows = new Map<string, number>();
     units = [];
     for (const p of prepared) {
       const key = p.result.key;
@@ -193,7 +196,9 @@ async function prepareRows(
         units.push(p);
         continue;
       }
-      const norm = importKey(key);
+      const baseKey = importKey(key);
+      if (split) sharedKeyRows.set(baseKey, (sharedKeyRows.get(baseKey) ?? 0) + 1);
+      const norm = split ? `${baseKey}\u0000${p.input.rowNo}` : baseKey;
       const childValues: Record<string, unknown> = {};
       for (const c of childCols) if (p.values[c] !== undefined) childValues[c] = p.values[c];
 
@@ -218,6 +223,18 @@ async function prepareRows(
               message: `${p.input.rowNo}. satırdaki farklı değer yok sayıldı — başlık bilgileri grubun İLK satırından okunur.`,
             });
           }
+        }
+      }
+    }
+    // Bölünmüş koşumda aynı anahtarı paylaşan satırlar ÖNİZLEMEDE söylenir: kullanıcı birleşme bekliyor olabilir.
+    if (split) {
+      for (const u of units) {
+        const n = u.result.key ? (sharedKeyRows.get(importKey(u.result.key)) ?? 0) : 0;
+        if (n > 1) {
+          u.result.warnings.push({
+            column: keyCol,
+            message: `Bu anahtarı ${n} satır taşıyor; gruplama kapalı olduğundan her satır AYRI kayıt olarak açılır (${n} satır → ${n} kayıt).`,
+          });
         }
       }
     }

@@ -1,24 +1,43 @@
-import { memo } from "react";
-import { formatDistanceToNow, format } from "date-fns";
+import { memo, type ReactNode } from "react";
+import { format, isToday, isYesterday } from "date-fns";
 import { tr } from "date-fns/locale";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
-import { tableLabel, actionLabel, actionVariant } from "./labels";
+import { activitySummary, moduleName } from "@/lib/activity-summary";
+import { cn } from "@/lib/utils";
 import type { SystemLogListItem } from "@/types/systemLog";
 
 interface Props {
   items: SystemLogListItem[];
   loading: boolean;
   onSelect: (item: SystemLogListItem) => void;
+  /** Boş liste metni (arama/filtre bağlamına göre sayfa verir). */
+  emptyText?: ReactNode;
 }
 
-export function ActivityFeed({ items, loading, onSelect }: Props) {
+/** Satırdaki "kim" — kayıt sistem tarafından yazıldıysa "Sistem". */
+export function activityUserName(i: Pick<SystemLogListItem, "user">): string {
+  return i.user ? i.user.fullName || i.user.username : "Sistem";
+}
+
+/** Satırdaki cihaz adı; cihazsız (panel/sistem) kayıtta null. */
+export function activityDeviceName(i: Pick<SystemLogListItem, "deviceId" | "deviceName">): string | null {
+  if (i.deviceName) return i.deviceName;
+  return i.deviceId ? "Tanımsız cihaz" : null;
+}
+
+function dayHeading(d: Date): string {
+  const full = format(d, "d MMMM yyyy, EEEE", { locale: tr });
+  if (isToday(d)) return `Bugün · ${full}`;
+  if (isYesterday(d)) return `Dün · ${full}`;
+  return full;
+}
+
+export function ActivityFeed({ items, loading, onSelect, emptyText }: Props) {
   if (loading && items.length === 0) {
     return (
       <div className="space-y-2 p-6">
         {Array.from({ length: 8 }).map((_, i) => (
-          <Skeleton key={i} className="h-14 w-full" />
+          <Skeleton key={i} className="h-10 w-full" />
         ))}
       </div>
     );
@@ -26,26 +45,32 @@ export function ActivityFeed({ items, loading, onSelect }: Props) {
 
   if (items.length === 0) {
     return (
-      <div className="flex flex-1 items-center justify-center p-12 text-sm text-muted-foreground">
-        Filtreye uyan aktivite bulunamadı.
+      <div className="flex flex-1 items-center justify-center p-12 text-center text-sm text-muted-foreground">
+        {emptyText ?? "Bu filtrelere uyan kayıt yok. Tarihi genişletip ya da filtreleri temizleyip yeniden deneyin."}
       </div>
     );
   }
 
-  return (
-    <TooltipProvider delayDuration={300}>
-      <ul className="divide-y">
-        {items.map((item) => (
-          <ActivityRow key={item.id} item={item} onSelect={onSelect} />
-        ))}
-      </ul>
-    </TooltipProvider>
-  );
+  const rows: ReactNode[] = [];
+  let lastDay = "";
+  for (const item of items) {
+    const date = new Date(item.createdAt);
+    const day = format(date, "yyyy-MM-dd");
+    if (day !== lastDay) {
+      lastDay = day;
+      rows.push(
+        <li key={`gun-${day}-${item.id}`} className="sticky top-0 z-10 border-b bg-muted/80 px-6 py-1.5 text-xs font-medium text-muted-foreground backdrop-blur">
+          {dayHeading(date)}
+        </li>,
+      );
+    }
+    rows.push(<ActivityRow key={item.id} item={item} onSelect={onSelect} />);
+  }
+  return <ul className="divide-y">{rows}</ul>;
 }
 
-// Perf: React.memo + stabil onSelect(item) → load-more/detay-açma ile yeni satır
-// eklendiğinde yalnız değişen satırlar değil, önceden yüklenmiş tüm satırların
-// (her biri formatDistanceToNow + Radix Tooltip) yeniden render'ı önlenir.
+// Perf: React.memo + stabil onSelect(item) → daha fazla yüklendiğinde önceden
+// yüklenmiş satırlar yeniden çizilmez.
 const ActivityRow = memo(function ActivityRow({
   item,
   onSelect,
@@ -54,41 +79,33 @@ const ActivityRow = memo(function ActivityRow({
   onSelect: (item: SystemLogListItem) => void;
 }) {
   const date = new Date(item.createdAt);
-  const userLabel = item.user
-    ? item.user.fullName || item.user.username
-    : "Sistem";
+  const device = activityDeviceName(item);
+  const segments = activitySummary(item);
 
   return (
     <li>
       <button
         type="button"
         onClick={() => onSelect(item)}
-        className="flex w-full items-center gap-3 px-6 py-3 text-left transition-colors hover:bg-accent/40"
+        className="grid w-full grid-cols-[3.5rem_minmax(10rem,14rem)_1fr_auto] items-baseline gap-3 px-6 py-2.5 text-left text-sm transition-colors hover:bg-accent/40"
       >
-        <Badge variant={actionVariant(item.action)} className="shrink-0">
-          {actionLabel(item.action)}
-        </Badge>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm">
-            <span className="font-medium">{userLabel}</span>{" "}
-            <span className="text-muted-foreground">→</span>{" "}
-            <span className="font-medium">{tableLabel(item.tableName)}</span>{" "}
-            <span className="text-muted-foreground">kaydını {actionLabel(item.action)}</span>
-          </div>
-          <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground/80">
-            {item.recordId}
-          </div>
-        </div>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="shrink-0 text-xs text-muted-foreground">
-              {formatDistanceToNow(date, { addSuffix: true, locale: tr })}
-            </span>
-          </TooltipTrigger>
-          <TooltipContent side="left">
-            {format(date, "dd.MM.yyyy HH:mm:ss", { locale: tr })}
-          </TooltipContent>
-        </Tooltip>
+        <span className="tabular-nums text-muted-foreground" title={format(date, "dd.MM.yyyy HH:mm:ss")}>
+          {format(date, "HH:mm")}
+        </span>
+        <span className="min-w-0 truncate">
+          <span className="font-medium">{activityUserName(item)}</span>
+          {device && <span className="text-muted-foreground"> · {device}</span>}
+        </span>
+        <span className={cn("min-w-0 break-words", item.action === "DELETE" && "text-destructive")}>
+          {segments.map((s, i) =>
+            s.strong ? (
+              <span key={i} className="font-semibold">{s.text}</span>
+            ) : (
+              <span key={i}>{s.text}</span>
+            ),
+          )}
+        </span>
+        <span className="hidden text-xs text-muted-foreground md:inline">{moduleName(item.tableName)}</span>
       </button>
     </li>
   );

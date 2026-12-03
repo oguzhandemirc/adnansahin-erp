@@ -95,11 +95,21 @@ export async function computeLineLedgerTx(
  * CANCELLED terminal; manuel kapatılmış (manualClosedById dolu) COMPLETED terminal —
  * status'u değişmez ama denormları yine de güncel tutulur. Otomatik COMPLETED re-open
  * olabilir (sevk geri alınınca). Tx kabul eder.
+ *
+ * `opts.releaseManualCloseIfMet` (2026-12-03, sevk tahsisi düzeltmesi — kullanıcı kararı):
+ * elle kapatılmış sipariş, defter tek başına onu KAPATACAK duruma geldiyse (otomatik hesap
+ * COMPLETED) elle-kapalı izini bırakır ve OTOMATİK COMPLETED olur; yetmiyorsa elle kapalı
+ * kalır. Varsayılan KAPALI = bugünkü davranış (tek çağıran: shipment-allocation-correction).
  */
+export interface RecomputeOrderOpts {
+  releaseManualCloseIfMet?: boolean;
+}
+
 export async function recomputeOrderStatusTx(
   tx: Prisma.TransactionClient,
   orderId: string,
-  toleranceMeters?: number
+  toleranceMeters?: number,
+  opts: RecomputeOrderOpts = {},
 ): Promise<{ changed: boolean; oldStatus: OrderStatus; newStatus: OrderStatus } | null> {
   const order = await tx.order.findUnique({
     where: { id: orderId },
@@ -176,9 +186,8 @@ export async function recomputeOrderStatusTx(
   const allLinesCancelled = order.lines.length > 0 && activeLineCount === 0;
 
   // İptal terminal; manuel kapatılmış sipariş de terminal (kullanıcı kararı korunur).
-  const terminal =
-    order.status === OrderStatus.CANCELLED ||
-    (order.status === OrderStatus.COMPLETED && order.manualClosedById != null);
+  const manualClosed = order.status === OrderStatus.COMPLETED && order.manualClosedById != null;
+  const terminal = order.status === OrderStatus.CANCELLED || manualClosed;
 
   const tolerance = new Prisma.Decimal(
     toleranceMeters ?? (await readShippingToleranceMeters(tx))
@@ -187,24 +196,27 @@ export async function recomputeOrderStatusTx(
   // "Bir şey sevk edildi" — metre Σ ya da MT-dışı satıra düşmüş defter satırı.
   const anyShipped = shippedQty.greaterThan(0) || unmeasuredShipped;
 
-  let newStatus: OrderStatus = order.status;
-  if (!terminal) {
-    newStatus = OrderStatus.APPROVED;
-    if (anyShipped) {
-      // Ölçülmeyen aktif satır varken COMPLETED yalnız elle (manualComplete).
-      newStatus =
-        !unmeasuredActive && totalRequired.minus(shippedQty).lessThanOrEqualTo(tolerance)
-          ? OrderStatus.COMPLETED
-          : OrderStatus.PARTIAL_SHIPPED;
-    }
-    // Son aktif kalem de iptal edildiyse sipariş açık kalamaz.
-    if (allLinesCancelled) {
-      newStatus = anyShipped ? OrderStatus.COMPLETED : OrderStatus.CANCELLED;
-    }
+  // Terminal OLMASAYDI defterin vereceği durum (elle-kapalı serbest bırakma da bunu okur).
+  let autoStatus: OrderStatus = OrderStatus.APPROVED;
+  if (anyShipped) {
+    // Ölçülmeyen aktif satır varken COMPLETED yalnız elle (manualComplete).
+    autoStatus =
+      !unmeasuredActive && totalRequired.minus(shippedQty).lessThanOrEqualTo(tolerance)
+        ? OrderStatus.COMPLETED
+        : OrderStatus.PARTIAL_SHIPPED;
   }
+  // Son aktif kalem de iptal edildiyse sipariş açık kalamaz.
+  if (allLinesCancelled) {
+    autoStatus = anyShipped ? OrderStatus.COMPLETED : OrderStatus.CANCELLED;
+  }
+  const newStatus: OrderStatus = terminal ? order.status : autoStatus;
 
   const changed = newStatus !== order.status;
   const data: Prisma.OrderUncheckedUpdateInput = { shippedQty };
+  // Elle kapalı + defter artık kendisi kapatıyor → elle izi bırakılır, durum COMPLETED kalır.
+  if (opts.releaseManualCloseIfMet && manualClosed && autoStatus === OrderStatus.COMPLETED) {
+    Object.assign(data, { manualClosedById: null, manualCloseReason: null });
+  }
   if (changed) {
     data.status = newStatus;
     // Kalem iptalleri yüzünden CANCELLED'a düşen siparişe de zaman damgası —
@@ -235,13 +247,14 @@ export async function recomputeOrderStatusTx(
  */
 export async function recomputeOrderStatusForOrdersTx(
   tx: Prisma.TransactionClient,
-  orderIds: string[]
+  orderIds: string[],
+  opts: RecomputeOrderOpts = {},
 ): Promise<void> {
   const unique = [...new Set(orderIds)];
   if (unique.length === 0) return;
   const toleranceMeters = await readShippingToleranceMeters(tx);
   for (const id of unique) {
-    await recomputeOrderStatusTx(tx, id, toleranceMeters);
+    await recomputeOrderStatusTx(tx, id, toleranceMeters, opts);
   }
 }
 

@@ -352,6 +352,7 @@ export function RollsPage() {
                 onPdf={exportAll.onPdf}
                 onExcel={exportAll.onExcel}
                 onCsv={exportAll.onCsv}
+                columnChoice={exportAll.columnChoice}
               />
               <Button
                 size="sm"
