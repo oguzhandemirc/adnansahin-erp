@@ -48,7 +48,7 @@ export function OpenOrderCoveragePage() {
         </div>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3">
         <MetricCard
           label="Açık sipariş"
           value={`${fmtNum(c?.summary.openQty)} m`}

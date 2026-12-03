@@ -29,7 +29,7 @@ export function NeredeProgressWoRow({ wo }: { wo: OrderNeredeProgressWo }) {
         ))}
       </ul>
       {wo.lastMovementText && (
-        <div className="text-[11px] text-muted-foreground">Son hareket: {wo.lastMovementText}</div>
+        <div className="text-[0.6875rem] text-muted-foreground">Son hareket: {wo.lastMovementText}</div>
       )}
     </li>
   );
@@ -85,7 +85,7 @@ export function OrderNeredeCard({
         <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <MapPin className="h-3.5 w-3.5" /> Nerede?
           {data.progress && data.nerede.overdueText && (
-            <Badge variant="destructive" className="text-[10px]" data-testid="nerede-overdue">
+            <Badge variant="destructive" className="text-[0.625rem]" data-testid="nerede-overdue">
               {data.nerede.overdueText}
             </Badge>
           )}

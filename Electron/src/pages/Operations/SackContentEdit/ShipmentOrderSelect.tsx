@@ -293,7 +293,8 @@ export function ShipmentOrderSelect({ customerId, branchId, selectedIds, onToggl
                     >
                       {safeFormat(r.deadline, "dd.MM.yyyy")}
                     </td>
-                    <td className="px-2 py-1.5" title={r.firstLine}>
+                    {/* `w-full max-w-0`: kalan genişliği bu sütun alır ve kısaltır — tablo yatay kaymaz (1280 + Çok büyük). */}
+                    <td className="w-full max-w-0 px-2 py-1.5" title={r.firstLine}>
                       <div className="flex max-w-[14rem] items-center">
                         <span className="min-w-0 truncate">{r.firstLine}</span>
                         {r.lineCount > 1 && <span className="ml-1 shrink-0 text-muted-foreground">+{r.lineCount - 1}</span>}

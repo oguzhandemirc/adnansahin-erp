@@ -36,6 +36,12 @@
 }
 
 .wo-v3 * { box-sizing: border-box; }
+/* Kökteki `* { border-color: hsl(var(--border)) }` burada GEÇERSİZ olur (`--border` v3'te hex) →
+ * rengi yazılmamış her kenar (`border-t`, `border-dashed`) siyaha düşer. base katmanında:
+ * `border-primary` gibi yardımcı sınıflar yine üstün gelir. */
+@layer base {
+  .wo-v3 * { border-color: var(--border); }
+}
 .wo-v3 .num { font-variant-numeric: tabular-nums; }
 .wo-v3 .mono { font-family: var(--mono); }
 .wo-v3 .wrap { max-width: 1120px; margin: 0 auto; padding: 20px 24px 64px; }
