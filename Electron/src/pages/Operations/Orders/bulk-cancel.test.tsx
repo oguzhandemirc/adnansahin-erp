@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@/test/render";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
@@ -182,5 +183,29 @@ describe("OrderBulkCancelDialog", () => {
     expect(result).toHaveTextContent("2 iptal edildi, 3 iptal edilemedi.");
     expect(result).toHaveTextContent("Sipariş bu arada tamamlandı");
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+  });
+
+  it("sonuç ekranında plan DONAR: pencere odağı planı yeniden çekmez", async () => {
+    const a = order("a");
+    getCancelPreview.mockImplementation(() => Promise.resolve(preview(a)));
+    cancelWithActions.mockResolvedValue({ success: true });
+    renderWithProviders(<OrderBulkCancelDialog open onOpenChange={() => {}} orders={[a]} />);
+    await screen.findByTestId("bulk-cancel-planned");
+    await userEvent.click(screen.getByRole("button", { name: "1 siparişi iptal et" }));
+    const result = await screen.findByTestId("bulk-cancel-result");
+    expect(result).toHaveTextContent("1 sipariş iptal edildi.");
+    const calls = getCancelPreview.mock.calls.length;
+    // Sunucu artık "iptal edilemez" diyor; odakla yeniden çekilseydi edilemedi kovasına düşerdi.
+    getCancelPreview.mockImplementation(() =>
+      Promise.resolve(preview(a, { canCancel: false, activeShipments: [{ shipmentNo: "SVK-1", status: "PLANNED" }] })),
+    );
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    focusManager.setFocused(undefined);
+    expect(getCancelPreview.mock.calls.length).toBe(calls);
+    expect(screen.getByTestId("bulk-cancel-result")).toHaveTextContent("1 sipariş iptal edildi.");
   });
 });

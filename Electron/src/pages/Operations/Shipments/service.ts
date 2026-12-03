@@ -64,10 +64,21 @@ export const shipmentService = {
    * v+1 dondurur (numara değişmez). ⚠️ Boş dizi "bağı kaldır" demektir — bu
    * istemci boş diziyle ÇAĞIRMAZ (çağıran yüzey seçimsiz onayı kapatır).
    */
-  setOrders: (id: string, orderIds: string[]): Promise<ApiResponse<{ shipmentId: string; orderIds: string[] }>> => {
+  /**
+   * `expectedOrderIds`: diyaloğun AÇILDIĞINDA gördüğü mevcut sipariş kümesi. Sunucudaki küme
+   * bu arada değiştiyse 409 `SHIPMENT_ORDERS_CHANGED` (bayat ekranla bağ kurulmaz).
+   */
+  setOrders: (
+    id: string,
+    orderIds: string[],
+    expectedOrderIds?: string[],
+  ): Promise<ApiResponse<{ shipmentId: string; orderIds: string[] }>> => {
     if (orderIds.length === 0) return Promise.reject(new Error("En az bir sipariş seçilmeli"));
     return apiClient
-      .post<ApiResponse<{ shipmentId: string; orderIds: string[] }>>(`/api/shipping/shipments/${id}/orders`, { orderIds })
+      .post<ApiResponse<{ shipmentId: string; orderIds: string[] }>>(`/api/shipping/shipments/${id}/orders`, {
+        orderIds,
+        ...(expectedOrderIds ? { expectedOrderIds } : {}),
+      })
       .then((r) => r.data);
   },
 

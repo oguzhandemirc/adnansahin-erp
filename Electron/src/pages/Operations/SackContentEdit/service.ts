@@ -443,6 +443,9 @@ export const sackHubService = {
         ...(body.customerId ? { customerId: body.customerId } : {}),
         ...(body.branchId ? { branchId: body.branchId } : {}),
         ...(body.orderIds && body.orderIds.length ? { orderIds: body.orderIds } : {}),
+        // Panel "Bu çuvallar için üretildi" rozetini okur → açıkça ister. Sunucu varsayılanı
+        // da `true` (eski panel); tablet `false` gönderip iki sorguyu atlar (2026-12-03).
+        includeProducedFor: true,
       })
       .then((r) => r.data),
 

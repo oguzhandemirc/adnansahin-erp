@@ -70,8 +70,15 @@ function invalidateAfterLink(qc: QueryClient, shipmentId: string): void {
 }
 
 /** Hata gövdesinden kullanıcı cümlesi + `details.code` (body.code DEĞİL — zarf sözleşmesi). */
+const errorCode = (err: unknown): unknown =>
+  (err as { response?: { data?: { details?: { code?: unknown } } } }).response?.data?.details?.code;
+
+/** Sevkiyatın sipariş kümesi diyalog açıkken değişti (409 `SHIPMENT_ORDERS_CHANGED`). */
+export const isOrdersChanged = (err: unknown): boolean => errorCode(err) === "SHIPMENT_ORDERS_CHANGED";
+
 function errorText(err: unknown): string | null {
   if (!err) return null;
+  if (isOrdersChanged(err)) return "Sevkiyat değişti, yenileyin.";
   const body = (err as { response?: { data?: { message?: string; details?: { code?: unknown } } } }).response?.data;
   const msg = body?.message ?? (err as Error).message ?? "Bağlanamadı";
   const code = body?.details?.code;
@@ -108,8 +115,12 @@ interface Props {
 export function LinkOrdersDialog({ d, open, onOpenChange }: Props) {
   const qc = useQueryClient();
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Açılışta görülen mevcut sipariş kümesi — sunucu arada değiştiyse 409 SHIPMENT_ORDERS_CHANGED.
+  const [expected, setExpected] = useState<string[]>(() => d.orders.map((o) => o.id));
   useEffect(() => {
     if (!open) setSelected(new Set());
+    else setExpected(d.orders.map((o) => o.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnız açılış anının kümesi
   }, [open]);
   const orderIds = [...selected];
   const previewQ = useLinkPreview(d, orderIds, open);
@@ -117,13 +128,16 @@ export function LinkOrdersDialog({ d, open, onOpenChange }: Props) {
   const meters = allocatedMeters(preview);
 
   const mut = useMutation({
-    mutationFn: () => shipmentService.setOrders(d.id, orderIds),
+    mutationFn: () => shipmentService.setOrders(d.id, orderIds, expected),
     onSuccess: () => {
       toast.success(`${d.shipmentNo} siparişe bağlandı.`);
       invalidateAfterLink(qc, d.id);
       onOpenChange(false);
     },
-    // onError YOK: apiClient hatayı zaten toast'lar; ayrıntı aşağıda satır içi basılır.
+    // Toast YOK (apiClient zaten toast'lar); küme değiştiyse detay tazelenir, satır içi kısa mesaj.
+    onError: (e) => {
+      if (isOrdersChanged(e)) void qc.invalidateQueries({ queryKey: ["shipment-detail", d.id] });
+    },
   });
 
   const toggle = (id: string) =>

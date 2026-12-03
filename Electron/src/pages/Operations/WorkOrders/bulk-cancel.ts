@@ -11,7 +11,7 @@
 // "iptal edilemeyecek" kovasına düşer ve tek başına iptal edilmesi istenir.
 // =============================================================================
 import { apiErrorMessage } from "@/services/apiClient";
-import { workOrderService, type WorkOrderCancelImpact } from "./service";
+import { workOrderService, type CancelImpactRoll, type WorkOrderCancelImpact } from "./service";
 import type { WorkOrder } from "./types";
 
 /** Yerel durumdan bilinen engel — tekil menünün gizleme koşuluyla aynı küme. */
@@ -42,6 +42,18 @@ export interface WoPlanned {
   wo: WorkOrder;
   rollCount: number;
   travelerCardCount: number;
+  /** Önizlemenin döndüğü toplar (sunucu 200 ile kırpar; `rollCount` yine tam). */
+  rolls: CancelImpactRoll[];
+  rollsTruncated: boolean;
+}
+
+/**
+ * Toplu yolda topun gideceği yer — gövde yalnız `reason` olduğu için sunucunun
+ * varsayılanı: `willRevertToStock` (mutasyon yükleminin aynası) → ham stok; değilse
+ * top bulunduğu yerde/durumda kalır.
+ */
+export function bulkRollDestination(r: Pick<CancelImpactRoll, "willRevertToStock">): "STOCK" | "UNCHANGED" {
+  return r.willRevertToStock ? "STOCK" : "UNCHANGED";
 }
 export interface WoBlocked {
   wo: WorkOrder;
@@ -62,7 +74,14 @@ export async function loadWoPlan(wos: WorkOrder[]): Promise<{ planned: WoPlanned
       const impact = (await workOrderService.getCancelImpact(wo.id, { quiet: true })).data;
       const reason = impact ? impactBlockReason(impact) : "Önizleme alınamadı";
       if (reason || !impact) blocked.push({ wo, reason: reason ?? "Önizleme alınamadı" });
-      else planned.push({ wo, rollCount: impact.rollCount, travelerCardCount: impact.travelerCardCount });
+      else
+        planned.push({
+          wo,
+          rollCount: impact.rollCount,
+          travelerCardCount: impact.travelerCardCount,
+          rolls: impact.rolls ?? [],
+          rollsTruncated: Boolean(impact.rollsTruncated),
+        });
     } catch (e) {
       blocked.push({ wo, reason: apiErrorMessage(e, "Önizleme alınamadı") });
     }

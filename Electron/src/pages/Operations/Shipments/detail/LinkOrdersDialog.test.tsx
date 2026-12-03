@@ -6,12 +6,14 @@
 // ⭐ ÖLÇÜLEN: (1) siparişsiz + yetkili → düğme var; (2) iptal sevkiyatta,
 //    siparişi olan sevkiyatta ya da `shipping:write` yokken düğme yok;
 //    (3) önizleme 0 m → onay KAPALI + nedeni yazılı; (4) onay → doğru uç,
-//    doğru gövde (`{ orderIds }`, boş dizi asla gitmez).
+//    doğru gövde (`{ orderIds, expectedOrderIds }`, boş orderIds asla gitmez);
+//    (5) 409 SHIPMENT_ORDERS_CHANGED → kısa mesaj + detay yenilenir.
 // NEGATİF SONDA (koşuldu, kırmızı görüldü): `canLinkOrders`tan CANCELLED
 // koşulu düşürülünce (2) kırmızı; `zero` kapısı kaldırılınca (3) kırmızı.
 // =============================================================================
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@/test/render";
 import type { ShipmentDetail } from "../types";
@@ -126,12 +128,33 @@ describe("LinkOrdersDialog", () => {
     const confirm = await screen.findByRole("button", { name: "Bağla (320 m)" });
     await waitFor(() => expect(confirm).toBeEnabled());
     expect(post).toHaveBeenCalledWith("/api/shipping/shipments/preview", {
-      sackIds: ["s1", "s2"], customerId: "c1", orderIds: ["o1"],
+      sackIds: ["s1", "s2"], customerId: "c1", orderIds: ["o1"], includeProducedFor: true,
     });
     await user.click(confirm);
+    // `expectedOrderIds` = açılışta görülen mevcut küme (siparişsiz sevkiyat → boş).
     await waitFor(() =>
-      expect(post).toHaveBeenCalledWith("/api/shipping/shipments/sh1/orders", { orderIds: ["o1"] }),
+      expect(post).toHaveBeenCalledWith("/api/shipping/shipments/sh1/orders", { orderIds: ["o1"], expectedOrderIds: [] }),
     );
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  });
+
+  it("⑤ 409 SHIPMENT_ORDERS_CHANGED → kısa mesaj + detay yenilenir, diyalog açık kalır", async () => {
+    wireApi(320);
+    post.mockImplementation((url: string) => {
+      if (url === "/api/shipping/shipments/preview") return Promise.resolve({ data: { success: true, data: previewWith(320) } });
+      return Promise.reject({ response: { status: 409, data: { message: "Küme değişti", details: { code: "SHIPMENT_ORDERS_CHANGED" } } } });
+    });
+    const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
+    const onOpenChange = vi.fn();
+    const user = userEvent.setup();
+    renderWithProviders(<LinkOrdersDialog d={shipment()} open onOpenChange={onOpenChange} />);
+    await user.click(await screen.findByRole("checkbox"));
+    const confirm = await screen.findByRole("button", { name: "Bağla (320 m)" });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await user.click(confirm);
+    expect(await screen.findByText("Sevkiyat değişti, yenileyin.")).toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["shipment-detail", "sh1"] });
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    invalidate.mockRestore();
   });
 });

@@ -89,7 +89,11 @@ function useBulkCancel(open: boolean, orders: Order[], onDone?: () => void) {
   const planQuery = useQuery({
     queryKey: ["order-bulk-cancel-preview", ids],
     queryFn: () => loadPlan(orders),
-    enabled: open && orders.length > 0,
+    // Koşu başlayınca/sonuç ekranında plan DONAR: pencere odağıyla yeniden çekilen plan
+    // az önce iptal edilenleri "iptal edilemedi" kovasına atıyordu (inceleme 2026-12-03).
+    enabled: open && orders.length > 0 && !running && results == null,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     staleTime: 0,
     gcTime: 0,
   });

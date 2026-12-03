@@ -18,7 +18,8 @@ import { bulkCancelSummaryOf, runSequential, type BulkRunResult } from "@/lib/bu
 import { workOrderService } from "./service";
 import type { WorkOrder } from "./types";
 import { CANCEL_REASON_PRESETS, MIN_REASON_LENGTH } from "./cancelDecisions";
-import { loadWoPlan, type WoBlocked, type WoPlanned } from "./bulk-cancel";
+import { bulkRollDestination, loadWoPlan, type WoBlocked, type WoPlanned } from "./bulk-cancel";
+import { WorkOrderBulkCancelPlanItem } from "./WorkOrderBulkCancelPlanItem";
 
 interface Props {
   open: boolean;
@@ -44,7 +45,11 @@ function useWoBulkCancel(open: boolean, wos: WorkOrder[], onDone?: () => void) {
   const planQuery = useQuery({
     queryKey: ["work-order-bulk-cancel-preview", ids],
     queryFn: () => loadWoPlan(wos),
-    enabled: open && wos.length > 0,
+    // Koşu başlayınca/sonuç ekranında plan DONAR: pencere odağıyla yeniden çekilen plan
+    // az önce iptal edilenleri "iptal edilemedi" kovasına atıyordu (inceleme 2026-12-03).
+    enabled: open && wos.length > 0 && !running && results == null,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     staleTime: 0,
     gcTime: 0,
   });
@@ -82,19 +87,24 @@ function WoLabel({ wo }: { wo: WorkOrder }) {
 }
 
 function PlanList({ planned, blocked }: { planned: WoPlanned[]; blocked: WoBlocked[] }) {
+  const totalRolls = planned.reduce((s, p) => s + p.rollCount, 0);
+  const toStock = planned.reduce((s, p) => s + p.rolls.filter((r) => bulkRollDestination(r) === "STOCK").length, 0);
+  const truncated = planned.some((p) => p.rollsTruncated);
   return (
     <div className="max-h-[50vh] space-y-4 overflow-y-auto pr-1 text-sm">
       <section data-testid="wo-bulk-cancel-planned">
-        <div className="mb-1 font-medium">İptal edilecek ({planned.length})</div>
+        <div className="mb-1 flex flex-wrap items-baseline gap-x-2">
+          <span className="font-medium">İptal edilecek ({planned.length})</span>
+          {planned.length > 0 && (
+            <span className="text-xs text-muted-foreground" data-testid="wo-bulk-cancel-total">
+              Toplam {totalRolls} top{!truncated && ` · ${toStock} ham stoğa döner`}
+            </span>
+          )}
+        </div>
         {planned.length === 0 && <div className="text-muted-foreground">İptal edilebilecek iş emri yok.</div>}
         <ul className="space-y-1">
           {planned.map((p) => (
-            <li key={p.wo.id} className="rounded border px-2 py-1">
-              <WoLabel wo={p.wo} />{" "}
-              <span className="text-xs text-muted-foreground">
-                {p.rollCount} top · {p.travelerCardCount} refakat kartı geçersiz olacak
-              </span>
-            </li>
+            <WorkOrderBulkCancelPlanItem key={p.wo.id} item={p} />
           ))}
         </ul>
       </section>

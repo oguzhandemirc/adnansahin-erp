@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@/test/render";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
@@ -17,7 +18,7 @@ vi.mock("./service", () => ({
 import { WorkOrderCancelMenuItem } from "./WorkOrderCancelMenuItem";
 import { WorkOrderBulkCancelDialog } from "./WorkOrderBulkCancelDialog";
 import { impactBlockReason } from "./bulk-cancel";
-import type { WorkOrderCancelImpact } from "./service";
+import type { CancelImpactRoll, WorkOrderCancelImpact } from "./service";
 
 function wo(id: string, status: WorkOrder["status"] = "PLANNED" as WorkOrder["status"]): WorkOrder {
   return { id, workOrderNumber: `IE-${id}`, status } as unknown as WorkOrder;
@@ -45,6 +46,14 @@ function impact(id: string, extra: Partial<WorkOrderCancelImpact> = {}): { data:
       closeHint: null,
       ...extra,
     },
+  };
+}
+
+function roll(id: string, extra: Partial<CancelImpactRoll> = {}): CancelImpactRoll {
+  return {
+    id, barcode: id, status: "IN_PRODUCTION", currentQty: 100, colorName: null, colorHex: null, propertyCount: 0,
+    processed: false, atSubcontractor: false, willRevertToStock: true, stationName: "KK1", batchId: null,
+    batchNumber: null, canReturnToStock: true, decidable: true, ...extra,
   };
 }
 
@@ -153,5 +162,62 @@ describe("WorkOrderBulkCancelDialog", () => {
     expect(result).toHaveTextContent("2 iptal edildi, 4 iptal edilemedi.");
     expect(result).toHaveTextContent("İş emri bu arada tamamlandı");
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+  });
+
+  it("her iş emri satırı açılır: etkilenen HER top (barkod, metre, gideceği yer); varsayılan kapalı, üstte toplam", async () => {
+    getCancelImpact.mockImplementation((id: string) =>
+      Promise.resolve(
+        impact(id, {
+          rollCount: 2,
+          rolls: [
+            roll(`${id}-1`, { barcode: `B-${id}-1`, currentQty: 120.4, willRevertToStock: true }),
+            roll(`${id}-2`, { barcode: null, currentQty: 50, willRevertToStock: false, status: "WAREHOUSE", stationName: null }),
+          ],
+        }),
+      ),
+    );
+    renderWithProviders(<WorkOrderBulkCancelDialog open onOpenChange={() => {}} workOrders={[wo("a"), wo("b")]} />);
+    await screen.findByTestId("wo-bulk-cancel-planned");
+    expect(screen.getByTestId("wo-bulk-cancel-total")).toHaveTextContent("Toplam 4 top · 2 ham stoğa döner");
+    // Varsayılan kapalı.
+    expect(screen.queryByTestId("wo-bulk-cancel-roll-a-1")).toBeNull();
+    const toggle = screen.getByRole("button", { name: "IE-a toplarını göster" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(toggle);
+    const r1 = screen.getByTestId("wo-bulk-cancel-roll-a-1");
+    expect(r1).toHaveTextContent("B-a-1");
+    expect(r1).toHaveTextContent("120 m");
+    expect(r1).toHaveTextContent("Ham stok");
+    const r2 = screen.getByTestId("wo-bulk-cancel-roll-a-2");
+    expect(r2).toHaveTextContent("açık kumaş");
+    expect(r2).toHaveTextContent("Depoda");
+    expect(r2).toHaveTextContent("Değişmez");
+    // Yalnız tıklanan açılır.
+    expect(screen.queryByTestId("wo-bulk-cancel-roll-b-1")).toBeNull();
+  });
+
+  it("sonuç ekranında plan DONAR: pencere odağı planı yeniden çekmez, iptal edilen 'edilemedi'ye düşmez", async () => {
+    getCancelImpact.mockImplementation((id: string) => Promise.resolve(impact(id)));
+    cancelWithDecisions.mockResolvedValue({ success: true });
+    renderWithProviders(<WorkOrderBulkCancelDialog open onOpenChange={() => {}} workOrders={[wo("a")]} />);
+    await screen.findByTestId("wo-bulk-cancel-planned");
+    await userEvent.click(screen.getByRole("button", { name: "Müşteri vazgeçti" }));
+    await userEvent.click(screen.getByRole("button", { name: "1 iş emrini iptal et" }));
+    const result = await screen.findByTestId("wo-bulk-cancel-result");
+    expect(result).toHaveTextContent("1 iş emri iptal edildi.");
+    const calls = getCancelImpact.mock.calls.length;
+    // Artık sunucu "iptal edilmiş" diyor; odakla yeniden çekilseydi kovaya düşerdi.
+    getCancelImpact.mockImplementation((id: string) =>
+      Promise.resolve(impact(id, { canCancel: false, blockReason: "Zaten iptal edilmiş" })),
+    );
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    focusManager.setFocused(undefined);
+    expect(getCancelImpact.mock.calls.length).toBe(calls);
+    expect(screen.getByTestId("wo-bulk-cancel-result")).toHaveTextContent("1 iş emri iptal edildi.");
+    expect(screen.getByTestId("wo-bulk-cancel-result")).not.toHaveTextContent("Zaten iptal");
   });
 });
