@@ -48,6 +48,21 @@ export const sourceMachineAxis = { sourceMachineId: idList, defectTypeId: idList
 /** Sipariş iptal sebebi (`ORDER_CANCEL` katalog kodu, `Order.cancelReasonCode`). */
 export const iptalEkseni = { reasonCode: codeList };
 
+const WIDTH_RE = /^\d{1,9}(\.\d{1,3})?$/;
+/**
+ * En (cm) değerinin TEK biçimi: `numeric(12,3)` metni ya da istemcinin yazdığı sayı → sondaki sıfırsız
+ * ondalık (`"180.000"` → `"180"`, `"152.50"` → `"152.5"`). JS float'a çevrilmez (`Prisma.Decimal`);
+ * süzgeç ve seçici kodu bu biçimle karşılaştırılır — `180` ile `180.0` aynı endir.
+ */
+export const normalizeWidth = (v: string): string => new Prisma.Decimal(v).toFixed();
+/** En ekseni (Ürün Sevk Ekstresi): ondalık liste (CSV ya da tekrarlı anahtar, ≤50, en çok 3 ondalık); normalize edilmiş döner. */
+export const enEkseni = {
+  width: rawList
+    .refine((l) => l.length <= MAX_LIST, { message: `En fazla ${MAX_LIST} en değeri` })
+    .refine((l) => l.every((x) => WIDTH_RE.test(x)), { message: "Geçersiz en (ör. 180 ya da 152.5)" })
+    .transform((l) => l.map(normalizeWidth)),
+};
+
 export interface ReportFilterInput {
   cariId?: string[];
   customerId?: string[];

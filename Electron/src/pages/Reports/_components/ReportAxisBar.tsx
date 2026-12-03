@@ -5,6 +5,7 @@
 // etiket" demektir. Sayfa yalnız HANGİ eksenleri taşıdığını söyler; etiket, boş
 // ipucu ve şerh eksenin sözlüğünden gelir (`reportAxisFilters`).
 // =============================================================================
+import type { ReactNode } from "react";
 import type { ReportKey } from "@/lib/report-catalog";
 import type { ReportSecenekler } from "../_services/types";
 import { AXIS_EMPTY_HINTS, AXIS_LABELS, type AxisKey, type DestinationAxis } from "../_hooks/reportAxisFilters";
@@ -21,13 +22,18 @@ interface Props {
   eksenler: readonly AxisKey[];
   /** Yön seçicisi: `true` sipariş raporu ("Sipariş yönü (açılışta)") · `"shipment"` sevk raporu (sevk anında donmuş yön). */
   destination?: DestinationAxis;
+  /**
+   * Tarih girdisinin yerine geçer — URL'siz gömülü kullanım (ör. kumaş kartı sekmesi) kontrollü
+   * `<ReportDateFilter value onChange>` verir. Verilmezse URL'deki aralık çizilir (bugünkü davranış).
+   */
+  dateFilter?: ReactNode;
 }
 
-export function ReportAxisBar({ reportKey, showCompare, axes, secenekler, eksenler, destination }: Props) {
+export function ReportAxisBar({ reportKey, showCompare, axes, secenekler, eksenler, destination, dateFilter }: Props) {
   const id = reportKey.replace("/", "-");
   return (
     <div className="flex flex-wrap items-end gap-3 border-b px-4 py-3">
-      <ReportDateFilter reportKey={reportKey} showCompare={showCompare} bare />
+      {dateFilter ?? <ReportDateFilter reportKey={reportKey} showCompare={showCompare} bare />}
       {eksenler.map((a) => (
         <ReportMultiSelect
           key={a}

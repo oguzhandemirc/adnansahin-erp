@@ -1,4 +1,4 @@
-import { Ban, ClipboardList, Globe2, PackageSearch, PackageX, Target, Timer, Truck } from "lucide-react";
+import { Ban, ClipboardList, Globe2, PackageSearch, PackageX, ScrollText, Target, Timer, Truck } from "lucide-react";
 import type { HubTile } from "../_components/ReportHubGrid";
 
 /**
@@ -66,5 +66,12 @@ export const salesReportTiles: HubTile[] = [
     description: "İade oranı, nedeni ve müşteri kırılımı — sevk metrajına göre",
     icon: PackageX,
     to: "/reports/sales/return-scorecard",
+  },
+  {
+    key: "product-shipment-statement",
+    title: "Ürün Sevk Ekstresi",
+    description: "Bir kumaştan (desen · renk · en) kime, hangi belgeyle, kaç top ve kaç metre gitti",
+    icon: ScrollText,
+    to: "/reports/sales/product-shipment-statement",
   },
 ];

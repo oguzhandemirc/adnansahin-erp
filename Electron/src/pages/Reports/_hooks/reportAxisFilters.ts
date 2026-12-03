@@ -10,7 +10,7 @@
 // kalıbının istemci ikizi. Ayrıştırma tek yerde yaşar ki "a, b" (boşluklu) ile
 // "a,b" iki farklı süzgeç sanılmasın.
 // =============================================================================
-export type AxisKey = "customerId" | "itemId" | "colorId" | "subcontractorId" | "reasonCode" | "cariId";
+export type AxisKey = "customerId" | "itemId" | "colorId" | "width" | "subcontractorId" | "reasonCode" | "cariId";
 export type Destination = "DOMESTIC" | "EXPORT";
 
 /** URL değeri → id listesi. Boş/whitespace düşer, sıra korunur, tekrar elenir. */
@@ -87,6 +87,7 @@ export const AXIS_LABELS: Record<AxisKey, string> = {
   customerId: "Müşteri",
   itemId: "Kumaş",
   colorId: "Renk",
+  width: "En",
   subcontractorId: "Fasoncu",
   reasonCode: "İptal sebebi",
 };
@@ -96,6 +97,7 @@ export const AXIS_EMPTY_HINTS: Record<AxisKey, string> = {
   customerId: "Pencerede müşteri yok",
   itemId: "Pencerede kumaş yok",
   colorId: "Pencerede renk yok",
+  width: "Pencerede en yok",
   subcontractorId: "Pencerede fasoncu yok",
   reasonCode: "Pencerede sebep yok",
 };

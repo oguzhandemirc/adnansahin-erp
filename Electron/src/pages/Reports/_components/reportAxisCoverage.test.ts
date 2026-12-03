@@ -37,6 +37,8 @@ const AXES_BY_REPORT: Record<string, readonly string[]> = {
   // Sevk raporlarında yön SEVKİYATIN donmuş yönüdür (`destination="shipment"`), müşteri ekseni yok.
   "sales/shipment-scorecard": ["destination"],
   "sales/return-scorecard": ["destination"],
+  // Ürün sevk ekstresi: kumaş + renk + en + müşteri; yön ekseni YOK (sunucu şeması kabul etmez).
+  "sales/product-shipment-statement": ["itemId", "colorId", "width", "customerId"],
   // Açık karşılanmada müşteri ekseni BİLEREK yok: FIFO havuzu spec başına paylaşılır.
   "sales/open-order-coverage": ["itemId"],
   "customer/scorecard": ["customerId", "itemId", "destination"],

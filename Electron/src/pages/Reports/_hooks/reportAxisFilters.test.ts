@@ -65,7 +65,7 @@ describe("axisNotes — sayfanın süzgeç satırları (ekran = çıktı)", () =
     reasonCode: [{ code: "STOK_YOK", ad: "Stok yok" }],
   };
   const bos: Record<AxisKey, string[]> & { destination: Destination | "" } = {
-    customerId: [], itemId: [], colorId: [], subcontractorId: [], reasonCode: [], cariId: [], destination: "",
+    customerId: [], itemId: [], colorId: [], width: [], subcontractorId: [], reasonCode: [], cariId: [], destination: "",
   };
 
   it("süzgeç yokken HİÇ satır yok — ek şerh de kesti cümlesi de yazılmaz", () => {
@@ -144,7 +144,7 @@ describe("sunucu yankısı — seçili eksen uygulanmadıysa şerh söyler (d9 L
   });
   it("axisNotes: yankı verildi ve eksik → uyarı satırı sona eklenir; yankı anahtarı hiç geçilmedi → eski çıktı bayt bayt", () => {
     const secenekler = { customerId: [{ id: "c1", ad: "Müşteri A" }] };
-    const sel = { customerId: ["c1"], itemId: [], colorId: [], subcontractorId: [], reasonCode: [], cariId: [], destination: "" as const };
+    const sel = { customerId: ["c1"], itemId: [], colorId: [], width: [], subcontractorId: [], reasonCode: [], cariId: [], destination: "" as const };
     const eski = axisNotes({ eksenler: ["customerId"], secenekler, sel });
     expect(eski).toEqual(["SÜZGEÇ — Müşteri: Müşteri A."]);
     expect(axisNotes({ eksenler: ["customerId"], secenekler, sel, uygulanan: { customerId: ["c1"] } })).toEqual(eski);

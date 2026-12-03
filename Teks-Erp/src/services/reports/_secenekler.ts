@@ -43,6 +43,8 @@ export interface Secenekler {
   colorId?: Secenek[];
   subcontractorId?: Secenek[];
   reasonCode?: SebepSecenek[];
+  /** SATIŞ: Ürün Sevk Ekstresi en ekseni — `code` normalize en (`_filters.normalizeWidth`, sorgu biçimi), `ad` gösterim ("180 cm"); sayısal sıralı. */
+  width?: SebepSecenek[];
   /** KALİTE: kaynak makine raporu — havuz makineleri + pencerede görülenler (`kod` = makine kodu). */
   sourceMachineId?: Secenek[];
   /** KALİTE: kaynak makine raporu tür süzgeci — aktif hata/sorun tipleri + pencerede görülenler (`kod` = tip kodu). */

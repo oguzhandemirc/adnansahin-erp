@@ -53,13 +53,76 @@ export interface ShippedCell {
 }
 
 /**
- * Dönemde sevk edilen BRÜT metrajın müşteri × kumaş × renk hücreleri.
- * Üç kaynak UNION ALL ile birleşir: canlı sevk satırları · iade geri-eklemesi ·
- * doğrudan sevkler.
+ * Sevk PARÇALARI — üç kaynağın UNION ALL'u, TEK tanım. Her toplayıcı (`collectShipped`
+ * hücreleri, `collectShippedLines` ekstre satırları) bu CTE'nin üstüne kendi GROUP BY'ını
+ * kurar; parça kümesi ikinci kez yazılmaz.
+ *
+ * Kolonlar: `customerId` · `destination` · `itemId` · `colorId` · `cnt` (top) · `qty` (m) —
+ * ve ekstre kimliği: `src` ('S' çuval sevkiyatı / 'D' doğrudan sevk) · `sourceId` ·
+ * `docNo` (doğuşta materyalize `shipmentNo`) · `at` (sevk anı) · `width` (en; iade
+ * satırında iadenin KENDİ snapshot'ı) · `ret` (1 = iade geri-eklemesi parçası).
+ * ⚠️ `collectShipped` ekstre kolonlarına göre GRUPLAMAZ — müşteri × kumaş × renk × yön
+ * hücreleri bayt bayt eskisiyle aynıdır (kolonlar yalnız taşınır).
  */
-export async function collectShipped(range: DateRange, f: ShippedFilter = {}): Promise<ShippedCell[]> {
+function shippedPartsCte(range: DateRange, f: ShippedFilter): Prisma.Sql {
   // Yön süzgeci aktifken doğrudan sevk (yön kaydı yok) hiçbir kümeye girmez.
   const withDirect = directShipmentsMatchDestinationFilter(f.destination);
+  return Prisma.sql`
+    WITH disp AS (
+      SELECT id, "customerId", destination, "shipmentNo", "dispatchedAt" FROM shipments
+      -- ⚠️ status süzgeci İKİNCİ SAVUNMA HATTIDIR ve bekçi onun kaybını
+      -- GÖREMEZ (ölçüldü: kaldırıldığında test yeşil kalıyor). Sebep: storno
+      -- (undoDispatch) dispatchedAt'i NULL'lar, yani PLANNED bir sevkiyatın
+      -- tarihi zaten olmaz ve alttaki aralık süzgeci onu eler. Süzgeç bu
+      -- invariant'a GÜVENMEMEK için duruyor — silmeden önce onu kimin
+      -- koruduğunu bil.
+      WHERE status = 'DISPATCHED'
+        AND "dispatchedAt" >= ${range.from} AND "dispatchedAt" <= ${range.to}
+        ${shipmentDestinationSql(f.destination, "shipments")}
+    ),
+    parts AS (
+      -- 1) Sevkiyatta DURAN toplar (iade sonrası eksilmiş canlı küme)
+      SELECT d."customerId", d.destination, r."itemId", r."colorId", 1::int AS cnt, r."currentQty" AS qty,
+             'S'::text AS src, d.id AS "sourceId", d."shipmentNo"::text AS "docNo", d."dispatchedAt" AS "at", r.width AS width, 0::int AS ret
+      FROM rolls r JOIN disp d ON d.id = r."shipmentId"
+      UNION ALL
+      -- 2) İADE GERİ-EKLEMESİ — spec snapshot'ı iadenin KENDİ satırından okunur
+      SELECT d."customerId", d.destination, rr."itemId", rr."colorId", 1::int, rr.qty,
+             'S'::text, d.id, d."shipmentNo"::text, d."dispatchedAt", rr.width, 1::int
+      FROM roll_returns rr JOIN disp d ON d.id = rr."fromShipmentId"
+      WHERE rr."cancelledAt" IS NULL
+      ${withDirect ? Prisma.sql`UNION ALL
+      -- 3a) Doğrudan sevklerin KUMAŞ KIRILIMI — bağlı toplardan.
+      SELECT ds."customerId", NULL::"ShipmentDestination", r."itemId", r."colorId", 1::int, r."currentQty",
+             'D'::text, ds.id, ds."shipmentNo"::text, ds."shippedAt", r.width, 0::int
+      FROM direct_shipments ds JOIN rolls r ON r."directShipmentId" = ds.id
+      WHERE ds."shippedAt" >= ${range.from} AND ds."shippedAt" <= ${range.to}
+      UNION ALL
+      -- 3b) MUTABAKAT SATIRI: doğrudan sevkin metrajı DENORMALİZE totalQty'dir
+      -- ve Sevkiyatlar ekranı (listShipments.mapDirect) onu kullanır. Bağlı
+      -- topların toplamı ondan sapabilir (top sonradan kesilmiş olabilir, ya da
+      -- hiç bağ kurulmamış olabilir). Farkı kumaşı BİLİNMEYEN bir satır olarak
+      -- eklemek iki şeyi birden sağlar: TOPLAM Sevkiyatlar ekranıyla birebir
+      -- kalır, ve kırılım uydurma bir kumaşa yazılmaz. Fark sıfırsa satır doğmaz.
+      SELECT ds."customerId", NULL::"ShipmentDestination", NULL::uuid, NULL::uuid, 0::int,
+             ds."totalQty" - COALESCE((
+               SELECT SUM(r2."currentQty") FROM rolls r2 WHERE r2."directShipmentId" = ds.id
+             ), 0),
+             'D'::text, ds.id, ds."shipmentNo"::text, ds."shippedAt", NULL::numeric, 0::int
+      FROM direct_shipments ds
+      WHERE ds."shippedAt" >= ${range.from} AND ds."shippedAt" <= ${range.to}
+        AND ds."totalQty" <> COALESCE((
+              SELECT SUM(r2."currentQty") FROM rolls r2 WHERE r2."directShipmentId" = ds.id
+            ), 0)` : Prisma.empty}
+    )`;
+}
+
+/**
+ * Dönemde sevk edilen BRÜT metrajın müşteri × kumaş × renk hücreleri.
+ * Üç kaynak UNION ALL ile birleşir: canlı sevk satırları · iade geri-eklemesi ·
+ * doğrudan sevkler (`shippedPartsCte`).
+ */
+export async function collectShipped(range: DateRange, f: ShippedFilter = {}): Promise<ShippedCell[]> {
   const rows = await prisma.$queryRaw<
     Array<{
       customerId: string;
@@ -73,49 +136,7 @@ export async function collectShipped(range: DateRange, f: ShippedFilter = {}): P
       qty: number | null;
     }>
   >(Prisma.sql`
-    WITH disp AS (
-      SELECT id, "customerId", destination FROM shipments
-      -- ⚠️ status süzgeci İKİNCİ SAVUNMA HATTIDIR ve bekçi onun kaybını
-      -- GÖREMEZ (ölçüldü: kaldırıldığında test yeşil kalıyor). Sebep: storno
-      -- (undoDispatch) dispatchedAt'i NULL'lar, yani PLANNED bir sevkiyatın
-      -- tarihi zaten olmaz ve alttaki aralık süzgeci onu eler. Süzgeç bu
-      -- invariant'a GÜVENMEMEK için duruyor — silmeden önce onu kimin
-      -- koruduğunu bil.
-      WHERE status = 'DISPATCHED'
-        AND "dispatchedAt" >= ${range.from} AND "dispatchedAt" <= ${range.to}
-        ${shipmentDestinationSql(f.destination, "shipments")}
-    ),
-    parts AS (
-      -- 1) Sevkiyatta DURAN toplar (iade sonrası eksilmiş canlı küme)
-      SELECT d."customerId", d.destination, r."itemId", r."colorId", 1::int AS cnt, r."currentQty" AS qty
-      FROM rolls r JOIN disp d ON d.id = r."shipmentId"
-      UNION ALL
-      -- 2) İADE GERİ-EKLEMESİ — spec snapshot'ı iadenin KENDİ satırından okunur
-      SELECT d."customerId", d.destination, rr."itemId", rr."colorId", 1::int, rr.qty
-      FROM roll_returns rr JOIN disp d ON d.id = rr."fromShipmentId"
-      WHERE rr."cancelledAt" IS NULL
-      ${withDirect ? Prisma.sql`UNION ALL
-      -- 3a) Doğrudan sevklerin KUMAŞ KIRILIMI — bağlı toplardan.
-      SELECT ds."customerId", NULL::"ShipmentDestination", r."itemId", r."colorId", 1::int, r."currentQty"
-      FROM direct_shipments ds JOIN rolls r ON r."directShipmentId" = ds.id
-      WHERE ds."shippedAt" >= ${range.from} AND ds."shippedAt" <= ${range.to}
-      UNION ALL
-      -- 3b) MUTABAKAT SATIRI: doğrudan sevkin metrajı DENORMALİZE totalQty'dir
-      -- ve Sevkiyatlar ekranı (listShipments.mapDirect) onu kullanır. Bağlı
-      -- topların toplamı ondan sapabilir (top sonradan kesilmiş olabilir, ya da
-      -- hiç bağ kurulmamış olabilir). Farkı kumaşı BİLİNMEYEN bir satır olarak
-      -- eklemek iki şeyi birden sağlar: TOPLAM Sevkiyatlar ekranıyla birebir
-      -- kalır, ve kırılım uydurma bir kumaşa yazılmaz. Fark sıfırsa satır doğmaz.
-      SELECT ds."customerId", NULL::"ShipmentDestination", NULL::uuid, NULL::uuid, 0::int,
-             ds."totalQty" - COALESCE((
-               SELECT SUM(r2."currentQty") FROM rolls r2 WHERE r2."directShipmentId" = ds.id
-             ), 0)
-      FROM direct_shipments ds
-      WHERE ds."shippedAt" >= ${range.from} AND ds."shippedAt" <= ${range.to}
-        AND ds."totalQty" <> COALESCE((
-              SELECT SUM(r2."currentQty") FROM rolls r2 WHERE r2."directShipmentId" = ds.id
-            ), 0)` : Prisma.empty}
-    )
+    ${shippedPartsCte(range, f)}
     SELECT
       p."customerId" AS "customerId",
       cu.name        AS "customerName",
@@ -143,6 +164,75 @@ export async function collectShipped(range: DateRange, f: ShippedFilter = {}): P
     destination: r.destination,
     rollCount: Number(r.rollCount),
     qty: Number(r.qty ?? 0),
+  }));
+}
+
+/** Ekstre satırı: bir sevk belgesindeki aynı kumaş + renk + en topları (brüt; iade ayrı alan). */
+export interface ShippedLine {
+  /** `SHIPMENT` = çuval sevkiyatı · `DIRECT` = fasondan doğrudan sevk. */
+  sourceKind: "SHIPMENT" | "DIRECT";
+  sourceId: string;
+  /** Doğuşta materyalize edilen belge no (`shipmentNo` — irsaliyenin `documentNo`su da budur). */
+  docNo: string;
+  /** Sevk anı (`dispatchedAt` / doğrudan sevkte `shippedAt`). */
+  at: Date;
+  customerId: string;
+  customerName: string;
+  customerCode: string | null;
+  itemId: string | null;
+  itemCode: string | null;
+  itemName: string | null;
+  colorId: string | null;
+  colorCode: string | null;
+  colorName: string | null;
+  /** En (cm) — DB `numeric(12,3)` metni olduğu gibi; `null` = en kaydı yok. */
+  width: string | null;
+  destination: ShipmentDestination | null;
+  rollCount: number;
+  qty: number;
+  /** Bu satırın içinden iade edilen (iptal edilmemiş `RollReturn`) top ve metre — brütten DÜŞÜLMEZ. */
+  returnedRollCount: number;
+  returnedQty: number;
+}
+
+/**
+ * Aynı tanımın EKSTRE kırılımı: belge (sevkiyat / doğrudan sevk) × kumaş × renk × en.
+ * Σ qty = `collectShipped` toplamı (aynı parça kümesi). İade metresi sevkiyata bağlanır
+ * (iadenin tarihine değil) — brütün geri-eklemesiyle aynı çapa.
+ */
+export async function collectShippedLines(range: DateRange, f: ShippedFilter = {}): Promise<ShippedLine[]> {
+  const rows = await prisma.$queryRaw<
+    Array<Omit<ShippedLine, "sourceKind" | "rollCount" | "qty" | "returnedRollCount" | "returnedQty"> & {
+      src: string;
+      rollCount: bigint;
+      qty: number | null;
+      returnedRollCount: bigint | null;
+      returnedQty: number | null;
+    }>
+  >(Prisma.sql`
+    ${shippedPartsCte(range, f)}
+    SELECT p.src, p."sourceId", p."docNo", p."at", p."customerId",
+           cu.name AS "customerName", cu.code AS "customerCode",
+           p."itemId", i.code AS "itemCode", i.name AS "itemName",
+           p."colorId", c.code AS "colorCode", c.name AS "colorName",
+           p.width::text AS width, p.destination,
+           SUM(p.cnt) AS "rollCount", SUM(p.qty)::float AS qty,
+           SUM(p.cnt) FILTER (WHERE p.ret = 1) AS "returnedRollCount",
+           SUM(p.qty) FILTER (WHERE p.ret = 1)::float AS "returnedQty"
+    FROM parts p
+    JOIN customers cu   ON cu.id = p."customerId"
+    LEFT JOIN items i   ON i.id  = p."itemId"
+    LEFT JOIN colors c  ON c.id  = p."colorId"
+    GROUP BY p.src, p."sourceId", p."docNo", p."at", p."customerId", cu.name, cu.code,
+             p."itemId", i.code, i.name, p."colorId", c.code, c.name, p.width, p.destination
+  `);
+  return rows.map(({ src, rollCount, qty, returnedRollCount, returnedQty, ...r }) => ({
+    ...r,
+    sourceKind: src === "D" ? ("DIRECT" as const) : ("SHIPMENT" as const),
+    rollCount: Number(rollCount),
+    qty: Number(qty ?? 0),
+    returnedRollCount: Number(returnedRollCount ?? 0),
+    returnedQty: Number(returnedQty ?? 0),
   }));
 }
 

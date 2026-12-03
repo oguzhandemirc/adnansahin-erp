@@ -24,7 +24,8 @@ import { getOrderIntake } from "../../services/reports/order-intake.report.servi
 import { getDemandAnalysis } from "../../services/reports/demand-analysis.report.service";
 import { getOrderLeadTime } from "../../services/reports/order-leadtime.report.service";
 import { getOrderCancellationScorecard } from "../../services/reports/order-cancellation.report.service";
-import { filterEcho, iptalEkseni, kalemEkseni, musteriEkseni } from "../../services/reports/_filters";
+import { getProductShipmentStatement } from "../../services/reports/product-shipment-statement.report.service";
+import { enEkseni, filterEcho, iptalEkseni, kalemEkseni, musteriEkseni } from "../../services/reports/_filters";
 
 const router = Router();
 /**
@@ -45,6 +46,9 @@ export const destinationMixQuerySchema = compareRangeSchema.strict();
 export const shipmentScorecardQuerySchema = compareRangeSchema.extend({ destination: musteriEkseni.destination }).strict();
 export const returnScorecardQuerySchema = compareRangeSchema.extend({ destination: musteriEkseni.destination }).strict();
 const SIPARIS_ANAHTARLARI = ["customerId", "destination", "itemId", "colorId", "reasonCode"] as const;
+// Ürün Sevk Ekstresi: müşteri + kumaş + renk + en (en `_filters.enEkseni`, normalize ondalık). Yön süzgeci YOK.
+export const productShipmentStatementQuerySchema = dateRangeSchema.extend({ customerId: musteriEkseni.customerId, ...kalemEkseni, ...enEkseni }).strict();
+const URUN_SEVK_ANAHTARLARI = ["customerId", "itemId", "colorId", "width"] as const;
 
 /**
  * İADE KARNESİ — dönem karşılaştırmalı.
@@ -105,6 +109,43 @@ router.get("/return-scorecard", ...reportGate("sales/return-scorecard"), async (
     const compareRange = resolveCompareRange(input, range);
     const data = await getReturnScorecard(range, compareRange, { destination: input.destination });
     res.status(200).json(reportEnvelope(data, range, compareRange, { suzgec: filterEcho(input, ["destination"]) }));
+  } catch (e) {
+    next(e);
+  }
+});
+
+/**
+ * @openapi
+ * /api/reports/sales/product-shipment-statement:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Ürün Sevk Ekstresi — bu kumaştan (desen, renk, en) kime ne kadar gönderdik
+ *     description: |
+ *       Metraj `reports/_shipped.ts` tek tanımından (brüt — canlı sevk + iade geri-eklemesi +
+ *       doğrudan sevk); Σ metre = Müşteri Karnesi sevk toplamı. İade metresi brütten DÜŞÜLMEZ,
+ *       ayrı alandır ve sevkiyata bağlanır (iadenin tarihine değil); storno girmez. Satır =
+ *       belge × kumaş × renk × en; tarihe göre artan, en çok 2000 (`rowsOmitted` kırpılanı söyler).
+ *       Kumaş/renk/en süzgeci kumaşı bilinmeyen satırı (doğrudan sevk mutabakat farkı) dışlar.
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { in: query, name: dateFrom, schema: { type: string, format: date-time } }
+ *       - { in: query, name: dateTo, schema: { type: string, format: date-time } }
+ *       - { in: query, name: customerId, schema: { type: string }, description: "Müşteri süzgeci (uuid; CSV ya da tekrarlı anahtar; en fazla 50)" }
+ *       - { in: query, name: itemId, schema: { type: string }, description: "Kumaş süzgeci (uuid; CSV ya da tekrarlı anahtar)" }
+ *       - { in: query, name: colorId, schema: { type: string }, description: "Renk süzgeci (uuid; CSV ya da tekrarlı anahtar)" }
+ *       - { in: query, name: width, schema: { type: string }, description: "En süzgeci (cm; ondalık, en çok 3 hane; CSV ya da tekrarlı anahtar; 180 = 180.000)" }
+ *     responses:
+ *       200:
+ *         description: "summary + byCustomer (metre ↓) + rows (tarih ↑) + rowsOmitted (süzgeçliyse zarfta `suzgec` (+`dusenSatir`); `meta.secenekler` müşteri/kumaş/renk/en seçici kaynağı, süzgeçten bağımsız)"
+ */
+router.get("/product-shipment-statement", ...reportGate("sales/product-shipment-statement"), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const input = productShipmentStatementQuerySchema.parse(req.query);
+    const range = resolveDateRange({ dateFrom: input.dateFrom, dateTo: input.dateTo });
+    const { data, secenekler, dusenSatir } = splitOptions(
+      await getProductShipmentStatement(range, { customerId: input.customerId, itemId: input.itemId, colorId: input.colorId, width: input.width }),
+    );
+    res.status(200).json(reportEnvelope(data, range, null, { suzgec: filterEcho(input, URUN_SEVK_ANAHTARLARI, dusenSatir), secenekler }));
   } catch (e) {
     next(e);
   }

@@ -130,6 +130,7 @@ import { TravelerTracePage } from "@/pages/Reports/Production/TravelerTracePage"
 import { BatchTracePage } from "@/pages/Reports/Production/BatchTracePage";
 import { SalesReportsHubPage } from "@/pages/Reports/Sales/SalesReportsHubPage";
 import { ReturnScorecardPage } from "@/pages/Reports/Sales/ReturnScorecardPage";
+import { ProductShipmentStatementPage } from "@/pages/Reports/Sales/ProductShipmentStatementPage";
 import { ShipmentScorecardPage } from "@/pages/Reports/Sales/ShipmentScorecardPage";
 import { DestinationMixPage } from "@/pages/Reports/Sales/DestinationMixPage";
 import { OpenOrderCoveragePage } from "@/pages/Reports/Sales/OpenOrderCoveragePage";
@@ -1219,6 +1220,14 @@ export const contentRoutes: RouteObject[] = [
     element: (
       <ProtectedRoute requirePermission="report:sales">
         <ReturnScorecardPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "reports/sales/product-shipment-statement",
+    element: (
+      <ProtectedRoute requirePermission="report:sales">
+        <ProductShipmentStatementPage />
       </ProtectedRoute>
     ),
   },

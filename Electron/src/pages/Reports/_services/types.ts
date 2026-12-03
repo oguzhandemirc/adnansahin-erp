@@ -33,6 +33,8 @@ export interface ReportSecenekler {
   customerId?: ReportAxisOption[];
   itemId?: ReportAxisOption[];
   colorId?: ReportAxisOption[];
+  /** En (cm): `code` normalize ondalık ("180", "152.5"), `ad` gösterim ("180 cm"); sayısal sıralı. */
+  width?: ReportAxisOption[];
   subcontractorId?: ReportAxisOption[];
   reasonCode?: ReportAxisOption[];
   /** Makine Karnesi: kaynak makine (havuz + pencerede görülen) — `ad` + `kod`. */
@@ -52,6 +54,7 @@ export interface ReportSuzgec {
   customerId?: string[];
   itemId?: string[];
   colorId?: string[];
+  width?: string[];
   subcontractorId?: string[];
   reasonCode?: string[];
   destination?: "DOMESTIC" | "EXPORT";

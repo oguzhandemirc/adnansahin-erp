@@ -98,6 +98,9 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   { key: "sales/return-scorecard", baslik: "İade Karnesi", soru: "Bu dönemde ne kadar mal iade edildi ve önceki döneme göre nasıl değişti?",
     sinif: "gelismis", izin: "report:sales", modul: "cekirdek:siparis-musteri", varsayilanGun: 30, tarih: "aralik-iso",
     panelYolu: "reports/sales/return-scorecard", uc: "/api/reports/sales/return-scorecard", kapiTasiyici: [{ dosya: "src/routes/reports/sales.routes.ts", yol: "/return-scorecard" }], yuzey: "yaprak" },
+  { key: "sales/product-shipment-statement", baslik: "Ürün Sevk Ekstresi", soru: "Bu kumaştan (desen, renk, en) kime ne kadar mal gönderdik?",
+    sinif: "basit", izin: "report:sales", modul: "cekirdek:siparis-musteri", varsayilanGun: 90, tarih: "aralik-iso",
+    panelYolu: "reports/sales/product-shipment-statement", uc: "/api/reports/sales/product-shipment-statement", kapiTasiyici: [{ dosya: "src/routes/reports/sales.routes.ts", yol: "/product-shipment-statement" }], yuzey: "yaprak" },
 
   // ── KALİTE ────────────────────────────────────────────────────────────────
   { key: "quality/scorecard", baslik: "Kalite Karnesi", soru: "Kalite kademeleri bu dönemde nasıl dağıldı, önceki döneme göre nasıl değişti?",
