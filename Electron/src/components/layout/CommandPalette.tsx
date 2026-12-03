@@ -26,6 +26,7 @@ import { usePreferences } from "@/providers/PreferencesProvider";
 import { useAuthStore } from "@/store/auth";
 import { isSuperadminGateOpen } from "@/lib/superadmin-gate";
 import { useTopLevelOpen } from "./tabs/use-tab-target";
+import { guardedLogout } from "./tabs/unsaved-guard";
 import { commandSections, findCommandEntry, type CommandEntry } from "./command-entries";
 import { foldSearchText } from "@/lib/search-fold";
 import { scoreCommandValue } from "./command-score";
@@ -157,7 +158,8 @@ export function CommandPalette({ open, onOpenChange, onShowHelp }: Props) {
       key: "logout",
       label: "Çıkış yap",
       icon: LogOut,
-      run: () => void logout().then(() => (window.location.hash = "#/login")),
+      // Kaydedilmemiş form varsa önce sorar (`guardedLogout`).
+      run: () => guardedLogout(() => void logout().then(() => (window.location.hash = "#/login"))),
     },
   ];
 

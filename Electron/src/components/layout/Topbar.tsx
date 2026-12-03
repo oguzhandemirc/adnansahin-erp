@@ -21,7 +21,7 @@ import { useAuthStore } from "@/store/auth";
 import { ChangePasswordDialog } from "@/components/auth/ChangePasswordDialog";
 import { useRoleAccess } from "@/hooks/useRoleAccess";
 import { upperTr } from "../../lib/tr-case";
-import { guardedNavigateActive } from "@/components/layout/tabs/unsaved-guard";
+import { guardedLogout, guardedNavigateActive } from "@/components/layout/tabs/unsaved-guard";
 
 interface Props {
   onToggleSidebar: () => void;
@@ -133,7 +133,7 @@ export function Topbar({ onToggleSidebar, onOpenCommand }: Props) {
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onSelect={() => {
-                void logout().then(() => (window.location.hash = "#/login"));
+                guardedLogout(() => void logout().then(() => (window.location.hash = "#/login")));
               }}
             >
               <LogOut className="mr-2 h-4 w-4" /> Çıkış

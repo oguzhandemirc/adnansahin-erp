@@ -8,15 +8,11 @@ import {
   subscribeUnsavedRequest,
   type UnsavedRequest,
   type UnsavedTabInfo,
-} from "./unsaved-guard";
+} from "./unsaved-prompt";
 
 function quoted(labels: string[]): string {
   const named = labels.filter(Boolean);
   return named.length ? named.map((l) => `“${l}”`).join(", ") : "Bu sekmedeki form";
-}
-
-function navigateText(labels: string[]): string {
-  return `${quoted(labels)} kaydedilmedi. Bu sekmede başka sayfaya geçerseniz değişiklikler kaybolur. Sayfayı yeni sekmede açarsanız form olduğu gibi kalır.`;
 }
 
 function tabLine(t: UnsavedTabInfo): string {
@@ -24,11 +20,54 @@ function tabLine(t: UnsavedTabInfo): string {
   return named.length ? `${t.title} — ${named.join(", ")}` : t.title;
 }
 
+/** Soru türüne göre metin + onay düğmesi. "discard" her türde veriyi atan onaydır. */
+function describe(request: UnsavedRequest): { text: string; confirm: string; list?: UnsavedTabInfo[] } {
+  switch (request.kind) {
+    case "navigate":
+      return {
+        text: `${quoted(request.labels)} kaydedilmedi. Bu sekmede başka sayfaya geçerseniz değişiklikler kaybolur. Sayfayı yeni sekmede açarsanız form olduğu gibi kalır.`,
+        confirm: "Değişiklikleri at ve geç",
+      };
+    case "leave":
+      return {
+        text: `${quoted(request.labels)} kaydedilmedi. Geri giderseniz değişiklikler kaybolur.`,
+        confirm: "Değişiklikleri at ve geç",
+      };
+    case "close": {
+      if (request.tabs.length === 1) {
+        const t = request.tabs[0]!;
+        const what = t.labels.some(Boolean) ? quoted(t.labels) : "form";
+        return {
+          text: `“${t.title}” sekmesinde ${what} kaydedilmedi. Sekmeyi kapatırsanız değişiklikler kaybolur.`,
+          confirm: "Kapat",
+        };
+      }
+      return {
+        text: `${request.tabs.length} sekmede kaydedilmemiş değişiklik var. Kapatırsanız aşağıdaki değişiklikler kaybolur.`,
+        confirm: "Kapat",
+        list: request.tabs,
+      };
+    }
+    case "logout":
+      return {
+        text: "Çıkış yaparsanız açık sekmelerin hepsi kapanır ve aşağıdaki kaydedilmemiş değişiklikler kaybolur.",
+        confirm: "Çıkış yap",
+        list: request.tabs,
+      };
+    case "install":
+      return {
+        text: "Güncelleme uygulamayı yeniden başlatır; aşağıdaki kaydedilmemiş değişiklikler kaybolur. Önce kaydetmek için “Sonra” deyin.",
+        confirm: "Güncellemeyi şimdi kur",
+        list: request.tabs,
+      };
+  }
+}
+
 /**
  * Kaydedilmemiş değişiklik sorusu — TabHost'ta TEK kopya (sekme dışında, global
  * modal: Esc Radix'te ⇒ Vazgeç). Pencere kapanışı/yenilemesi için `beforeunload`
  * da burada kurulur; Electron'da onu ana süreçteki `will-prevent-unload` sorusu
- * karşılar (`electron/main.ts`), yoksa pencere sessizce kapanmazdı.
+ * karşılar (`electron/unload-guard.ts`), yoksa pencere sessizce kapanmazdı.
  */
 export function UnsavedChangesDialog() {
   const request = useSyncExternalStore(subscribeUnsavedRequest, getUnsavedRequest);
@@ -48,44 +87,39 @@ export function UnsavedChangesDialog() {
   // Sunucu ayrılırken bekleyen soru askıda kalmasın.
   useEffect(() => () => answerUnsavedRequest("cancel"), []);
 
+  const d = request ? describe(request) : null;
   return (
     <Dialog open={request != null} onOpenChange={(open) => !open && answerUnsavedRequest("cancel")}>
-      {request && (
+      {request && d && (
         <DialogContent
           className="max-w-lg"
           onOpenAutoFocus={(e) => {
-            // Yerinde gezinmede odak veriyi KORUYAN seçenekte; kapatmada Vazgeç'te.
+            // Yerinde gezinmede odak veriyi KORUYAN seçenekte; diğerlerinde Vazgeç/Sonra'da.
             e.preventDefault();
             (request.kind === "navigate" ? primaryRef : cancelRef).current?.focus();
           }}
         >
           <DialogHeader>
             <DialogTitle>Kaydedilmemiş değişiklikler var</DialogTitle>
-            <DialogDescription>{describe(request)}</DialogDescription>
+            <DialogDescription>{d.text}</DialogDescription>
           </DialogHeader>
-          {request.kind === "close" && request.tabs.length > 1 && (
+          {d.list && (
             <ul className="max-h-48 list-disc space-y-1 overflow-y-auto pl-5 text-sm">
-              {request.tabs.map((t, i) => (
+              {d.list.map((t, i) => (
                 <li key={i}>{tabLine(t)}</li>
               ))}
             </ul>
           )}
           <DialogFooter>
             <Button ref={cancelRef} variant="outline" onClick={() => answerUnsavedRequest("cancel")}>
-              Vazgeç
+              {request.kind === "install" ? "Sonra" : "Vazgeç"}
             </Button>
-            {request.kind === "navigate" ? (
-              <>
-                <Button variant="destructive" onClick={() => answerUnsavedRequest("discard")}>
-                  Değişiklikleri at ve geç
-                </Button>
-                <Button ref={primaryRef} onClick={() => answerUnsavedRequest("new-tab")}>
-                  Yeni sekmede aç
-                </Button>
-              </>
-            ) : (
-              <Button variant="destructive" onClick={() => answerUnsavedRequest("discard")}>
-                Kapat
+            <Button variant="destructive" onClick={() => answerUnsavedRequest("discard")}>
+              {d.confirm}
+            </Button>
+            {request.kind === "navigate" && (
+              <Button ref={primaryRef} onClick={() => answerUnsavedRequest("new-tab")}>
+                Yeni sekmede aç
               </Button>
             )}
           </DialogFooter>
@@ -93,14 +127,4 @@ export function UnsavedChangesDialog() {
       )}
     </Dialog>
   );
-}
-
-function describe(request: UnsavedRequest): string {
-  if (request.kind === "navigate") return navigateText(request.labels);
-  if (request.tabs.length === 1) {
-    const t = request.tabs[0]!;
-    const what = t.labels.some(Boolean) ? quoted(t.labels) : "form";
-    return `“${t.title}” sekmesinde ${what} kaydedilmedi. Sekmeyi kapatırsanız değişiklikler kaybolur.`;
-  }
-  return `${request.tabs.length} sekmede kaydedilmemiş değişiklik var. Kapatırsanız aşağıdaki değişiklikler kaybolur.`;
 }

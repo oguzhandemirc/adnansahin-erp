@@ -1,10 +1,11 @@
-import { app, BrowserWindow, dialog, nativeImage, shell } from "electron";
+import { app, BrowserWindow, nativeImage, shell } from "electron";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import log from "electron-log/main.js";
 import { registerIpcHandlers } from "./ipc/index.js";
 import { startDiscoveryIfNeeded } from "./ipc/discovery.ipc.js";
 import { buildAppMenu } from "./menu.js";
+import { attachUnloadGuard } from "./unload-guard.js";
 import { APP_ID, WINDOW_TITLE } from "@shared/channel";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -73,24 +74,8 @@ async function createMainWindow(): Promise<void> {
   // Pencere başlığı yalnız kanaldan gelir: splash'in ve renderer'ın <title>'ı onu ezmesin.
   mainWindow.on("page-title-updated", (event) => event.preventDefault());
 
-  // Renderer kaydedilmemiş form varken `beforeunload`ı iptal eder (`UnsavedChangesDialog`).
-  // Electron bunu SESSİZCE uygular: soru yoksa pencere kapanmaz/yenilenmez ve kullanıcı
-  // nedenini bilemez. Burada kendi sorumuzu sorarız; "Değişiklikleri at" ⇒ preventDefault = yine de kapat.
-  mainWindow.webContents.on("will-prevent-unload", (event) => {
-    const win = mainWindow;
-    const choice = win && !win.isDestroyed()
-      ? dialog.showMessageBoxSync(win, {
-          type: "warning",
-          buttons: ["Vazgeç", "Değişiklikleri at ve devam et"],
-          defaultId: 0,
-          cancelId: 0,
-          title: "Kaydedilmemiş değişiklikler var",
-          message: "Kaydedilmemiş değişiklikler var",
-          detail: "Açık bir formda kaydedilmemiş değişiklik var. Devam ederseniz bu değişiklikler kaybolur.",
-        })
-      : 1;
-    if (choice === 1) event.preventDefault();
-  });
+  // Kaydedilmemiş form varken kapanış/yenileme sorusu; güncelleme kurulumu sormaz (unload-guard.ts).
+  attachUnloadGuard(() => mainWindow);
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url);

@@ -7,6 +7,9 @@ import { useClientPolicy } from "@/hooks/useClientPolicy";
 import { isBelowMinimum } from "@/lib/version-compare";
 import { ApiEndpointDialog } from "@/components/settings/ApiEndpointDialog";
 import { IS_ELECTRON } from "@/lib/runtime-env";
+import { unsavedTabsInfo } from "./tabs/unsaved-guard";
+import type { UnsavedTabInfo } from "./tabs/unsaved-prompt";
+import { MinimizedUpdateBar, UnsavedInstallConfirm } from "./update-gate-unsaved";
 
 /**
  * Kapı açıldıktan sonra kurulumun kendiliğinden başlamasına kalan süre.
@@ -137,7 +140,31 @@ export function UpdateGate({ girisEkrani }: { girisEkrani: boolean }) {
     return () => clearInterval(t);
   }, [hazir, kuruluyor, kurulumHatasi, geriSayim]);
 
+  // Kaydedilmemiş form (2026-12-03): elle "Şimdi kur" önce kapının kartında sorar;
+  // "Sonra" kapıyı küçültür (panele dönülür) ve geri sayımı BİR KEZ tam süreye
+  // uzatır. Süre dolunca kurulum yine kendiliğinden başlar — güncelleme zorunlu.
+  const [onay, setOnay] = useState<UnsavedTabInfo[] | null>(null);
+  const [kucuk, setKucuk] = useState(false);
+  const ertelendi = useRef(false);
+  const kurIste = () => {
+    const kirli = girisEkrani ? [] : unsavedTabsInfo();
+    setKucuk(false);
+    if (kirli.length > 0) setOnay(kirli);
+    else kur();
+  };
+  const sonra = () => {
+    setOnay(null);
+    if (politikaKilidi) return;
+    setKucuk(true);
+    if (!ertelendi.current) {
+      ertelendi.current = true;
+      setKalan((k) => Math.max(k, GERI_SAYIM_SN));
+    }
+  };
+
   const kur = () => {
+    setOnay(null);
+    setKucuk(false);
     if (kuruldu.current) return;
     kuruldu.current = true;
     setKuruluyor(true);
@@ -166,6 +193,7 @@ export function UpdateGate({ girisEkrani }: { girisEkrani: boolean }) {
 
   // --- Kapı açık -----------------------------------------------------------
   const paketBekleniyor = politikaKilidi && !hazir;
+  if (kucuk && !paketBekleniyor) return <MinimizedUpdateBar remaining={sureMetni(kalan)} onInstall={kurIste} />;
 
   return (
     <div
@@ -250,6 +278,8 @@ export function UpdateGate({ girisEkrani }: { girisEkrani: boolean }) {
               </>
             )}
           </>
+        ) : onay ? (
+          <UnsavedInstallConfirm tabs={onay} canDefer={!politikaKilidi} onInstall={kur} onLater={sonra} />
         ) : (
           <>
             <p className="mb-1 text-sm">
@@ -279,7 +309,7 @@ export function UpdateGate({ girisEkrani }: { girisEkrani: boolean }) {
                 sonra kurulum kendiliğinden başlayacak.
               </p>
             )}
-            <Button type="button" className="w-full gap-2" onClick={kur} disabled={kuruluyor}>
+            <Button type="button" className="w-full gap-2" onClick={kurIste} disabled={kuruluyor}>
               <RefreshCw className={`h-4 w-4 ${kuruluyor ? "animate-spin" : ""}`} />
               {kuruluyor ? "Kuruluyor…" : "Şimdi kur ve yeniden başlat"}
             </Button>

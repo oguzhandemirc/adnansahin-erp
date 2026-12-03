@@ -2,71 +2,26 @@ import { useTabsStore } from "@/store/tabs";
 import { tabPathname } from "./tab-meta";
 import { idsToClose, type CloseScope } from "./tab-close";
 import { isTabUnsaved, unsavedLabels } from "./unsaved-changes";
+import { canGoBackTab } from "./history-depth";
+import { askUnsaved, confirmLeave, type UnsavedTabInfo } from "./unsaved-prompt";
 
 /**
  * Kaydedilmemiş form KAPISI (2026-12-03) — aktif sekmeyi yerinde değiştiren üst
- * düzey gezinme ve sekme kapatma önce buradan geçer. Kirli form yoksa bugünkü
- * davranış AYNEN ve SENKRON koşar; varsa `UnsavedChangesDialog` sorulur.
+ * düzey gezinme, sekme kapatma, oturumu kapatma ve güncelleme kurulumu önce
+ * buradan geçer. Kirli form yoksa bugünkü davranış AYNEN ve SENKRON koşar; varsa
+ * `UnsavedChangesDialog` sorulur (soru kanalı `unsaved-prompt.ts`).
  *
  * Kalıp tarayıcı/VS Code: yerinde gezinmede birincil seçenek veriyi KORUYAN
  * yoldur ("Yeni sekmede aç" — eski sekme ve formu olduğu gibi kalır); veriyi atan
  * seçenek yıkıcı stilde ve açık adla durur; Esc/Vazgeç hiçbir şeyi değiştirmez.
  */
 
-export type UnsavedChoice = "new-tab" | "discard" | "cancel";
-
-export interface UnsavedTabInfo {
-  title: string;
-  labels: string[];
-}
-
-export type UnsavedRequest =
-  | { kind: "navigate"; labels: string[] }
-  | { kind: "close"; tabs: UnsavedTabInfo[] };
-
-interface Pending {
-  request: UnsavedRequest;
-  resolve: (choice: UnsavedChoice) => void;
-}
-
-let pending: Pending | null = null;
-const listeners = new Set<() => void>();
-
-function emit() {
-  listeners.forEach((l) => l());
-}
-
-/** Diyalog sunucusunun aboneliği (useSyncExternalStore). */
-export function subscribeUnsavedRequest(cb: () => void): () => void {
-  listeners.add(cb);
-  return () => {
-    listeners.delete(cb);
-  };
-}
-
-export function getUnsavedRequest(): UnsavedRequest | null {
-  return pending?.request ?? null;
-}
-
-export function answerUnsavedRequest(choice: UnsavedChoice): void {
-  const p = pending;
-  if (!p) return;
-  pending = null;
-  emit();
-  p.resolve(choice);
-}
-
-/**
- * Kullanıcıya sor. Diyalog sunucusu mount değilse (sekme kabuğu dışı) "cancel" —
- * FAIL-CLOSED: soramadığımız veriyi sessizce atmayız. Yeni soru eskisini iptal eder.
- */
-export function askUnsaved(request: UnsavedRequest): Promise<UnsavedChoice> {
-  if (listeners.size === 0) return Promise.resolve("cancel");
-  if (pending) answerUnsavedRequest("cancel");
-  return new Promise((resolve) => {
-    pending = { request, resolve };
-    emit();
-  });
+/** Kirli sekmeler (şerit sırasıyla, başlık + form adları) — toplu sorularda listelenir. */
+export function unsavedTabsInfo(ids?: readonly string[]): UnsavedTabInfo[] {
+  const { tabs } = useTabsStore.getState();
+  return tabs
+    .filter((t) => (!ids || ids.includes(t.id)) && isTabUnsaved(t.id))
+    .map((t) => ({ title: t.title, labels: unsavedLabels(t.id) }));
 }
 
 /**
@@ -92,20 +47,47 @@ export function guardedNavigateActive(path: string, opts?: { state?: unknown }):
   });
 }
 
+/** Aktif sekmede bir adım geri (Alt+←, fare geri tuşu) — kirliyse "at ve geç / vazgeç" sorar. */
+export function guardedBackActive(): void {
+  const { activeId } = useTabsStore.getState();
+  // Geri gidecek adım yoksa `backActive` hiçbir şey yapmaz → boşuna sorma.
+  if (!activeId || !canGoBackTab(activeId)) return;
+  confirmLeave(activeId, () => useTabsStore.getState().backActive());
+}
+
 /**
  * Kapatılacak sekmelerden kirli olanlar varsa onay ister; onaylanırsa (ya da kirli
  * yoksa hemen) `close` koşar. Tekli ve toplu kapatma aynı kapıdan geçer.
  */
 export function guardTabClose(scope: CloseScope, anchorId: string | null, close: () => void): void {
-  const { tabs } = useTabsStore.getState();
-  const ids = idsToClose(tabs, anchorId, scope);
-  const dirty = tabs.filter((t) => ids.includes(t.id) && isTabUnsaved(t.id));
+  const ids = idsToClose(useTabsStore.getState().tabs, anchorId, scope);
+  confirmBulk("close", unsavedTabsInfo(ids), close);
+}
+
+/**
+ * KULLANICININ başlattığı çıkış (üst çubuk menüsü, komut paleti): oturum sınırı
+ * bütün sekmeleri kapatır (`bindTabsToSession`), kirli olanların hepsi listelenir.
+ * ⚠️ Zorunlu çıkışlar (401, boşta kalma, oturum süresi) sorulmaz — bekletilemezler.
+ */
+export function guardedLogout(logout: () => void): void {
+  confirmBulk("logout", unsavedTabsInfo(), logout);
+}
+
+/**
+ * KULLANICININ başlattığı güncelleme kurulumu (Ayarlar → Güncelleme). Kurulum
+ * pencereyi kapatır; ana süreç o kapanışta artık soru SORMAZ (NSIS ile çakışmasın,
+ * `electron/unload-guard.ts`) — soru burada, kurulumdan ÖNCE sorulur.
+ */
+export function guardedInstall(install: () => void): void {
+  confirmBulk("install", unsavedTabsInfo(), install);
+}
+
+function confirmBulk(kind: "close" | "logout" | "install", dirty: UnsavedTabInfo[], proceed: () => void): void {
   if (dirty.length === 0) {
-    close();
+    proceed();
     return;
   }
-  const info = dirty.map((t) => ({ title: t.title, labels: unsavedLabels(t.id) }));
-  void askUnsaved({ kind: "close", tabs: info }).then((choice) => {
-    if (choice === "discard") close();
+  void askUnsaved({ kind, tabs: dirty }).then((choice) => {
+    if (choice === "discard") proceed();
   });
 }

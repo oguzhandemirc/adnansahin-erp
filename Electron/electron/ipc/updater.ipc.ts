@@ -8,6 +8,7 @@ import {
   UPDATE_FIRST_CHECK_DELAY_MS,
 } from "@shared/update-schedule";
 import { deleteSecureValue, readSecureValue, writeSecureValue } from "./secure-store.ipc.js";
+import { allowUnloadWithoutPrompt } from "../unload-guard.js";
 
 // electron-updater CommonJS'tir; main ESM olarak derlendiği için named import
 // çalışmaz (`externalizeDepsPlugin` paketi dışarıda bıraktığından Node'un CJS
@@ -179,6 +180,9 @@ export function registerUpdaterIpc(): void {
     // olduğu için Windows yine de bir kez yönetici izni sorar; kullanıcı "Evet"
     // dedikten sonrası sessizdir. isForceRunAfter=true → kurulumdan sonra
     // uygulama kendiliğinden geri açılır (operatör boş ekranla kalmasın).
+    // Kaydedilmemiş form sorusu renderer'da kurulumdan ÖNCE soruldu; kapanışta
+    // `will-prevent-unload` sorusu NSIS ile çakışmasın (`electron/unload-guard.ts`).
+    allowUnloadWithoutPrompt();
     setImmediate(() => updater().quitAndInstall(true, true));
   });
 
