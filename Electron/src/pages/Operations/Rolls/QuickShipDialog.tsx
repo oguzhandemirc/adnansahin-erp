@@ -226,7 +226,7 @@ export function QuickShipDialog({ open, onOpenChange, initialRolls = [], onShipp
               </p>
             ) : (
               <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-muted/80 text-[11px] uppercase text-muted-foreground backdrop-blur">
+                <thead className="sticky top-0 bg-muted/80 text-xs uppercase text-muted-foreground backdrop-blur">
                   <tr>
                     <th className="px-3 py-2 text-left">Barkod</th>
                     <th className="px-3 py-2 text-left">Kumaş / Renk</th>
@@ -238,7 +238,7 @@ export function QuickShipDialog({ open, onOpenChange, initialRolls = [], onShipp
                   {rolls.map((r) => (
                     <tr key={r.id} className="border-t">
                       {/* Barkodsuz top MEŞRU — etiket basmayan kullanıcıda olağan. */}
-                      <td className="px-3 py-2 font-mono text-xs">{r.barcode ?? "—"}</td>
+                      <td className="px-3 py-2 font-mono text-sm">{r.barcode ?? "—"}</td>
                       <td className="px-3 py-2">
                         {r.itemName}
                         {r.colorName ? ` · ${r.colorName}` : ""}

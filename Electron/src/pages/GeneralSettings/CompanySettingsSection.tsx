@@ -229,7 +229,7 @@ function LogoField() {
           ) : dataUrl ? (
             <img src={dataUrl} alt="Belge logosu" className="max-h-full max-w-full object-contain" />
           ) : (
-            <span className="px-2 text-center text-[11px] text-muted-foreground">Logo yok</span>
+            <span className="px-2 text-center text-xs text-muted-foreground">Logo yok</span>
           )}
         </div>
         <div className="flex flex-col gap-2">

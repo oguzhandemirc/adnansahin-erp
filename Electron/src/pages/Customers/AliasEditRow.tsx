@@ -74,7 +74,7 @@ export function ColorLabel({ color }: { color: { code: string; name: string; hex
         className={cn("h-3 w-3 shrink-0 rounded-full border border-black/10", !color.hex && "bg-muted")}
         style={color.hex ? { backgroundColor: color.hex } : undefined}
       />
-      <span className="font-mono text-xs text-muted-foreground">{color.code}</span>
+      <span className="font-mono text-sm text-muted-foreground">{color.code}</span>
       <span className="truncate font-medium">{color.name}</span>
     </>
   );

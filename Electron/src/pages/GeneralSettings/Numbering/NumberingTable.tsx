@@ -56,7 +56,7 @@ function NumberingRow({
               {/* Kullanıcının KENDİ çözebileceği kilit vurgulu rozet alır. */}
               <Badge
                 variant={userCanResolve(row) ? "default" : "secondary"}
-                className="shrink-0 whitespace-nowrap px-1.5 py-0 text-[10px]"
+                className="shrink-0 whitespace-nowrap px-1.5 py-0 text-xs"
               >
                 {lockBadge(row.lockKind)}
               </Badge>
@@ -65,20 +65,20 @@ function NumberingRow({
           )}
         </div>
       </td>
-      <td className="px-3 py-2.5 align-top font-mono text-xs">{row.prefix}</td>
+      <td className="px-3 py-2.5 align-top font-mono text-sm">{row.prefix}</td>
       <td className="hidden px-3 py-2.5 align-top text-xs sm:table-cell">{row.dateSegment}</td>
       <td className="hidden px-3 py-2.5 align-top text-xs sm:table-cell">{row.digits}</td>
-      <td className="px-3 py-2.5 align-top font-mono text-xs">
+      <td className="px-3 py-2.5 align-top font-mono text-sm">
         {row.preview}
         {/* TÜKENME LİSTEDE de görünür (K8): biçimi kilitli seride (top barkodu)
             kullanıcı kapasitenin dolduğunu başka hiçbir yerde göremiyordu. */}
         {row.exhaustion?.warn && (
-          <div className="mt-0.5 text-[10px] font-medium text-destructive">
+          <div className="mt-0.5 text-xs font-medium text-destructive">
             {row.exhaustion.used?.toLocaleString("tr-TR")}/{row.exhaustion.limit?.toLocaleString("tr-TR")} — sınıra yaklaşıldı
           </div>
         )}
         {row.pending && (
-          <div className="mt-0.5 text-[10px] text-amber-700 dark:text-amber-400">
+          <div className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">
             {new Date(row.pending.effectiveFrom).toLocaleDateString("tr-TR")} → {row.pending.preview}
           </div>
         )}

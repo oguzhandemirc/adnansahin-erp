@@ -38,10 +38,10 @@ function Thumb({ item, onEdit, onRemove, disabled }: { item: DraftAttachment; on
         )}
       </button>
       <div className="flex items-center gap-1 px-2 py-1">
-        <span className="min-w-0 flex-1 truncate text-[11px]" title={item.name}>
+        <span className="min-w-0 flex-1 truncate text-xs" title={item.name}>
           {item.source === "screenshot" ? "Ekran görüntüsü" : item.name}
         </span>
-        <span className="shrink-0 text-[10px] text-muted-foreground">{formatBytes(item.size)}</span>
+        <span className="shrink-0 text-xs text-muted-foreground">{formatBytes(item.size)}</span>
       </div>
       <div className="absolute right-1 top-1 flex gap-1">
         {image && (

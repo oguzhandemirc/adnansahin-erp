@@ -42,7 +42,7 @@ export function StopReclassLedgerDialog({ target, labelOf, onClose }: Props) {
             {rows.map((r) => (
               <li key={r.id} className="flex flex-col gap-1 py-2">
                 <span className="flex flex-wrap items-center gap-2">
-                  <span className="text-muted-foreground font-mono text-xs">{formatDateTime(r.createdAt)}</span>
+                  <span className="text-muted-foreground font-mono text-sm">{formatDateTime(r.createdAt)}</span>
                   <span>{r.actedBy?.fullName ?? "—"}</span>
                 </span>
                 <span className="flex flex-wrap items-center gap-2">

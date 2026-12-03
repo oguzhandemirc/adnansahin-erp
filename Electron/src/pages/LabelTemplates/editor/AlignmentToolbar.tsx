@@ -47,7 +47,7 @@ export function AlignmentToolbar({ count, hasGroup, onAlign, onDistribute, onGro
   if (count < 2) return null;
   return (
     <div className="flex items-center gap-0.5 rounded-md border bg-card px-1 py-0.5">
-      <span className="px-1 text-[10px] font-medium text-muted-foreground">{count} seçili</span>
+      <span className="px-1 text-xs font-medium text-muted-foreground">{count} seçili</span>
       {ALIGNS.map(({ mode, title, icon: Icon }) => (
         <Button key={mode} type="button" size="icon" variant="ghost" className="h-6 w-6"
           title={title} onClick={() => onAlign(mode)}>

@@ -122,7 +122,7 @@ export function OrderLinesEditor({ value, onChange, error, lineErrors, customerI
 
       {value.length > 0 && (
         // ⑤ Başlık satırı bir kez — kalem satırlarıyla aynı grid şablonu (tablo gibi hizalı).
-        <div className={cn(lineGridCols(pricingEnabled), "hidden px-2 text-[11px] font-medium uppercase text-muted-foreground lg:grid")} data-testid="order-line-headers">
+        <div className={cn(lineGridCols(pricingEnabled), "hidden px-2 text-xs font-medium uppercase text-muted-foreground lg:grid")} data-testid="order-line-headers">
           {LINE_HEADERS.base.map((h) => (
             <span key={h}>{h}</span>
           ))}

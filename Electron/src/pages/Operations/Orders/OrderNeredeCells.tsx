@@ -19,7 +19,7 @@ export function NeredeCell({ order }: { order: Pick<Order, "nerede"> }) {
         className="whitespace-normal text-left"
       />
       {n.overdueText && (
-        <Badge variant="destructive" className="text-[10px]" data-testid="nerede-overdue">
+        <Badge variant="destructive" className="text-xs" data-testid="nerede-overdue">
           {n.overdueText}
         </Badge>
       )}

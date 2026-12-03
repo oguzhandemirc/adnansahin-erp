@@ -48,7 +48,7 @@ export function RouteDesignerTemplatePanel({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium">Bu rotayı şablon olarak kaydet</span>
-          <span className="block text-[11px] text-muted-foreground">
+          <span className="block text-xs text-muted-foreground">
             Sonraki iş emirlerinde "Şablondan başla" ile tek tıkla gelir
           </span>
         </span>
@@ -86,7 +86,7 @@ export function RouteDesignerTemplatePanel({
                   className="mt-1"
                   autoFocus
                 />
-                <p className="mt-1 text-[11px] text-muted-foreground">Kod otomatik atanır.</p>
+                <p className="mt-1 text-xs text-muted-foreground">Kod otomatik atanır.</p>
               </div>
               {customerId && (
                 <label className="flex cursor-pointer items-center gap-2 text-xs">

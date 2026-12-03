@@ -121,7 +121,7 @@ function qualityColumn(grades: readonly QualityGrade[]): ColumnDef<Roll> {
         return (
           <Badge
             variant="destructive"
-            className="text-[10px]"
+            className="text-xs"
             style={gradeRow.color ? { backgroundColor: gradeRow.color } : undefined}
           >
             {grade}
@@ -132,7 +132,7 @@ function qualityColumn(grades: readonly QualityGrade[]): ColumnDef<Roll> {
         return (
           <Badge
             variant="outline"
-            className="text-[10px] border-warning text-warning"
+            className="text-xs border-warning text-warning"
             style={gradeRow.color ? { borderColor: gradeRow.color, color: gradeRow.color } : undefined}
           >
             {grade}
@@ -157,9 +157,9 @@ const BASE_ROLL_COLUMNS: ColumnDef<Roll>[] = [
     meta: { label: "Barkod" },
     cell: ({ row }) =>
       row.original.barcode ? (
-        <span className="font-mono text-xs">{row.original.barcode}</span>
+        <span className="font-mono text-sm">{row.original.barcode}</span>
       ) : (
-        <Badge variant="outline" className="text-[10px]">
+        <Badge variant="outline" className="text-xs">
           Açık Kumaş
         </Badge>
       ),
@@ -202,14 +202,14 @@ const BASE_ROLL_COLUMNS: ColumnDef<Roll>[] = [
       return (
         <div className="flex flex-wrap gap-0.5">
           {props.slice(0, 2).map((p) => (
-            <Badge key={p.propertyId} variant="muted" className="text-[10px]">
+            <Badge key={p.propertyId} variant="muted" className="text-xs">
               {/* SEÇİM tipli özellikte DEĞER de basılır — liste ile detay panelinin
                   aynı topu farklı anlatmaması için (RollDetailSheet ile aynı kural). */}
               {p.value ? `${p.property.name}: ${p.value.name}` : p.property.name}
             </Badge>
           ))}
           {props.length > 2 && (
-            <Badge variant="muted" className="text-[10px]">
+            <Badge variant="muted" className="text-xs">
               +{props.length - 2}
             </Badge>
           )}
@@ -226,7 +226,7 @@ const BASE_ROLL_COLUMNS: ColumnDef<Roll>[] = [
       const variant =
         state === "bitmis" ? "default" : state === "arsiv" ? "muted" : "outline";
       return (
-        <Badge variant={variant} className="text-[10px]">
+        <Badge variant={variant} className="text-xs">
           {processingLabels[state]}
         </Badge>
       );
@@ -250,7 +250,7 @@ const BASE_ROLL_COLUMNS: ColumnDef<Roll>[] = [
           ? activeCategoryOf(row.original)
           : null;
       return cat ? (
-        <Badge variant="outline" className="text-[10px]">
+        <Badge variant="outline" className="text-xs">
           {cat.name}
         </Badge>
       ) : (
@@ -347,7 +347,7 @@ const BASE_ROLL_COLUMNS: ColumnDef<Roll>[] = [
         <div className="min-w-0">
           <div className="truncate text-xs font-medium">{step.station.name}</div>
           {step.workOrder?.workOrderNumber && (
-            <div className="truncate font-mono text-[10px] text-muted-foreground">
+            <div className="truncate font-mono text-sm text-muted-foreground">
               {step.workOrder.workOrderNumber}
             </div>
           )}
@@ -368,7 +368,7 @@ const BASE_ROLL_COLUMNS: ColumnDef<Roll>[] = [
       const src = row.original.entrySource;
       if (!src) return <span className="text-muted-foreground">—</span>;
       return (
-        <Badge variant="muted" className="text-[10px] whitespace-nowrap">
+        <Badge variant="muted" className="text-xs whitespace-nowrap">
           {rollEntrySourceLabels[src as keyof typeof rollEntrySourceLabels] ?? src}
         </Badge>
       );
@@ -390,7 +390,7 @@ const BASE_ROLL_COLUMNS: ColumnDef<Roll>[] = [
         <div className="min-w-0">
           <div className="truncate text-xs">{u?.fullName ?? u?.username ?? "—"}</div>
           {m?.name && (
-            <div className="truncate text-[10px] text-muted-foreground">{m.name}</div>
+            <div className="truncate text-xs text-muted-foreground">{m.name}</div>
           )}
         </div>
       );
@@ -439,7 +439,7 @@ const BASE_ROLL_COLUMNS: ColumnDef<Roll>[] = [
     enableSorting: false,
     cell: ({ row }) =>
       row.original.markedForKartela ? (
-        <Badge className="text-[10px] border-transparent bg-[#7c3aed] text-white hover:bg-[#7c3aed]">
+        <Badge className="text-xs border-transparent bg-[#7c3aed] text-white hover:bg-[#7c3aed]">
           Kartelalık
         </Badge>
       ) : null,
@@ -515,11 +515,11 @@ const BASE_ROLL_COLUMNS: ColumnDef<Roll>[] = [
           <div className="flex flex-col gap-0.5">
             <Badge
               variant="outline"
-              className="w-fit text-[10px] border-amber-500 text-amber-600"
+              className="w-fit text-xs border-amber-500 text-amber-600"
             >
               Çuvalda
             </Badge>
-            <span className="text-[10px] leading-tight text-muted-foreground">
+            <span className="text-xs leading-tight text-muted-foreground">
               {scope}
               {r.sack ? ` · ${r.sack.sackNo}` : ""}
             </span>
@@ -528,7 +528,7 @@ const BASE_ROLL_COLUMNS: ColumnDef<Roll>[] = [
       }
       // Ne çuvalda ne sevkiyatta olan depo topu = gerçek serbest stok.
       if (r.status === RollStatus.WAREHOUSE) {
-        return <span className="text-[10px] text-emerald-600">Serbest</span>;
+        return <span className="text-xs text-emerald-600">Serbest</span>;
       }
       return <span className="text-muted-foreground">—</span>;
     },

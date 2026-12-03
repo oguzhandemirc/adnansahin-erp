@@ -134,7 +134,7 @@ function DispatchDetail({ id }: { id: string }) {
                 <TableBody>
                   {d.items.map((it) => (
                     <TableRow key={it.id}>
-                      <TableCell className="font-mono text-xs">{it.roll.barcode ?? "—"}</TableCell>
+                      <TableCell className="font-mono text-sm">{it.roll.barcode ?? "—"}</TableCell>
                       <TableCell>
                         {it.roll.item.name}
                         {it.roll.color ? ` · ${it.roll.color.name}` : ""}
@@ -153,7 +153,7 @@ function DispatchDetail({ id }: { id: string }) {
                 <div className="text-xs font-medium text-muted-foreground">İlgili Kabuller</div>
                 {d.receipts.map((r) => (
                   <div key={r.id} className="text-sm">
-                    <span className="font-mono text-xs">{r.receiptNo}</span> · {fmtDate(r.receivedAt)}
+                    <span className="font-mono text-sm">{r.receiptNo}</span> · {fmtDate(r.receivedAt)}
                   </div>
                 ))}
               </div>
@@ -223,7 +223,7 @@ function ReceiptDetail({ id }: { id: string }) {
                 <TableBody>
                   {r.items.map((it) => (
                     <TableRow key={it.id}>
-                      <TableCell className="font-mono text-xs">
+                      <TableCell className="font-mono text-sm">
                         {it.consumedRoll.barcode ?? "—"}
                       </TableCell>
                       <TableCell>
@@ -253,7 +253,7 @@ function ReceiptDetail({ id }: { id: string }) {
                 <TableBody>
                   {r.swatches.map((s) => (
                     <TableRow key={s.id}>
-                      <TableCell className="font-mono text-xs">{s.cardNumber}</TableCell>
+                      <TableCell className="font-mono text-sm">{s.cardNumber}</TableCell>
                       <TableCell>
                         {s.item.name}
                         {s.color ? ` · ${s.color.name}` : ""}

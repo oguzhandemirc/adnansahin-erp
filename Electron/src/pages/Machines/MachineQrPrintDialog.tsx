@@ -45,7 +45,7 @@ export function MachineQrPrintDialog({
           <QRCodeSVG value={machine?.code ?? ""} size={180} level="M" />
           <div className="text-lg font-bold leading-tight">{machine?.name}</div>
           {machine?.station?.name && <div className="text-sm">{machine.station.name}</div>}
-          <div className="font-mono text-xs">{machine?.code}</div>
+          <div className="font-mono text-sm">{machine?.code}</div>
         </div>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>

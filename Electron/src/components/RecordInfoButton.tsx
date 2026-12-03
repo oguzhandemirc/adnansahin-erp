@@ -91,7 +91,7 @@ export function RecordInfoButton({ table, id, createdAt, updatedAt, className }:
       <PopoverContent align="end" className="w-72 text-xs">
         <div className="space-y-2">
           <div>
-            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+            <div className="text-xs uppercase tracking-wide text-muted-foreground">
               Oluşturulma
             </div>
             <div className="font-medium">{fmt(createdAt)}</div>
@@ -100,7 +100,7 @@ export function RecordInfoButton({ table, id, createdAt, updatedAt, className }:
             </div>
           </div>
           <div className="border-t pt-2">
-            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+            <div className="text-xs uppercase tracking-wide text-muted-foreground">
               Son değişiklik
             </div>
             <div className="font-medium">{fmt(updatedAt)}</div>
@@ -124,10 +124,10 @@ export function RecordInfoButton({ table, id, createdAt, updatedAt, className }:
           {/* Kaynak rozeti — yalnız audit/arşivden geldiğinde. Kolondan gelen
               bilgi "normal" durumdur, rozet göstermek gürültü olur. */}
           {info?.source === "archive" && (
-            <div className="text-[10px] text-muted-foreground">arşivlenmiş işlem kaydından</div>
+            <div className="text-xs text-muted-foreground">arşivlenmiş işlem kaydından</div>
           )}
           {info?.source === "audit" && (
-            <div className="text-[10px] text-muted-foreground">işlem kaydından</div>
+            <div className="text-xs text-muted-foreground">işlem kaydından</div>
           )}
           <button
             type="button"
@@ -135,7 +135,7 @@ export function RecordInfoButton({ table, id, createdAt, updatedAt, className }:
               setOpen(false);
               setHistoryOpen(true);
             }}
-            className="mt-1 w-full rounded border border-primary/40 px-2 py-1 text-[11px] font-medium text-primary hover:bg-primary/5"
+            className="mt-1 w-full rounded border border-primary/40 px-2 py-1 text-xs font-medium text-primary hover:bg-primary/5"
           >
             Tüm geçmiş →
           </button>

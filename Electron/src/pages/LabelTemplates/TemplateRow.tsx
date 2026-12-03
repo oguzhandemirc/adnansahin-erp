@@ -47,19 +47,19 @@ export function PoolRow({
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="font-medium">{t.name}</span>
           {defaultFor.map((d) => (
-            <Badge key={d.kind} variant="muted" className="gap-1 text-[10px]">
+            <Badge key={d.kind} variant="muted" className="gap-1 text-xs">
               <Star className="h-3 w-3" /> {labelKindLabels[d.kind]} varsayılanı
             </Badge>
           ))}
-          {t.standalone && <Badge variant="secondary" className="text-[10px]">Serbest</Badge>}
-          {!t.isActive && <Badge variant="outline" className="text-[10px]">Pasif</Badge>}
+          {t.standalone && <Badge variant="secondary" className="text-xs">Serbest</Badge>}
+          {!t.isActive && <Badge variant="outline" className="text-xs">Pasif</Badge>}
         </div>
-        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
           {(t.variants ?? []).length === 0 ? (
             <span title="Kanvas varyantı yok — eski akış düzeninde basılır">akış düzeni (varyantsız)</span>
           ) : (
             (t.variants ?? []).map((v) => (
-              <span key={v.id} className="rounded border px-1 font-mono text-[10px]" title={v.name}>
+              <span key={v.id} className="rounded border px-1 font-mono text-sm" title={v.name}>
                 {v.isPrimary && "★"}{Number(v.widthMm)}×{Number(v.heightMm)}
               </span>
             ))

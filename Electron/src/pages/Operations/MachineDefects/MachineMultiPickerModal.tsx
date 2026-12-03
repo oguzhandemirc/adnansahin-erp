@@ -61,7 +61,7 @@ export function MachineMultiPickerModal({ value, onChange, options }: Props) {
                 <label className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm hover:bg-accent/50">
                   <Checkbox checked={chosen.has(o.id)} onCheckedChange={() => toggle(o.id)} />
                   <span className="min-w-0 flex-1 truncate">{o.label}</span>
-                  {o.sub ? <span className="shrink-0 text-[11px] text-muted-foreground">{o.sub}</span> : null}
+                  {o.sub ? <span className="shrink-0 text-xs text-muted-foreground">{o.sub}</span> : null}
                 </label>
               </li>
             ))}

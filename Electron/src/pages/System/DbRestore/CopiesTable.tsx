@@ -68,9 +68,9 @@ export function CopiesTable({
               return (
                 <TableRow key={c.name}>
                   <TableCell>
-                    <div className="font-mono text-xs">{c.name}</div>
+                    <div className="font-mono text-sm">{c.name}</div>
                     {c.sourceBackup && (
-                      <div className="text-[11px] text-muted-foreground">
+                      <div className="text-xs text-muted-foreground">
                         kaynak: {c.sourceBackup}
                       </div>
                     )}
@@ -78,7 +78,7 @@ export function CopiesTable({
                   <TableCell>
                     <Badge variant={meta.variant}>{meta.label}</Badge>
                     {meta.hint && (
-                      <div className="mt-0.5 text-[11px] text-muted-foreground">{meta.hint}</div>
+                      <div className="mt-0.5 text-xs text-muted-foreground">{meta.hint}</div>
                     )}
                   </TableCell>
                   <TableCell className="tabular-nums">

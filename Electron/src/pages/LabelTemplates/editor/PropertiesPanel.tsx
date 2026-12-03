@@ -43,7 +43,7 @@ function NumField({ label, value, onChange, min = 0, max = 500, step = 0.5 }: {
 }) {
   return (
     <div className="space-y-1">
-      <Label className="text-[10px] text-muted-foreground">{label}</Label>
+      <Label className="text-xs text-muted-foreground">{label}</Label>
       <Input
         type="number"
         className="h-7 text-xs"
@@ -101,7 +101,7 @@ export function PropertiesPanel({ element: el, multiCount = 0, catalog, onChange
         </div>
       </div>
       {skipped.length > 0 && (
-        <p className="rounded bg-amber-50 px-2 py-1 text-[10px] text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+        <p className="rounded bg-amber-50 px-2 py-1 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
           {skipped.join(", ")} dilinde basılmaz — o yazıcılarda bu eleman atlanır.
         </p>
       )}
@@ -111,12 +111,12 @@ export function PropertiesPanel({ element: el, multiCount = 0, catalog, onChange
         <NumField label="Y (mm)" value={el.y} onChange={(v) => onChange({ y: v } as Partial<LabelElement>)} />
       </div>
       <div className="flex items-center gap-1">
-        <span className="text-[10px] text-muted-foreground">Tuvale ortala:</span>
-        <Button type="button" size="sm" variant="outline" className="h-6 gap-1 px-2 text-[10px]"
+        <span className="text-xs text-muted-foreground">Tuvale ortala:</span>
+        <Button type="button" size="sm" variant="outline" className="h-6 gap-1 px-2 text-xs"
           onClick={onCenterX} title="Yatayda tuval ortasına">
           <AlignHorizontalSpaceAround className="h-3 w-3" /> Yatay
         </Button>
-        <Button type="button" size="sm" variant="outline" className="h-6 gap-1 px-2 text-[10px]"
+        <Button type="button" size="sm" variant="outline" className="h-6 gap-1 px-2 text-xs"
           onClick={onCenterY} title="Dikeyde tuval ortasına">
           <AlignVerticalSpaceAround className="h-3 w-3" /> Dikey
         </Button>
@@ -124,18 +124,18 @@ export function PropertiesPanel({ element: el, multiCount = 0, catalog, onChange
 
       {el.type === "field" && (
         <div className="space-y-1">
-          <Label className="text-[10px] text-muted-foreground">Veri alanı</Label>
+          <Label className="text-xs text-muted-foreground">Veri alanı</Label>
           <Select value={el.bind} onValueChange={(v) => onChange({ bind: v } as Partial<LabelElement>)}>
             <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
               {catalog.map((f) => (
                 <SelectItem key={f.key} value={f.key} className="text-xs">
-                  {f.defaultLabel} <span className="font-mono text-[9px] text-muted-foreground">({f.key})</span>
+                  {f.defaultLabel} <span className="font-mono text-sm text-muted-foreground">({f.key})</span>
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <Label className="text-[10px] text-muted-foreground">Başlık (boş = yalnız değer)</Label>
+          <Label className="text-xs text-muted-foreground">Başlık (boş = yalnız değer)</Label>
           <Input className="h-7 text-xs" value={el.label ?? ""} placeholder="örn. Müşteri"
             onChange={(e) => onChange({ label: e.target.value } as Partial<LabelElement>)} />
         </div>
@@ -143,7 +143,7 @@ export function PropertiesPanel({ element: el, multiCount = 0, catalog, onChange
 
       {el.type === "text" && (
         <div className="space-y-1">
-          <Label className="text-[10px] text-muted-foreground">Metin (Enter = alt satır)</Label>
+          <Label className="text-xs text-muted-foreground">Metin (Enter = alt satır)</Label>
           <Textarea className="min-h-14 text-xs leading-tight" rows={3} value={el.text}
             placeholder={"1. satır\n2. satır"}
             onChange={(e) => onChange({ text: e.target.value } as Partial<LabelElement>)} />
@@ -163,7 +163,7 @@ export function PropertiesPanel({ element: el, multiCount = 0, catalog, onChange
           {el.hMm != null && (() => {
             const a = achievedTextStyleMm(el.hMm, el.wr ?? 1);
             return (
-              <p className="rounded bg-muted/40 px-2 py-1 text-[10px] text-muted-foreground">
+              <p className="rounded bg-muted/40 px-2 py-1 text-xs text-muted-foreground">
                 Fiilen basılacak: <strong>≈{a.hMm.toFixed(1)}mm</strong> × oran{" "}
                 <strong>{a.scaleX.toFixed(2)}</strong> — DÖRT DİLDE AYNI (ortak payda).
               </p>
@@ -171,7 +171,7 @@ export function PropertiesPanel({ element: el, multiCount = 0, catalog, onChange
           })()}
           <div className="grid grid-cols-2 items-end gap-2">
             <div className="space-y-1">
-              <Label className="text-[10px] text-muted-foreground">Dönüş</Label>
+              <Label className="text-xs text-muted-foreground">Dönüş</Label>
               <Select value={String(el.rot ?? 0)} onValueChange={(v) => onChange({ rot: Number(v) as CanvasRotation } as Partial<LabelElement>)}>
                 <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -188,7 +188,7 @@ export function PropertiesPanel({ element: el, multiCount = 0, catalog, onChange
           </div>
           {/* Yatay hizalama — çapa=x (sol/orta/sağ). Çok satırda satırları hizalar. */}
           <div className="space-y-1">
-            <Label className="text-[10px] text-muted-foreground">Hizalama (çapa = X)</Label>
+            <Label className="text-xs text-muted-foreground">Hizalama (çapa = X)</Label>
             <div className="flex gap-1">
               {([
                 ["left", AlignLeft, "Sola"],
@@ -205,7 +205,7 @@ export function PropertiesPanel({ element: el, multiCount = 0, catalog, onChange
           </div>
           {/* Harf dönüşümü — Otomatik (dokunma) / BÜYÜK / küçük (Türkçe-duyarlı). */}
           <div className="space-y-1">
-            <Label className="text-[10px] text-muted-foreground">Harf</Label>
+            <Label className="text-xs text-muted-foreground">Harf</Label>
             <div className="flex gap-1">
               {([
                 [undefined, "Otomatik"],
@@ -213,14 +213,14 @@ export function PropertiesPanel({ element: el, multiCount = 0, catalog, onChange
                 ["lower", "küçük"],
               ] as const).map(([val, label]) => (
                 <Button key={label} type="button" size="sm" variant={(el.textCase ?? undefined) === val ? "default" : "outline"}
-                  className="h-7 flex-1 px-1 text-[10px]"
+                  className="h-7 flex-1 px-1 text-xs"
                   onClick={() => onChange({ textCase: val } as Partial<LabelElement>)}>
                   {label}
                 </Button>
               ))}
             </div>
           </div>
-          <p className="text-[10px] leading-snug text-muted-foreground">
+          <p className="text-xs leading-snug text-muted-foreground">
             ORTAK PAYDA: dört dil (PPLA/PPLB/ZPL/HTML) AYNI boyut kombinasyonunu ve
             AYNI metni (Türkçe→ASCII) basar — eleman dilden dile farklı görünmez.
             Genişlik oranı dar/geniş; "kalın" görünümü de oran verir. Köşe tutamacı:
@@ -241,7 +241,7 @@ export function PropertiesPanel({ element: el, multiCount = 0, catalog, onChange
           <NumField label="Bar yüksekliği (mm)" value={el.hMm ?? 9} min={3} max={40}
             onChange={(v) => onChange({ hMm: v } as Partial<LabelElement>)} />
           <div className="space-y-1">
-            <Label className="text-[10px] text-muted-foreground">Kalınlık (modül)</Label>
+            <Label className="text-xs text-muted-foreground">Kalınlık (modül)</Label>
             <Select value={String(el.mw ?? 2)}
               onValueChange={(v) => onChange({ mw: Number(v) } as Partial<LabelElement>)}>
               <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
@@ -258,7 +258,7 @@ export function PropertiesPanel({ element: el, multiCount = 0, catalog, onChange
             <Checkbox checked={el.human !== false} onCheckedChange={(v) => onChange({ human: v === true } as Partial<LabelElement>)} />
             Gömülü okunur satır (barkoda bağlı)
           </label>
-          <p className="col-span-2 text-[10px] leading-snug text-muted-foreground">
+          <p className="col-span-2 text-xs leading-snug text-muted-foreground">
             Barkod eklerken kod, altında AYRI ve bağımsız bir öğe olarak da gelir
             (tuvalde tek başına seçilip taşınır). Bu kutu ise koda barkoda GÖMÜLÜ,
             barkodla birlikte hareket eden bir satır ekler — ikisi birden açık olursa
@@ -268,7 +268,7 @@ export function PropertiesPanel({ element: el, multiCount = 0, catalog, onChange
             <div className="col-span-2 grid grid-cols-2 gap-2 rounded bg-muted/30 p-2">
               <NumField label="Kod yüksekliği (mm)" value={el.humanHMm} min={1} max={20} step={0.5}
                 onChange={(v) => onChange({ humanHMm: Math.max(1, Math.min(20, v)) } as Partial<LabelElement>)} />
-              <p className="flex items-end text-[10px] leading-snug text-muted-foreground">
+              <p className="flex items-end text-xs leading-snug text-muted-foreground">
                 Boş = küçük varsayılan. Kod barkoda göre ortalanır.
               </p>
               <NumField label="Kodu kaydır X (mm)" value={el.humanDx ?? 0} min={-100} max={100} step={0.5}
@@ -277,7 +277,7 @@ export function PropertiesPanel({ element: el, multiCount = 0, catalog, onChange
                 onChange={(v) => onChange({ humanDy: v } as Partial<LabelElement>)} />
             </div>
           )}
-          <p className="col-span-2 text-[10px] leading-snug text-muted-foreground">
+          <p className="col-span-2 text-xs leading-snug text-muted-foreground">
             Ara değer (örn. 2.5) BASILAMAZ: termal kafa sabit nokta ızgarasıdır — çubuk
             genişliği çubuk başına TAM SAYI dot'tur (203dpi'da 1 dot=0.125mm). Kademeler
             barkodu orantılı genişletir; mm değerleri örnek barkod uzunluğuna göre yaklaşıktır.
@@ -316,20 +316,20 @@ export function PropertiesPanel({ element: el, multiCount = 0, catalog, onChange
               Birim eki: "m" (örn. 230,5m)
             </label>
             {el.glyphHMm != null && (
-              <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-[10px]"
+              <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-xs"
                 onClick={() => onChange({ glyphHMm: undefined } as Partial<LabelElement>)}>
                 Otomatik boyut
               </Button>
             )}
           </div>
-          <p className="text-[10px] leading-snug text-muted-foreground">
+          <p className="text-xs leading-snug text-muted-foreground">
             Değer yüksekliği boş = banda otomatik sığdırılır. Dolu = metin elemanları
             gibi en yakın basılabilir kombinasyona oturur (dört dilde aynı). İnce/kalın
             görünümü genişlik oranı verir — ters (siyah zemin) bantta ayrıca "kalın"
             seçeneği yoktur.
           </p>
           <div className="space-y-1">
-            <Label className="text-[10px] text-muted-foreground">Değer dönüşü</Label>
+            <Label className="text-xs text-muted-foreground">Değer dönüşü</Label>
             <Select value={String(el.rot ?? 90)} onValueChange={(v) => onChange({ rot: Number(v) as CanvasRotation } as Partial<LabelElement>)}>
               <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -340,12 +340,12 @@ export function PropertiesPanel({ element: el, multiCount = 0, catalog, onChange
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-[10px] leading-snug text-muted-foreground">
+            <p className="text-xs leading-snug text-muted-foreground">
               Dikey bant için dar+uzun (örn. 9×40), yatay bant için geniş+kısa (örn. 40×9)
               boyut + uygun dönüşü seçin.
             </p>
           </div>
-          <p className="text-[10px] leading-snug text-muted-foreground">
+          <p className="text-xs leading-snug text-muted-foreground">
             PPLB (saha yazıcınız) / ZPL / HTML: <strong>siyah zemin + beyaz değer</strong>.
             PPLA (Datamax): ters-renk DPL'de güvenilmez → çerçeveli (kutu + siyah dikey
             değer, her zaman okunur). Fark önizlemede dil seçerek görülür.

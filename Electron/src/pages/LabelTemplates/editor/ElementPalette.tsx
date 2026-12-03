@@ -63,14 +63,14 @@ function IconPaletteSection({ onAddIcon }: { onAddIcon: (iconKey: string) => voi
       >
         {open ? <ChevronDown className="h-3 w-3 shrink-0" /> : <ChevronRight className="h-3 w-3 shrink-0" />}
         <span className="flex-1 text-left">Bakım Sembolleri</span>
-        {icons.length > 0 && <span className="text-[9px] font-normal">({icons.length})</span>}
+        {icons.length > 0 && <span className="text-xs font-normal">({icons.length})</span>}
       </button>
       {open &&
         (isLoading ? (
           <Skeleton className="mt-1.5 h-10 w-full" />
         ) : (
           <div className="mt-1.5 space-y-2">
-            <p className="text-[10px] leading-snug text-muted-foreground">
+            <p className="text-xs leading-snug text-muted-foreground">
               ZPL/HTML tam basar; PPLA/PPLB dilinde atlanır (raster baskı hariç).
             </p>
             {categories.map((cat) => {
@@ -78,7 +78,7 @@ function IconPaletteSection({ onAddIcon }: { onAddIcon: (iconKey: string) => voi
               if (group.length === 0) return null;
               return (
                 <div key={cat.key}>
-                  <h5 className="mb-1 text-[10px] font-medium text-muted-foreground">{cat.label}</h5>
+                  <h5 className="mb-1 text-xs font-medium text-muted-foreground">{cat.label}</h5>
                   <div className="flex flex-wrap gap-1">
                     {group.map((ic) => (
                       <button
@@ -130,7 +130,7 @@ export function ElementPalette({ onAddField, onAddStructural, onAddIcon, preview
                 <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 <span className="flex-1 truncate">{label}</span>
                 {skipped.length > 0 && (
-                  <span className="rounded bg-muted px-1 text-[9px] text-muted-foreground" title={`${skipped.join(", ")} dilinde basılmaz`}>
+                  <span className="rounded bg-muted px-1 text-xs text-muted-foreground" title={`${skipped.join(", ")} dilinde basılmaz`}>
                     {skipped.join(",")}✕
                   </span>
                 )}
@@ -147,7 +147,7 @@ export function ElementPalette({ onAddField, onAddStructural, onAddIcon, preview
         <h4 className="mb-1.5 text-xs font-semibold text-muted-foreground">
           Veri Alanları
         </h4>
-        <p className="mb-1.5 text-[10px] leading-snug text-muted-foreground">
+        <p className="mb-1.5 text-xs leading-snug text-muted-foreground">
           Alan o baskı bağlamında değersizse etikette boş kalır (kayma olmaz).
         </p>
         {catalogQ.isLoading ? (
@@ -170,7 +170,7 @@ export function ElementPalette({ onAddField, onAddStructural, onAddIcon, preview
                   <Plus className="h-3 w-3 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-xs">{fieldLabel(f, previewKind)}</span>
-                    <span className="block truncate font-mono text-[9px] text-muted-foreground">
+                    <span className="block truncate font-mono text-sm text-muted-foreground">
                       {/* "tüm bağlamlar" eşiği bağlam SAYISINDAN türer — hardcoded 3
                           yeni bağlam (SACK) eklenince sessizce yanlışlanıyordu. */}
                       {f.key} · {f.kinds.length === Object.keys(labelKindLabels).length ? "tüm bağlamlar" : f.kinds.map((k) => labelKindLabels[k].split(" ")[0]).join("+")}

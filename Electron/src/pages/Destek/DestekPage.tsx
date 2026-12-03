@@ -96,7 +96,7 @@ export function DestekPage() {
             {f.label}
           </Chip>
         ))}
-        <span className="ml-auto text-[11px] text-muted-foreground">{DISCLOSURE}</span>
+        <span className="ml-auto text-xs text-muted-foreground">{DISCLOSURE}</span>
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(16rem,22rem)_1fr]">
         <div className="min-h-0 border-r">

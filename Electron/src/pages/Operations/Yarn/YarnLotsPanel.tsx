@@ -108,7 +108,7 @@ function LotTable({ rows, onToggle, busy, onDone }: { rows: YarnLotRow[]; onTogg
             <tr key={r.id} className={`border-t ${r.isActive ? "" : "opacity-60"}`}>
               <td className="p-2 font-mono">{r.lotNo}</td>
               <td className="p-2">
-                {r.item.name} <span className="font-mono text-xs text-muted-foreground">{r.item.code}</span>
+                {r.item.name} <span className="font-mono text-sm text-muted-foreground">{r.item.code}</span>
               </td>
               <td className="p-2">
                 {r.supplier?.name ?? <span className="text-muted-foreground">—</span>}

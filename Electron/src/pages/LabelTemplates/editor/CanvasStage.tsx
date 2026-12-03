@@ -308,7 +308,7 @@ export function CanvasStage({ canvas, state, zoom, onZoom, lint, onPadChange }: 
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-[11px] text-muted-foreground">
+        <div className="text-xs text-muted-foreground">
           Tuval: <strong>{canvas.widthMm}×{canvas.heightMm} mm</strong> · Ctrl+tık çoklu seç ·
           Ctrl+A tümü · Ctrl+Z/Y geri-yinele · Ctrl+C/V kopyala · Ctrl+G grupla
         </div>
@@ -340,7 +340,7 @@ export function CanvasStage({ canvas, state, zoom, onZoom, lint, onPadChange }: 
             onClick={() => onZoom(Math.max(MIN_ZOOM, zoom - 1))} title="Uzaklaş">
             <ZoomOut className="h-3.5 w-3.5" />
           </Button>
-          <span className="w-10 text-center font-mono text-[11px]">{zoom}x</span>
+          <span className="w-10 text-center font-mono text-sm">{zoom}x</span>
           <Button type="button" size="icon" variant="ghost" className="h-7 w-7"
             onClick={() => onZoom(Math.min(MAX_ZOOM, zoom + 1))} title="Yakınlaş">
             <ZoomIn className="h-3.5 w-3.5" />
@@ -349,19 +349,19 @@ export function CanvasStage({ canvas, state, zoom, onZoom, lint, onPadChange }: 
       </div>
 
       {onPadChange && (
-        <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span className="font-medium">Kenar boşluğu (mm):</span>
           {([["top", "Üst"], ["right", "Sağ"], ["bottom", "Alt"], ["left", "Sol"]] as [keyof CanvasPad, string][]).map(
             ([side, lbl]) => (
               <label key={side} className="flex items-center gap-1">
-                <span className="text-[10px]">{lbl}</span>
+                <span className="text-xs">{lbl}</span>
                 <Input
                   type="number"
                   min={0}
                   step={0.5}
                   value={pd[side]}
                   onChange={(e) => setPadSide(side, Number(e.target.value))}
-                  className="h-6 w-14 px-1.5 text-[11px]"
+                  className="h-6 w-14 px-1.5 text-xs"
                 />
               </label>
             ),
@@ -375,7 +375,7 @@ export function CanvasStage({ canvas, state, zoom, onZoom, lint, onPadChange }: 
               sıfırla
             </button>
           )}
-          <span className="text-[10px] italic">Elemanlar bu alana sıkışır; kesikli mavi çizgi kılavuzdur.</span>
+          <span className="text-xs italic">Elemanlar bu alana sıkışır; kesikli mavi çizgi kılavuzdur.</span>
         </div>
       )}
 

@@ -35,7 +35,7 @@ export function DeviceHeaderCard({ device }: { device: DeviceDetail }) {
           ) : (
             <Badge variant="muted">Onay bekliyor</Badge>
           )}
-          <span className="ml-auto font-mono text-xs text-muted-foreground">
+          <span className="ml-auto font-mono text-sm text-muted-foreground">
             {device.deviceId}
           </span>
         </div>

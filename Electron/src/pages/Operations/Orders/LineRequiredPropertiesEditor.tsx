@@ -89,7 +89,7 @@ export function LineRequiredPropertiesEditor({ itemId, value, onChange, extraAct
   return (
     <div className="flex flex-wrap items-center gap-1">
       {selectedById.map((p) => (
-        <Badge key={p.id} variant="muted" className="gap-1 pr-1 text-[10px]">
+        <Badge key={p.id} variant="muted" className="gap-1 pr-1 text-xs">
           {p.name}
           <button
             type="button"

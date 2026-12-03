@@ -18,7 +18,7 @@ export function UserFootprintHeaderCard({ user }: { user: AdminUserDetail }) {
       <CardContent className="space-y-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-base font-semibold">{user.fullName}</span>
-          <span className="font-mono text-xs text-muted-foreground">{user.username}</span>
+          <span className="font-mono text-sm text-muted-foreground">{user.username}</span>
           {user.isActive ? <Badge>Aktif</Badge> : <Badge variant="muted">Pasif</Badge>}
           <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
             <ShieldCheck className="h-3.5 w-3.5" />

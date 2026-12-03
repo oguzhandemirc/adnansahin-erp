@@ -72,7 +72,7 @@ function Row({
         <div className={cn("text-sm leading-tight", !v.visible && "text-muted-foreground line-through")}>
           {row.label}
         </div>
-        {row.hint && <div className="text-[11px] leading-tight text-muted-foreground">{row.hint}</div>}
+        {row.hint && <div className="text-xs leading-tight text-muted-foreground">{row.hint}</div>}
       </div>
 
       {v.canLabel ? (
@@ -198,18 +198,18 @@ function Group({
         ) : (
           <span aria-hidden="true" />
         )}
-        <div className="min-w-0 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <div className="min-w-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
           {group.title}
           {group.toggleSection && !sectionOn && " — kapalı"}
         </div>
         {group.reorderTable ? (
-          <span className="col-span-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <span className="col-span-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Kolon başlığı
           </span>
         ) : (
           <>
-            <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Punto</span>
-            <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Kalınlık</span>
+            <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Punto</span>
+            <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Kalınlık</span>
           </>
         )}
         <span aria-hidden="true" />

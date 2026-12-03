@@ -680,7 +680,7 @@ function PasteBlock({ onPaste }: { onPaste: (text: string, firstRowIsHeader: boo
           onChange={(e) => setText(e.target.value)}
           placeholder={"Excel'de hücreleri seçip kopyalayın, buraya yapıştırın."}
           rows={5}
-          className="w-full rounded-md border bg-background p-2 font-mono text-xs"
+          className="w-full rounded-md border bg-background p-2 font-mono text-sm"
         />
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <label className="flex cursor-pointer items-center gap-1.5">
@@ -710,7 +710,7 @@ function PasteBlock({ onPaste }: { onPaste: (text: string, firstRowIsHeader: boo
           </Button>
         </div>
         {!firstRowIsHeader && (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Başlıksız blokta sütunları elle eşlemeniz gerekir. Satır numaraları
             yapıştırdığınız bloğa göredir (dosya yok).
           </p>
@@ -993,7 +993,7 @@ function Stat({ label, value, className }: { label: string; value: number; class
       <div className={`text-lg font-semibold tabular-nums ${className ?? ""}`}>
         {value.toLocaleString("tr-TR")}
       </div>
-      <div className="text-[11px] text-muted-foreground">{label}</div>
+      <div className="text-xs text-muted-foreground">{label}</div>
     </div>
   );
 }

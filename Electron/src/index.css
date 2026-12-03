@@ -414,6 +414,24 @@ html[data-density="compact"] {
   font-size: 14px;
 }
 
+/* Kişisel yazı boyutu (`lib/font-scale.ts`) — yoğunlukla BİLEŞİK kök ölçeği.
+   normal = öznitelik yok (kural yok, bugünkü boyut). Yalnız ekranda: baskı
+   (.print-area, window.print) bugünkü boyutta kalır. */
+@media screen {
+  html[data-font-scale="large"] {
+    font-size: 17.5px;
+  }
+  html[data-font-scale="xlarge"] {
+    font-size: 19px;
+  }
+  html[data-density="compact"][data-font-scale="large"] {
+    font-size: 15.5px;
+  }
+  html[data-density="compact"][data-font-scale="xlarge"] {
+    font-size: 16.5px;
+  }
+}
+
 /* App geneli zemin — düz renk yerine accent-tonlu çok hafif radial derinlik. */
 .app-bg {
   background-color: hsl(var(--background));

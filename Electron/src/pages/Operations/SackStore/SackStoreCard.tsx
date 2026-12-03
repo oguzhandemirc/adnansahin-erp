@@ -58,7 +58,7 @@ export function SackStoreCard({ shipment, scannedCount, onOpen, onDispatch }: Pr
               {/* Saha #22: yurtiçi/yurtdışı rozeti — farkedilebilirlik (sıkı ayrım değil) */}
               <span
                 className={cn(
-                  "rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+                  "rounded px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide",
                   shipment.destination === "EXPORT"
                     ? "bg-sky-500/15 text-sky-600 dark:text-sky-300"
                     : "bg-muted text-muted-foreground",
@@ -73,10 +73,10 @@ export function SackStoreCard({ shipment, scannedCount, onOpen, onDispatch }: Pr
               {/* Saha #21: şube/cari KODU kimlik olarak görünür; gümrük no ayrı ve etiketli —
                   cari kodu gümrük numarası yerine GEÇMEZ (yalnız yurtdışında, yalnız kayıtlıysa). */}
               {(shipment.branch?.code || shipment.customer.code) && (
-                <span className="ml-1 font-mono text-xs">· {shipment.branch?.code || shipment.customer.code}</span>
+                <span className="ml-1 font-mono text-sm">· {shipment.branch?.code || shipment.customer.code}</span>
               )}
               {procedureCodeView(shipment).goster && procedureCodeView(shipment).deger && (
-                <span className="ml-1 font-mono text-xs">· Gümrük: {procedureCodeView(shipment).deger}</span>
+                <span className="ml-1 font-mono text-sm">· Gümrük: {procedureCodeView(shipment).deger}</span>
               )}
             </div>
             {shipment.createdAt && (
@@ -110,7 +110,7 @@ export function SackStoreCard({ shipment, scannedCount, onOpen, onDispatch }: Pr
         </div>
 
         {/* İçeriği gör ipucu */}
-        <div className="flex items-center justify-end gap-1 text-[11px] text-muted-foreground">
+        <div className="flex items-center justify-end gap-1 text-xs text-muted-foreground">
           {shipment.rollCount} top · içeriği görmek için tıkla
           <ChevronRight className="h-3.5 w-3.5" />
         </div>
@@ -149,7 +149,7 @@ function Stat({
 }) {
   return (
     <div className="rounded border bg-card p-2">
-      <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+      <div className="flex items-center gap-1 text-xs text-muted-foreground">
         <Icon className="h-3 w-3" /> {label}
       </div>
       <div className="mt-0.5 text-sm font-semibold tabular-nums">

@@ -98,7 +98,7 @@ export function ActivityArchivePage() {
             Belirtilen aydan eski kayıtlar arşiv tablosuna taşınır ve aktif tablodan silinir.
             İşlem batch'li çalışır; tüm uygun kayıtlar bitene kadar otomatik tekrar eder.
           </p>
-          <p className="mt-2 text-[11px] text-muted-foreground">
+          <p className="mt-2 text-xs text-muted-foreground">
             <span className="font-medium">Otomatik çalışma:</span> Backend her 30 günde bir 6 aydan
             eski log'ları kendisi arşivler. Son otomatik çalışma:{" "}
             <span className="font-medium text-foreground">
@@ -182,7 +182,7 @@ function StatCard({
         {label}
       </div>
       <div className="mt-2 text-2xl font-semibold tabular-nums">{value}</div>
-      <p className="mt-1 text-[11px] text-muted-foreground">{hint}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
     </Card>
   );
 }

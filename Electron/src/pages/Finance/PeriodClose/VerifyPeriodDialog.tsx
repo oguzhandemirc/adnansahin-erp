@@ -96,7 +96,7 @@ export function PeriodVerifyDialogBase({ targetId, summary, fmtMoney, queryKey, 
           <>
             <div className="overflow-hidden rounded-md border">
               <table className="w-full text-sm">
-                <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+                <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2 text-left">Ölçüm</th>
                     <th className="px-3 py-2 text-right">Bakiye</th>

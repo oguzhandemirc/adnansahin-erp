@@ -119,7 +119,7 @@ function CustomerFilter({
           ))}
         </SelectContent>
       </Select>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Müşteri seçilince o müşteriye bağlı etiketler + genel (bağsız) etiketler
         listelenir. Genel etiketler her müşteride görünür.
       </p>
@@ -159,14 +159,14 @@ function TemplateRow({ template: t, onPick }: { template: LabelTemplate; onPick:
     <li className="flex flex-wrap items-center gap-2 p-3 text-sm">
       <div className="min-w-0 flex-1">
         <span className="font-medium">{t.name}</span>
-        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
           {variants.length === 0 ? (
             <span title="Kanvas varyantı yok — baskı için Stüdyoda bir boyut ekleyin">
               boyut yok
             </span>
           ) : (
             variants.map((v) => (
-              <span key={v.id} className="rounded border px-1 font-mono text-[10px]" title={v.name}>
+              <span key={v.id} className="rounded border px-1 font-mono text-sm" title={v.name}>
                 {v.isPrimary && "★"}
                 {Number(v.widthMm)}×{Number(v.heightMm)}
               </span>

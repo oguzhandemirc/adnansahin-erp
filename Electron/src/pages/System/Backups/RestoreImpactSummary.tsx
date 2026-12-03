@@ -23,7 +23,7 @@ export function RestoreImpactSummary({ impact }: { impact: RestoreImpact }) {
   return (
     <div className="space-y-3">
       <div className="rounded-lg border p-3 text-sm">
-        <div className="font-mono text-xs">{impact.file.name}</div>
+        <div className="font-mono text-sm">{impact.file.name}</div>
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
           <dt className="text-muted-foreground">Boyut</dt>
           <dd className="tabular-nums">{fmtBytes(impact.file.sizeBytes)}</dd>

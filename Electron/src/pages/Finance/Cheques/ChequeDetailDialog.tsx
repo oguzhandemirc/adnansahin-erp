@@ -49,7 +49,7 @@ interface Props {
 function Field({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <div className="text-[11px] uppercase text-muted-foreground">{label}</div>
+      <div className="text-xs uppercase text-muted-foreground">{label}</div>
       <div className="text-sm">{value || "—"}</div>
     </div>
   );

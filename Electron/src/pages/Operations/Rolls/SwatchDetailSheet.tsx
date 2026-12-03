@@ -81,7 +81,7 @@ export function SwatchDetailSheet({ swatch, open, onOpenChange }: Props) {
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1">
                   <div className="text-xs text-muted-foreground">Kumaş</div>
                   <div>
-                    <span className="font-mono text-xs">{swatch.item?.code}</span>{" "}
+                    <span className="font-mono text-sm">{swatch.item?.code}</span>{" "}
                     · {swatch.item?.name}
                   </div>
 
@@ -125,7 +125,7 @@ export function SwatchDetailSheet({ swatch, open, onOpenChange }: Props) {
                           <Badge
                             key={p.propertyId}
                             variant="muted"
-                            className="text-[10px]"
+                            className="text-xs"
                           >
                             {p.property.name}
                           </Badge>
@@ -139,7 +139,7 @@ export function SwatchDetailSheet({ swatch, open, onOpenChange }: Props) {
               </CardContent>
             </Card>
 
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-xs text-muted-foreground">
               Oluşturma: {safeFormat(swatch.createdAt, "dd.MM.yyyy HH:mm")}
             </div>
 

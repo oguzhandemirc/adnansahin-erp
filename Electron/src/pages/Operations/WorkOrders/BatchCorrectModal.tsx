@@ -193,7 +193,7 @@ export function BatchCorrectModal({
               {total > 0 && (
                 <button
                   type="button"
-                  className="text-[11px] font-medium text-primary hover:underline"
+                  className="text-xs font-medium text-primary hover:underline"
                   onClick={() =>
                     setSelected(allSelected ? new Set() : new Set(rolls.map((r) => r.id)))
                   }
@@ -236,12 +236,12 @@ export function BatchCorrectModal({
               </ul>
             )}
             {mode === "split" && selected.size > 0 && selected.size === total && (
-              <div className="mt-1 text-[11px] text-warning">
+              <div className="mt-1 text-xs text-warning">
                 Bölmede partinin bir kısmı kaynakta kalmalı — TÜM toplar seçilemez.
               </div>
             )}
             {selected.size > 0 && (
-              <div className="mt-1 text-right text-[11px] text-muted-foreground">
+              <div className="mt-1 text-right text-xs text-muted-foreground">
                 Seçili: {formatNumber(totalMeters, 0)} m
               </div>
             )}

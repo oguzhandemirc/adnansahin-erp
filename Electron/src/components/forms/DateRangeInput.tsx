@@ -32,7 +32,7 @@ export function DateRangeInput({ from, to, onFrom, onTo, disabled, className, in
       <span className="text-muted-foreground" aria-hidden>–</span>
       <DatePickerInput id={idPrefix ? `${idPrefix}-to` : undefined} aria-label={toLabel} title={`${toLabel} (gün sonu dahil)`} placeholder="Bitiş" value={to} onChange={onTo} disabled={disabled} invalid={inverted} className={cn("w-[150px]", inputClassName)} />
       {inverted && (
-        <span role="status" aria-live="polite" className="basis-full text-[11px] text-amber-700 dark:text-amber-400">
+        <span role="status" aria-live="polite" className="basis-full text-xs text-amber-700 dark:text-amber-400">
           Bitiş tarihi başlangıçtan önce — aralık boş sonuç verir.
         </span>
       )}

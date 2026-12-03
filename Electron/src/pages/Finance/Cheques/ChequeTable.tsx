@@ -69,7 +69,7 @@ export function ChequeTable({ rows, onDetail, onAction, selection }: Props) {
   return (
     <div className="overflow-hidden rounded-md border">
       <table className="w-full text-sm">
-        <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+        <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
           <tr>
             {selection && (
               <th className="w-9 px-3 py-2">
@@ -120,29 +120,29 @@ export function ChequeTable({ rows, onDetail, onAction, selection }: Props) {
                     </span>
                   </td>
                 )}
-                <td className="px-3 py-2 font-mono text-xs">
+                <td className="px-3 py-2 font-mono text-sm">
                   {c.docNo}
                   {c.serialNo && (
-                    <div className="text-[11px] text-muted-foreground">Seri: {c.serialNo}</div>
+                    <div className="text-xs text-muted-foreground">Seri: {c.serialNo}</div>
                   )}
                 </td>
                 <td className="px-3 py-2">
                   <div className="font-medium">{DOCTYPE_LABEL[c.docType]}</div>
-                  <div className="text-[11px] text-muted-foreground">{KIND_LABEL[c.kind]}</div>
+                  <div className="text-xs text-muted-foreground">{KIND_LABEL[c.kind]}</div>
                 </td>
                 <td className="px-3 py-2">
                   <div className="font-medium">{cariName(c.cari)}</div>
                   {c.endorsedToCari && (
                     // Ciro edilen taraf ciro sonrası da saklanır; "çek kimde"
                     // sorusunun cevabı satırda görünmeli.
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-xs text-muted-foreground">
                       Ciro: {cariName(c.endorsedToCari)}
                     </div>
                   )}
                 </td>
                 <td className="px-3 py-2 text-muted-foreground">
                   <div>{c.drawerName ?? "—"}</div>
-                  {c.bankName && <div className="text-[11px]">{c.bankName}</div>}
+                  {c.bankName && <div className="text-xs">{c.bankName}</div>}
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap text-xs text-muted-foreground">
                   {/* İKİ TARİH AYRI ETİKETLE (SINIF 1) — etiketsiz tek tarih
@@ -154,12 +154,12 @@ export function ChequeTable({ rows, onDetail, onAction, selection }: Props) {
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">
                   <span className={DUE_TONE_CLASS[tone]}>{fmtDate(c.dueDate)}</span>
-                  {hint && <div className={cn("text-[11px]", DUE_TONE_CLASS[tone])}>{hint}</div>}
+                  {hint && <div className={cn("text-xs", DUE_TONE_CLASS[tone])}>{hint}</div>}
                 </td>
                 <td className="px-3 py-2">
                   <Badge className={STATUS_BADGE[c.status]}>{STATUS_LABEL[c.status]}</Badge>
                   {c.status === "AT_BANK" && c.bankAccount && (
-                    <div className="mt-0.5 text-[11px] text-muted-foreground">{c.bankAccount.name}</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">{c.bankAccount.name}</div>
                   )}
                 </td>
                 <td className="px-3 py-2 text-right font-medium">
@@ -174,7 +174,7 @@ export function ChequeTable({ rows, onDetail, onAction, selection }: Props) {
                   {allocated > 0 && (
                     // Kapama, karşılıksız/iade/iptal yolunu KAPATIR — kullanıcı
                     // menüyü açmadan önce bilmeli.
-                    <div className="text-[11px] text-amber-700 dark:text-amber-500">Faturaya kapatıldı</div>
+                    <div className="text-xs text-amber-700 dark:text-amber-500">Faturaya kapatıldı</div>
                   )}
                 </td>
                 <td className="px-3 py-2">

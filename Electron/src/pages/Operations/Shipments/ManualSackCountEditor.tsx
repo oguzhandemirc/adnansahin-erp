@@ -92,9 +92,9 @@ export function ManualSackCountEditor({
         </PermissionGate>
       </div>
       {gecersiz ? (
-        <p className="text-[11px] text-destructive">1 ile 9999 arasında bir sayı girin.</p>
+        <p className="text-xs text-destructive">1 ile 9999 arasında bir sayı girin.</p>
       ) : (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Boş bırakılırsa belgede yalnız sistemin saydığı rakam çıkar.
         </p>
       )}

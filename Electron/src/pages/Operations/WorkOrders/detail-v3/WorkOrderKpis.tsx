@@ -71,7 +71,7 @@ export function WorkOrderKpis({
           {hasOrders ? (
             <OrderOpenKpiBody fulfill={fulfill} />
           ) : (
-            <div className="big" style={{ fontSize: "16px", color: "var(--muted)" }}>
+            <div className="big" style={{ fontSize: "1rem", color: "var(--muted)" }}>
               Stok üretimi
             </div>
           )}
@@ -103,7 +103,7 @@ export function WorkOrderKpis({
               </div>
             </>
           ) : (
-            <div className="big" style={{ fontSize: "16px", color: "var(--muted)" }}>
+            <div className="big" style={{ fontSize: "1rem", color: "var(--muted)" }}>
               —
             </div>
           )}

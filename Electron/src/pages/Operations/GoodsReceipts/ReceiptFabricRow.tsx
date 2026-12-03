@@ -45,7 +45,7 @@ function LineClassToggle({ value, onChange }: { value: ReceiptLineClass; onChang
           key={cls}
           type="button"
           aria-pressed={value === cls}
-          className={cn("h-8 flex-1 rounded-sm px-1 text-[11px] font-medium transition-colors", value === cls ? CLASS_ACTIVE[cls] : "text-muted-foreground hover:bg-muted")}
+          className={cn("h-8 flex-1 rounded-sm px-1 text-xs font-medium transition-colors", value === cls ? CLASS_ACTIVE[cls] : "text-muted-foreground hover:bg-muted")}
           onClick={() => onChange(cls)}
         >
           {LINE_CLASS_LABEL[cls]}

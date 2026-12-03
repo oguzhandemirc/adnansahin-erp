@@ -34,14 +34,14 @@ export function ShipmentSheetSackCard({
         onClick={() => setOpen((o) => !o)}
         className="flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left"
       >
-        <span className="flex items-center gap-1.5 text-[11px] font-semibold">
+        <span className="flex items-center gap-1.5 text-xs font-semibold">
           <ChevronDown
             className={cn("h-3.5 w-3.5 shrink-0 transition-transform", isOpen ? "rotate-0" : "-rotate-90")}
           />
           {sack.seqLabel ?? `Çuval #${sack.seq}`}
           <span className="font-mono font-normal text-muted-foreground">· {sack.sackNo}</span>
         </span>
-        <span className="shrink-0 tabular-nums text-[11px] font-normal text-muted-foreground">
+        <span className="shrink-0 tabular-nums text-xs font-normal text-muted-foreground">
           {sack.weightKg != null ? `${num(sack.weightKg)} kg` : "tartılmadı"} · {rolls.length} top
           {sack.returnedCount > 0 ? (
             <span className="text-amber-700 dark:text-amber-400">
@@ -55,9 +55,9 @@ export function ShipmentSheetSackCard({
       {isOpen && (
         <div className="border-t px-2 py-1.5">
           {rolls.length === 0 ? (
-            <div className="text-[11px] text-muted-foreground">Top yok.</div>
+            <div className="text-xs text-muted-foreground">Top yok.</div>
           ) : (
-            <table className="w-full text-[11px] tabular-nums">
+            <table className="w-full text-xs tabular-nums">
               <thead>
                 <tr className="text-muted-foreground [&>th]:px-1 [&>th]:py-0.5 [&>th]:font-medium">
                   <th className="text-left">Barkod</th>
@@ -105,7 +105,7 @@ export function ShipmentSheetSackCard({
             </table>
           )}
           {sack.swatches.length > 0 && (
-            <div className="mt-1.5 space-y-0.5 border-t pt-1 text-[11px] text-muted-foreground">
+            <div className="mt-1.5 space-y-0.5 border-t pt-1 text-xs text-muted-foreground">
               {sack.swatches.map((sw) => (
                 <div key={sw.id} className="flex items-center justify-between gap-2">
                   <span className="truncate">

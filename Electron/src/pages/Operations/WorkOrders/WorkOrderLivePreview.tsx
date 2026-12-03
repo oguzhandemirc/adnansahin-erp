@@ -131,7 +131,7 @@ export function WorkOrderLivePreview({
         <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           Önizleme · İş Emri
         </span>
-        <Badge variant="muted" className="ml-auto text-[10px]">
+        <Badge variant="muted" className="ml-auto text-xs">
           {isEdit ? "Düzenleniyor" : "Yeni"}
         </Badge>
       </div>
@@ -154,7 +154,7 @@ export function WorkOrderLivePreview({
           <Row label="Tip">
             <Badge
               variant={isOrderProduction ? "secondary" : "muted"}
-              className="text-[10px]"
+              className="text-xs"
             >
               {isOrderProduction ? "Siparişe üretim" : "Stoğa üretim"}
             </Badge>
@@ -167,7 +167,7 @@ export function WorkOrderLivePreview({
             {itemName ? (
               <span className="font-medium">
                 {itemCode && (
-                  <span className="mr-1 font-mono text-[11px] text-muted-foreground">
+                  <span className="mr-1 font-mono text-sm text-muted-foreground">
                     {itemCode}
                   </span>
                 )}
@@ -223,20 +223,20 @@ export function WorkOrderLivePreview({
                 return (
                   <li
                     key={s.clientId}
-                    className={`flex items-center gap-1 rounded-md border px-1.5 py-1 text-[11px] ${
+                    className={`flex items-center gap-1 rounded-md border px-1.5 py-1 text-xs ${
                       ext
                         ? "border-amber-300 bg-amber-50/50 dark:border-amber-800 dark:bg-amber-950/20"
                         : "border-border bg-background"
                     }`}
                   >
-                    <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-muted font-mono text-[8px] font-semibold text-muted-foreground">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted font-mono text-xs font-semibold text-muted-foreground">
                       {i + 1}
                     </span>
                     <span className={s.stationName ? "font-medium" : "text-muted-foreground"}>
                       {s.stationName || "İstasyon seç"}
                     </span>
                     {ext && (
-                      <span className="text-[8px] font-semibold uppercase text-amber-600 dark:text-amber-400">
+                      <span className="text-xs font-semibold uppercase text-amber-600 dark:text-amber-400">
                         F
                       </span>
                     )}
@@ -252,7 +252,7 @@ export function WorkOrderLivePreview({
           <Section title="Üretim Özellikleri" icon={Sparkles} tone="violet">
             <div className="flex flex-wrap gap-1">
               {propNames.map((n) => (
-                <Badge key={n} variant="outline" className="text-[10px]">
+                <Badge key={n} variant="outline" className="text-xs">
                   {n}
                 </Badge>
               ))}
@@ -321,7 +321,7 @@ function Section({
     <div className={cn("rounded-md border border-l-4 bg-card p-2.5", t.border)}>
       <div
         className={cn(
-          "mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide",
+          "mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide",
           t.icon,
         )}
       >
@@ -336,7 +336,7 @@ function Section({
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-2 text-sm">
-      <span className="shrink-0 text-[11px] text-muted-foreground">{label}</span>
+      <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
       <span className="min-w-0 truncate text-right">{children}</span>
     </div>
   );

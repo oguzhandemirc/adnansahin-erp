@@ -8,7 +8,7 @@ export const subcontractorColumns: ColumnDef<Subcontractor>[] = [
   {
     accessorKey: "code",
     header: () => <SortableHeader field="code" label="Kod" />,
-    cell: ({ row }) => <span className="font-mono text-xs">{row.original.code}</span>,
+    cell: ({ row }) => <span className="font-mono text-sm">{row.original.code}</span>,
   },
   {
     accessorKey: "name",
@@ -31,7 +31,7 @@ export const subcontractorColumns: ColumnDef<Subcontractor>[] = [
           <span className="text-muted-foreground">—</span>
         ) : (
           row.original.categories.map((c) => (
-            <Badge key={c.categoryId} variant="muted" className="text-[10px]">
+            <Badge key={c.categoryId} variant="muted" className="text-xs">
               {c.category?.name ?? c.categoryId}
             </Badge>
           ))
@@ -57,7 +57,7 @@ export const subcontractorColumns: ColumnDef<Subcontractor>[] = [
     header: () => <SortableHeader field="phone" label="Telefon" />,
     cell: ({ row }) =>
       row.original.phone ? (
-        <span className="font-mono text-xs">{row.original.phone}</span>
+        <span className="font-mono text-sm">{row.original.phone}</span>
       ) : (
         <span className="text-muted-foreground">—</span>
       ),

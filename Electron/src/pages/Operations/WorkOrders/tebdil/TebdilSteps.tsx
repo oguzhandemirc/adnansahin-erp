@@ -70,7 +70,7 @@ export function TebdilRollStep({
         <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Toplar ({selected.size}/{selectableCount}) · {formatNumber(selectedQty, 0)} m
         </span>
-        <button type="button" className="text-[11px] font-medium text-primary hover:underline" onClick={onToggleAll}>
+        <button type="button" className="text-xs font-medium text-primary hover:underline" onClick={onToggleAll}>
           {allSel ? "Hiçbirini" : "Tümünü seç"}
         </button>
       </div>
@@ -91,8 +91,8 @@ export function TebdilRollStep({
               />
               <span className="font-mono text-muted-foreground">Top {i + 1}</span>
               <span className="ml-auto flex shrink-0 items-center gap-2">
-                {!canPick && <span className="text-[10px] text-muted-foreground">uygun değil</span>}
-                <Badge variant="outline" className="text-[10px] text-warning">
+                {!canPick && <span className="text-xs text-muted-foreground">uygun değil</span>}
+                <Badge variant="outline" className="text-xs text-warning">
                   {rollStatusLabels[r.status as RollStatus] ?? r.status}
                 </Badge>
                 <span className="tabular-nums text-muted-foreground">{formatNumber(r.currentQty, 0)} m</span>
@@ -141,7 +141,7 @@ export function TebdilColorStep({
                 <Icon className="h-3.5 w-3.5 text-primary" />
                 {meta.title}
               </div>
-              <div className="mt-0.5 pl-5 text-[11px] text-muted-foreground">{meta.desc}</div>
+              <div className="mt-0.5 pl-5 text-xs text-muted-foreground">{meta.desc}</div>
             </button>
           );
         })}
@@ -307,7 +307,7 @@ function ToggleCard({
         <Icon className="h-3.5 w-3.5 text-primary" />
         {title}
       </div>
-      <div className="mt-0.5 pl-5 text-[11px] text-muted-foreground">{desc}</div>
+      <div className="mt-0.5 pl-5 text-xs text-muted-foreground">{desc}</div>
     </button>
   );
 }

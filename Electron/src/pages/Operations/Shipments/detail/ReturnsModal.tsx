@@ -235,7 +235,7 @@ export function ReturnsModal({
                         {sack ? (
                           <span>
                             {sack.seqLabel ?? `Çuval #${sack.seq}`}{" "}
-                            <span className="font-mono text-[11px] text-muted-foreground">{sack.sackNo}</span>
+                            <span className="font-mono text-sm text-muted-foreground">{sack.sackNo}</span>
                           </span>
                         ) : (
                           <span className="text-muted-foreground">—</span>
@@ -244,7 +244,7 @@ export function ReturnsModal({
                       <td className="text-left">
                         {r.reasonName ? (
                           <span
-                            className="rounded px-1 py-0.5 text-[10px]"
+                            className="rounded px-1 py-0.5 text-xs"
                             style={
                               r.reasonColor
                                 ? { backgroundColor: `${r.reasonColor}22`, color: r.reasonColor }
@@ -269,7 +269,7 @@ export function ReturnsModal({
                           type="button"
                           onClick={() => setDocReturnId(r.documentSourceId ?? r.id)}
                           title="İade irsaliyesini aç"
-                          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+                          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
                         >
                           <FileText className="h-3 w-3" /> İrsaliye
                         </button>

@@ -43,7 +43,7 @@ export function CashLedgerTable({ account, report, isLoading }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
         <div>
           <h3 className="text-sm font-semibold tracking-tight">
-            {account.name} <span className="font-mono text-xs text-muted-foreground">({account.code})</span>
+            {account.name} <span className="font-mono text-sm text-muted-foreground">({account.code})</span>
           </h3>
           <p className="mt-0.5 text-xs text-muted-foreground">
             Devir {moneyStr(account.opening, cur)} → Kapanış {moneyStr(account.closing, cur)} · {rows.length}{" "}
@@ -66,7 +66,7 @@ export function CashLedgerTable({ account, report, isLoading }: Props) {
       ) : (
         <div className="max-h-[60vh] overflow-auto">
           <table className="w-full text-sm">
-            <thead className="sticky top-0 z-10 bg-muted/80 text-[11px] uppercase text-muted-foreground backdrop-blur">
+            <thead className="sticky top-0 z-10 bg-muted/80 text-xs uppercase text-muted-foreground backdrop-blur">
               <tr>
                 <th className="px-3 py-2 text-left">Tarih</th>
                 <th className="px-3 py-2 text-left">Belge No</th>
@@ -87,7 +87,7 @@ export function CashLedgerTable({ account, report, isLoading }: Props) {
               {rows.map((r) => (
                 <tr key={r.id} className={cn("border-t", r.cancelled && "opacity-60")}>
                   <td className="whitespace-nowrap px-3 py-2">{fmtDate(r.date)}</td>
-                  <td className="px-3 py-2 font-mono text-xs">{r.docNo}</td>
+                  <td className="px-3 py-2 font-mono text-sm">{r.docNo}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
                     <div>{CASH_SOURCE_LABEL[r.source]}</div>
                     {r.kind ? (

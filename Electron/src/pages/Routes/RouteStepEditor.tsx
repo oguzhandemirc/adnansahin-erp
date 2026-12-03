@@ -221,7 +221,7 @@ function StepRow({ step, index, onStationPick, onUpdate, onRemove }: RowProps) {
             extraFilters={{ allowAsWorkOrderStep: "true" }}
           />
           {step.stationType === "EXTERNAL" && (
-            <Badge variant="outline" className="text-[10px]">
+            <Badge variant="outline" className="text-xs">
               FASON
             </Badge>
           )}

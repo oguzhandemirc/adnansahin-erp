@@ -16,7 +16,7 @@ export function Stat({ label, value, hint }: { label: string; value: string; hin
     <div>
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className="text-base font-semibold tabular-nums">{value}</div>
-      {hint && <div className="text-[11px] text-muted-foreground">{hint}</div>}
+      {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
     </div>
   );
 }

@@ -25,7 +25,7 @@ const openCell = (r: SubcontractScorecardRow) =>
   r.openQty > 0 ? (
     <div className="text-right tabular-nums text-warning">
       {fmtNum(r.openQty)} m
-      <div className="text-[10px] text-muted-foreground">{fmtInt(r.openItems)} kalem</div>
+      <div className="text-xs text-muted-foreground">{fmtInt(r.openItems)} kalem</div>
     </div>
   ) : (
     <div className="text-right text-muted-foreground">—</div>
@@ -37,7 +37,7 @@ const unattributedCell = (r: SubcontractScorecardRow) =>
   r.unattributedQty > 0 ? (
     <div className="text-right tabular-nums text-muted-foreground">
       {fmtNum(r.unattributedQty)} m
-      <div className="text-[10px]">{fmtInt(r.unattributedItems)} kalem</div>
+      <div className="text-xs">{fmtInt(r.unattributedItems)} kalem</div>
     </div>
   ) : (
     <div className="text-right text-muted-foreground">—</div>
@@ -48,7 +48,7 @@ const returnedCell = (r: SubcontractScorecardRow) => (
   <div className="text-right tabular-nums">
     {fmtNum(r.returnedQty)} m
     {r.deliveredQty > 0 && (
-      <div className="text-[10px] text-muted-foreground">+{fmtNum(r.deliveredQty)} m müşteriye</div>
+      <div className="text-xs text-muted-foreground">+{fmtNum(r.deliveredQty)} m müşteriye</div>
     )}
   </div>
 );
@@ -84,7 +84,7 @@ function firmColumns(hasCompare: boolean): ColumnDef<SubcontractScorecardRow, un
             {fmtPercent(p)}
             {/* Payda ekranda da yazılır: "%4" tek başına neyin yüzdesi belli değil
                 ve kullanıcı onu giden metrajın yüzdesi sanar. */}
-            <div className="text-[10px] font-normal text-muted-foreground">
+            <div className="text-xs font-normal text-muted-foreground">
               {fmtNum(row.original.closedDispatchedQty)} m üzerinden
             </div>
           </div>
@@ -153,7 +153,7 @@ const openColumns: ColumnDef<SubcontractScorecard["oldestOpen"][number], unknown
     cell: ({ row }) => (
       <div className="text-right tabular-nums">
         {fmtNum(row.original.openQty)} m
-        <div className="text-[10px] text-muted-foreground">{fmtInt(row.original.openItems)} kalem</div>
+        <div className="text-xs text-muted-foreground">{fmtInt(row.original.openItems)} kalem</div>
       </div>
     ),
   },

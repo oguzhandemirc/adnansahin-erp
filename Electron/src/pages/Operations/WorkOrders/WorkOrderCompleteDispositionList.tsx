@@ -65,7 +65,7 @@ export function WorkOrderCompleteDispositionList({ rolls, choices, onChange }: P
       {/* Not satır İÇİNDE değil — satıra girip çıkan metin listeyi kaydırır ve
           kullanıcının imleci altındaki kutu yer değiştirir (yanlış satıra karar
           verilmesine yol açar). Tek yerde, listenin üstünde duruyor. */}
-      <p className="text-[10px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Depo / 2. kalite seçilen toplarda kalite boş bırakılabilir — top depoda &quot;kalite
         —&quot; olarak durur.
       </p>
@@ -74,7 +74,7 @@ export function WorkOrderCompleteDispositionList({ rolls, choices, onChange }: P
           Fason dönüşü topa "Ham stok" yazılmaz (backend reddeder), o satır atlanır. */}
       {rolls.length > 1 && (
         <div className="flex flex-wrap items-center gap-1.5 rounded-md border bg-muted/20 px-2 py-1.5">
-          <span className="text-[11px] text-muted-foreground">Hepsine:</span>
+          <span className="text-xs text-muted-foreground">Hepsine:</span>
           {DISPOSITION_OPTIONS.filter((o) => o.value !== "TRANSFER").map((o) => (
             <button
               key={o.value}
@@ -91,7 +91,7 @@ export function WorkOrderCompleteDispositionList({ rolls, choices, onChange }: P
                   });
                 }
               }}
-              className="rounded border bg-background px-1.5 py-0.5 text-[11px] hover:bg-muted"
+              className="rounded border bg-background px-1.5 py-0.5 text-xs hover:bg-muted"
             >
               {o.label}
             </button>
@@ -109,7 +109,7 @@ export function WorkOrderCompleteDispositionList({ rolls, choices, onChange }: P
               <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                 <span className="font-mono">{r.barcode ?? "açık kumaş"}</span>
                 {r.colorName && (
-                  <Badge variant="muted" className="gap-1 text-[10px]">
+                  <Badge variant="muted" className="gap-1 text-xs">
                     {r.colorHex && (
                       <span
                         className="h-2 w-2 rounded-full border"
@@ -120,12 +120,12 @@ export function WorkOrderCompleteDispositionList({ rolls, choices, onChange }: P
                   </Badge>
                 )}
                 {r.processed && (
-                  <Badge variant="outline" className="text-[10px] text-amber-600">
+                  <Badge variant="outline" className="text-xs text-amber-600">
                     işlenmiş
                   </Badge>
                 )}
                 {r.qualityGrade ? (
-                  <Badge variant="muted" className="text-[10px]">
+                  <Badge variant="muted" className="text-xs">
                     {r.qualityGrade}
                   </Badge>
                 ) : (
@@ -166,7 +166,7 @@ export function WorkOrderCompleteDispositionList({ rolls, choices, onChange }: P
                         <SelectItem key={o.value} value={o.value} disabled={disabled}>
                           <span className="flex flex-col">
                             <span>{o.label}</span>
-                            <span className="text-[10px] text-muted-foreground">
+                            <span className="text-xs text-muted-foreground">
                               {disabled ? "Fason dönüşü mal ham stoğa dönemez" : o.hint}
                             </span>
                           </span>

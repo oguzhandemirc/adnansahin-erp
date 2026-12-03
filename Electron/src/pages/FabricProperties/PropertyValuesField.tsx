@@ -69,7 +69,7 @@ export function PropertyValuesField({ value, onChange, existingCodes }: Props) {
               Aktif
             </label>
             {isSaved ? (
-              <span className="w-8 shrink-0 text-center text-[10px] leading-tight text-muted-foreground">
+              <span className="w-8 shrink-0 text-center text-xs leading-tight text-muted-foreground">
                 kalıcı
               </span>
             ) : (

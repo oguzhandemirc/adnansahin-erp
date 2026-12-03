@@ -230,7 +230,7 @@ export function HistoryTable() {
                     <TableCell>
                       {placeLabel(s)}
                       {s.machine && (
-                        <span className="ml-1 font-mono text-xs text-muted-foreground">
+                        <span className="ml-1 font-mono text-sm text-muted-foreground">
                           {s.machine.code}
                         </span>
                       )}

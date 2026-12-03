@@ -57,7 +57,7 @@ function BoxOption({ def, on, onToggle }: { def: PanoBoxDef; on: boolean; onTogg
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className="truncate text-sm font-semibold">{def.baslik}</span>
-            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{SIZE_LABEL[def.boyut]}</span>
+            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">{SIZE_LABEL[def.boyut]}</span>
           </span>
           <span className="mt-0.5 line-clamp-1 text-xs text-muted-foreground" title={def.aciklama}>{def.aciklama}</span>
         </span>

@@ -47,7 +47,7 @@ function clearYarnStrays(l: DraftLine): DraftLine {
 function GroupHeader({ kind }: { kind: ReceiptLineKind }) {
   const headers = receiptLineHeaders(kind);
   return (
-    <div className={`grid ${receiptLineGridCols(kind)} gap-2 border-b bg-muted/50 px-3 py-2 text-[11px] font-medium uppercase text-muted-foreground`} data-testid={`receipt-line-headers-${kind}`}>
+    <div className={`grid ${receiptLineGridCols(kind)} gap-2 border-b bg-muted/50 px-3 py-2 text-xs font-medium uppercase text-muted-foreground`} data-testid={`receipt-line-headers-${kind}`}>
       {headers.map((h, i) => (
         <span key={i} className={h === "Özellik" || h === "Adet" || h === "Ham/Bitmiş" ? "text-center" : undefined}>{h}</span>
       ))}

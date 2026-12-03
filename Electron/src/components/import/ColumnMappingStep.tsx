@@ -122,7 +122,7 @@ export function ColumnMappingStep({
           </tbody>
         </table>
       </div>
-      <p className="text-[11px] text-muted-foreground">* zorunlu alan</p>
+      <p className="text-xs text-muted-foreground">* zorunlu alan</p>
     </div>
   );
 }

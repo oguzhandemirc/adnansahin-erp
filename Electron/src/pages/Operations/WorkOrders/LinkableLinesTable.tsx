@@ -19,7 +19,7 @@ function OpenQtyCell({ line: l }: { line: LinkableOrderLine }) {
       <div className={cn("font-medium", !measured && "text-muted-foreground")}>
         {measured ? `${fmtM(l.openQty ?? 0)} m` : "—"}
       </div>
-      <div className="whitespace-nowrap text-[11px] text-muted-foreground">
+      <div className="whitespace-nowrap text-xs text-muted-foreground">
         {fmtM(l.quantity)} istendi · {measured ? `${fmtM(l.shippedQty)} sevk` : "metre dışı"}
       </div>
     </td>
@@ -66,7 +66,7 @@ export function LinkableLinesTable({
               </td>
             )}
             <td className="p-2">
-              <div className="font-mono text-xs">{l.orderNumber}</div>
+              <div className="font-mono text-sm">{l.orderNumber}</div>
               <div className="text-xs text-muted-foreground">{l.customerName}</div>
             </td>
             <td className="p-2">
@@ -76,7 +76,7 @@ export function LinkableLinesTable({
                 {l.width != null ? ` · ${l.width} cm` : ""}
               </div>
               {l.warnings.map((w) => (
-                <div key={w} className="mt-1 flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-300">
+                <div key={w} className="mt-1 flex items-center gap-1 text-xs text-amber-700 dark:text-amber-300">
                   <AlertTriangle className="h-3 w-3 shrink-0" /> {w}
                 </div>
               ))}
@@ -95,7 +95,7 @@ export function LinkableLinesTable({
                   openQty={l.openQty}
                 />
               ) : (
-                <div className="text-right text-[11px] text-muted-foreground">metre dışı</div>
+                <div className="text-right text-xs text-muted-foreground">metre dışı</div>
               )}
             </td>
           </tr>

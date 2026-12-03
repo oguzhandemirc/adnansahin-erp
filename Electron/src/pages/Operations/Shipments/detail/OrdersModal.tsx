@@ -221,7 +221,7 @@ export function OrdersModal({
                     <td className="text-left">
                       <span className="font-mono">{r.orderNumber}</span>
                       {r.deadline && (
-                        <span className="ml-1 text-[10px] text-muted-foreground">
+                        <span className="ml-1 text-xs text-muted-foreground">
                           {safeFormat(r.deadline, "dd.MM.yy")}
                         </span>
                       )}

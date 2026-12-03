@@ -136,7 +136,7 @@ export function WorkOrderDocumentsDialog({
             ) : (
               groups.map(([label, list]) => (
                 <section key={label} className="space-y-2">
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     {label} ({list.length})
                   </div>
                   <ul className="space-y-1.5">
@@ -188,7 +188,7 @@ function DocRow({ doc, onClick }: { doc: WorkOrderDocument; onClick: () => void 
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium">{doc.title}</span>
           {doc.cancelled && (
-            <span className="rounded border border-destructive/40 px-1 py-px text-[10px] font-semibold uppercase text-destructive">
+            <span className="rounded border border-destructive/40 px-1 py-px text-xs font-semibold uppercase text-destructive">
               İptal
             </span>
           )}
@@ -196,10 +196,10 @@ function DocRow({ doc, onClick }: { doc: WorkOrderDocument; onClick: () => void 
               gerekçe TravelerCardPrintDialog başlığında. `contentDirty` yanıtta
               hâlâ dönüyor; rozeti geri koymadan önce oradaki notu oku. */}
         </div>
-        <div className="font-mono text-xs text-muted-foreground">{doc.documentNo}</div>
+        <div className="font-mono text-sm text-muted-foreground">{doc.documentNo}</div>
         {doc.subtitle && <div className="truncate text-xs text-muted-foreground">{doc.subtitle}</div>}
       </div>
-      <div className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">
+      <div className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">
         {safeFormat(doc.date, "dd.MM.yyyy · HH:mm")}
       </div>
       {doc.cancelled ? (

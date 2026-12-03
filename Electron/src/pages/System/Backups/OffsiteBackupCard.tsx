@@ -238,7 +238,7 @@ export function OffsiteBackupCard() {
                   Tarayıcısı olan herhangi bir bilgisayarda <strong>bir kez</strong> aşağıdaki komutu
                   çalıştırın, Google hesabınızla giriş yapın ve çıkan metni buraya yapıştırın.
                 </p>
-                <pre className="overflow-x-auto rounded bg-muted p-3 font-mono text-xs">
+                <pre className="overflow-x-auto rounded bg-muted p-3 font-mono text-sm">
                   rclone authorize "drive"
                 </pre>
 
@@ -263,7 +263,7 @@ export function OffsiteBackupCard() {
                     value={token}
                     onChange={(e) => setToken(e.target.value)}
                     rows={4}
-                    className="font-mono text-xs"
+                    className="font-mono text-sm"
                     placeholder={'{"access_token":"…","refresh_token":"…"}'}
                     spellCheck={false}
                   />

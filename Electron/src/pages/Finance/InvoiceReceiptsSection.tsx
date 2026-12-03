@@ -59,11 +59,11 @@ export function InvoiceReceiptsSection({ mode, supplierId, value, onChange, link
         </span>
         <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       </button>
-      {labels.length > 0 && <p className="mt-1 truncate text-[11px] text-muted-foreground" title={labels.join(" · ")}>{labels.join(" · ")}</p>}
+      {labels.length > 0 && <p className="mt-1 truncate text-xs text-muted-foreground" title={labels.join(" · ")}>{labels.join(" · ")}</p>}
       {error ? (
         <p className="mt-1 text-xs text-destructive" data-testid="invoice-receipts-error">{error}</p>
       ) : (
-        <p className="mt-1 text-[11px] text-muted-foreground">
+        <p className="mt-1 text-xs text-muted-foreground">
           {mode === "create"
             ? "İsteğe bağlı. Fiş seçince kalemler fişlerden dolar ve taslak düzenlemeye açılır; seçmezsen fatura bağsız kesilir."
             : "Küme değişince kalemler yeniden yazılmaz; kalemleri elden geçir. Aynı cari ve para birimi şartı sunucuda."}

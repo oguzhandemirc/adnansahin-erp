@@ -43,7 +43,7 @@ export function SurumRozeti() {
 
   return (
     <div className="app-no-drag pointer-events-none absolute bottom-2 right-3">
-      <span className="text-[11px] font-medium text-muted-foreground">
+      <span className="text-xs font-medium text-muted-foreground">
         TeksERP{surum ? ` v${surum}` : ""}
         {durum ? <span className={durum.sinif}> · {durum.metin}</span> : null}
       </span>

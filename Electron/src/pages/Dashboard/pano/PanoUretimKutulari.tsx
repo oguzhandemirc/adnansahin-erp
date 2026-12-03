@@ -18,7 +18,7 @@ export function PanoKalite({ d, erisim }: { d: QualityBox; erisim: PanoErisim })
         <div className="flex flex-col items-center gap-4 @[20rem]:flex-row">
           <Ring label={top ? `${top.ad} payı ${yuzde(top.yuzde)}` : "Kalite payı yok"} parts={d.kaliteler.map((g, i) => ({ value: g.metre, stroke: CHART_STROKE[i % CHART_STROKE.length]! }))}>
             <span className="text-xl font-bold tabular-nums">{top ? yuzde(top.yuzde) : "—"}</span>
-            <span className="max-w-[5rem] truncate text-[10px] text-muted-foreground">{top?.ad ?? "kalite"}</span>
+            <span className="max-w-[5rem] truncate text-xs text-muted-foreground">{top?.ad ?? "kalite"}</span>
           </Ring>
           <ul className="w-full min-w-0 space-y-1.5 text-xs">
             {d.kaliteler.slice(0, 5).map((g, i) => (
@@ -97,7 +97,7 @@ export function PanoIsEmri({ d, erisim }: { d: WorkOrderBox; erisim: PanoErisim 
         <div className="flex flex-col items-center gap-3 @[15rem]:flex-row">
           <Ring size={88} thickness={10} label={`${formatCount(d.toplam)} açık iş emri`} parts={d.durumlar.map((s, i) => ({ value: s.adet, stroke: CHART_STROKE[i]! }))}>
             <span className="text-lg font-bold tabular-nums">{formatCount(d.toplam)}</span>
-            <span className="text-[10px] text-muted-foreground">açık</span>
+            <span className="text-xs text-muted-foreground">açık</span>
           </Ring>
           <div className="-mx-2 w-full min-w-0 flex-1">
             {d.durumlar.map((s, i) => (

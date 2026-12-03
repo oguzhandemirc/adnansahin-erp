@@ -272,7 +272,7 @@ export function WorkOrderCancelDialog({
 
               {/* Parti kırılımı — tek parti düşürmek isteyen buradan görür. */}
               {(impact.batches?.length ?? 0) > 1 && (
-                <div className="flex flex-wrap gap-1.5 text-[11px]">
+                <div className="flex flex-wrap gap-1.5 text-xs">
                   {impact.batches.map((b) => (
                     <span
                       key={b.batchId}
@@ -313,7 +313,7 @@ export function WorkOrderCancelDialog({
                           key={p}
                           type="button"
                           onClick={() => setReason(p)}
-                          className="rounded border px-1.5 py-0.5 text-[11px] hover:bg-muted"
+                          className="rounded border px-1.5 py-0.5 text-xs hover:bg-muted"
                         >
                           {p}
                         </button>

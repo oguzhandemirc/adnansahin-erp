@@ -71,11 +71,11 @@ function ColorCells({ r }: { r: ItemPickerRow }) {
 function PickerRow({ r, onPick }: { r: ItemPickerRow; onPick: (row: ItemPickerRow) => void }) {
   return (
     <TableRow className={cn("cursor-pointer", !r.isActive && "opacity-60")} onClick={() => onPick(r)}>
-      <TableCell className="py-1.5 font-mono text-xs">{r.code}</TableCell>
+      <TableCell className="py-1.5 font-mono text-sm">{r.code}</TableCell>
       <TableCell className="py-1.5 font-medium">
         {r.name}
         {r.lifecycle === "PHASE_OUT" && (
-          <Badge variant="outline" className="ml-2 border-amber-500 text-[10px] font-normal text-amber-700 dark:text-amber-300">
+          <Badge variant="outline" className="ml-2 border-amber-500 text-xs font-normal text-amber-700 dark:text-amber-300">
             Tükenene kadar
           </Badge>
         )}

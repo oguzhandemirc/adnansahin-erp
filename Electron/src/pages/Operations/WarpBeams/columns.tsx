@@ -23,7 +23,7 @@ export function loomCell(b: Pick<WarpBeam, "currentMachine" | "currentPosition">
 }
 
 export const warpBeamColumns: ColumnDef<WarpBeam>[] = [
-  { accessorKey: "beamNo", header: "Levent No", cell: ({ row }) => <span className="font-mono text-xs">{row.original.beamNo}</span> },
+  { accessorKey: "beamNo", header: "Levent No", cell: ({ row }) => <span className="font-mono text-sm">{row.original.beamNo}</span> },
   {
     id: "spec",
     header: "Çözgü kartı",
@@ -40,7 +40,7 @@ export const warpBeamColumns: ColumnDef<WarpBeam>[] = [
     // Z2: "bu levent hangi iş için sarıldı" (Z1 DTO `weavingOrder`); bağsız = serbest levent.
     id: "weavingOrder",
     header: "Dokuma işi",
-    cell: ({ row }) => (row.original.weavingOrder ? <span className="font-mono text-xs">{row.original.weavingOrder.weavingOrderNumber}</span> : <span className="text-muted-foreground">—</span>),
+    cell: ({ row }) => (row.original.weavingOrder ? <span className="font-mono text-sm">{row.original.weavingOrder.weavingOrderNumber}</span> : <span className="text-muted-foreground">—</span>),
   },
   {
     id: "origin",
@@ -63,7 +63,7 @@ export const warpBeamColumns: ColumnDef<WarpBeam>[] = [
     cell: ({ row }) => {
       const r = row.original;
       return (
-        <span className="flex flex-col font-mono text-xs">
+        <span className="flex flex-col font-mono text-sm">
           <span>{r.wound ? formatM(r.wound.lengthM) : `plan ${formatM(r.plannedLengthM)}`}</span>
           {r.wound && <span className="text-muted-foreground">{formatKg(r.wound.theoreticalKg)} · {r.wound.kgSource ? WARP_KG_SOURCE_LABEL[r.wound.kgSource] : ""}</span>}
           {/* Faz 3: kalan sunucuda türetilir (Σ işaret × m); sarılan metreden farklıysa tüketim/düzeltme var. */}
@@ -92,7 +92,7 @@ export const warpBeamColumns: ColumnDef<WarpBeam>[] = [
     // Devere Faz 2: lot özeti — tek lot adıyla, N lot sayıyla, lotsuz sarım AÇIKÇA "Lot yok" (iz eksik).
     id: "lots",
     header: "Lot",
-    cell: ({ row }) => <span className="text-xs font-mono" title={row.original.lots.join(", ")}>{lotSummary(row.original)}</span>,
+    cell: ({ row }) => <span className="text-sm font-mono" title={row.original.lots.join(", ")}>{lotSummary(row.original)}</span>,
   },
   {
     accessorKey: "status",

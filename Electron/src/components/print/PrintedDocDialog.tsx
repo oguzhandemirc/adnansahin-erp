@@ -205,7 +205,7 @@ export function PrintedDocDialog({
         />
       )}
       {optionsExtras}
-      <p className="border-t pt-2 text-[10px] leading-relaxed text-muted-foreground">
+      <p className="border-t pt-2 text-xs leading-relaxed text-muted-foreground">
         Seçimler yalnız bu baskı içindir — belge ayarına kaydedilmez ve yeni belge
         versiyonu doğurmaz.
       </p>

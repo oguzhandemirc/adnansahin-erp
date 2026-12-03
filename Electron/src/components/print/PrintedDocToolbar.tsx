@@ -148,7 +148,7 @@ export function RowFlagCheck({
         />
         <span className="min-w-0 flex-1 cursor-pointer">
           <span className="flex items-center gap-1.5 font-medium">{icon} {label}</span>
-          <span className="block text-[10px] text-muted-foreground">{hint}</span>
+          <span className="block text-xs text-muted-foreground">{hint}</span>
         </span>
       </label>
     </div>

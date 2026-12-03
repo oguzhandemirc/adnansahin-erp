@@ -115,14 +115,14 @@ export function ReportVisibilitySection({ canWrite }: { canWrite: boolean }) {
                     disabled={!canWrite || moduleClosed || writeMut.isPending}
                     onChange={(next) => setOpen(r.key, next)}
                   />
-                  <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <Badge variant={r.sinif === "gelismis" ? "secondary" : "muted"}>{SINIF_ETIKETI[r.sinif]}</Badge>
                     <code>{r.key}</code>
                   </div>
                   {moduleClosed ? (
                     <p
                       data-testid={`rapor-kilit:${r.key}`}
-                      className="flex items-center gap-1 rounded bg-muted px-2 py-1 text-[11px] text-muted-foreground"
+                      className="flex items-center gap-1 rounded bg-muted px-2 py-1 text-xs text-muted-foreground"
                     >
                       <Lock className="h-3 w-3" />
                       Modül kapalı ({moduleFlag ? MODULE_LABELS[moduleFlag] : r.modul}) — bu rapor zaten çizilmiyor; modül

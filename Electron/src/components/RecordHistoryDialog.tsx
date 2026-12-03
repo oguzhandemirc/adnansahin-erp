@@ -104,7 +104,7 @@ export function RecordHistoryDialog({ open, onOpenChange, table, id, title }: Pr
           {segments.map((seg) =>
             seg.rows.length > 1 ? (
               <div key={seg.key} className="rounded-md border border-primary/40 p-1.5">
-                <div className="mb-1 px-1 text-[10px] uppercase tracking-wide text-muted-foreground">
+                <div className="mb-1 px-1 text-xs uppercase tracking-wide text-muted-foreground">
                   Tek işlem · {seg.rows.length} kayıt
                 </div>
                 <div className="space-y-1.5">{seg.rows.map(renderRow)}</div>
@@ -135,7 +135,7 @@ export function RecordHistoryDialog({ open, onOpenChange, table, id, title }: Pr
               "hangi tabletten" sorusunu yalnız bu cevaplar. */}
           {r.deviceId && (
             <span
-              className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground"
+              className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
               title={`Cihaz: ${r.deviceId}`}
             >
               <Smartphone className="h-2.5 w-2.5" />
@@ -146,13 +146,13 @@ export function RecordHistoryDialog({ open, onOpenChange, table, id, title }: Pr
 
         {/* Alan-bazlı değişiklikler (Faz B2). */}
         {r.changes && r.changes.length > 0 ? (
-          <div className="mt-1.5 text-[11px]">
+          <div className="mt-1.5 text-xs">
             <AuditChangeList changes={r.changes} />
           </div>
         ) : r.action === "UPDATE" ? (
           // Faz B2 ÖNCESİ kayıt: ayrıntı hiç yazılmamış. "Değişiklik yok"
           // demek yanlış olurdu — veriyi kaybettiğimizi açıkça söylüyoruz.
-          <div className="mt-1 text-[11px] text-muted-foreground">
+          <div className="mt-1 text-xs text-muted-foreground">
             Değişiklik ayrıntısı kaydedilmemiş (eski kayıt).
           </div>
         ) : null}

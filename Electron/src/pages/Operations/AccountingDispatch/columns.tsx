@@ -43,7 +43,7 @@ export function buildDispatchColumns(
         <div className="flex items-center gap-1.5">
           <span className="font-mono">{row.original.shipmentNo}</span>
           {row.original.kind === "DIRECT" && (
-            <Badge variant="outline" className="border-amber-500/40 text-[10px] text-amber-600">
+            <Badge variant="outline" className="border-amber-500/40 text-xs text-amber-600">
               Fasondan Sevk
             </Badge>
           )}
@@ -60,7 +60,7 @@ export function buildDispatchColumns(
             <div className="truncate text-xs text-muted-foreground">
               {row.original.branch.name}
               {row.original.branch.code && (
-                <span className="ml-1 font-mono text-[10px] text-foreground/70">· {row.original.branch.code}</span>
+                <span className="ml-1 font-mono text-sm text-foreground/70">· {row.original.branch.code}</span>
               )}
             </div>
           )}
@@ -139,7 +139,7 @@ export function buildDispatchColumns(
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-6 gap-1 px-2 text-[11px]"
+                  className="h-6 gap-1 px-2 text-xs"
                   title={
                     invoiceTraceModeNote(r, invoiceMode) ??
                     (r.invoiceNo
@@ -173,7 +173,7 @@ export function buildDispatchColumns(
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-6 gap-1 px-2 text-[11px]"
+                  className="h-6 gap-1 px-2 text-xs"
                   title="Bu sevkiyattan iç satış faturası taslağı oluştur"
                   onClick={(e) => {
                     e.stopPropagation();
@@ -200,7 +200,7 @@ export function buildDispatchColumns(
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-6 gap-1 px-2 text-[11px]"
+                    className="h-6 gap-1 px-2 text-xs"
                     title={`${inv.docNo} — bu sevkiyatın iç faturası`}
                     onClick={(e) => {
                       e.stopPropagation();

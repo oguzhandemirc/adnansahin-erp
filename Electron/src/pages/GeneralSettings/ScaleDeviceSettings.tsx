@@ -106,7 +106,7 @@ export function ScaleDeviceSettings() {
               value={cfg.path ?? ""}
               onChange={(e) => setCfg({ path: e.target.value })}
               placeholder="COM3"
-              className="h-8 font-mono text-xs"
+              className="h-8 font-mono text-sm"
             />
             <Button type="button" size="sm" variant="outline" onClick={() => void scan()} disabled={scanning}>
               {scanning ? <Loader2 className="h-3 w-3 animate-spin" /> : "Tara"}
@@ -119,7 +119,7 @@ export function ScaleDeviceSettings() {
             value={cfg.baudRate != null ? String(cfg.baudRate) : ""}
             onChange={(e) => setCfg({ baudRate: e.target.value.trim() ? Number(e.target.value) : undefined })}
             placeholder="9600"
-            className="h-8 font-mono text-xs"
+            className="h-8 font-mono text-sm"
           />
         </label>
         <label className="text-xs">
@@ -128,7 +128,7 @@ export function ScaleDeviceSettings() {
             value={cfg.pollCommand ?? ""}
             onChange={(e) => setCfg({ pollCommand: e.target.value })}
             placeholder="P (boş = sürekli yayın)"
-            className="h-8 font-mono text-xs"
+            className="h-8 font-mono text-sm"
           />
         </label>
         <label className="text-xs">
@@ -137,7 +137,7 @@ export function ScaleDeviceSettings() {
             value={cfg.terminator ?? ""}
             onChange={(e) => setCfg({ terminator: e.target.value })}
             placeholder={"\\r\\n (boş → CR/LF)"}
-            className="h-8 font-mono text-xs"
+            className="h-8 font-mono text-sm"
           />
         </label>
         <label className="text-xs">
@@ -146,7 +146,7 @@ export function ScaleDeviceSettings() {
             value={cfg.timeoutMs != null ? String(cfg.timeoutMs) : ""}
             onChange={(e) => setCfg({ timeoutMs: e.target.value.trim() ? Number(e.target.value) : undefined })}
             placeholder="2500"
-            className="h-8 font-mono text-xs"
+            className="h-8 font-mono text-sm"
           />
         </label>
         <label className="text-xs">
@@ -156,13 +156,13 @@ export function ScaleDeviceSettings() {
               value={cfg.decimals != null ? String(cfg.decimals) : ""}
               onChange={(e) => setCfg({ decimals: e.target.value.trim() ? Number(e.target.value) : undefined })}
               placeholder="2"
-              className="h-8 w-14 font-mono text-xs"
+              className="h-8 w-14 font-mono text-sm"
             />
             <Input
               value={cfg.factor != null ? String(cfg.factor) : ""}
               onChange={(e) => setCfg({ factor: e.target.value.trim() ? Number(e.target.value) : undefined })}
               placeholder="1"
-              className="h-8 flex-1 font-mono text-xs"
+              className="h-8 flex-1 font-mono text-sm"
             />
           </div>
         </label>
@@ -176,7 +176,7 @@ export function ScaleDeviceSettings() {
               type="button"
               size="sm"
               variant={cfg.path === p.path ? "default" : "outline"}
-              className="h-7 font-mono text-[11px]"
+              className="h-7 font-mono text-sm"
               onClick={() => setCfg({ path: p.path })}
             >
               {p.path}

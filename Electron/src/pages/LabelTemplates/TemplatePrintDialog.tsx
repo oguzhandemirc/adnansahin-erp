@@ -291,7 +291,7 @@ export function TemplatePrintDialog({ template, open, onOpenChange, standalone }
                   {result.ok ? `✓ ${result.text}` : `Gönderilemedi: ${result.text}`}
                 </div>
               )}
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 "Bu PC" = yerel etiket yazıcısına doğrudan (USB/CUPS/seri). "Ağ (IP)" = ağ yazıcısına
                 (RAW 9100). "Tarayıcı (HTML)" = OS yazdırma penceresi (her yazıcı).
               </p>

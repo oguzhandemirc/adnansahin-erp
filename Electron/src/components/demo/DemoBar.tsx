@@ -53,7 +53,7 @@ export function DemoBar({
       className="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1"
     >
       <FlaskConical className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-      <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+      <span className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
         Demo
       </span>
       <Button

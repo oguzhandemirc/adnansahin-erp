@@ -84,7 +84,7 @@ export function ReleaseList({
           ))
         )}
       </ul>
-      <p className="border-t px-3 py-2 text-[11px] text-muted-foreground">
+      <p className="border-t px-3 py-2 text-xs text-muted-foreground">
         {entries.length} / {RELEASE_ENTRIES.length} güncelleme
       </p>
     </aside>
@@ -95,12 +95,12 @@ function VersionBadges({ entry }: { entry: ReleaseEntry }) {
   return (
     <>
       {entry.surumler.panel && (
-        <Badge variant="outline" className="font-mono text-[10px]">
+        <Badge variant="outline" className="font-mono text-sm">
           Panel {entry.surumler.panel}
         </Badge>
       )}
       {entry.surumler.tablet && (
-        <Badge variant="outline" className="font-mono text-[10px]">
+        <Badge variant="outline" className="font-mono text-sm">
           Tablet {entry.surumler.tablet}
         </Badge>
       )}
@@ -132,7 +132,7 @@ function ReleaseRow({
       <div className="mb-1 flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-muted-foreground">{formatReleaseDate(entry.id)}</span>
         {isInstalled && (
-          <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+          <Badge variant="secondary" className="h-5 px-1.5 text-xs">
             Kurulu
           </Badge>
         )}
@@ -140,7 +140,7 @@ function ReleaseRow({
       <p className={cn("line-clamp-2 text-sm leading-snug", active && "font-medium")}>{entry.baslik}</p>
       <div className="mt-1.5 flex flex-wrap items-center gap-1">
         <VersionBadges entry={entry} />
-        <span className="ml-auto text-[11px] text-muted-foreground">{entry.maddeler.length} madde</span>
+        <span className="ml-auto text-xs text-muted-foreground">{entry.maddeler.length} madde</span>
       </div>
     </button>
   );
@@ -156,7 +156,7 @@ export function ReleaseDetail({ entry, installed }: { entry: ReleaseEntry; insta
           <span>{formatReleaseDate(entry.id)}</span>
           <VersionBadges entry={entry} />
           {installed !== null && entry.surumler.panel === installed && (
-            <Badge variant="secondary" className="text-[10px]">
+            <Badge variant="secondary" className="text-xs">
               Kurulu sürüm
             </Badge>
           )}
@@ -196,7 +196,7 @@ export function ReleaseDetail({ entry, installed }: { entry: ReleaseEntry; insta
                 {items.map((m, i) => (
                   <li key={i} className="flex gap-3 rounded-md border bg-muted/20 px-3 py-2.5">
                     <p className="min-w-0 flex-1 text-sm leading-relaxed">{m.metin}</p>
-                    <span className="shrink-0 self-start rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                    <span className="shrink-0 self-start rounded bg-muted px-1.5 py-0.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                       {SCOPE_LABEL[m.kapsam]}
                     </span>
                   </li>

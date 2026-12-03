@@ -187,7 +187,7 @@ function PoLinePriceField({
         value={line.unitPrice ?? ""}
         onChange={(e) => onPatch({ unitPrice: e.target.value ? Number(e.target.value) : null })}
       />
-      {helper && <p className="mt-1 text-[10px] text-muted-foreground">{helper}</p>}
+      {helper && <p className="mt-1 text-xs text-muted-foreground">{helper}</p>}
     </div>
   );
 }
@@ -206,7 +206,7 @@ export function PurchaseOrderLineRows({ lines, onChange, disabled, supplier, cur
 
   return (
     <div className="flex min-h-0 flex-1 flex-col rounded-md border" data-testid="po-lines">
-      <div className={cn(PO_LINE_GRID, "border-b bg-muted/50 px-3 py-2 text-[11px] font-medium uppercase text-muted-foreground")} data-testid="po-line-headers">
+      <div className={cn(PO_LINE_GRID, "border-b bg-muted/50 px-3 py-2 text-xs font-medium uppercase text-muted-foreground")} data-testid="po-line-headers">
         {PO_LINE_HEADERS.map((h, i) => (
           <span key={i} className={i === 0 ? "hidden lg:block" : undefined}>{h}</span>
         ))}
@@ -240,7 +240,7 @@ export function PurchaseOrderLineRows({ lines, onChange, disabled, supplier, cur
                   varsayıma dönüştüğü SÖYLENİR — engellenmez, çünkü iki termin
                   meşru bir ticari kayıttır. */}
               {l.itemId && dupes.has(l.itemId) && (
-                <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-500">
+                <p className="mt-1 text-xs text-amber-700 dark:text-amber-500">
                   Bu ürün birden fazla kalemde var — gelen mal üstteki kaleme önce yazılır.
                 </p>
               )}
@@ -258,7 +258,7 @@ export function PurchaseOrderLineRows({ lines, onChange, disabled, supplier, cur
                 onChange={(e) => patch(l.key, { qty: Number(e.target.value) })}
               />
               {/* Birim ürün kartından, SALT GÖSTERGE — PO satırı birim taşımaz. */}
-              {unit && <Badge variant="outline" className="shrink-0 font-mono text-[10px]" title="Birim ürün kartından gelir; siparişte değiştirilmez">{unit}</Badge>}
+              {unit && <Badge variant="outline" className="shrink-0 font-mono text-sm" title="Birim ürün kartından gelir; siparişte değiştirilmez">{unit}</Badge>}
             </div>
             <div onFocusCapture={() => guard(l)}>
               <PoLinePriceField

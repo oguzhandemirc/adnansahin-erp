@@ -39,7 +39,7 @@ function MachineField({ value, onChange, current }: { value: string | null; onCh
     <div className="space-y-1">
       <Label className="text-xs">Kaynak makine</Label>
       <ListPickerModal value={value} onChange={onChange} options={options} title="Kaynak makine seç" noneLabel="Makine yok (kaldır)" emptyLabel="Top kaynağı istasyonunda aktif makine yok." />
-      {currentMissing ? <p className="text-[11px] text-muted-foreground">Şu anki makine ({current.name}) listede yok — pasif ya da havuz dışı.</p> : null}
+      {currentMissing ? <p className="text-xs text-muted-foreground">Şu anki makine ({current.name}) listede yok — pasif ya da havuz dışı.</p> : null}
     </div>
   );
 }

@@ -67,7 +67,7 @@ export function MetricCard({ label, value, hint, icon: Icon, tone = "neutral", i
             display
           )}
         </div>
-        {hint ? <p className="relative mt-1 text-[11px] text-muted-foreground">{hint}</p> : null}
+        {hint ? <p className="relative mt-1 text-xs text-muted-foreground">{hint}</p> : null}
       </Card>
     </motion.div>
   );

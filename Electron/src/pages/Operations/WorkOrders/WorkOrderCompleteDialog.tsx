@@ -280,7 +280,7 @@ export function WorkOrderCompleteDialog({
                       placeholder="Örn. sipariş iptal oldu, kalan mal depoya alındı"
                     />
                     {!reasonOk && reason.length > 0 && (
-                      <p className="mt-1 text-[10px] text-destructive">En az 3 karakter.</p>
+                      <p className="mt-1 text-xs text-destructive">En az 3 karakter.</p>
                     )}
                   </div>
                 </>

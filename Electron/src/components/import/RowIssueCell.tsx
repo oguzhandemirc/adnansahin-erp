@@ -134,7 +134,7 @@ function CellInput({
 
   return (
     <div className="flex items-center gap-1.5">
-      <span className="shrink-0 text-[11px] text-muted-foreground">{label}:</span>
+      <span className="shrink-0 text-xs text-muted-foreground">{label}:</span>
       <Input
         value={draft}
         onChange={(e) => setDraft(e.target.value)}

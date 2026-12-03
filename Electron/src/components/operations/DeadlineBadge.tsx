@@ -45,7 +45,7 @@ export function DeadlineBadge({ deadline, className, stacked }: Props) {
       )}
     >
       <span className="whitespace-nowrap text-xs tabular-nums">{dateText}</span>
-      <Badge className={cn(tone, "whitespace-nowrap border-transparent text-[10px]")}>{suffix}</Badge>
+      <Badge className={cn(tone, "whitespace-nowrap border-transparent text-xs")}>{suffix}</Badge>
     </div>
   );
 }

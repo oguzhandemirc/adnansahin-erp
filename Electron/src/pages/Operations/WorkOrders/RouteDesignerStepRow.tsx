@@ -106,7 +106,7 @@ export function RouteDesignerStepRow({
             extraFilters={{ allowAsWorkOrderStep: "true" }}
           />
           {step.stationType === "EXTERNAL" && (
-            <Badge variant="outline" className="mt-0.5 text-[10px]">
+            <Badge variant="outline" className="mt-0.5 text-xs">
               FASON
             </Badge>
           )}

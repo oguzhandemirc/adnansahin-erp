@@ -30,7 +30,7 @@ function Chip({
       ? "border-destructive/40 bg-destructive/10 text-destructive"
       : "border-warning/40 bg-warning/10 text-warning";
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium", cls)}>
+    <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium", cls)}>
       <Icon className="h-3 w-3" />
       {children}
     </span>
@@ -72,7 +72,7 @@ export function WorkOrderHealthBand({ wo }: { wo: WorkOrder }) {
       <CardContent className="flex flex-wrap items-start gap-x-8 gap-y-3 p-4">
         {/* Üretim ilerlemesi (hero) — % öne çıkar, altında çıkan/giren detayı. */}
         <div className="min-w-[240px] flex-1">
-          <div className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+          <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
             Üretim İlerlemesi
           </div>
           {hasFlow ? (
@@ -95,7 +95,7 @@ export function WorkOrderHealthBand({ wo }: { wo: WorkOrder }) {
 
         {/* Termin */}
         <div>
-          <div className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+          <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
             Termin
           </div>
           <div className="mt-1 flex items-start gap-1.5">
@@ -107,7 +107,7 @@ export function WorkOrderHealthBand({ wo }: { wo: WorkOrder }) {
         {/* Durum — uyarılar (yalnızca varsa) */}
         {(overdue || fireCount > 0) && (
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+            <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
               Durum
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2">

@@ -14,7 +14,7 @@ function MachineCell({ r }: { r: SourceMachineRow }) {
     return (
       <div className={cn(r.aktif === false && "text-muted-foreground")}>
         {rowLabel(r)}
-        {r.machineCode ? <div className="font-mono text-[10px] text-muted-foreground">{r.machineCode}</div> : null}
+        {r.machineCode ? <div className="font-mono text-sm text-muted-foreground">{r.machineCode}</div> : null}
       </div>
     );
   }

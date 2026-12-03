@@ -54,9 +54,9 @@ export function CustomerSummaryStrip({ access, q }: Props) {
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="summary-strip">
       {tiles.map((t) => (
         <div key={t.key} className="rounded-md border bg-muted/30 px-3 py-2" data-testid={`summary-tile-${t.key}`}>
-          <div className="text-[11px] text-muted-foreground">{t.label}</div>
+          <div className="text-xs text-muted-foreground">{t.label}</div>
           <div className="text-base font-semibold tabular-nums">{t.value}</div>
-          {t.hint && <div className="truncate text-[11px] text-muted-foreground">{t.hint}</div>}
+          {t.hint && <div className="truncate text-xs text-muted-foreground">{t.hint}</div>}
         </div>
       ))}
       {loading && <Skeleton className="h-[60px] w-full" />}

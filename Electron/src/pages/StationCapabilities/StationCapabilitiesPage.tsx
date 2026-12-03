@@ -274,7 +274,7 @@ export function StationCapabilitiesPage() {
                       key={cap.stationId}
                       className={editable ? undefined : "opacity-60"}
                     >
-                      <TableCell className="font-mono text-xs">{cap.stationCode}</TableCell>
+                      <TableCell className="font-mono text-sm">{cap.stationCode}</TableCell>
                       <TableCell className="font-medium">{cap.stationName}</TableCell>
                       <TableCell className="text-xs text-muted-foreground">
                         {stationKindLabels[cap.stationKind]}

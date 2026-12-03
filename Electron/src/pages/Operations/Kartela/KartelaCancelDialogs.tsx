@@ -148,7 +148,7 @@ function PreviewList({ preview, loading, hideWarning }: { preview: KartelaReceip
           <p className="p-4 text-sm text-muted-foreground">Bu kabulde geri alınacak canlı kartela yok.</p>
         ) : rows.map((s) => (
           <div key={s.id} className={`flex items-center gap-3 border-b px-3 py-1.5 text-sm last:border-0 ${s.safeToCancel ? "" : "bg-destructive/5"}`}>
-            <span className="w-36 font-mono text-xs">{s.cardNumber}</span>
+            <span className="w-36 font-mono text-sm">{s.cardNumber}</span>
             <span className="min-w-0 flex-1 truncate">{s.item.name}</span>
             {s.safeToCancel ? (
               <span className="text-xs text-muted-foreground">Geri alınacak</span>

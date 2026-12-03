@@ -123,7 +123,7 @@ function PillStat({ icon: Icon, value, unit }: { icon: LucideIcon; value: string
     <div className="flex items-center gap-1">
       <Icon className="h-3.5 w-3.5 text-primary" />
       <span className="text-sm font-bold text-foreground tabular-nums">{value}</span>
-      <span className="text-[10px] text-muted-foreground">{unit}</span>
+      <span className="text-xs text-muted-foreground">{unit}</span>
     </div>
   );
 }

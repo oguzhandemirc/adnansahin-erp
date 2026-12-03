@@ -96,7 +96,7 @@ export function DbRestorePage() {
           {data?.liveDatabase && (
             <>
               {" "}
-              Canlı: <code className="font-mono text-xs">{data.liveDatabase}</code>
+              Canlı: <code className="font-mono text-sm">{data.liveDatabase}</code>
               {data.liveSizeBytes !== null && ` (${fmtBytes(data.liveSizeBytes)})`}
             </>
           )}
@@ -151,7 +151,7 @@ export function DbRestorePage() {
             Bunlar geçişten önceki canlı veritabanlarınız. <b>Silmeyin</b> — bir sorun
             çıkarsa geri dönüş yolunuz bunlar. Panelden silinemezler; gerçekten
             gerekiyorsa sunucuda elle silin.
-            <ul className="mt-1.5 space-y-0.5 font-mono text-xs">
+            <ul className="mt-1.5 space-y-0.5 font-mono text-sm">
               {data.oldDatabases.map((o) => (
                 <li key={o.name}>
                   {o.name} · {o.sizeBytes === null ? "—" : fmtBytes(o.sizeBytes)}

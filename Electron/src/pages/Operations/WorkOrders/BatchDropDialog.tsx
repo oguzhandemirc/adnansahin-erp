@@ -172,7 +172,7 @@ export function BatchDropDialog({
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium">Toplar</span>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] text-muted-foreground">Hepsine:</span>
+                      <span className="text-xs text-muted-foreground">Hepsine:</span>
                       {CANCEL_OPTIONS.map((o) => (
                         <button
                           key={o.value}
@@ -188,7 +188,7 @@ export function BatchDropDialog({
                               return next;
                             })
                           }
-                          className="rounded border px-1.5 py-0.5 text-[11px] hover:bg-muted disabled:opacity-50"
+                          className="rounded border px-1.5 py-0.5 text-xs hover:bg-muted disabled:opacity-50"
                         >
                           {o.label}
                         </button>
@@ -207,7 +207,7 @@ export function BatchDropDialog({
                           <span className="flex min-w-0 items-center gap-1.5">
                             <span className="font-mono">{r.barcode ?? "açık kumaş"}</span>
                             {r.colorName && (
-                              <Badge variant="muted" className="gap-1 text-[10px]">
+                              <Badge variant="muted" className="gap-1 text-xs">
                                 {r.colorHex && (
                                   <span
                                     className="h-2 w-2 rounded-full border"
@@ -223,7 +223,7 @@ export function BatchDropDialog({
                             {/* Etiket "Ham stok" derken topun depoya gitmesi yanıltıcı
                                 olurdu — gerçek hedef burada yazılı. */}
                             {action === "STOCK" && r.revertStatus !== "STOCK" && (
-                              <span className="text-[10px] text-muted-foreground">
+                              <span className="text-xs text-muted-foreground">
                                 → {rollStatusLabels[r.revertStatus as RollStatus] ?? r.revertStatus}
                               </span>
                             )}
@@ -270,7 +270,7 @@ export function BatchDropDialog({
                           key={p}
                           type="button"
                           onClick={() => setReason(p)}
-                          className="rounded border px-1.5 py-0.5 text-[11px] hover:bg-muted"
+                          className="rounded border px-1.5 py-0.5 text-xs hover:bg-muted"
                         >
                           {p}
                         </button>

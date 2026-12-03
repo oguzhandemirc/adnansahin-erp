@@ -232,7 +232,7 @@ export function SupplierSelect({
             <span className="truncate">
               {triggerText}
               {value?.kind === "SUBCONTRACTOR" && resolvedLabel && (
-                <span className="ml-2 rounded bg-muted px-1 py-0.5 text-[10px] uppercase text-muted-foreground">
+                <span className="ml-2 rounded bg-muted px-1 py-0.5 text-xs uppercase text-muted-foreground">
                   {SUPPLIER_KIND_TAG.SUBCONTRACTOR}
                 </span>
               )}
@@ -267,7 +267,7 @@ export function SupplierSelect({
               {/* Rozet YALNIZ fason bacağında — bugünkü kayıtların görünümü
                   bayt bayt korunur (saf katman başlığı). */}
               {value?.kind === "SUBCONTRACTOR" && resolvedLabel && (
-                <span className="ml-2 rounded bg-muted px-1 py-0.5 text-[10px] uppercase text-muted-foreground">
+                <span className="ml-2 rounded bg-muted px-1 py-0.5 text-xs uppercase text-muted-foreground">
                   {SUPPLIER_KIND_TAG.SUBCONTRACTOR}
                 </span>
               )}
@@ -312,7 +312,7 @@ export function SupplierSelect({
       {notice && (
         <p
           className={cn(
-            "mt-1 text-[11px]",
+            "mt-1 text-xs",
             notice.tone === "error" ? "text-destructive" : "text-amber-700 dark:text-amber-500",
           )}
         >

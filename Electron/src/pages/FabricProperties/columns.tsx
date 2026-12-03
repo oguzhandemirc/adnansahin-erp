@@ -18,7 +18,7 @@ export const fabricPropertyColumns: ColumnDef<FabricProperty>[] = [
   {
     accessorKey: "code",
     header: () => <SortableHeader field="code" label="Kod" />,
-    cell: ({ row }) => <span className="font-mono text-xs">{row.original.code}</span>,
+    cell: ({ row }) => <span className="font-mono text-sm">{row.original.code}</span>,
   },
   {
     accessorKey: "name",
@@ -46,16 +46,16 @@ export const fabricPropertyColumns: ColumnDef<FabricProperty>[] = [
       const active = (row.original.values ?? []).filter((v) => v.isActive);
       return (
         <div className="flex flex-wrap items-center gap-1">
-          <Badge variant="outline" className="text-[10px]">
+          <Badge variant="outline" className="text-xs">
             Seçim
           </Badge>
           {active.slice(0, 4).map((v) => (
-            <Badge key={v.code} variant="muted" className="font-mono text-[10px]">
+            <Badge key={v.code} variant="muted" className="font-mono text-sm">
               {v.code}
             </Badge>
           ))}
           {active.length > 4 && (
-            <span className="text-[10px] text-muted-foreground">+{active.length - 4}</span>
+            <span className="text-xs text-muted-foreground">+{active.length - 4}</span>
           )}
         </div>
       );
@@ -82,7 +82,7 @@ export const fabricPropertyColumns: ColumnDef<FabricProperty>[] = [
       return (
         <div className="flex flex-wrap gap-1">
           {caps.map((c) => (
-            <Badge key={c.stationId} variant="muted" className="text-[10px]">
+            <Badge key={c.stationId} variant="muted" className="text-xs">
               {c.station.name}
             </Badge>
           ))}

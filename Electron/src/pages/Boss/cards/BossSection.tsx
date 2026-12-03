@@ -79,7 +79,7 @@ export function BossStat({
   };
   return (
     <div className="min-w-0">
-      <p className="truncate text-[11px] text-muted-foreground">{label}</p>
+      <p className="truncate text-xs text-muted-foreground">{label}</p>
       <p className={cn("truncate text-lg font-semibold tabular-nums", TONE[tone])}>{value}</p>
     </div>
   );

@@ -159,7 +159,7 @@ export function RollLabelDialog({ rollId, onOpenChange }: Props) {
             }
           >
             {preview && (
-              <div className="text-[11px] text-muted-foreground">
+              <div className="text-xs text-muted-foreground">
                 Aktif dil: <strong>{preview.language}</strong> ·{" "}
                 {preview.mode === "text" ? "ham komut (görsel yok)" : "önizleme = baskı"}
               </div>
@@ -196,7 +196,7 @@ export function RollLabelDialog({ rollId, onOpenChange }: Props) {
                 Etiket alınamadı: {(previewQuery.error as Error).message}
               </div>
             ) : preview?.mode === "text" ? (
-              <pre className="h-[640px] w-full overflow-auto whitespace-pre-wrap break-all rounded border bg-muted/20 p-3 font-mono text-[11px] leading-relaxed">
+              <pre className="h-[640px] w-full overflow-auto whitespace-pre-wrap break-all rounded border bg-muted/20 p-3 font-mono text-sm leading-relaxed">
                 {preview.content}
               </pre>
             ) : (
@@ -324,7 +324,7 @@ function LabelEditDialog({
               onChange={(e) => setItemName(e.target.value)}
               placeholder={masterItemName}
             />
-            <p className="mt-1 text-[10px] text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               Boş bırakırsan etiketteki ad "{masterItemName}" olur.
             </p>
           </div>
@@ -337,7 +337,7 @@ function LabelEditDialog({
               disabled={!masterColorName}
             />
             {masterColorName && (
-              <p className="mt-1 text-[10px] text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Boş bırakırsan etiketteki ad "{masterColorName}" olur.
               </p>
             )}

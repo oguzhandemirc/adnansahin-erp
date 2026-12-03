@@ -41,7 +41,7 @@ export async function fetchAllTimeline<T>(fetchPage: TimelineFetch<T>, group: st
 export function EventTimelineTable<T extends { id: string }>(props: { columns: ExportColumn<T>[]; rows: T[]; testId: string }) {
   return (
     <table className="w-full text-sm" data-testid={props.testId}>
-      <thead className="sticky top-0 bg-muted/80 text-[11px] uppercase text-muted-foreground backdrop-blur">
+      <thead className="sticky top-0 bg-muted/80 text-xs uppercase text-muted-foreground backdrop-blur">
         <tr>
           {props.columns.map((c) => (
             <th key={c.label} className="px-3 py-2 text-left">

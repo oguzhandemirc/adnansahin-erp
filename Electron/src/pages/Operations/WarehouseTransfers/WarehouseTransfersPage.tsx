@@ -113,7 +113,7 @@ export function WarehouseTransfersPage() {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id} className="cursor-pointer border-t hover:bg-muted/40" onClick={() => setDetailId(r.id)}>
-                    <td className="p-3 font-mono text-xs">{r.transferNo}</td>
+                    <td className="p-3 font-mono text-sm">{r.transferNo}</td>
                     <td className="p-3">{format(new Date(r.createdAt), "dd MMM yyyy HH:mm", { locale: tr })}</td>
                     <td className="p-3">
                       <span className="inline-flex items-center gap-1">
@@ -184,7 +184,7 @@ export function WarehouseTransfersPage() {
                   <tbody>
                     {t.lines.map((l) => (
                       <tr key={l.roll.id} className="border-t">
-                        <td className="p-2 font-mono text-xs">{l.roll.barcode ?? "—"}</td>
+                        <td className="p-2 font-mono text-sm">{l.roll.barcode ?? "—"}</td>
                         <td className="p-2">
                           {l.roll.item.name}
                           {l.roll.color ? ` · ${l.roll.color.name}` : ""}

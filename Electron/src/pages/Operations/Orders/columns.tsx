@@ -134,7 +134,7 @@ function WorkOrderRollupCell({ order }: { order: Order }) {
       {partial && (
         <Badge
           variant="outline"
-          className="border-amber-500/40 text-[10px] text-amber-700 dark:text-amber-400"
+          className="border-amber-500/40 text-xs text-amber-700 dark:text-amber-400"
           title={`${coverage.total} kalemin ${coverage.linked} tanesi bir iş emrine bağlı`}
         >
           {coverage.linked}/{coverage.total} kalem
@@ -234,7 +234,7 @@ export const orderColumns: ColumnDef<Order>[] = [
   {
     accessorKey: "orderNumber",
     header: "Sipariş No",
-    cell: ({ row }) => <span className="whitespace-nowrap font-mono text-xs">{row.original.orderNumber}</span>,
+    cell: ({ row }) => <span className="whitespace-nowrap font-mono text-sm">{row.original.orderNumber}</span>,
   },
   {
     id: "customer",

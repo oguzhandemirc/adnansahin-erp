@@ -234,7 +234,7 @@ export function RouteEditor({
       {/* Şablondan başla (tohum) — WO formunda bölüm başlığına taşındığında gizli. */}
       {!hideSeedPicker && (
         <div className="space-y-1">
-          <label className="text-[11px] text-muted-foreground">Şablondan başla (opsiyonel)</label>
+          <label className="text-xs text-muted-foreground">Şablondan başla (opsiyonel)</label>
           <EntityPickerModal<ProductionRoute>
             value={seedId}
             onChange={(id) => {
@@ -381,7 +381,7 @@ export function RouteEditor({
           <span className="flex items-center gap-1.5 text-sm font-semibold">
             <Plus className="h-4 w-4" /> İlk üretim adımını ekle
           </span>
-          <span className="text-[11px] text-primary/70">
+          <span className="text-xs text-primary/70">
             Tıkla ve başla — ya da yukarıdan hazır şablon seç.
           </span>
         </motion.button>
@@ -412,7 +412,7 @@ export function RouteEditor({
                 placeholder="Örn: Boyahane + Kurşun + Tambur"
                 autoFocus
               />
-              <p className="text-[11px] text-muted-foreground">Kod otomatik atanır.</p>
+              <p className="text-xs text-muted-foreground">Kod otomatik atanır.</p>
             </div>
             {customerId && (
               <label className="flex cursor-pointer items-center gap-2 text-xs">
@@ -515,7 +515,7 @@ function SortableChip({
         )}
         <span
           className={cn(
-            "relative flex h-4 w-4 items-center justify-center rounded-full font-mono text-[9px] font-semibold transition-colors",
+            "relative flex h-5 w-5 items-center justify-center rounded-full font-mono text-xs font-semibold transition-colors",
             !hasStation
               ? "bg-primary/15 text-primary"
               : active
@@ -534,7 +534,7 @@ function SortableChip({
         {ext && hasStation && (
           <Badge
             variant="outline"
-            className={cn("relative border-station-fason/60 text-[9px]", tone.text)}
+            className={cn("relative border-station-fason/60 text-xs", tone.text)}
           >
             FASON
           </Badge>

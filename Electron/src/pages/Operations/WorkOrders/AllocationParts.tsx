@@ -74,7 +74,7 @@ export function AllocationInput({
       {note && (
         <div
           role={note.tone === "muted" ? undefined : "status"}
-          className={cn("max-w-[16rem] text-right text-[11px] leading-tight", NOTE_TONE[note.tone])}
+          className={cn("max-w-[16rem] text-right text-xs leading-tight", NOTE_TONE[note.tone])}
         >
           {note.text}
         </div>

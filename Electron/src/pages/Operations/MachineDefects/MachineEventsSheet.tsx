@@ -52,7 +52,7 @@ function EventRow({ e, onOpenRoll }: { e: MachineEvent; onOpenRoll: ((rollId: st
     <tr className="border-b align-top last:border-0">
       <td className="whitespace-nowrap px-2 py-1.5 tabular-nums text-muted-foreground">{fmtDateTime(e.at)}</td>
       <td className="whitespace-nowrap px-2 py-1.5">
-        <span className={cn("rounded px-1.5 py-0.5 text-[11px] font-medium", isErr ? "bg-red-500/10 text-red-700 dark:text-red-400" : "bg-sky-500/10 text-sky-700 dark:text-sky-400")}>
+        <span className={cn("rounded px-1.5 py-0.5 text-xs font-medium", isErr ? "bg-red-500/10 text-red-700 dark:text-red-400" : "bg-sky-500/10 text-sky-700 dark:text-sky-400")}>
           {EVENT_TYPE_LABELS[e.tur]}
         </span>
       </td>
@@ -65,7 +65,7 @@ function EventRow({ e, onOpenRoll }: { e: MachineEvent; onOpenRoll: ((rollId: st
         {e.istasyon || e.kullanici ? (
           <>
             <div className="truncate" title={e.istasyon ?? undefined}>{e.istasyon ?? "—"}</div>
-            <div className="truncate text-[11px] text-muted-foreground" title={e.kullanici ?? undefined}>{e.kullanici ?? "—"}</div>
+            <div className="truncate text-xs text-muted-foreground" title={e.kullanici ?? undefined}>{e.kullanici ?? "—"}</div>
           </>
         ) : <span className="text-muted-foreground/50">—</span>}
       </td>

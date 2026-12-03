@@ -35,8 +35,8 @@ export function LinkedWorkOrdersCard({ lines, onNavigate }: Props) {
             <span
               className={
                 coverage.linked < coverage.total
-                  ? "ml-auto text-[11px] text-amber-700 dark:text-amber-400"
-                  : "ml-auto text-[11px]"
+                  ? "ml-auto text-xs text-amber-700 dark:text-amber-400"
+                  : "ml-auto text-xs"
               }
             >
               {coverage.linked}/{coverage.total} kalem bağlı
@@ -61,7 +61,7 @@ export function LinkedWorkOrdersCard({ lines, onNavigate }: Props) {
                   openTarget(`/operations/work-orders/${wo.id}`, e);
                 }}
               >
-                <span className="font-mono text-xs">{wo.workOrderNumber}</span>
+                <span className="font-mono text-sm">{wo.workOrderNumber}</span>
                 <StatusBadge
                   status={wo.status}
                   labels={workOrderStatusLabels}

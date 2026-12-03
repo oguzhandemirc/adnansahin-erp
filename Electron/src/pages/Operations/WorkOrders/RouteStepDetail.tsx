@@ -131,7 +131,7 @@ export function RouteStepDetail({
       <div className="flex items-center gap-2">
         <Badge
           className={cn(
-            "h-5 min-w-5 justify-center border-transparent px-1 font-mono text-[10px] font-semibold text-white",
+            "h-5 min-w-5 justify-center border-transparent px-1 font-mono text-xs font-semibold text-white",
             tone.solid,
           )}
         >
@@ -141,7 +141,7 @@ export function RouteStepDetail({
           {step.stationName || "İstasyon seç"}
         </span>
         {isExternal && (
-          <Badge variant="outline" className={cn("border-station-fason/60 text-[9px]", tone.text)}>
+          <Badge variant="outline" className={cn("border-station-fason/60 text-xs", tone.text)}>
             FASON
           </Badge>
         )}
@@ -160,7 +160,7 @@ export function RouteStepDetail({
 
       <div className={isExternal ? "grid grid-cols-1 gap-2 sm:grid-cols-2" : undefined}>
         <div className="space-y-1">
-          <label className="text-[11px] text-muted-foreground">İstasyon</label>
+          <label className="text-xs text-muted-foreground">İstasyon</label>
           <EntityPickerModal<Station>
             value={step.stationId || null}
             onChange={onPickStation}
@@ -188,7 +188,7 @@ export function RouteStepDetail({
 
         {isExternal && (
           <div className="space-y-1">
-            <label className="text-[11px] text-muted-foreground">Fason Firma</label>
+            <label className="text-xs text-muted-foreground">Fason Firma</label>
             <EntityPickerModal<Subcontractor>
               value={step.plannedSubcontractorId}
               onChange={(v) => onSetFirm({ plannedSubcontractorId: v })}
@@ -216,7 +216,7 @@ export function RouteStepDetail({
                 ⚠️ Kutu önce `RouteDesignerStepRow`a konmuştu — o bileşen ÖLÜ
                 (hiçbir yerden import edilmiyor), bu yüzden sahada hiç
                 görünmedi. Canlı editör burasıdır. */}
-            <label className="mt-2 flex items-start gap-2 rounded-md border border-dashed bg-muted/20 px-2 py-1.5 text-[11px]">
+            <label className="mt-2 flex items-start gap-2 rounded-md border border-dashed bg-muted/20 px-2 py-1.5 text-xs">
               <input
                 type="checkbox"
                 className="mt-0.5"
@@ -234,16 +234,16 @@ export function RouteStepDetail({
 
       {step.stationId &&
         (capQ.isLoading ? (
-          <div className="text-[11px] text-muted-foreground">Yetenekler yükleniyor...</div>
+          <div className="text-xs text-muted-foreground">Yetenekler yükleniyor...</div>
         ) : appliesNothing ? (
-          <div className="text-[11px] text-muted-foreground">
+          <div className="text-xs text-muted-foreground">
             Bu istasyon renk/özellik uygulamaz — sadece işlem yapar.
           </div>
         ) : (
           <div className="space-y-2.5">
             {appliesColor && (
               <div className="space-y-1">
-                <label className="text-[11px] text-muted-foreground">
+                <label className="text-xs text-muted-foreground">
                   Bu istasyonda uygulanan renk
                 </label>
                 <ColorPickerModal
@@ -259,11 +259,11 @@ export function RouteStepDetail({
             )}
             {cap!.canApplyProperty && (
               <div className="space-y-1">
-                <label className="text-[11px] text-muted-foreground">
+                <label className="text-xs text-muted-foreground">
                   Bu istasyonda uygulanan özellikler
                 </label>
                 {propertyListEmpty ? (
-                  <div className="text-[11px] italic text-muted-foreground">
+                  <div className="text-xs italic text-muted-foreground">
                     Bu istasyonun yetenek listesi boş — henüz hiçbir özellik
                     tanımlanmamış. Aşağıdan ekleyebilir ya da Tanımlar → Kumaş
                     Özellikleri'nden bu istasyona atayabilirsiniz.
@@ -277,7 +277,7 @@ export function RouteStepDetail({
                         <Badge
                           key={p.id}
                           variant={on ? "default" : "outline"}
-                          className={cn("cursor-pointer gap-1 text-[10px]", locked && "cursor-not-allowed opacity-50")}
+                          className={cn("cursor-pointer gap-1 text-xs", locked && "cursor-not-allowed opacity-50")}
                           onClick={() => toggleProp(p.id)}
                         >
                           {on && <Check className="h-3 w-3" />}
@@ -309,7 +309,7 @@ export function RouteStepDetail({
         ))}
 
       <div className="space-y-1">
-        <label className="text-[11px] text-muted-foreground">Not (opsiyonel)</label>
+        <label className="text-xs text-muted-foreground">Not (opsiyonel)</label>
         <Input
           value={step.notes}
           onChange={(e) => onSetNotes(e.target.value)}

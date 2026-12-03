@@ -66,7 +66,7 @@ const rankColumns: ColumnDef<CustomerRankRow, unknown>[] = [
     cell: ({ row }) => (
       <div className="text-right tabular-nums">
         {fmtInt(row.original.orderCount)}
-        <span className="ml-1 text-[10px] text-muted-foreground">
+        <span className="ml-1 text-xs text-muted-foreground">
           / {fmtInt(row.original.lineCount)} kalem
         </span>
       </div>
@@ -84,7 +84,7 @@ const rankColumns: ColumnDef<CustomerRankRow, unknown>[] = [
       return (
         <div className="text-right tabular-nums">
           {fmtNum(v)}
-          <span className={`ml-1 text-[10px] ${style}`}>
+          <span className={`ml-1 text-xs ${style}`}>
             {v >= 2 ? "kalem kalem" : "tek tek"}
           </span>
         </div>
@@ -118,7 +118,7 @@ const rankColumns: ColumnDef<CustomerRankRow, unknown>[] = [
     cell: ({ row }) => (
       <div className="text-right tabular-nums">
         {fmtPercent(row.original.cumulativePct)}
-        <span className="ml-1 text-[10px] text-muted-foreground">
+        <span className="ml-1 text-xs text-muted-foreground">
           (pay {fmtPercent(row.original.sharePct)})
         </span>
       </div>
@@ -133,7 +133,7 @@ const rankColumns: ColumnDef<CustomerRankRow, unknown>[] = [
       const v = row.original.avgIntervalDays;
       if (v === null)
         return (
-          <div className="text-right text-[10px] text-muted-foreground">
+          <div className="text-right text-xs text-muted-foreground">
             geçmiş yetersiz ({fmtInt(row.original.lifetimeOrderCount)} sipariş)
           </div>
         );
@@ -166,7 +166,7 @@ const rankColumns: ColumnDef<CustomerRankRow, unknown>[] = [
       return (
         <div className={`text-right tabular-nums ${p >= 20 ? "font-medium text-destructive" : ""}`}>
           {fmtPercent(p)}
-          <span className="ml-1 text-[10px] text-muted-foreground">
+          <span className="ml-1 text-xs text-muted-foreground">
             {fmtNum(row.original.cancelledQty)} m
           </span>
         </div>
@@ -190,7 +190,7 @@ const rankColumns: ColumnDef<CustomerRankRow, unknown>[] = [
       <span>
         {row.original.topItemName ?? "—"}
         {row.original.topColorName ? (
-          <span className="ml-1 text-[10px] text-muted-foreground">
+          <span className="ml-1 text-xs text-muted-foreground">
             · {row.original.topColorName}
           </span>
         ) : null}
@@ -249,7 +249,7 @@ const riskColumns: ColumnDef<AtRiskCustomerRow, unknown>[] = [
     cell: ({ row }) => (
       <div className="text-right tabular-nums">
         {fmtNum(row.original.lifetimeQty)} m
-        <span className="ml-1 text-[10px] text-muted-foreground">
+        <span className="ml-1 text-xs text-muted-foreground">
           / {fmtInt(row.original.lifetimeOrderCount)} sipariş
         </span>
       </div>

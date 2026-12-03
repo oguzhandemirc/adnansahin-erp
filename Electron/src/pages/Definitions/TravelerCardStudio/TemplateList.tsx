@@ -47,7 +47,7 @@ export function TemplateList({
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           Şablonlar
         </span>
         {!readOnly && (
@@ -70,12 +70,12 @@ export function TemplateList({
             <Check className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             <span className="text-sm font-medium">Yerleşik Kart</span>
             {!anyDefault && (
-              <Badge variant="secondary" className="ml-auto px-1 py-0 text-[9px]">
+              <Badge variant="secondary" className="ml-auto px-1 py-0 text-xs">
                 kullanımda
               </Badge>
             )}
           </div>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Hiç şablon kullanma — kart bugünkü yerleşimiyle basılır.
           </p>
         </button>
@@ -95,10 +95,10 @@ export function TemplateList({
                   <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <span className="truncate text-sm font-medium">{t.name}</span>
                   {t.isDefault && (
-                    <Badge className="ml-auto shrink-0 px-1 py-0 text-[9px]">varsayılan</Badge>
+                    <Badge className="ml-auto shrink-0 px-1 py-0 text-xs">varsayılan</Badge>
                   )}
                 </div>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   {MODE_META[t.mode].label}
                   {!t.isActive && " · pasif"}
                 </p>
@@ -109,7 +109,7 @@ export function TemplateList({
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="h-6 flex-1 gap-1 text-[11px]"
+                    className="h-6 flex-1 gap-1 text-xs"
                     disabled={busy || t.isDefault}
                     onClick={() => onSetDefault(t.id)}
                   >
@@ -119,7 +119,7 @@ export function TemplateList({
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="h-6 gap-1 text-[11px] text-destructive"
+                    className="h-6 gap-1 text-xs text-destructive"
                     disabled={busy}
                     onClick={() => onDelete(t)}
                   >
@@ -137,7 +137,7 @@ export function TemplateList({
           type="button"
           size="sm"
           variant="ghost"
-          className="h-7 shrink-0 text-[11px] text-muted-foreground"
+          className="h-7 shrink-0 text-xs text-muted-foreground"
           disabled={busy}
           onClick={onClearDefault}
         >

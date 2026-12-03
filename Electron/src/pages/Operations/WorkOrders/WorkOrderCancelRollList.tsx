@@ -47,14 +47,14 @@ export function WorkOrderCancelRollList({ rolls, choices, onChange, onBulk, disa
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium">Toplar ({decidable.length})</span>
         <div className="flex items-center gap-1.5">
-          <span className="text-[11px] text-muted-foreground">Hepsine:</span>
+          <span className="text-xs text-muted-foreground">Hepsine:</span>
           {CANCEL_OPTIONS.map((o) => (
             <button
               key={o.value}
               type="button"
               disabled={disabled}
               onClick={() => onBulk(o.value)}
-              className="rounded border px-1.5 py-0.5 text-[11px] hover:bg-muted disabled:opacity-50"
+              className="rounded border px-1.5 py-0.5 text-xs hover:bg-muted disabled:opacity-50"
             >
               {o.label}
             </button>
@@ -65,7 +65,7 @@ export function WorkOrderCancelRollList({ rolls, choices, onChange, onBulk, disa
       <div className="max-h-64 space-y-2 overflow-y-auto rounded-md border p-2">
         {groups.map((g) => (
           <div key={g.stationName} className="space-y-1">
-            <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               {g.stationName} ({g.rolls.length})
             </div>
             {g.rolls.map((r) => {
@@ -79,7 +79,7 @@ export function WorkOrderCancelRollList({ rolls, choices, onChange, onBulk, disa
                   <span className="flex min-w-0 items-center gap-1.5">
                     <span className="font-mono">{r.barcode ?? "açık kumaş"}</span>
                     {r.colorName && (
-                      <Badge variant="muted" className="gap-1 text-[10px]">
+                      <Badge variant="muted" className="gap-1 text-xs">
                         {r.colorHex && (
                           <span
                             className="h-2 w-2 rounded-full border"

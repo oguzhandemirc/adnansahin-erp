@@ -24,7 +24,7 @@ export function RollsStats({
   if (!data) return null;
   return (
     <div className="flex items-center gap-2.5 rounded-md border border-primary/25 bg-primary/5 px-3 py-1 shadow-sm">
-      <span className="text-[10px] font-semibold uppercase tracking-wide text-primary">
+      <span className="text-xs font-semibold uppercase tracking-wide text-primary">
         {scopeLabel}
       </span>
       <Divider />
@@ -40,7 +40,7 @@ function Stat({ icon: Icon, value, unit }: { icon: LucideIcon; value: string; un
     <div className="flex items-center gap-1">
       <Icon className="h-3.5 w-3.5 text-primary" />
       <span className="text-sm font-bold text-foreground tabular-nums">{value}</span>
-      <span className="text-[10px] text-muted-foreground">{unit}</span>
+      <span className="text-xs text-muted-foreground">{unit}</span>
     </div>
   );
 }

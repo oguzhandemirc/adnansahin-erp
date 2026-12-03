@@ -263,17 +263,17 @@ function GroupCard({
                     setRows((p) => ({ ...p, [r.id]: { ...row, checked: v === true } }))
                   }
                 />
-                <span className="w-36 shrink-0 font-mono text-xs">{r.barcode ?? "—"}</span>
+                <span className="w-36 shrink-0 font-mono text-sm">{r.barcode ?? "—"}</span>
                 <span className="text-xs text-muted-foreground">kalan {fmt(r.qty)} m</span>
                 <div className="ml-auto flex items-center gap-1.5">
-                  <span className="text-[11px] text-muted-foreground">Gelen</span>
+                  <span className="text-xs text-muted-foreground">Gelen</span>
                   <Input
                     value={row.gelen}
                     onChange={(e) => setRows((p) => ({ ...p, [r.id]: { ...row, gelen: e.target.value } }))}
                     disabled={!row.checked}
                     className="h-7 w-24 text-right text-xs"
                   />
-                  <span className="text-[11px] text-muted-foreground">m</span>
+                  <span className="text-xs text-muted-foreground">m</span>
                   <Button
                     type="button"
                     size="icon"
@@ -287,7 +287,7 @@ function GroupCard({
                 </div>
               </div>
               {partial && (
-                <div className="mt-1 pl-8 text-[11px] font-medium text-amber-700">
+                <div className="mt-1 pl-8 text-xs font-medium text-amber-700">
                   KISMİ: {fmt(r.qty - gelen)} m fasonda beklemede kalacak — kalan geldiğinde
                   buradan ikinci kabul yapılır (yeni parti numarası alır).
                 </div>
@@ -321,7 +321,7 @@ function GroupCard({
               type="button"
               size="sm"
               variant="outline"
-              className="h-6 px-2 text-[11px]"
+              className="h-6 px-2 text-xs"
               onClick={() =>
                 setPieces(checkedRolls.map((r) => String(Math.min(gelenOf(r.id, r.qty), r.qty))))
               }
@@ -332,7 +332,7 @@ function GroupCard({
               type="button"
               size="sm"
               variant="outline"
-              className="h-6 px-2 text-[11px]"
+              className="h-6 px-2 text-xs"
               onClick={() => setPieces([...effectivePieces, ""])}
             >
               <Plus className="h-3 w-3" /> Parça
@@ -341,7 +341,7 @@ function GroupCard({
         </div>
         {effectivePieces.map((v, i) => (
           <div key={i} className="flex items-center gap-1.5">
-            <span className="w-16 shrink-0 text-[11px] text-muted-foreground">Parça {i + 1}</span>
+            <span className="w-16 shrink-0 text-xs text-muted-foreground">Parça {i + 1}</span>
             <Input
               value={v}
               onChange={(e) => {
@@ -351,7 +351,7 @@ function GroupCard({
               }}
               className="h-7 w-28 text-right text-xs"
             />
-            <span className="text-[11px] text-muted-foreground">m</span>
+            <span className="text-xs text-muted-foreground">m</span>
             {effectivePieces.length > 1 && (
               <Button
                 type="button"
@@ -369,8 +369,8 @@ function GroupCard({
           <div
             className={
               shrinkWarn
-                ? "text-[11px] font-medium text-amber-700"
-                : "text-[11px] font-medium text-blue-700"
+                ? "text-xs font-medium text-amber-700"
+                : "text-xs font-medium text-blue-700"
             }
           >
             {shrink.shrink
@@ -421,7 +421,7 @@ function GroupCard({
 
       <div className="flex items-center justify-between">
         {partialRolls.length > 0 ? (
-          <span className="text-[11px] font-medium text-sky-700">
+          <span className="text-xs font-medium text-sky-700">
             {partialRolls.length} top KISMİ — {fmt(partialRemainder)} m fasonda kalacak
           </span>
         ) : (
@@ -485,7 +485,7 @@ function CloseRemainderInline({
 
   return (
     <div className="mt-2 space-y-2 rounded border border-amber-300 bg-amber-50 p-2 dark:border-amber-700 dark:bg-amber-950/30">
-      <div className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
+      <div className="text-xs font-medium text-amber-800 dark:text-amber-300">
         {barcode ?? "Top"} — fasondaki {fmt(kalan)} m &quot;gelmeyecek&quot; kararıyla
         kapatılacak ve FİRE olarak sapma defterine yazılacak. Kabul DEĞİLDİR, geri alınamaz.
       </div>
@@ -512,14 +512,14 @@ function CloseRemainderInline({
           type="button"
           size="sm"
           variant="destructive"
-          className="h-7 px-2 text-[11px]"
+          className="h-7 px-2 text-xs"
           disabled={!canConfirm || mut.isPending}
           onClick={() => mut.mutate()}
         >
           {mut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Flame className="h-3.5 w-3.5" />}
           Kalanı Kapat ({fmt(kalan)} m FİRE)
         </Button>
-        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={onCancel}>
+        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={onCancel}>
           Vazgeç
         </Button>
       </div>

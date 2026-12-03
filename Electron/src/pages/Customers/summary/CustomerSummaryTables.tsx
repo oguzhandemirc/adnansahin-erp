@@ -27,7 +27,7 @@ const ORDER_COLS: Column<Order>[] = [
   {
     header: "Sevk",
     cell: (o) => (
-      <StatusBadge status={o.status} labels={{ [o.status]: orderSevkText(o) }} tones={{ [o.status]: orderSevkTone(o) }} className="px-1.5 py-0 text-[11px]" />
+      <StatusBadge status={o.status} labels={{ [o.status]: orderSevkText(o) }} tones={{ [o.status]: orderSevkTone(o) }} className="px-1.5 py-0 text-xs" />
     ),
   },
 ];
@@ -59,7 +59,7 @@ export function OpenOrdersTable({ orders }: { orders: OpenOrder[] }) {
     <>
       <SummaryTable rows={shown} columns={OPEN_COLS} rowKey={(r) => r.line.lineId} />
       {all.length > shown.length && (
-        <p className="text-[11px] text-muted-foreground">+{all.length - shown.length} kalem daha</p>
+        <p className="text-xs text-muted-foreground">+{all.length - shown.length} kalem daha</p>
       )}
     </>
   );

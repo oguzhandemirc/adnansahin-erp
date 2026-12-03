@@ -72,7 +72,7 @@ function JobsTable({ jobs, onOpen }: { jobs: KartelaJob[]; onOpen?: (j: KartelaJ
       <TableBody>
         {jobs.map((j) => (
           <TableRow key={j.dispatchId} className={onOpen ? "cursor-pointer" : undefined} onClick={() => onOpen?.(j)}>
-            <TableCell className="font-mono text-xs">{j.dispatchNo}</TableCell>
+            <TableCell className="font-mono text-sm">{j.dispatchNo}</TableCell>
             <TableCell className="whitespace-nowrap">{safeFormat(j.dispatchedAt, "dd.MM.yyyy HH:mm")}</TableCell>
             <TableCell>{j.firm.name}</TableCell>
             <TableCell className="max-w-[20rem] truncate">

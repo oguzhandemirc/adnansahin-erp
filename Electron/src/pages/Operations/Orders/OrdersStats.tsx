@@ -107,7 +107,7 @@ export function OrdersStats({
       data-testid="orders-stats"
       className="flex w-full flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md border border-primary/25 bg-primary/5 px-3 py-1.5 shadow-sm"
     >
-      <span className="text-[10px] font-semibold uppercase tracking-wide text-primary">
+      <span className="text-xs font-semibold uppercase tracking-wide text-primary">
         {scopeLabel}
       </span>
       <Divider />
@@ -222,7 +222,7 @@ export function OrdersStats({
           <DropdownMenuTrigger
             disabled={viewLocked}
             title={viewLocked ? "Tercihler yükleniyor…" : "Özet görünümü"}
-            className="flex items-center gap-1 rounded px-1 py-0.5 text-[10px] text-muted-foreground hover:bg-primary/10 hover:text-foreground disabled:opacity-50"
+            className="flex items-center gap-1 rounded px-1 py-0.5 text-xs text-muted-foreground hover:bg-primary/10 hover:text-foreground disabled:opacity-50"
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
             {ORDER_STATS_VIEWS.find((v) => v.key === view)?.label}
@@ -237,13 +237,13 @@ export function OrdersStats({
               >
                 <span className="flex flex-col">
                   <span>{v.label}</span>
-                  <span className="text-[10px] text-muted-foreground">{v.hint}</span>
+                  <span className="text-xs text-muted-foreground">{v.hint}</span>
                 </span>
               </DropdownMenuCheckboxItem>
             ))}
             {/* "Geniş seçtim ama tutar yok" sorusunun cevabı burada yazılı
                 durmalı — yoksa gizlenen grup hata gibi okunur. */}
-            <p className="px-2 pb-1 pt-1 text-[10px] text-muted-foreground">
+            <p className="px-2 pb-1 pt-1 text-xs text-muted-foreground">
               Pencere daraldıkça ayrıntılar otomatik gizlenir.
             </p>
           </DropdownMenuContent>
@@ -275,7 +275,7 @@ function Stat({
       >
         {value}
       </span>
-      <span className="text-[10px] text-muted-foreground">{unit}</span>
+      <span className="text-xs text-muted-foreground">{unit}</span>
     </div>
   );
 }
@@ -302,7 +302,7 @@ function Chip({
     >
       {Icon ? <Icon className={cn("h-3.5 w-3.5", tone)} /> : null}
       <span className={cn("text-sm font-bold tabular-nums", tone)}>{NUM_FMT.format(count)}</span>
-      <span className="text-[10px] text-muted-foreground">{label}</span>
+      <span className="text-xs text-muted-foreground">{label}</span>
     </button>
   );
 }

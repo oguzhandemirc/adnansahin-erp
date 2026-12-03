@@ -49,7 +49,7 @@ export function BatchTimeline({
   if (q.isLoading) return <Skeleton className="h-32 w-full" />;
   const steps = q.data?.data?.steps ?? [];
   if (steps.length === 0) {
-    return <div className="text-[11px] italic text-muted-foreground">Rota adımı bulunamadı.</div>;
+    return <div className="text-xs italic text-muted-foreground">Rota adımı bulunamadı.</div>;
   }
 
   return (
@@ -77,13 +77,13 @@ function TimelineStep({ step }: { step: BatchTimelineStep }) {
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <span className="text-xs font-semibold">{stripFason(step.stationName)}</span>
         {isFason && (
-          <span className="rounded bg-warning/10 px-1 text-[9px] font-medium text-warning">
+          <span className="rounded bg-warning/10 px-1 text-xs font-medium text-warning">
             Fason
           </span>
         )}
         {step.visited ? (
           <span
-            className="text-[10px] tabular-nums text-muted-foreground"
+            className="text-xs tabular-nums text-muted-foreground"
             title="Bu adımdan geçen top sayısı"
           >
             {step.enteredAt && safeFormat(step.enteredAt, "dd.MM · HH:mm")}
@@ -91,7 +91,7 @@ function TimelineStep({ step }: { step: BatchTimelineStep }) {
             {step.rollCount > 0 && ` · ${step.rollCount} top`}
           </span>
         ) : (
-          <span className="text-[10px] italic text-muted-foreground">bekliyor</span>
+          <span className="text-xs italic text-muted-foreground">bekliyor</span>
         )}
       </div>
       {visibleOps.length > 0 && (
@@ -99,7 +99,7 @@ function TimelineStep({ step }: { step: BatchTimelineStep }) {
           {visibleOps.map((op) => (
             <span
               key={op.type}
-              className="inline-flex items-center gap-1 rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 text-[10px]"
+              className="inline-flex items-center gap-1 rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 text-xs"
               title={[op.operators.join(", "), safeFormat(op.lastAt, "dd.MM.yyyy · HH:mm")]
                 .filter(Boolean)
                 .join(" · ")}

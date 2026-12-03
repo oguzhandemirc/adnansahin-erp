@@ -235,7 +235,7 @@ export function RollDetailSheet({ roll, open, onOpenChange }: Props) {
                     )}
                   </div>
                   <div>
-                    <Badge variant="outline" className="mr-2 text-[10px]">
+                    <Badge variant="outline" className="mr-2 text-xs">
                       Açık Kumaş
                     </Badge>
                     Bu rulonun fiziksel barkodu yok — boyahane dönüşü açık kumaş, Kurşun/KK2'de işlenirken üretiliyor.
@@ -261,7 +261,7 @@ export function RollDetailSheet({ roll, open, onOpenChange }: Props) {
                     <span className="ml-1 text-xs text-muted-foreground">m</span>
                   </div>
                   {r.currentQty !== r.initialQty && (
-                    <div className="mt-1 text-[11px] text-muted-foreground">
+                    <div className="mt-1 text-xs text-muted-foreground">
                       Başlangıç: {r.initialQty.toLocaleString("tr-TR", { useGrouping: false })} m
                     </div>
                   )}
@@ -300,7 +300,7 @@ export function RollDetailSheet({ roll, open, onOpenChange }: Props) {
                   <div>{r.item?.name}</div>
                   <div className="text-xs text-muted-foreground">Biçim</div>
                   <div>
-                    <Badge variant="muted" className="text-[10px]">
+                    <Badge variant="muted" className="text-xs">
                       {r.form === "ACIK" ? "Açık Kumaş" : "Top"}
                     </Badge>
                   </div>
@@ -348,7 +348,7 @@ export function RollDetailSheet({ roll, open, onOpenChange }: Props) {
                       <div className="text-xs text-muted-foreground">Özellikler</div>
                       <div className="flex flex-wrap gap-1">
                         {r.properties.map((p) => (
-                          <Badge key={p.propertyId} variant="muted" className="text-[10px]">
+                          <Badge key={p.propertyId} variant="muted" className="text-xs">
                             {/* SEÇİM tipli özellikte DEĞER de basılır ("Gramaj: 50 gr").
                                 Yalnız adı basmak, operatörün tablette yaptığı seçimi
                                 panelde okunamaz kılardı. */}
@@ -382,7 +382,7 @@ export function RollDetailSheet({ roll, open, onOpenChange }: Props) {
                 <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-sm">
                   <div className="text-xs text-muted-foreground">Giriş Kaynağı</div>
                   <div>
-                    <Badge variant="muted" className="text-[10px]">
+                    <Badge variant="muted" className="text-xs">
                       {rollEntrySourceLabels[
                         r.entrySource as keyof typeof rollEntrySourceLabels
                       ] ?? r.entrySource}
@@ -461,22 +461,22 @@ export function RollDetailSheet({ roll, open, onOpenChange }: Props) {
                     <PackageOpen className="h-3.5 w-3.5" /> Sevkiyat Rezervasyonu
                     <Badge
                       variant="outline"
-                      className="ml-auto border-amber-500 text-[10px] text-amber-600"
+                      className="ml-auto border-amber-500 text-xs text-amber-600"
                     >
                       {shipmentScopeLabels[reservedShipment.status] ?? reservedShipment.status}
                     </Badge>
                   </div>
-                  <p className="text-[11px] text-amber-700/80">
+                  <p className="text-xs text-amber-700/80">
                     Bu top bir çuvalın içinde ve bir sevkiyata bağlı — serbest depoda
                     değildir, başka işe (sevk/kartela/iş emri) ayrılamaz.
                   </p>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-1">
                     <div className="text-xs text-muted-foreground">Sevkiyat</div>
-                    <div className="font-mono text-xs">{reservedShipment.shipmentNo}</div>
+                    <div className="font-mono text-sm">{reservedShipment.shipmentNo}</div>
                     {reservedSack && (
                       <>
                         <div className="text-xs text-muted-foreground">Çuval</div>
-                        <div className="font-mono text-xs">
+                        <div className="font-mono text-sm">
                           {reservedSack.sackNo}
                           <span className="ml-1 text-muted-foreground">
                             (Çuval {reservedSack.seq})
@@ -516,7 +516,7 @@ export function RollDetailSheet({ roll, open, onOpenChange }: Props) {
                         </>
                       )}
                       <div className="text-xs text-muted-foreground">Sevk No</div>
-                      <div className="font-mono text-xs">{activeDispatch.dispatchNo}</div>
+                      <div className="font-mono text-sm">{activeDispatch.dispatchNo}</div>
                       <div className="text-xs text-muted-foreground">Gönderim</div>
                       <div className="text-xs">
                         {safeFormat(activeDispatch.dispatchedAt, "dd.MM.yyyy HH:mm")}
@@ -550,7 +550,7 @@ export function RollDetailSheet({ roll, open, onOpenChange }: Props) {
                           : ""}
                       </div>
                       <div className="text-xs text-muted-foreground">Sevk No</div>
-                      <div className="font-mono text-xs">{kartelaDispatch.dispatchNo}</div>
+                      <div className="font-mono text-sm">{kartelaDispatch.dispatchNo}</div>
                       <div className="text-xs text-muted-foreground">Gönderim</div>
                       <div className="text-xs">
                         {safeFormat(kartelaDispatch.dispatchedAt, "dd.MM.yyyy HH:mm")}
@@ -571,7 +571,7 @@ export function RollDetailSheet({ roll, open, onOpenChange }: Props) {
                 <CardContent className="space-y-2 p-3 text-sm">
                   <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                     <Undo2 className="h-3.5 w-3.5" /> İade Bilgisi
-                    <span className="ml-auto text-[10px] normal-case text-muted-foreground">
+                    <span className="ml-auto text-xs normal-case text-muted-foreground">
                       {safeFormat(latestReturn.createdAt, "dd.MM.yyyy HH:mm")}
                     </span>
                   </div>
@@ -631,7 +631,7 @@ export function RollDetailSheet({ roll, open, onOpenChange }: Props) {
                     {r.packageId && (
                       <>
                         <div className="text-xs text-muted-foreground">Paket ID</div>
-                        <div className="font-mono text-xs">{r.packageId}</div>
+                        <div className="font-mono text-sm">{r.packageId}</div>
                       </>
                     )}
                     {r.grossWeightKg != null && (
@@ -699,7 +699,7 @@ export function RollDetailSheet({ roll, open, onOpenChange }: Props) {
                             aria-hidden
                           />
                           <div className="text-sm font-medium leading-tight">{ev.title}</div>
-                          <div className="mt-0.5 text-[11px] text-muted-foreground">
+                          <div className="mt-0.5 text-xs text-muted-foreground">
                             {[ev.stationName, ev.operatorName].filter(Boolean).join(" · ") || "—"}
                             {" · "}
                             {safeFormat(ev.at, "dd.MM.yyyy HH:mm")}
@@ -718,7 +718,7 @@ export function RollDetailSheet({ roll, open, onOpenChange }: Props) {
                               .slice(0, 4)
                               .map(([k, v]) => `${k}: ${v}`);
                             return bits.length ? (
-                              <div className="mt-0.5 text-[11px] text-muted-foreground/80">
+                              <div className="mt-0.5 text-xs text-muted-foreground/80">
                                 {bits.join(" · ")}
                               </div>
                             ) : null;
@@ -731,7 +731,7 @@ export function RollDetailSheet({ roll, open, onOpenChange }: Props) {
               </Card>
             )}
 
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-xs text-muted-foreground">
               Oluşturma: {safeFormat(r.createdAt, "dd.MM.yyyy HH:mm")} ·
               Son güncelleme: {safeFormat(r.updatedAt, "dd.MM.yyyy HH:mm")}
             </div>

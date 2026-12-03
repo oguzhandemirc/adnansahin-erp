@@ -27,7 +27,7 @@ export function ReceiveRollRow({ item, entry, onChange, showMeasure, expanded, o
   return (
     <>
       <TableRow data-state={n > 0 ? "selected" : undefined}>
-        <TableCell className="font-mono text-xs">{r.barcode ?? "—"}</TableCell>
+        <TableCell className="font-mono text-sm">{r.barcode ?? "—"}</TableCell>
         <TableCell className="max-w-[16rem] truncate">{r.item.name}{r.color ? ` · ${r.color.name}` : ""}</TableCell>
         <TableCell className="text-right tabular-nums">{fmtM(item.dispatchedQty)}</TableCell>
         <TableCell>

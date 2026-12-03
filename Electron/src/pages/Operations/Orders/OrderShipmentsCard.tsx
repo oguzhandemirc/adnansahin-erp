@@ -78,7 +78,7 @@ export function OrderShipmentsCard({ orderId, open, onNavigate }: Props) {
             const body = (
               <>
                 <span className="flex min-w-0 items-center gap-2">
-                  <span className="truncate font-mono text-xs">{r.shipmentNo}</span>
+                  <span className="truncate font-mono text-sm">{r.shipmentNo}</span>
                   <StatusBadge status={label} labels={{ [label]: label }} tones={{ [label]: tone }} />
                 </span>
                 <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">

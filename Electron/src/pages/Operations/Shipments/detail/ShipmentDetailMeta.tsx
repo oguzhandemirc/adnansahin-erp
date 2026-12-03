@@ -66,7 +66,7 @@ export function ShipmentDetailMeta({ d }: { d: ShipmentDetail }) {
 
         {/* Künye — aynı kartın alt şeridi (ince ayraç + hafif zemin) */}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 border-t bg-muted/30 px-4 py-2.5 text-xs">
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground/70">
             Künye
           </span>
           <Info label="Plaka" value={d.plateNumber} />
@@ -105,7 +105,7 @@ export function ShipmentDetailMeta({ d }: { d: ShipmentDetail }) {
 function Metric({ label, value, highlight }: { label: string; value: ReactNode; highlight?: boolean }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </span>
       <span className={cn("text-lg font-semibold leading-none tabular-nums", highlight && "text-warning")}>

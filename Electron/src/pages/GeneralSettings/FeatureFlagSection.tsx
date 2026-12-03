@@ -561,7 +561,7 @@ export function FeatureFlagSection({
               className="h-9 w-56 font-mono"
               aria-label={f.title}
             />
-            {!valid && <span className="text-[11px] text-destructive">{f.invalidHint}</span>}
+            {!valid && <span className="text-xs text-destructive">{f.invalidHint}</span>}
           </div>
         ) : (
           <div className="shrink-0 font-mono text-sm font-semibold">{value || "—"}</div>

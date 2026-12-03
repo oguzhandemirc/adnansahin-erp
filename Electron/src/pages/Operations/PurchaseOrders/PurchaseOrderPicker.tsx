@@ -95,7 +95,7 @@ export function PurchaseOrderPicker({ value, onChange, supplier, disabled, class
       </select>
 
       {orphanSelection && !q.isError && (
-        <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-500">
+        <p className="mt-1 text-xs text-amber-700 dark:text-amber-500">
           Seçili sipariş bu listede değil — büyük ihtimalle fişteki tedarikçi değiştirildi. Fiş bu
           siparişe BAĞLI kaydedilecek; tedarikçiler uyuşmuyorsa sunucu kaydı reddeder. Siparişi
           bırakmak için “Siparişsiz”i seçin.
@@ -103,18 +103,18 @@ export function PurchaseOrderPicker({ value, onChange, supplier, disabled, class
       )}
 
       {q.isError ? (
-        <p className="mt-1 text-[11px] text-destructive">
+        <p className="mt-1 text-xs text-destructive">
           Sipariş listesi alınamadı — bu “açık sipariş yok” DEMEK DEĞİLDİR. Fişi siparişe bağlamadan
           kapatırsanız bu mal “ne ısmarladım, ne geldi” raporunda görünmez.
         </p>
       ) : !q.isLoading && rows.length === 0 ? (
-        <p className="mt-1 text-[11px] text-muted-foreground">
+        <p className="mt-1 text-xs text-muted-foreground">
           {supplier
             ? "Bu tedarikçinin açık siparişi yok. Sipariş başka bir tedarikçiye açılmış olabilir."
             : "Açık alış siparişi yok — fiş siparişsiz kaydedilebilir."}
         </p>
       ) : total > rows.length ? (
-        <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-500">
+        <p className="mt-1 text-xs text-amber-700 dark:text-amber-500">
           {total} açık siparişin ilk {rows.length} tanesi listeleniyor. Aradığınızı bulamazsanız önce
           tedarikçiyi seçin.
         </p>

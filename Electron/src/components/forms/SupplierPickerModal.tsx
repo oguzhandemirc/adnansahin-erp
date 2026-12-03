@@ -64,7 +64,7 @@ function roleBadgeVariant(r: SupplierPickerRow): "secondary" | "muted" | "defaul
 function PickerRow({ r, list, onPick }: { r: SupplierPickerRow; list: PickerList; onPick: (r: SupplierPickerRow) => void }) {
   return (
     <TableRow className={cn("cursor-pointer", !r.isActive && "opacity-60")} onClick={() => onPick(r)}>
-      <TableCell className="py-1.5 font-mono text-xs">{r.code ?? "—"}</TableCell>
+      <TableCell className="py-1.5 font-mono text-sm">{r.code ?? "—"}</TableCell>
       <TableCell className="py-1.5 font-medium">
         {r.name}
         {!r.isActive && <span className="ml-1 text-xs text-muted-foreground">(pasif)</span>}

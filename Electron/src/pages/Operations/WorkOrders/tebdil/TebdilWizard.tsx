@@ -83,7 +83,7 @@ export function TebdilWizard({ open, onOpenChange, workOrderId, batchId, batchNu
                 : " partisini yeniden boyamaya al ya da yeni iş emrine ayır."}
             </DialogDescription>
             {w.step !== 4 && stepsShown.length > 1 && (
-              <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                 {stepsShown.map((s, i) => (
                   <span key={s} className="flex items-center gap-1.5">
                     <span

@@ -7,6 +7,7 @@ import {
   useRef,
 } from "react";
 import type { ReactNode } from "react";
+import { applyFontScale } from "@/lib/font-scale";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
@@ -79,6 +80,11 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     applyAccent(prefs.accent);
     applyDensity(prefs.density);
   }, [prefs.accent, prefs.density]);
+
+  // Kişisel yazı boyutu — <html data-font-scale>, index.css yoğunlukla bileşik ölçer.
+  useEffect(() => {
+    applyFontScale(prefs.fontScale);
+  }, [prefs.fontScale]);
 
   // Tema senkronu — yalnız oturum açık ve tercih yüklendiğinde.
   useEffect(() => {

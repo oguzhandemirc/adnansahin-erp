@@ -219,7 +219,7 @@ export function TravelerCardConfigSection({
             <div className="grid grid-cols-4 gap-2">
               {MARGIN_SIDES.map(({ key, label }) => (
                 <div key={key}>
-                  <label className="text-[11px] text-muted-foreground">{label} (mm)</label>
+                  <label className="text-xs text-muted-foreground">{label} (mm)</label>
                   <input
                     type="number"
                     min={0}
@@ -244,7 +244,7 @@ export function TravelerCardConfigSection({
           </p>
           <div className="mt-2 flex flex-wrap items-end gap-x-6 gap-y-3">
             <div>
-              <div className="text-[11px] text-muted-foreground">Boyut</div>
+              <div className="text-xs text-muted-foreground">Boyut</div>
               <div className="mt-1 inline-flex overflow-hidden rounded-md border">
                 {FONT_SCALES.map((s) => (
                   <SegButton
@@ -258,7 +258,7 @@ export function TravelerCardConfigSection({
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-muted-foreground">Kalınlık</div>
+              <div className="text-xs text-muted-foreground">Kalınlık</div>
               <div className="mt-1 inline-flex overflow-hidden rounded-md border">
                 {FONT_WEIGHTS.map((w) => (
                   <SegButton
@@ -272,7 +272,7 @@ export function TravelerCardConfigSection({
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-muted-foreground">Özet tablo — satır başına sütun</div>
+              <div className="text-xs text-muted-foreground">Özet tablo — satır başına sütun</div>
               <div className="mt-1 inline-flex overflow-hidden rounded-md border">
                 {SPEC_COLUMN_OPTS.map((n) => (
                   <SegButton

@@ -112,7 +112,7 @@ export function RollQtyAdjustDialog({ roll, onOpenChange, onAdjusted }: Props) {
                 {roll.barcode ? (
                   <span className="font-mono">{roll.barcode}</span>
                 ) : (
-                  <Badge variant="outline" className="text-[10px]">Açık Kumaş</Badge>
+                  <Badge variant="outline" className="text-xs">Açık Kumaş</Badge>
                 )}
                 {roll.color?.name && <span>· {roll.color.name}</span>}
               </div>

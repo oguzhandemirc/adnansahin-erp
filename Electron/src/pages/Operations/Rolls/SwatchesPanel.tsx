@@ -133,7 +133,7 @@ export function SwatchesPanel({ onScanSwatch, swatchLookupPending }: Props) {
                 </span>
                 <span className="flex shrink-0 items-baseline gap-1 tabular-nums">
                   <span className="text-base font-semibold">{NUM_FMT.format(g.count)}</span>
-                  <span className="text-[10px] text-muted-foreground">adet</span>
+                  <span className="text-xs text-muted-foreground">adet</span>
                 </span>
                 <PermissionGate permission="kartela:write">
                   <Button
@@ -171,7 +171,7 @@ function Stat({ label, value, unit }: { label: string; value: string; unit: stri
     <div className="flex items-baseline gap-1">
       <span className="text-muted-foreground">{label}:</span>
       <span className="font-medium text-foreground tabular-nums">{value}</span>
-      <span className="text-[10px] text-muted-foreground">{unit}</span>
+      <span className="text-xs text-muted-foreground">{unit}</span>
     </div>
   );
 }

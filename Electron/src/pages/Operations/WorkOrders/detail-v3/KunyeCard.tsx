@@ -30,7 +30,7 @@ export function KunyeCard({ wo }: { wo: WorkOrder }) {
         </Field>
         <Field label="Rota">{wo.routeTemplate?.name ?? "Özel rota"}</Field>
         <Field label="Refakat Kartı">
-          <span className="mono" style={{ fontSize: "13px" }}>
+          <span className="mono" style={{ fontSize: "0.875rem" }}>
             {wo.workOrderNumber}
           </span>
         </Field>

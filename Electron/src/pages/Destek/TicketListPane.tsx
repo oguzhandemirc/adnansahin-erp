@@ -34,15 +34,15 @@ function Row({ t, active, showRequester, onSelect }: { t: TicketListItem; active
           active && "bg-primary/10 hover:bg-primary/10",
         )}
       >
-        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
           {unread && <span className="h-2 w-2 shrink-0 rounded-full bg-destructive" aria-label="Okunmamış yanıt" />}
           <span className="font-mono">{t.number}</span>
           <span className="ml-auto">{formatWhen(t.lastActivityAt)}</span>
         </div>
         <span className={cn("truncate text-sm", unread && "font-semibold")}>{t.subject}</span>
         <div className="flex items-center gap-2">
-          <Badge className={cn("text-[10px]", STATUS_CLASS[t.status])}>{STATUS_LABEL[t.status]}</Badge>
-          {showRequester && t.requester && <span className="truncate text-[11px] text-muted-foreground">{t.requester.name}</span>}
+          <Badge className={cn("text-xs", STATUS_CLASS[t.status])}>{STATUS_LABEL[t.status]}</Badge>
+          {showRequester && t.requester && <span className="truncate text-xs text-muted-foreground">{t.requester.name}</span>}
         </div>
       </button>
     </li>

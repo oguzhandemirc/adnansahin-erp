@@ -103,7 +103,7 @@ function Row({ selected, label, sub, dimmed, onClick }: { selected: boolean; lab
       >
         <div className="min-w-0 flex-1">
           <div className={cn("truncate", dimmed && !selected && "italic text-muted-foreground")}>{label}</div>
-          {sub ? <div className="truncate text-[11px] text-muted-foreground">{sub}</div> : null}
+          {sub ? <div className="truncate text-xs text-muted-foreground">{sub}</div> : null}
         </div>
         {selected ? <Check className="h-4 w-4 shrink-0 text-primary" /> : null}
       </button>

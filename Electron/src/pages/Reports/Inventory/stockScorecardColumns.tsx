@@ -29,7 +29,7 @@ export const itemColumns: ColumnDef<ItemRow, unknown>[] = [
       return (
         <div className={`text-right tabular-nums ${share > 80 ? "text-warning" : "text-muted-foreground"}`}>
           {fmtNum(v)} m
-          <div className="text-[10px]">{fmtPercent(Math.round(share * 10) / 10)}</div>
+          <div className="text-xs">{fmtPercent(Math.round(share * 10) / 10)}</div>
         </div>
       );
     },

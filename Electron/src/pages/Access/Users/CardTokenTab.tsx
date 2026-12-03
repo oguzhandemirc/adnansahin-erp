@@ -76,8 +76,8 @@ export function CardTokenTab({ userId, username, fullName }: Props) {
           >
             <QRCodeSVG value={cardCode} size={170} level="M" />
             <div className="text-base font-bold leading-tight">{fullName}</div>
-            <div className="font-mono text-xs">@{username}</div>
-            <div className="text-[10px] uppercase tracking-wide">Personel Kartı</div>
+            <div className="font-mono text-sm">@{username}</div>
+            <div className="text-xs uppercase tracking-wide">Personel Kartı</div>
           </div>
           <div className="flex items-center justify-center gap-2">
             <Button type="button" size="sm" variant="outline" onClick={() => printDocumentArea(areaRef.current)}>

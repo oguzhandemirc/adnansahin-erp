@@ -210,7 +210,7 @@ export function CariStatementDialog({ target, open, onOpenChange }: Props) {
         ) : (
           <div className="max-h-[52vh] overflow-auto rounded-md border">
             <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-muted/80 text-[11px] uppercase text-muted-foreground backdrop-blur">
+              <thead className="sticky top-0 bg-muted/80 text-xs uppercase text-muted-foreground backdrop-blur">
                 <tr>
                   <th className="px-3 py-2 text-left">Tarih</th>
                   <th className="px-3 py-2 text-left">Belge</th>
@@ -250,7 +250,7 @@ export function CariStatementDialog({ target, open, onOpenChange }: Props) {
                   data.rows.map((r) => (
                     <tr key={r.id} className="border-t">
                       <td className="whitespace-nowrap px-3 py-2">{fmtDate(r.txnDate)}</td>
-                      <td className="px-3 py-2 font-mono text-xs">{r.docNo ?? "—"}</td>
+                      <td className="px-3 py-2 font-mono text-sm">{r.docNo ?? "—"}</td>
                       <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
                         {CARI_TXN_SOURCE_LABEL[r.sourceType] ?? r.sourceType}
                       </td>

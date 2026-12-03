@@ -121,7 +121,7 @@ export function BossPage() {
             </div>
           )}
 
-          <p className="pt-1 text-center text-[11px] text-muted-foreground">
+          <p className="pt-1 text-center text-xs text-muted-foreground">
             {new Date(d.generatedAt).toLocaleString("tr-TR")} itibarıyla
           </p>
         </>

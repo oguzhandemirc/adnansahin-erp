@@ -64,7 +64,7 @@ export function PlanningNoteCard({ workOrderId }: { workOrderId: string }) {
           <div style={{ marginTop: "8px", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
             <span
               className="num"
-              style={{ fontSize: "12px", color: tooLong ? "var(--bad)" : "var(--muted)" }}
+              style={{ fontSize: "0.75rem", color: tooLong ? "var(--bad)" : "var(--muted)" }}
               data-testid="planning-note-count"
             >
               {text.length}/{PLANNING_NOTE_MAX}
@@ -87,7 +87,7 @@ export function PlanningNoteCard({ workOrderId }: { workOrderId: string }) {
           </div>
         </>
       ) : (
-        <div style={{ whiteSpace: "pre-wrap", fontSize: "13.5px", color: serverBody ? "var(--ink)" : "var(--muted)" }}>
+        <div style={{ whiteSpace: "pre-wrap", fontSize: "0.84375rem", color: serverBody ? "var(--ink)" : "var(--muted)" }}>
           {serverBody || "Not yok."}
         </div>
       )}
@@ -98,7 +98,7 @@ export function PlanningNoteCard({ workOrderId }: { workOrderId: string }) {
 
 function NoteFooter({ updatedAt, updatedBy }: { updatedAt: string | null; updatedBy: string | null }) {
   return (
-    <div style={{ marginTop: "8px", fontSize: "11.5px", color: "var(--muted)", lineHeight: 1.5 }}>
+    <div style={{ marginTop: "8px", fontSize: "0.75rem", color: "var(--muted)", lineHeight: 1.5 }}>
       {updatedAt && updatedBy && (
         <div data-testid="planning-note-meta">
           Son düzenleyen: {updatedBy} · {safeFormat(updatedAt, "dd.MM.yyyy HH:mm")}

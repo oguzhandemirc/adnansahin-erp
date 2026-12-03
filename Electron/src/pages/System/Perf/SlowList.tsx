@@ -27,7 +27,7 @@ export function SlowList({ items }: { items: SlowRequest[] }) {
             <TableCell className="whitespace-nowrap text-xs tabular-nums">
               {new Date(s.at).toLocaleString("tr-TR")}
             </TableCell>
-            <TableCell className="font-mono text-xs">
+            <TableCell className="font-mono text-sm">
               {s.method} {s.route}
             </TableCell>
             <TableCell className="text-right tabular-nums">

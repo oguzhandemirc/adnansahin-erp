@@ -99,7 +99,7 @@ export function DeviceRow({
         )}
       </TableCell>
       <TableCell className="py-2 text-xs text-muted-foreground">{lastSeen}</TableCell>
-      <TableCell className="py-2 font-mono text-xs text-muted-foreground">{device.deviceId.slice(0, 12)}…</TableCell>
+      <TableCell className="py-2 font-mono text-sm text-muted-foreground">{device.deviceId.slice(0, 12)}…</TableCell>
       <TableCell className="py-2 text-right">
         {canManage && (
           <DropdownMenu>

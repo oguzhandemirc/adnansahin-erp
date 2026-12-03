@@ -51,7 +51,7 @@ function LayerRow({ el, selected, onSelect, onToggleLock, onMoveForward, onMoveB
       style={{ transform: CSS.Transform.toString(transform), transition }}
       onClick={() => onSelect(el.id)}
       className={cn(
-        "group flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-[11px]",
+        "group flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-xs",
         selected ? "bg-primary/15 text-foreground" : "hover:bg-muted",
         isDragging && "opacity-60",
       )}
@@ -63,7 +63,7 @@ function LayerRow({ el, selected, onSelect, onToggleLock, onMoveForward, onMoveB
         title="Sürükle → z-sıra">
         <GripVertical className="h-3 w-3" />
       </button>
-      <span className="w-14 shrink-0 truncate text-[9px] uppercase text-muted-foreground">
+      <span className="w-14 shrink-0 truncate text-xs uppercase text-muted-foreground">
         {elementTypeLabels[el.type]}
       </span>
       <span className="flex-1 truncate">{describe(el)}</span>
@@ -109,7 +109,7 @@ export function LayerPanel({ elements, selectedIds, onSelect, onToggleLock, onMo
     <div className="space-y-1">
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-muted-foreground">Katmanlar ({elements.length})</span>
-        <span className="text-[10px] text-muted-foreground">üst = önde · sürükle</span>
+        <span className="text-xs text-muted-foreground">üst = önde · sürükle</span>
       </div>
       <div className="max-h-48 space-y-0.5 overflow-y-auto rounded-md border p-1">
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>

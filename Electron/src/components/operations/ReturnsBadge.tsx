@@ -15,7 +15,7 @@ export function ReturnsBadge({ count }: { count: number }): React.ReactElement |
   return (
     <Badge
       variant="outline"
-      className="gap-0.5 border-amber-500/40 px-1 py-0 text-[10px] font-normal text-amber-600"
+      className="gap-0.5 border-amber-500/40 px-1 py-0 text-xs font-normal text-amber-600"
       title="Bu sevkiyattan sonra iade alınan top sayısı — yukarıdaki rakamlardan DÜŞÜLMEMİŞTİR (detayda dökümü var)"
     >
       <Undo2 className="h-3 w-3" /> {count} iade

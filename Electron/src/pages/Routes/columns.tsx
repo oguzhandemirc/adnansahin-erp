@@ -24,7 +24,7 @@ export const routeColumns: ColumnDef<ProductionRoute>[] = [
     header: () => <SortableHeader field="code" label="Kod" />,
     cell: ({ row }) =>
       row.original.code ? (
-        <span className="font-mono text-xs">{row.original.code}</span>
+        <span className="font-mono text-sm">{row.original.code}</span>
       ) : (
         <span className="text-muted-foreground">—</span>
       ),

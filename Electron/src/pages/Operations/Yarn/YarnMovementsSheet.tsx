@@ -111,7 +111,7 @@ export function YarnMovementsSheet({ row, onClose, onAddMovement, showWarehouse 
         {row && (
           <>
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-              <span className="font-mono text-xs text-muted-foreground">{row.item.code}</span>
+              <span className="font-mono text-sm text-muted-foreground">{row.item.code}</span>
               {showWarehouse && <span className="text-muted-foreground">{row.warehouse.name}</span>}
               <span className="ml-auto">
                 Bakiye:{" "}
@@ -180,7 +180,7 @@ export function YarnMovementsSheet({ row, onClose, onAddMovement, showWarehouse 
                 </p>
               ) : (
                 <table className="w-full text-sm">
-                  <thead className="sticky top-0 bg-muted/80 text-[11px] uppercase text-muted-foreground backdrop-blur">
+                  <thead className="sticky top-0 bg-muted/80 text-xs uppercase text-muted-foreground backdrop-blur">
                     <tr>
                       <th className="px-3 py-2 text-left">Tarih</th>
                       <th className="px-3 py-2 text-left">İşlem</th>
@@ -209,11 +209,11 @@ export function YarnMovementsSheet({ row, onClose, onAddMovement, showWarehouse 
                           <td className="px-3 py-2">
                             <div>{movementSource(m)}</div>
                             {m.reason && (
-                              <div className="text-[11px] text-muted-foreground">{m.reason}</div>
+                              <div className="text-xs text-muted-foreground">{m.reason}</div>
                             )}
                           </td>
                           {/* Devere Faz 2: lot etiketi; lotsuz satır "—" (defter geçmişi, uyarı değil). */}
-                          <td className="px-3 py-2 font-mono text-xs">
+                          <td className="px-3 py-2 font-mono text-sm">
                             {m.lot ? m.lot.lotNo : <span className="text-muted-foreground">—</span>}
                             {m.bobbinCount != null ? <span className="ml-1 text-muted-foreground">· {m.bobbinCount} bobin</span> : null}
                           </td>

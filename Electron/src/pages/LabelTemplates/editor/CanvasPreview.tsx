@@ -117,12 +117,12 @@ export function CanvasPreview({ kind, widthMm, heightMm, layout, sample }: Props
       <div className="flex flex-wrap items-center justify-between gap-1">
         <div className="inline-flex rounded-md border p-0.5" role="tablist" aria-label="Önizleme görünümü">
           <button type="button" role="tab" aria-selected={view === "visual"} onClick={() => setView("visual")}
-            className={cn("flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium",
+            className={cn("flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium",
               view === "visual" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
             <Eye className="h-3 w-3" /> Görsel
           </button>
           <button type="button" role="tab" aria-selected={view === "code"} onClick={() => setView("code")}
-            className={cn("flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium",
+            className={cn("flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium",
               view === "code" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
             <Code2 className="h-3 w-3" /> Kod
           </button>
@@ -130,7 +130,7 @@ export function CanvasPreview({ kind, widthMm, heightMm, layout, sample }: Props
         <div className="flex items-center gap-1">
           {hasConditions && (
             <Select value={gradeChoice} onValueChange={setSampleGrade}>
-              <SelectTrigger className="h-6 w-[150px] text-[10px]" title="Örnek topun kalitesi — koşullu elemanlar buna göre basılır">
+              <SelectTrigger className="h-6 w-[150px] text-xs" title="Örnek topun kalitesi — koşullu elemanlar buna göre basılır">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -144,7 +144,7 @@ export function CanvasPreview({ kind, widthMm, heightMm, layout, sample }: Props
             </Select>
           )}
           <Select value={lang} onValueChange={(v) => setLang(v as "active" | RawCodeLang)}>
-            <SelectTrigger className="h-6 w-[130px] text-[10px]"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-6 w-[130px] text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="active" className="text-xs">Aktif dil</SelectItem>
               {(Object.keys(rawCodeLangLabels) as RawCodeLang[]).map((l) => (
@@ -153,7 +153,7 @@ export function CanvasPreview({ kind, widthMm, heightMm, layout, sample }: Props
             </SelectContent>
           </Select>
           {p && (
-            <Badge variant="outline" className="text-[10px]" title="Baskıya giden çıktının aynısı">
+            <Badge variant="outline" className="text-xs" title="Baskıya giden çıktının aynısı">
               {p.language}{p.mode === "text" ? " · ham" : " · önizleme = baskı"}
             </Badge>
           )}
@@ -171,7 +171,7 @@ export function CanvasPreview({ kind, widthMm, heightMm, layout, sample }: Props
               Önizleme alınamadı: {(previewQ.error as Error).message}
             </div>
           ) : view === "code" || p?.mode === "text" ? (
-            <pre className="h-[480px] overflow-auto whitespace-pre-wrap break-all rounded bg-muted/20 p-2 font-mono text-[11px] leading-relaxed">
+            <pre className="h-[480px] overflow-auto whitespace-pre-wrap break-all rounded bg-muted/20 p-2 font-mono text-sm leading-relaxed">
               {view === "code" ? p?.native ?? "" : p?.content ?? ""}
             </pre>
           ) : (
@@ -199,7 +199,7 @@ export function CanvasPreview({ kind, widthMm, heightMm, layout, sample }: Props
           )}
         </div>
       </div>
-      <p className="text-[10px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Örnek (mock) veriyle backend'te üretildi — yazıcıya gidenin aynısı, tuval
         oranıyla ({widthMm}×{heightMm} mm). Native dillerde Türkçe ASCII'ye katlanır (Ş→S).
       </p>

@@ -47,7 +47,7 @@ export function VerificationReportView({ report }: { report: VerificationReport 
                   <div className="font-medium">{c.label}</div>
                   <div className="text-xs text-muted-foreground">{c.detail}</div>
                   {(c.expected || c.actual) && (
-                    <div className="mt-1 space-y-0.5 font-mono text-[11px] text-muted-foreground">
+                    <div className="mt-1 space-y-0.5 font-mono text-sm text-muted-foreground">
                       {c.expected && <div>canlı : {c.expected}</div>}
                       {c.actual && <div>kopya : {c.actual}</div>}
                     </div>

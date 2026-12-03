@@ -44,7 +44,7 @@ export function CustomerFinanceSection({ form, customerId, canWrite }: Props) {
     <div className="border-t pt-3" data-testid="customer-finance">
       <div className="mb-2 flex items-baseline justify-between">
         <h4 className="text-sm font-semibold">Finans</h4>
-        <span className="text-[11px] text-muted-foreground">{ro ? "Salt okunur — düzenleme için muhasebe yazma yetkisi gerekir" : "Terimler cari hesapta tutulur; fatura vadesi buradan önerilir"}</span>
+        <span className="text-xs text-muted-foreground">{ro ? "Salt okunur — düzenleme için muhasebe yazma yetkisi gerekir" : "Terimler cari hesapta tutulur; fatura vadesi buradan önerilir"}</span>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <FormField label="Vade (gün)" error={termDaysError(term ?? "") ? { message: termDaysError(term ?? "") as string } : undefined}>

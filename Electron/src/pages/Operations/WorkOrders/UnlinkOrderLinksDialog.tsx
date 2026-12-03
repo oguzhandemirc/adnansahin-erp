@@ -198,7 +198,7 @@ function UnlinkLinksTable({
                   />
                 </td>
                 <td className="p-2 align-top">
-                  <div className="font-mono text-xs">{ol?.order?.orderNumber ?? "—"}</div>
+                  <div className="font-mono text-sm">{ol?.order?.orderNumber ?? "—"}</div>
                   {st?.reason && <div className="mt-1 text-xs text-amber-700 dark:text-amber-400">{st.reason}</div>}
                 </td>
                 <td className="p-2 align-top">{ol?.order?.customer?.name ?? "—"}</td>

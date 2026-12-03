@@ -113,7 +113,7 @@ export function OpeningBalanceDialog({ cari, initialCurrency, open, onOpenChange
 
         <div className="space-y-1 rounded-md border bg-muted/30 p-3 text-sm">
           <div className="font-medium">{cari.name}</div>
-          <div className="font-mono text-xs text-muted-foreground">{cari.code}</div>
+          <div className="font-mono text-sm text-muted-foreground">{cari.code}</div>
         </div>
 
         <div className="grid grid-cols-2 gap-3">

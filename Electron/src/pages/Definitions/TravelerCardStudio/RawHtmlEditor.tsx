@@ -80,10 +80,10 @@ export function RawHtmlEditor({
           spellCheck={false}
           onChange={(e) => onChange(e.target.value)}
           placeholder="<div>{{companyName}} — {{workOrderNumber}}</div>"
-          className="min-h-[320px] flex-1 resize-none font-mono text-xs leading-relaxed"
+          className="min-h-[320px] flex-1 resize-none font-mono text-sm leading-relaxed"
         />
         {(stripped.length > 0 || unknown.length > 0) && (
-          <div className="space-y-1 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-[11px]">
+          <div className="space-y-1 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs">
             {stripped.length > 0 && (
               <div className="flex items-start gap-1.5 text-amber-800 dark:text-amber-300">
                 <Scissors className="mt-px h-3.5 w-3.5 shrink-0" />
@@ -105,15 +105,15 @@ export function RawHtmlEditor({
       </div>
 
       <div className="min-h-0 overflow-auto rounded-md border bg-muted/30 p-2">
-        <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           Alanlar
         </div>
-        <p className="mb-2 text-[10px] leading-snug text-muted-foreground">
+        <p className="mb-2 text-xs leading-snug text-muted-foreground">
           Tıklayınca imlecin olduğu yere eklenir.
         </p>
         {FIELD_GROUPS.map((g) => (
           <div key={g.title} className="mb-2">
-            <div className="mb-1 text-[10px] font-medium text-muted-foreground">{g.title}</div>
+            <div className="mb-1 text-xs font-medium text-muted-foreground">{g.title}</div>
             <div className="flex flex-wrap gap-1">
               {g.fields.map((f) => (
                 <button
@@ -122,7 +122,7 @@ export function RawHtmlEditor({
                   disabled={disabled}
                   title={`${f.label} — örn. ${f.sample}`}
                   onClick={() => insert(`{{${f.key}}}`)}
-                  className="rounded border bg-background px-1.5 py-0.5 font-mono text-[10px] hover:bg-accent disabled:opacity-50"
+                  className="rounded border bg-background px-1.5 py-0.5 font-mono text-sm hover:bg-accent disabled:opacity-50"
                 >
                   {f.key}
                 </button>
@@ -131,10 +131,10 @@ export function RawHtmlEditor({
           </div>
         ))}
 
-        <div className="mb-1 mt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <div className="mb-1 mt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           Listeler
         </div>
-        <p className="mb-2 text-[10px] leading-snug text-muted-foreground">
+        <p className="mb-2 text-xs leading-snug text-muted-foreground">
           Blok ekler; içine o satırın alanlarını yazarsınız.
         </p>
         {LOOP_GROUPS.map((l) => (
@@ -143,7 +143,7 @@ export function RawHtmlEditor({
               type="button"
               disabled={disabled}
               onClick={() => insert(`{{#${l.key}}}\n  \n{{/${l.key}}}`)}
-              className="mb-1 w-full rounded border bg-background px-1.5 py-1 text-left font-mono text-[10px] hover:bg-accent disabled:opacity-50"
+              className="mb-1 w-full rounded border bg-background px-1.5 py-1 text-left font-mono text-sm hover:bg-accent disabled:opacity-50"
             >
               {`{{#${l.key}}}…{{/${l.key}}}`}
             </button>
@@ -157,7 +157,7 @@ export function RawHtmlEditor({
                   title={`${f.label} — yalnız ${l.label} bloğu içinde`}
                   onClick={() => !disabled && insert(`{{${f.key}}}`)}
                   onKeyDown={(e) => e.key === "Enter" && !disabled && insert(`{{${f.key}}}`)}
-                  className="cursor-pointer px-1 py-0 font-mono text-[9px] font-normal"
+                  className="cursor-pointer px-1 py-0 font-mono text-sm font-normal"
                 >
                   {f.key}
                 </Badge>

@@ -128,7 +128,7 @@ export function BulkInvoiceAction({ rows, queryKey, onDone }: Props): React.Reac
                 if (e.key === "Enter" && invoiceNo.trim() && !busy) void run();
               }}
             />
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Numara zorunlu: "faturalı ama numarası yok" kaydı mutabakatta izlenemez.
             </p>
           </div>

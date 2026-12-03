@@ -224,7 +224,7 @@ export function CariEditDialog({ cari, open, onOpenChange }: Props) {
 
         <div className="space-y-1 rounded-md border bg-muted/30 p-3 text-sm">
           <div className="font-medium">{cari.name}</div>
-          <div className="font-mono text-xs text-muted-foreground">
+          <div className="font-mono text-sm text-muted-foreground">
             {cari.code} · {cariRoleLabel(cari)}
           </div>
         </div>

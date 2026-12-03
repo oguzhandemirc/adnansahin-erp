@@ -79,7 +79,7 @@ export function SourceAllocationsTable({ sourceKind, sourceId, sourceDocNo }: Pr
     <>
       <div className="overflow-hidden rounded-md border">
         <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+          <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
             <tr>
               <th className="px-3 py-2 text-left">Fatura</th>
               <th className="px-3 py-2 text-left">Fatura Tarihi</th>
@@ -92,7 +92,7 @@ export function SourceAllocationsTable({ sourceKind, sourceId, sourceDocNo }: Pr
           <tbody>
             {rows.map((a) => (
               <tr key={a.id} className="border-t">
-                <td className="px-3 py-2 font-mono text-xs">{a.invoice.docNo}</td>
+                <td className="px-3 py-2 font-mono text-sm">{a.invoice.docNo}</td>
                 <td className="px-3 py-2 whitespace-nowrap">
                   {new Date(a.invoice.issueDate).toLocaleDateString("tr-TR")}
                 </td>

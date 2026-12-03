@@ -35,7 +35,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
   {
     accessorKey: "workOrderNumber",
     header: "İş Emri No",
-    cell: ({ row }) => <span className="font-mono text-xs">{row.original.workOrderNumber}</span>,
+    cell: ({ row }) => <span className="whitespace-nowrap font-mono text-sm">{row.original.workOrderNumber}</span>,
   },
   {
     id: "batches",
@@ -49,7 +49,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
       return (
         <div className="flex items-center gap-1">
           {shown.map((b) => (
-            <span key={b.id} className="font-mono text-xs">
+            <span key={b.id} className="whitespace-nowrap font-mono text-sm">
               {b.batchNumber}
             </span>
           ))}
@@ -58,7 +58,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
             // aynı renkte olsaydı dördüncü bir numara gibi okunurdu.
             <Badge
               variant="muted"
-              className="border-amber-500/40 bg-amber-500/10 px-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300"
+              className="border-amber-500/40 bg-amber-500/10 px-1 text-xs font-semibold text-amber-700 dark:text-amber-300"
               title={`Toplam ${total} parti`}
             >
               +{extra}
@@ -73,7 +73,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
     header: "Tip",
     meta: { label: "Tip", description: "İş emrinin bir siparişe mi, stoğa mı üretildiği. Örnek: \"Siparişe Özel\" = en az bir siparişe bağlı." },
     cell: ({ row }) => (
-      <Badge variant="muted" className="text-[10px]">
+      <Badge variant="muted" className="whitespace-nowrap text-xs">
         {workOrderTypeLabels[row.original.type] ?? row.original.type}
       </Badge>
     ),
@@ -86,7 +86,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
       if (!wo.targetItem && !wo.targetColor)
         return <span className="text-muted-foreground">—</span>;
       return (
-        <div className="flex items-center gap-1.5 text-xs">
+        <div className="flex items-center gap-1.5 text-sm">
           <span className="max-w-[10rem] truncate font-medium" title={wo.targetItem?.name}>
             {wo.targetItem?.name ?? "—"}
           </span>
@@ -114,12 +114,12 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
       if (v.first === null) return <span className="text-muted-foreground">—</span>;
       return (
         <div className="flex items-center gap-1" title={v.all}>
-          <span className="max-w-[10rem] truncate text-xs font-medium">{v.first}</span>
+          <span className="max-w-[10rem] truncate text-sm font-medium">{v.first}</span>
           {v.extra > 0 && (
             // Parti kolonuyla aynı sayaç tonu: "+2" bir müşteri adı değil, sayaçtır.
             <Badge
               variant="muted"
-              className="border-amber-500/40 bg-amber-500/10 px-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300"
+              className="border-amber-500/40 bg-amber-500/10 px-1 text-xs font-semibold text-amber-700 dark:text-amber-300"
             >
               +{v.extra}
             </Badge>
@@ -143,7 +143,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
             <Badge
               key={f.name}
               variant={f.current ? "secondary" : "muted"}
-              className="max-w-[9rem] truncate text-[10px]"
+              className="max-w-[9rem] truncate text-sm"
               title={f.current ? `${f.name} — mal şu an burada` : `${f.name} — işi yapmıştı`}
             >
               {f.name}
@@ -165,7 +165,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
             <div className="h-full bg-foreground/60 transition-all" style={{ width: `${p.pct}%` }} />
           </div>
           {p.hasFlow ? (
-            <span className="text-xs tabular-nums">
+            <span className="text-sm tabular-nums">
               <span className="font-medium">%{p.pct}</span>
               <span className="ml-1 text-muted-foreground">
                 ({fmtM(p.output)} / {fmtM(p.input)} m)
@@ -197,7 +197,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
       const p = woAllocationParts(row.original);
       if (!p) return <span className="text-muted-foreground">—</span>;
       return (
-        <span className={cn("whitespace-nowrap tabular-nums text-xs", ALLOCATION_FILL_CLASS[p.fill])} title={WO_ALLOCATION_TITLE}>
+        <span className={cn("whitespace-nowrap tabular-nums text-sm", ALLOCATION_FILL_CLASS[p.fill])} title={WO_ALLOCATION_TITLE}>
           {p.text}
         </span>
       );
@@ -209,7 +209,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
     meta: { label: "Hedef", description: "Bu iş emrinde üretilmesi planlanan metre. Örnek: 1000 m = 1000 metre üretilmesi hedeflendi." },
     cell: ({ row }) =>
       row.original.targetQuantity != null ? (
-        <span className="tabular-nums text-xs">
+        <span className="tabular-nums text-sm">
           {row.original.targetQuantity.toLocaleString("tr-TR", { useGrouping: false })} m
         </span>
       ) : (
@@ -226,7 +226,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
     accessorKey: "createdAt",
     header: () => <SortableHeader field="createdAt" label="Oluşturma" />,
     meta: { label: "Oluşturma" },
-    cell: ({ row }) => <span className="text-xs">{safeFormat(row.original.createdAt, "dd.MM.yyyy")}</span>,
+    cell: ({ row }) => <span className="text-sm">{safeFormat(row.original.createdAt, "dd.MM.yyyy")}</span>,
   },
   {
     accessorKey: "status",
@@ -246,7 +246,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
           {fason.length > 0 && (
             <Badge
               variant="outline"
-              className="border-amber-500/40 text-[10px] text-amber-700 dark:text-amber-400"
+              className="border-amber-500/40 text-xs text-amber-700 dark:text-amber-400"
               title="Şu an mal bu fason istasyon(lar)ında"
             >
               {fason.join(", ")}

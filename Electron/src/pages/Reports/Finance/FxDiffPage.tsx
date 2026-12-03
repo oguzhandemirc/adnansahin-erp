@@ -213,7 +213,7 @@ export function FxDiffPage() {
               <Card key={c.currency} className="min-w-44 flex-1 p-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-semibold tracking-tight">{c.currency}</span>
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     {fmtInt(c.count)} kapama
                   </span>
                 </div>
@@ -266,7 +266,7 @@ export function FxDiffPage() {
 
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+              <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2 text-left">Kapama</th>
                   <th className="px-3 py-2 text-left">Cari</th>

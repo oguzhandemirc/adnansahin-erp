@@ -81,7 +81,7 @@ export function BackupsTable({
               const meta = KIND_META[f.kind] ?? KIND_META.other;
               return (
                 <TableRow key={f.name}>
-                  <TableCell className="font-mono text-xs">{f.name}</TableCell>
+                  <TableCell className="font-mono text-sm">{f.name}</TableCell>
                   <TableCell>
                     <Badge variant={meta.variant}>{meta.label}</Badge>
                   </TableCell>

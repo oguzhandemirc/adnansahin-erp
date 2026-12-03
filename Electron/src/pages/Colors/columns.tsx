@@ -18,7 +18,7 @@ export const colorColumns: ColumnDef<Color>[] = [
   {
     accessorKey: "code",
     header: () => <SortableHeader field="code" label="Kod" />,
-    cell: ({ row }) => <span className="font-mono text-xs">{row.original.code}</span>,
+    cell: ({ row }) => <span className="font-mono text-sm">{row.original.code}</span>,
   },
   {
     accessorKey: "name",
@@ -29,7 +29,7 @@ export const colorColumns: ColumnDef<Color>[] = [
     header: () => <SortableHeader field="hex" label="HEX" />,
     cell: ({ row }) =>
       row.original.hex ? (
-        <span className="font-mono text-xs">{row.original.hex}</span>
+        <span className="font-mono text-sm">{row.original.hex}</span>
       ) : (
         <span className="text-muted-foreground">—</span>
       ),

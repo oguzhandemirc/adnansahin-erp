@@ -284,7 +284,7 @@ export function DuplicatesPage() {
                   <TabButton active={onlySuspect} onClick={() => setOnlySuspect(true)}>
                     Şüpheliler
                     {list ? (
-                      <Badge variant="secondary" className="ml-1.5 h-5 px-1.5 text-[11px]">
+                      <Badge variant="secondary" className="ml-1.5 h-5 px-1.5 text-xs">
                         {list.suspectTotal}
                       </Badge>
                     ) : null}
@@ -379,7 +379,7 @@ export function DuplicatesPage() {
                           <TableCell onClick={(e) => e.stopPropagation()}>
                             <Checkbox checked={isSel} onCheckedChange={() => toggle(r.id)} />
                           </TableCell>
-                          <TableCell className="font-mono text-xs text-muted-foreground">
+                          <TableCell className="font-mono text-sm text-muted-foreground">
                             {r.code ?? "—"}
                           </TableCell>
                           <TableCell className="font-medium">{r.name}</TableCell>
