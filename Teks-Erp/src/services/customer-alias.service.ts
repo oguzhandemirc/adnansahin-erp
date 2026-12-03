@@ -49,6 +49,26 @@ export class CustomerAliasService {
     return { success: true, data: rows };
   }
 
+  /** Kumaş kartı girişi: bu kumaşa bütün müşterilerin verdiği ad. Yazma yine müşteri ucundan. */
+  async listItemAliasesByItem(itemId: string) {
+    const item = await prisma.item.findUnique({ where: { id: itemId }, select: { id: true } });
+    if (!item) throw AppError.notFound("Ürün bulunamadı");
+    const rows = await prisma.customerItemAlias.findMany({
+      where: { itemId },
+      select: {
+        id: true,
+        customerId: true,
+        itemId: true,
+        alias: true,
+        createdAt: true,
+        updatedAt: true,
+        customer: { select: { id: true, code: true, name: true, isActive: true } },
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    });
+    return { success: true as const, data: rows };
+  }
+
   async upsertItemAlias(
     customerId: string,
     itemId: string,

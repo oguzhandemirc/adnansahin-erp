@@ -29,6 +29,14 @@ export class CustomerAliasController {
     } catch (e) { next(e); }
   };
 
+  /** Kumaş kartı girişi (`/api/items/:id/customer-aliases`) — yazma yine müşteri ucundan. */
+  listItemAliasesByItem = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const result = await this.service.listItemAliasesByItem(assertValidUuid(req.params.id, "id"));
+      res.status(200).json(result);
+    } catch (e) { next(e); }
+  };
+
   upsertItemAlias = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { alias } = aliasSchema.parse(req.body);

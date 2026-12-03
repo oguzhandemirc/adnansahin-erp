@@ -10,7 +10,7 @@ import { PermissionGate } from "@/components/PermissionGate";
 import { ReferenceSelect } from "@/components/forms/ReferenceSelect";
 import { itemService } from "@/pages/Items/service";
 import type { Item } from "@/pages/Items/types";
-import { customerAliasService, type CustomerItemAlias } from "./aliasService";
+import { customerAliasService, ITEM_CUSTOMER_ALIASES_QUERY_KEY, type CustomerItemAlias } from "./aliasService";
 
 interface Props {
   customerId: string;
@@ -23,7 +23,8 @@ export function CustomerItemAliasesPanel({ customerId }: Props) {
   const [deletingItemId, setDeletingItemId] = useState<string | null>(null);
 
   const queryKey = ["customer-item-aliases", customerId];
-  const invalidate = () => qc.invalidateQueries({ queryKey });
+  // Kumaş kartı "Müşteri Kumaş Adları" aynı satırları gösterir; o liste de tazelenir.
+  const invalidate = () => void Promise.all([qc.invalidateQueries({ queryKey }), qc.invalidateQueries({ queryKey: [ITEM_CUSTOMER_ALIASES_QUERY_KEY] })]);
 
   const { data, isLoading } = useQuery({
     queryKey,

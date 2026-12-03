@@ -539,4 +539,31 @@ router.get(
   aliasController.listItemColorAliasesByItem,
 );
 
+/**
+ * @openapi
+ * /api/items/{id}/customer-aliases:
+ *   get:
+ *     tags: [Customer Aliases]
+ *     summary: Bu kumaşa bütün müşterilerin verdiği kumaş adı (müşterideki ad)
+ *     description: |
+ *       Kumaş kartı "Müşteri Kumaş Adları" sekmesi. Yalnız okur; yazma
+ *       `PUT/DELETE /api/customers/{customerId}/item-aliases/{itemId}` üzerinden.
+ *       Pasif ya da "Tükenene kadar" kumaşın satırları da listelenir.
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200: { description: "Liste — satır + customer özeti; createdAt desc, id desc" }
+ *       404: { description: Ürün bulunamadı }
+ */
+router.get(
+  "/:id/customer-aliases",
+  verifyToken,
+  requirePermission("customer-alias:read"),
+  aliasController.listItemAliasesByItem,
+);
+
 export default router;

@@ -12,6 +12,20 @@ export interface CustomerItemAlias {
   item?: { id: string; code: string; name: string };
 }
 
+/** Kumaş kartı "Müşteri Kumaş Adları" listesinin önbellek anahtarı; cari kartı yazımı da bunu tazeler. */
+export const ITEM_CUSTOMER_ALIASES_QUERY_KEY = "item-customer-aliases";
+
+/** Kumaş kartı listesi: bu kumaşa bir müşterinin verdiği ad + müşteri özeti. */
+export interface ItemCustomerAlias {
+  id: string;
+  customerId: string;
+  itemId: string;
+  alias: string;
+  createdAt: string;
+  updatedAt: string;
+  customer?: { id: string; code: string; name: string; isActive: boolean };
+}
+
 export interface CustomerColorAlias {
   id: string;
   customerId: string;
@@ -44,6 +58,11 @@ export const customerAliasService = {
       .get<ApiResponse<CustomerItemAlias[]>>(
         `/api/customers/${customerId}/item-aliases`,
       )
+      .then((r) => r.data),
+
+  listItemAliasesByItem: (itemId: string): Promise<ApiResponse<ItemCustomerAlias[]>> =>
+    apiClient
+      .get<ApiResponse<ItemCustomerAlias[]>>(`/api/items/${itemId}/customer-aliases`)
       .then((r) => r.data),
 
   upsertItemAlias: (
