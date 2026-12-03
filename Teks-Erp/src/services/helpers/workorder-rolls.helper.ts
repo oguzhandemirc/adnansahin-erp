@@ -34,6 +34,27 @@ export function whereRollsOfWorkOrders(workOrderIds: string[]): Prisma.RollWhere
   };
 }
 
+/**
+ * Topun iş emri bağları için `select` — aynı üç yol, TOP tarafından okuma. Patron
+ * bulutu (`cloud-sync/work-order-facts`) ve sevk tahsisi önceliği buradan okur.
+ */
+export const ROLL_WORK_ORDER_SELECT = {
+  producedInStep: { select: { workOrderId: true } },
+  currentStep: { select: { workOrderId: true } },
+  batch: { select: { workOrderId: true } },
+} as const;
+
+export type RollWoLinks = {
+  producedInStep: { workOrderId: string } | null;
+  currentStep: { workOrderId: string } | null;
+  batch: { workOrderId: string } | null;
+};
+
+/** Topun bütün iş emirleri (üç yolun birleşimi, tekil). */
+export function workOrdersOfRoll(r: RollWoLinks): string[] {
+  return [...new Set([r.currentStep?.workOrderId, r.batch?.workOrderId, r.producedInStep?.workOrderId].filter((x): x is string => !!x))];
+}
+
 /** İş emri tarafından bakış: "bu İE'nin `rollWhere`e uyan en az bir topu var" — aynı üç yol. */
 export function workOrderHasRollWhere(rollWhere: Prisma.RollWhereInput): Prisma.WorkOrderWhereInput {
   return {

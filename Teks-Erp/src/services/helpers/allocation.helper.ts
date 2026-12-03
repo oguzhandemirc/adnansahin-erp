@@ -18,6 +18,13 @@ export interface RollSpec {
   colorId: string | null;
   width: Prisma.Decimal | null;
   currentQty: Prisma.Decimal;
+  /**
+   * Topun ÜRETİLDİĞİ siparişler (iş emri bağından sevk anında türetilir —
+   * `roll-produced-for.helper`; top↔sipariş bağı DEĞİL). Yalnız
+   * `distributeSacksToLines`in iş emri önceliği açıkken okunur; diğer
+   * fonksiyonlar (`allocate`, `computeLoadedByLine`, `buildPool`) yok sayar.
+   */
+  preferredOrderIds?: readonly string[];
 }
 
 export interface LineForAlloc {
@@ -202,10 +209,45 @@ export interface SackAllocLine {
   colorId: string | null;
   width: Prisma.Decimal | null;
   branchId: string | null; // siparişin şubesi — çuval şubesiyle eşleşmeli
+  /** Kalemin siparişi — yalnız iş emri önceliği okur (`RollSpec.preferredOrderIds` ile eşleşme). */
+  orderId?: string;
   need: Prisma.Decimal;
   deadline: Date | null;
   orderDate: Date;
   lineCreatedAt: Date;
+}
+
+/** Havuz kalemi + topların üretildiği siparişler (iş emri önceliği için). */
+type PreferredPoolEntry = ReturnType<typeof buildPool>[number] & { preferred: ReadonlySet<string> };
+const NO_PREFERRED: ReadonlySet<string> = new Set();
+
+/**
+ * `buildPool`un öncelikli ikizi: anahtar = spec + üretildiği sipariş kümesi.
+ * Aynı spec'te farklı siparişler için üretilmiş toplar AYRI kovadadır, yoksa
+ * A siparişinin topu B'nin önceliğiyle yazılırdı. Öncelikli kimliği olmayan
+ * toplar için anahtar `buildPool`unkiyle aynı kovaya düşer.
+ */
+function buildPreferredPool(rolls: RollSpec[]): PreferredPoolEntry[] {
+  const pool: PreferredPoolEntry[] = [];
+  const byKey = new Map<string, PreferredPoolEntry>();
+  for (const r of rolls) {
+    const pref = [...new Set(r.preferredOrderIds ?? [])].sort();
+    const key = `${r.itemId}|${r.colorId ?? ""}|${r.width == null ? "" : new Prisma.Decimal(r.width).toString()}|${pref.join(",")}`;
+    let e = byKey.get(key);
+    if (!e) {
+      e = { itemId: r.itemId, colorId: r.colorId, width: r.width, remaining: D0(), preferred: pref.length ? new Set(pref) : NO_PREFERRED };
+      byKey.set(key, e);
+      pool.push(e);
+    }
+    e.remaining = e.remaining.plus(r.currentQty);
+  }
+  return pool;
+}
+
+/** `distributeSacksToLines` seçenekleri (dördüncü parametrenin nesne biçimi). */
+export interface DistributeOptions {
+  fazlaSevk?: boolean;
+  isEmriOnceligi?: boolean;
 }
 
 /** Çuval şube-eşleşmesi: ikisi de null veya eşit (sevkiyatın tek-şube invariant'ıyla tutarlı). */
@@ -228,51 +270,98 @@ export function distributeSacksToLines(
   /** EN toleransı (cm) — `shipping.allocWidthToleranceCm`. 0 = tam eşitlik (varsayılan). */
   enToleransCm: number = 0,
   /**
-   * FAZLA SEVK deftere yazılsın mı (`shipping.allowOverAllocation`). false =
-   * bugünkü davranış: tahsis kalemin kalan ihtiyacını AŞAMAZ ve aşan mal hiçbir
-   * satıra yazılmaz. true = normal tur bittikten sonra ARTAN mal, spec'i tutan
-   * satırlara dağıtılır; `shippedQty` ısmarlananı geçebilir.
+   * `boolean` = yalnız FAZLA SEVK (eski imza, çağıranlar bozulmaz); nesne = iki seçenek.
+   * • `fazlaSevk` — FAZLA SEVK deftere yazılsın mı (`shipping.allowOverAllocation`).
+   *   false = bugünkü davranış: tahsis kalemin kalan ihtiyacını AŞAMAZ ve aşan mal
+   *   hiçbir satıra yazılmaz. true = normal tur bittikten sonra ARTAN mal, spec'i
+   *   tutan satırlara dağıtılır; `shippedQty` ısmarlananı geçebilir.
+   * • `isEmriOnceligi` — İŞ EMRİ SİPARİŞİ ÖNCELİĞİ (`shipping.preferWorkOrderOrder`).
+   *   false = bugünkü davranış, çıktı bayt-bayt aynı (havuz `buildPool`, öncelik
+   *   turu koşmaz). true = BÜTÜN çuvallarda ÖNCE topun `preferredOrderIds`ine giren
+   *   (ve spec/şubesi tutan) kalemler FIFO sırasıyla doldurulur; sonra normal FIFO
+   *   turu kalan metreyi bütün kalemlere dağıtır. Kapasite (`need`) iki turda
+   *   ortaktır — öncelik tahsisi büyütmez, yalnız SIRAYI değiştirir. Yalnız VERİLEN
+   *   (seçili sipariş) kalemlerine yazılır: seçili olmayan iş emri siparişi bu
+   *   fonksiyona hiç gelmez. Fazla sevk turunda da hedef önce iş emri kalemidir.
    */
-  fazlaSevkYazilsin: boolean = false
+  secenek: boolean | DistributeOptions = false
 ): { sackId: string; orderLineId: string; qty: Prisma.Decimal }[] {
+  const fazlaSevkYazilsin = typeof secenek === "boolean" ? secenek : (secenek.fazlaSevk ?? false);
+  const isEmriOnceligi = typeof secenek === "boolean" ? false : (secenek.isEmriOnceligi ?? false);
   const sortedLines = [...lines].sort(lineFifoCmp);
   const result: { sackId: string; orderLineId: string; qty: Prisma.Decimal }[] = [];
 
-  for (const sack of sacks) {
-    const specRemaining = buildPool(sack.rolls);
+  // Çuval başına çalışma durumu. Aynı (çuval, kalem) çifti TEK satırdır: öncelik
+  // turu ile FIFO turu aynı kaleme yazarsa toplanır. Öncelik kapalıyken her çift
+  // FIFO turunda bir kez görülür, yani bu birleştirme bugünkü çıktıyı değiştirmez.
+  const states = sacks.map((sack) => {
+    const pool: PreferredPoolEntry[] = isEmriOnceligi
+      ? buildPreferredPool(sack.rolls)
+      : buildPool(sack.rolls).map((e) => ({ ...e, preferred: NO_PREFERRED }));
+    return { sack, pool, rows: new Map<string, { sackId: string; orderLineId: string; qty: Prisma.Decimal }>() };
+  });
+  type SackState = (typeof states)[number];
+
+  const yaz = (st: SackState, lineId: string, qty: Prisma.Decimal) => {
+    const mevcut = st.rows.get(lineId);
+    if (mevcut) mevcut.qty = mevcut.qty.plus(qty);
+    else {
+      const row = { sackId: st.sack.sackId, orderLineId: lineId, qty };
+      st.rows.set(lineId, row);
+      result.push(row);
+    }
+  };
+  const oncelikli = (e: PreferredPoolEntry, line: SackAllocLine) => line.orderId != null && e.preferred.has(line.orderId);
+  const doldur = (st: SackState, line: SackAllocLine, yalnizOncelikli: boolean) => {
+    let allocForLine = D0();
+    for (const e of st.pool) {
+      if (line.need.lessThanOrEqualTo(0)) break;
+      if (e.remaining.lessThanOrEqualTo(0)) continue;
+      if (yalnizOncelikli && !oncelikli(e, line)) continue;
+      if (!specMatch(e, line, enToleransCm)) continue;
+      const take = Prisma.Decimal.min(line.need, e.remaining);
+      e.remaining = e.remaining.minus(take);
+      line.need = line.need.minus(take);
+      allocForLine = allocForLine.plus(take);
+    }
+    if (allocForLine.greaterThan(0)) yaz(st, line.id, allocForLine);
+  };
+
+  // ÖNCELİK TURU — yalnız bayrak açıkken, BÜTÜN çuvallarda FIFO turundan ÖNCE:
+  // top önce ÜRETİLDİĞİ siparişin kalemine. Küresel (çuval çuval değil), yoksa
+  // ilk çuvalın sıradan topları iş emri kalemini doldurur ve sonraki çuvaldaki
+  // asıl toplar eski siparişe giderdi — metre aynı, çuval atfı yanlış olurdu.
+  if (isEmriOnceligi) {
+    for (const st of states) {
+      for (const line of sortedLines) {
+        if (line.need.lessThanOrEqualTo(0)) continue;
+        if (!branchMatch(st.sack.branchId, line.branchId)) continue;
+        doldur(st, line, true);
+      }
+    }
+  }
+
+  for (const st of states) {
     for (const line of sortedLines) {
       if (line.need.lessThanOrEqualTo(0)) continue;
-      if (!branchMatch(sack.branchId, line.branchId)) continue;
-      let allocForLine = D0();
-      for (const e of specRemaining) {
-        if (line.need.lessThanOrEqualTo(0)) break;
-        if (e.remaining.lessThanOrEqualTo(0)) continue;
-        if (!specMatch(e, line, enToleransCm)) continue;
-        const take = Prisma.Decimal.min(line.need, e.remaining);
-        e.remaining = e.remaining.minus(take);
-        line.need = line.need.minus(take);
-        allocForLine = allocForLine.plus(take);
-      }
-      if (allocForLine.greaterThan(0)) {
-        result.push({ sackId: sack.sackId, orderLineId: line.id, qty: allocForLine });
-      }
+      if (!branchMatch(st.sack.branchId, line.branchId)) continue;
+      doldur(st, line, false);
     }
 
     // FAZLA SEVK TURU — yalnız bayrak açıkken. Normal turdan ARTAN mal (kalemler
     // dolduğu için yazılamayan), spec'i ve şubesi tutan satırlara dağıtılır.
     // ⚠️ TEK SATIRA yığılır (spec'i tutan İLK uygun satır): fazlalığı satırlara
     // oranlamak, hangi kaleme ne kadar fazla gittiğini UYDURMAK olurdu. FIFO
-    // sırası zaten termin önceliğini taşıyor.
+    // sırası zaten termin önceliğini taşıyor. İş emri önceliği açıkken hedef
+    // önce topun üretildiği siparişin kalemidir.
     if (fazlaSevkYazilsin) {
-      for (const e of specRemaining) {
+      for (const e of st.pool) {
         if (e.remaining.lessThanOrEqualTo(0)) continue;
-        const hedef = sortedLines.find(
-          (l) => branchMatch(sack.branchId, l.branchId) && specMatch(e, l, enToleransCm),
-        );
+        const uyan = (l: SackAllocLine) => branchMatch(st.sack.branchId, l.branchId) && specMatch(e, l, enToleransCm);
+        const hedef =
+          (isEmriOnceligi ? sortedLines.find((l) => uyan(l) && oncelikli(e, l)) : undefined) ?? sortedLines.find(uyan);
         if (!hedef) continue; // spec'i tutan satır yoksa mal gerçekten sipariş dışı
-        const mevcut = result.find((r) => r.sackId === sack.sackId && r.orderLineId === hedef.id);
-        if (mevcut) mevcut.qty = mevcut.qty.plus(e.remaining);
-        else result.push({ sackId: sack.sackId, orderLineId: hedef.id, qty: e.remaining });
+        yaz(st, hedef.id, e.remaining);
         e.remaining = D0();
       }
     }

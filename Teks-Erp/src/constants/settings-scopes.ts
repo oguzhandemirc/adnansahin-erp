@@ -45,6 +45,7 @@ export const SETTINGS_SCOPES: readonly SettingsScope[] = [
       "returnGradingEnabled",
       "shippingSimulatedWeightEnabled",
       "shippingAllowOverAllocation",
+      "shippingPreferWorkOrderOrder",
       "shippingAllocWidthToleranceEnabled",
       "shippingAllocWidthToleranceCm",
       "shippingDocProductColorSplit",
