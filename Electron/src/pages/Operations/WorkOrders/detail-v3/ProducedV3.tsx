@@ -2,6 +2,7 @@ import { useState } from "react";
 import { formatNumber } from "@/lib/format";
 import type { WorkOrder } from "../types";
 import { closeSnapshotLabel, diffCloseSnapshot, totalsDelta } from "./closeSnapshotDiff";
+import { closedHeadlines, headlineScopeLabel, liveHeadline } from "./produced-headline";
 
 /**
  * v3 üretilen nihai toplar — çıkan yoksa boş kutu (nerede işlendiği ipucuyla),
@@ -25,12 +26,15 @@ export function ProducedV3({ wo, holdingText }: { wo: WorkOrder; holdingText?: s
       </div>
     );
   }
+  const head = liveHeadline(p);
+  const scope = headlineScopeLabel(p.headline);
   return (
     <div className="card info">
       <div className="wc-sum">
         <span className="big num">
-          {p.count} top · {formatNumber(p.totalMeters, 0)} m
+          {head.count} top · {formatNumber(head.meters, 0)} m
         </span>
+        {scope && <span className="comp">{scope}</span>}
         {p.a1.count > 0 && <span className="chip dim num">A1: {p.a1.count}</span>}
         {p.fire.count > 0 && <span className="chip bad num">Fire: {p.fire.count}</span>}
       </div>
@@ -44,11 +48,11 @@ function ClosedProduced({ wo }: { wo: WorkOrder }) {
   const [open, setOpen] = useState(false);
   const a1 = snap.lines.filter((l) => l.bucket === "A1").length;
   const fire = snap.lines.filter((l) => l.bucket === "SCRAP").length;
-  // Başlık metresi canlıyla aynı tanım: depo + A1 (fire başlığa girmez).
-  const snapMeters = snap.warehouseM + snap.a1M;
-  const liveCount = p?.count ?? 0;
-  const liveMeters = Number(p?.totalMeters ?? 0);
-  const delta = totalsDelta({ count: snap.rollCount, meters: snapMeters }, { count: liveCount, meters: liveMeters });
+  // Künye ve bugün AYNI tanımla: yeni sunucuda kalite kapsamlı `headline`, eskide depo + A1.
+  const heads = closedHeadlines(snap, p);
+  const liveCount = heads.live.count;
+  const liveMeters = heads.live.meters;
+  const delta = totalsDelta(heads.snap, heads.live);
   const changes = diffCloseSnapshot(snap.lines, p?.items ?? []);
   const reopened = wo.status !== "COMPLETED";
   const label = closeSnapshotLabel(snap, reopened);
@@ -57,8 +61,9 @@ function ClosedProduced({ wo }: { wo: WorkOrder }) {
       <div className="wc-sum">
         <span className="comp">{label}:</span>
         <span className="big num">
-          {snap.rollCount} top · {formatNumber(snapMeters, 0)} m
+          {heads.snap.count} top · {formatNumber(heads.snap.meters, 0)} m
         </span>
+        {heads.scope && <span className="comp">{heads.scope}</span>}
         {a1 > 0 && <span className="chip dim num">A1: {a1}</span>}
         {fire > 0 && <span className="chip bad num">Fire: {fire}</span>}
         {snap.yieldPct != null && <span className="chip dim num">Verim %{formatNumber(snap.yieldPct, 1)}</span>}

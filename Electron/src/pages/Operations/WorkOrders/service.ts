@@ -15,8 +15,9 @@ import type {
   OrderLinkAllocationInput,
   WorkOrderNote,
 } from "./types";
+import { buildOutputRollsQuery, type OutputRollsParams, type OutputRollsResult } from "./detail-v3/output-rolls";
 
-const base = createCrudService<WorkOrder>("/api/work-orders");
+const base =createCrudService<WorkOrder>("/api/work-orders");
 
 export const workOrderService = {
   ...base,
@@ -386,6 +387,17 @@ export const workOrderService = {
           splitChildren: WorkOrderSplitChild[];
         }>
       >(`/api/work-orders/${id}/branches`)
+      .then((r) => r.data),
+
+  /** Çıkan Toplar (2026-12-03) — donmuş çıkış kaydı + canlı "şu an"; süzme/sıralama/özet sunucuda.
+   *  `suppressErrorToast`: eski sunucuda uç yok (404) → bölüm kibarca gizlenir, toast çıkmaz;
+   *  diğer hatalar bölümün içinde satır olarak gösterilir. */
+  getOutputRolls: (id: string, params: OutputRollsParams) =>
+    apiClient
+      .get<ApiResponse<OutputRollsResult>>(
+        `/api/work-orders/${id}/output-rolls?${buildOutputRollsQuery(params)}`,
+        { suppressErrorToast: true },
+      )
       .then((r) => r.data),
 
   /** Parti rota-zaman çizelgesi — birleşik hareket+operasyon geçmişi (adıma göre). */
