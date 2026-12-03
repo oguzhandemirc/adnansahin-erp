@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, ArrowUpDown, EyeOff, Loader2, Search, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, EyeOff, Factory, Loader2, Search, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,8 @@ import { cn } from "@/lib/utils";
 import { safeFormat } from "@/lib/format";
 import { sackHubService } from "./service";
 import { DEFAULT_SORT, nextSort, sortOrderRows, toOrderRow, type SortKey, type SortState } from "./shipmentOrderRows";
+import { notSelectedWarnings, producedForIds } from "./producedFor";
+import type { ProducedForOrder } from "./types";
 
 const fmtM = (n: number) => `${Math.round(Number(n))} m`;
 
@@ -21,6 +24,12 @@ interface Props {
   branchId: string | null;
   selectedIds: Set<string>;
   onToggle: (orderId: string) => void;
+  /**
+   * Seçili çuvalların toplarının iş emri siparişleri (önizleme `producedForOrders`).
+   * Bu siparişler EN ÜSTTE ve rozetli; seçilmeyip aynı kumaş/renkte başka sipariş
+   * seçilirse uyarı. Yoksa (eski backend) tablo bugünkü gibi.
+   */
+  producedFor?: readonly ProducedForOrder[];
 }
 
 /**
@@ -37,7 +46,7 @@ interface Props {
  * ⚠️ DataTable KULLANILMAZ: seçici modalı kalıbı (`docs/kurallar/raporlar.md`)
  * modal içinde DataTable'ı yasaklar; aynı görsel dilde hafif tablo.
  */
-export function ShipmentOrderSelect({ customerId, branchId, selectedIds, onToggle }: Props) {
+export function ShipmentOrderSelect({ customerId, branchId, selectedIds, onToggle, producedFor }: Props) {
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
@@ -72,14 +81,19 @@ export function ShipmentOrderSelect({ customerId, branchId, selectedIds, onToggl
   });
   const orders = useMemo(() => q.data?.data ?? [], [q.data]);
   const allRows = useMemo(() => orders.map((o) => toOrderRow(o)), [orders]);
+  const pinned = useMemo(() => producedForIds(producedFor), [producedFor]);
   const overdueCount = allRows.filter((r) => r.overdue).length;
 
   const rows = useMemo(() => {
     const filtered = allRows.filter(
       (r) => (!onlyOverdue || r.overdue) && (!onlySelected || selectedIds.has(r.id)),
     );
-    return sortOrderRows(filtered, sort);
-  }, [allRows, onlyOverdue, onlySelected, selectedIds, sort]);
+    return sortOrderRows(filtered, sort, pinned);
+  }, [allRows, onlyOverdue, onlySelected, selectedIds, sort, pinned]);
+  const notSelected = useMemo(
+    () => notSelectedWarnings({ list: producedFor, customerId, branchId, selectedIds, orders }),
+    [producedFor, customerId, branchId, selectedIds, orders],
+  );
 
   // ⚠️ SEÇİM ARAMADAN VE SÜZGEÇTEN BAĞIMSIZ YAŞAR. Seçili bir sipariş görünür
   // listenin dışında kalırsa ekranda hiçbir izi kalmazdı: operatör "seçmedim"
@@ -221,7 +235,14 @@ export function ShipmentOrderSelect({ customerId, branchId, selectedIds, onToggl
                         aria-label={`${r.orderNumber} seç`}
                       />
                     </td>
-                    <td className="whitespace-nowrap px-2 py-1.5 font-mono font-medium">{r.orderNumber}</td>
+                    <td className="whitespace-nowrap px-2 py-1.5">
+                      <span className="font-mono font-medium" data-order-no>{r.orderNumber}</span>
+                      {pinned.has(r.id) && (
+                        <Badge variant="secondary" className="ml-1.5 gap-1 px-1.5 py-0 text-[10px] font-normal">
+                          <Factory className="h-3 w-3" /> Bu çuvallar için üretildi
+                        </Badge>
+                      )}
+                    </td>
                     <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{safeFormat(r.orderDate, "dd.MM.yyyy")}</td>
                     <td
                       className={cn(
@@ -255,6 +276,16 @@ export function ShipmentOrderSelect({ customerId, branchId, selectedIds, onToggl
         <p className="mt-1.5 text-xs text-muted-foreground">
           İlk {SERVER_CAP} açık sipariş gösteriliyor — aradığınız yoksa arama kutusunu kullanın.
         </p>
+      )}
+      {notSelected.length > 0 && (
+        <ul className="mt-1.5 space-y-0.5" aria-label="İş emri siparişi uyarıları">
+          {notSelected.map((w) => (
+            <li key={w} className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-500">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              {w}
+            </li>
+          ))}
+        </ul>
       )}
       {hiddenSelected.length > 0 && (
         <p className="mt-1.5 flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-500">

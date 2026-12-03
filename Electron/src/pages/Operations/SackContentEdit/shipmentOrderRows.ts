@@ -56,8 +56,12 @@ const time = (iso: string | null): number | null => {
   return Number.isNaN(t) ? null : t;
 };
 
-/** Boş değer (tarih yok) yöne bakmaksızın HEP sonda — "—" satırları öne taşmasın. */
-export function sortOrderRows(rows: OrderRow[], s: SortState): OrderRow[] {
+/**
+ * Boş değer (tarih yok) yöne bakmaksızın HEP sonda — "—" satırları öne taşmasın.
+ * `pinned` (iş emri siparişleri — "Bu çuvallar için üretildi") her sıralamada EN ÜSTTE;
+ * kendi içlerinde aynı sıralama. Boş küme = bugünkü sıra.
+ */
+export function sortOrderRows(rows: OrderRow[], s: SortState, pinned: ReadonlySet<string> = new Set()): OrderRow[] {
   const sign = s.dir === "asc" ? 1 : -1;
   const cmp = (a: OrderRow, b: OrderRow): number => {
     if (s.key === "orderNumber") return sign * trCompare(a.orderNumber, b.orderNumber);
@@ -71,10 +75,19 @@ export function sortOrderRows(rows: OrderRow[], s: SortState): OrderRow[] {
     return sign * (ta - tb);
   };
   // Eşitlikte sipariş no ile kararlı ikinci anahtar.
-  return [...rows].sort((a, b) => cmp(a, b) || trCompare(a.orderNumber, b.orderNumber));
+  const pin = (r: OrderRow) => (pinned.has(r.id) ? 0 : 1);
+  return [...rows].sort((a, b) => pin(a) - pin(b) || cmp(a, b) || trCompare(a.orderNumber, b.orderNumber));
 }
 
 /** Aynı sütuna tık: yön döner; yeni sütun: artan başlar. */
 export function nextSort(cur: SortState, key: SortKey): SortState {
   return cur.key === key ? { key, dir: cur.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" };
+}
+
+/** Seçim kümesinde kimliği çevir (yeni küme döner — React durumu için). */
+export function toggleInSet(prev: ReadonlySet<string>, id: string): Set<string> {
+  const next = new Set(prev);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  return next;
 }

@@ -41,7 +41,7 @@ const shownOrderNos = (): string[] =>
   screen
     .getAllByRole("row")
     .slice(1)
-    .map((r) => r.querySelector("td.font-mono")?.textContent ?? "")
+    .map((r) => r.querySelector("[data-order-no]")?.textContent ?? "")
     .filter(Boolean);
 
 // ⚠️ GÖVDE PARANTEZLİ: `() => listOpenOrders.mockReset()` yazımı mock'un
@@ -204,5 +204,56 @@ describe("ShipmentOrderSelect — sipariş tablosu", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: "SIP-001 seç" }));
     expect(onToggle).toHaveBeenCalledTimes(2);
     expect(onToggle).toHaveBeenLastCalledWith("o1");
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// BEKÇİ — "Bu çuvallar için üretildi" (iş emri siparişi, 2026-12-03)
+//   §11 İş emri siparişi rozetli ve FIFO'dan bağımsız EN ÜSTTE.
+//   §12 Aynı kumaşta BAŞKA sipariş seçilip iş emri siparişi seçilmezse uyarı.
+//   §13 Alan yoksa (eski backend) rozet yok, sıra bugünkü FIFO, uyarı yok.
+// ═══════════════════════════════════════════════════════════════════════════
+describe("ShipmentOrderSelect — iş emri siparişi", () => {
+  const data = [
+    order("o1", "SIP-001", { orderDate: "2026-09-01T09:00:00.000Z" }),
+    order("o2", "SIP-002", { orderDate: "2026-10-26T09:00:00.000Z" }),
+  ];
+  const producedFor = [
+    {
+      orderId: "o2", orderNumber: "SIP-002", status: "OPEN", customerId: "c1", customerName: "ACME", branchId: null,
+      meters: 1893, rollCount: 47, specs: [{ itemId: "i-PATOS", colorId: null }],
+    },
+  ];
+
+  it("§11 iş emri siparişi rozetli ve en üstte", async () => {
+    listOpenOrders.mockResolvedValue({ success: true, data });
+    renderWithProviders(
+      <ShipmentOrderSelect customerId="c1" branchId={null} selectedIds={new Set()} onToggle={vi.fn()} producedFor={producedFor} />,
+    );
+    await screen.findByText("SIP-001");
+    expect(shownOrderNos()).toEqual(["SIP-002", "SIP-001"]);
+    const row = screen.getByText("SIP-002").closest("tr")!;
+    expect(row.textContent).toMatch(/Bu çuvallar için üretildi/);
+    expect(screen.getByText("SIP-001").closest("tr")!.textContent).not.toMatch(/üretildi/);
+  });
+
+  it("§12 başka sipariş seçili, iş emri siparişi seçili değil → uyarı; seçilince kalkar", async () => {
+    listOpenOrders.mockResolvedValue({ success: true, data });
+    const { rerender } = renderWithProviders(
+      <ShipmentOrderSelect customerId="c1" branchId={null} selectedIds={new Set(["o1"])} onToggle={vi.fn()} producedFor={producedFor} />,
+    );
+    expect(await screen.findByText("Bu çuvaldaki toplar SIP-002 için üretildi — o sipariş seçili değil.")).toBeTruthy();
+    rerender(
+      <ShipmentOrderSelect customerId="c1" branchId={null} selectedIds={new Set(["o1", "o2"])} onToggle={vi.fn()} producedFor={producedFor} />,
+    );
+    await waitFor(() => expect(screen.queryByText(/için üretildi — o sipariş seçili değil/)).toBeNull());
+  });
+
+  it("§13 alan yoksa bugünkü davranış: FIFO sıra, rozet ve uyarı yok", async () => {
+    listOpenOrders.mockResolvedValue({ success: true, data });
+    renderWithProviders(<ShipmentOrderSelect customerId="c1" branchId={null} selectedIds={new Set(["o1"])} onToggle={vi.fn()} />);
+    await screen.findByText("SIP-001");
+    expect(shownOrderNos()).toEqual(["SIP-001", "SIP-002"]);
+    expect(screen.queryByText(/üretildi/)).toBeNull();
   });
 });

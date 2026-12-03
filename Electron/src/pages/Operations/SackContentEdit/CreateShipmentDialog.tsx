@@ -25,6 +25,7 @@ import {
 import { sackHubService } from "./service";
 import { invalidateSackHub } from "./useSackData";
 import { ShipmentOrderSelect } from "./ShipmentOrderSelect";
+import { toggleInSet } from "./shipmentOrderRows";
 import { ShipmentPreviewPanel } from "./ShipmentPreviewPanel";
 import type { SackSearchRow, ShipmentDestination } from "./types";
 import { resolveDestination, useDestinationLock } from "./destinationDefault";
@@ -33,6 +34,7 @@ import { shipmentService } from "@/pages/Operations/Shipments/service";
 import { ShipmentSackCountField } from "./ShipmentSackCountField";
 import { serverSuccessText } from "@/lib/serverNotes";
 import { useAttemptToken } from "@/lib/attemptToken";
+import { OtherCustomerProducedFor, useProducedForOrders } from "./ProducedForNotice";
 
 /**
  * Diyaloğun GERÇEKTEN okuduğu çuval alanları.
@@ -120,6 +122,9 @@ export function CreateShipmentDialog({ sacks, onOpenChange, onCreated }: Props) 
     staleTime: 3_000,
   });
 
+  // İş emri siparişleri ("Bu çuvallar için üretildi") + bayrak açıkken ön-seçim — `ProducedForNotice`.
+  const producedFor = useProducedForOrders({ open, sackIds, sackKey, customerId: effCustomerId, branchId: effBranchId ?? null, setOrderIds });
+
   const unweighed = rows.filter((s) => s.weightKg == null).length;
 
   // Araca yüklenen gerçek çuval adedi — gerekçe `ShipmentSackCountField` başlığında.
@@ -180,13 +185,7 @@ export function CreateShipmentDialog({ sacks, onOpenChange, onCreated }: Props) 
   const blocked = customerConflict || branchConflict;
   const canCreate = !!effCustomerId && !blocked && !createMut.isPending && destination != null;
 
-  const toggleOrder = (id: string) =>
-    setOrderIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const toggleOrder = (id: string) => setOrderIds((prev) => toggleInSet(prev, id));
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !createMut.isPending && onOpenChange(false)}>
@@ -292,6 +291,9 @@ export function CreateShipmentDialog({ sacks, onOpenChange, onCreated }: Props) 
             />
           </div>
 
+          {/* Toplar BAŞKA müşterinin siparişi için üretildi — ayrı ve belirgin; engel değil. */}
+          <OtherCustomerProducedFor list={producedFor} customerId={effCustomerId} />
+
           {/* Sipariş seçimi */}
           <div className="rounded-md border p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -312,7 +314,7 @@ export function CreateShipmentDialog({ sacks, onOpenChange, onCreated }: Props) 
             )}
             {!orderless &&
               (effCustomerId ? (
-                <ShipmentOrderSelect customerId={effCustomerId} branchId={effBranchId ?? null} selectedIds={orderIds} onToggle={toggleOrder} />
+                <ShipmentOrderSelect customerId={effCustomerId} branchId={effBranchId ?? null} selectedIds={orderIds} onToggle={toggleOrder} producedFor={producedFor} />
               ) : (
                 <p className="py-2 text-center text-xs text-muted-foreground">Sipariş seçmek için önce müşteri seçin.</p>
               ))}
