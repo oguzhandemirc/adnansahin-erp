@@ -26,6 +26,7 @@
 // =============================================================================
 import prisma, { pool } from "../src/lib/prisma";
 import { WorkOrderService } from "../src/services/workorder.service";
+import { WorkOrderFinishService } from "../src/services/workorder-finish.service";
 import { SubcontractorService } from "../src/services/subcontractor.service";
 import { TravelerCardService } from "../src/services/traveler-card.service";
 import { ensureTestDyeHouse } from "./fixture-subcontractor";
@@ -329,6 +330,66 @@ async function main(): Promise<void> {
     );
     const woF = await prisma.workOrder.findUnique({ where: { id: c.woId }, select: { status: true } });
     check("iş emri de iptal edilmedi", woF?.status === "IN_PROGRESS", woF?.status ?? "");
+
+    // ── 9) GERÇEK SEVK BELGESİYLE "İŞ EMRİNİ BİTİR" (2026-12-03) ────────────
+    // Yukarıdaki 1–6 fixture'ı sevk belgesiz AT_SUBCONTRACTOR top kurar (yetim
+    // yol). Bitir akışında asıl saha durumu GERÇEK sevktir: Ham stok = sevk
+    // iptali (FASON_DISPATCH bağlı tersi), Fire-Fabrika = sevk iptali + iç fire.
+    if (admin && boyaStation && dyeHouse) {
+      const finishSvc = new WorkOrderFinishService();
+      for (const karar of ["STOCK", "SCRAP"] as const) {
+        const woG = await prisma.workOrder.create({
+          data: {
+            workOrderNumber: `TEST-CANFAS-G${karar}-${ts}`,
+            status: "IN_PROGRESS",
+            type: "STOCK_PRODUCTION",
+            targetItemId: item.id,
+            steps: { create: [{ stationId: boyaStation.id, stepSequence: 1, status: "PENDING" }] },
+          },
+          include: { steps: true },
+        });
+        woIds.push(woG.id);
+        await prisma.$transaction((tx) => new TravelerCardService().createForWorkOrder(tx, woG.id, admin.id));
+        const rollG = await prisma.roll.create({
+          data: {
+            barcode: `TST-CANFAS-G${karar}-${ts}`, itemId: item.id, initialQty: 100, currentQty: 100,
+            status: "STOCK", warehouseId: await fixtureWarehouseId(), width: 250, createdById: admin.id,
+          },
+          select: { id: true },
+        });
+        rollIds.push(rollG.id);
+        await new SubcontractorService().dispatch(
+          { workOrderId: woG.id, stepId: woG.steps[0].id, subcontractorId: dyeHouse.id, rollIds: [rollG.id] },
+          admin.id,
+        );
+        const preview = (await finishSvc.getFinishPreview(woG.id)).data;
+        const bitirErr = await errorOf(() =>
+          finishSvc.finish(
+            woG.id,
+            {
+              mode: "CANCEL",
+              reason: "sipariş iptal oldu",
+              scrapReasonCode: karar === "SCRAP" ? "BOYA_HATASI" : null,
+              groups: preview.groups.map((g) => ({
+                key: g.key,
+                rollIds: g.rollIds,
+                action: karar,
+                ...(karar === "SCRAP" ? { scrapParty: "FACTORY" as const } : {}),
+              })),
+            },
+            admin.id,
+          ),
+        );
+        check(`bitir (${karar}): gerçek sevkli iş emri iptal edildi`, bitirErr === null, bitirErr?.message?.slice(0, 70) ?? "");
+        const sevk = await prisma.subcontractorDispatch.findFirst({ where: { workOrderId: woG.id }, select: { cancelledAt: true } });
+        check(`bitir (${karar}): sevk belgesi İPTAL`, sevk?.cancelledAt != null);
+        const rG = await prisma.roll.findUnique({ where: { id: rollG.id }, select: { status: true } });
+        check(`bitir (${karar}): top ${karar === "STOCK" ? "ham stokta" : "fire"}`, rG?.status === karar, rG?.status ?? "");
+        const ileri = await prisma.warehouseMovement.findFirst({ where: { rollId: rollG.id, reasonCode: "FASON_DISPATCH" }, select: { id: true } });
+        const ters = ileri ? await prisma.warehouseMovement.count({ where: { reversesMovementId: ileri.id } }) : 0;
+        check(`bitir (${karar}): FASON_DISPATCH satırının bağlı tersi yazıldı`, ters === 1, `${ters}`);
+      }
+    }
   } finally {
     // Fason zinciri ÖNCE (RESTRICT FK'lar: receipt/dispatch kalemleri topa bağlı).
     const recIds = (
@@ -342,6 +403,8 @@ async function main(): Promise<void> {
     await prisma.subcontractorDispatchItem.deleteMany({ where: { dispatchId: { in: dispIds } } }).catch(() => {});
     await prisma.subcontractorReceipt.deleteMany({ where: { id: { in: recIds } } }).catch(() => {});
     await prisma.subcontractorDispatch.deleteMany({ where: { id: { in: dispIds } } }).catch(() => {});
+    await prisma.warehouseMovement.deleteMany({ where: { rollId: { in: rollIds }, reversesMovementId: { not: null } } }).catch(() => {});
+    await prisma.warehouseMovement.deleteMany({ where: { rollId: { in: rollIds } } }).catch(() => {});
     await prisma.rollMovement.deleteMany({ where: { rollId: { in: rollIds } } }).catch(() => {});
     await prisma.rollVariance.deleteMany({ where: { rollId: { in: rollIds } } }).catch(() => {});
     await prisma.rollOperation.deleteMany({ where: { rollId: { in: rollIds } } }).catch(() => {});
