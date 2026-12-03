@@ -1,6 +1,6 @@
 # Backend `2.15.1`
 
-**Paket:** paketlenince yazılır (paketleme turu bu belgeye ad + SHA256 + commit ekler)
+**Paket:** `tekserp-backend-20261204_025204-c6f96ed8.zip`
 **İçerik:** 2.15.0 paketinin bütün içeriği + "İş emrini bitir"de ölçülmemiş (0 m) topun ham stoğa dönerken metresinin sorulması. Paketteki web paneli (`dist-web`) yeniden derlenir ve panel 1.3.28 ekranlarını içerir (metre kutusu, "Sipariş Bağla" / "Fason Kabul" / "Paylaştır" görünürlük düzeltmeleri); masaüstü panel 1.3.28 ayrıca, kendi sürüm notuyla (`surum-notlari.json` id `2026-12-04`) yayınlanır.
 **Önceki saha sürümü:** 2.15.0 bekleniyor — kuran kurulumdan önce `/health` ve `app\PAKET.json` ile YENİDEN ÖLÇER; farklıysa DUR.
 
