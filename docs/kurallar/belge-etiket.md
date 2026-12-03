@@ -10,6 +10,7 @@ Müşteriye ve sahaya giden her kâğıt: sevk irsaliyesi ve muhasebe fişi, iad
 - Brüt üreticide çuval satırı, ürün özeti ve çeki satırları tek brüt kaynaktan kurulur; `totalKg` iadeyle değişmez. [bekçi: test_shipment_detail_gross]
 - İade sevk belgesini değiştirmez, ayrı belgeyle (RETURN_DISPATCH) kapanır; belgedeki "Güncel" rozeti son sürüm demektir, içerik güncel değil. [bekçi: test_dispatch_report_gross]
 - Dondurma sürümü `freezeForSource`'ta max+1 hesaplanır; sabit 1 yazmak storno sonrası yeniden sevkte unique'e çarpar. [bekçi: test_shipment_undo_dispatch]
+- Donmuş kaynağı sonradan değiştirip v+1 donduran yol, değişiklikten ÖNCE (tx içinde, kilitten sonra) `ensureBaselineVersionTx` çağırır: hiç sürüm yoksa eski içerik v1 `reconstructed` doğar, değişiklik v2 olur. [bekçi: test_shipment_allocation_correction §9]
 - Toplu iade N satır + tek irsaliyedir; belge yanıttaki `documentSourceId` (`returnGroupId ?? id`) ile çözülür, üye satır id'siyle çözülmez. [bekçi: test_return_bulk_group]
 - Snapshot JSON'ları (`PrintedDocument.snapshot`, `Manifest.snapshot`) liste sorgusunda çekilmez, yalnız detay/baskı select'inde. [inceleme]
 

@@ -16,6 +16,8 @@
 // §7 YARIŞ    — claim anında tahsis başka tx'te damgalanmışsa 409 (claim koşulu)
 // §8 UYARI    — storno + onarım önizlemesi `allocationCorrected`: düzeltilmişte dolu,
 //               düzeltilmemişte/yalnız önizlenmişte null; engel değil (canUndo)
+// §9 TEMBEL v1 — hiç donmuş irsaliyesi olmayan sevkiyatta düzeltme: v1 reconstructed (ÖNCESİ)
+//               + v2 (SONRASI); basılmışta yalnız v+1
 // =============================================================================
 // ⭐ NEGATİF SONDALAR (2026-12-03, ölçüldü; her biri md5 ile geri alındı):
 //   1) clearAllocationsByIdTx where'inden `...ACTIVE_SACK_ALLOCATION` kaldır → §7 KIRMIZI
@@ -23,6 +25,7 @@
 //   3) correctTx'ten recomputeOrderStatusForOrdersTx çağrısını kaldır → §3/§4 KIRMIZI
 //   4) syncShipmentOrdersTx'te kaynak çıkarmayı kaldır → §4 küme + §6 KIRMIZI
 //   5) loadAllocationCorrectedMark hep null dönsün → §8 iki satır KIRMIZI
+//   6) correctTx'te `onLocked` (ensureBaselineVersionTx) çağrısını kaldır → §9 basılmamış KIRMIZI (yalnız v1)
 // =============================================================================
 import { randomUUID } from "node:crypto";
 import { ItemType, RollStatus } from "@prisma/client";
@@ -241,6 +244,29 @@ async function main(): Promise<void> {
   const m5 = await markOf(SH5);
   check("§8 düzeltilmemiş sevkiyat: iki önizlemede de null", m5.undo === null && m5.repair === null && (await markOf(SH2)).undo === null);
   check("§8 uyarı engel değil: düzeltilmiş sevkiyat geri alınabilir (canUndo)", m1.canUndo === true);
+
+  // ═══ §9 İRSALİYE TEMBEL v1 — hiç donmuş sürümü olmayan (eski) sevkiyat ═══
+  const docs = async (sid: string) => prisma.printedDocument.findMany({
+    where: { docType: "SHIPMENT_DISPATCH", sourceId: sid }, orderBy: { version: "asc" },
+    select: { version: true, reconstructed: true, status: true, snapshot: true },
+  });
+  const P = await mkOrder(c1, 100);
+  const pNo = `${STAMP}-S${n}`;
+  const Q = await mkOrder(c1, 100);
+  const qNo = `${STAMP}-S${n}`;
+  const s7 = await mkSack(c1, 100, await mkWoBatch([Q.line]));
+  const SH6 = await mkShipment(c1, [s7], [P.id]);
+  // Sevk anında donan v1'i sil → sevk-anı dondurmasından ÖNCEKİ dönemin sevkiyatı (fikstür).
+  await prisma.printedDocument.deleteMany({ where: { docType: "SHIPMENT_DISPATCH", sourceId: SH6 } });
+  await applyMisallocationCorrection({ moves: [{ allocationId: (await allocOf(s7)).id, toOrderLineId: Q.line }], reason: `${STAMP} tembel v1 sondası`, clientToken: randomUUID() }, ADMIN);
+  const d6 = await docs(SH6);
+  const j = (s: unknown) => JSON.stringify(s);
+  check("§9 basılmamış sevkiyat: v1 reconstructed (değişiklik ÖNCESİ: eski sipariş) + v2 (yeni sipariş)",
+    d6.length === 2 && d6[0]!.version === 1 && d6[0]!.reconstructed === true && j(d6[0]!.snapshot).includes(pNo) && !j(d6[0]!.snapshot).includes(qNo) &&
+    d6[1]!.version === 2 && d6[1]!.reconstructed === false && j(d6[1]!.snapshot).includes(qNo),
+    d6.map((d) => `v${d.version}${d.reconstructed ? "R" : ""}`).join(","));
+  const d1 = await docs(SH1);
+  check("§9 basılmış sevkiyat: yalnız v+1, tembel kayıt doğmadı", d1.length === v0 + 1 && d1.every((d) => d.reconstructed === false), d1.map((d) => `v${d.version}${d.reconstructed ? "R" : ""}`).join(","));
 }
 
 type Mark = { count: number; lastAt: string; workOrderPriorityOn: boolean } | null;
