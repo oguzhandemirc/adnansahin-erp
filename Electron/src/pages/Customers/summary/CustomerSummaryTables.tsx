@@ -6,13 +6,13 @@ import type { OpenOrder, OpenOrderLine } from "@/pages/Operations/SackContentEdi
 import type { ShipmentListItem } from "@/pages/Operations/Shipments/types";
 import type { ReturnRow } from "@/pages/Operations/Returns/service";
 import type { CustomerOrderProfileRow } from "@/pages/Reports/Customer/service";
-import { SummaryTable, type Column } from "./SummarySection";
+import { SummaryTable, type Column, type RowOpen } from "./SummarySection";
 import { SUMMARY_LIMIT } from "./customerSummaryService";
 
 const num = (n: number | string | null | undefined, d = 1) => formatNumber(n, d);
 const day = (iso: string | null | undefined) => safeFormat(iso, "dd.MM.yyyy");
-/** Uzun metin tek satırda kalsın; tamamı fare üstünde. */
-const Clip = ({ text, w = "max-w-[180px]" }: { text: string; w?: string }) => (
+/** Uzun metin tek satırda kalsın; tamamı fare üstünde. Geniş bölümde (`@4xl`, büyük özet penceresi) sınır açılır. */
+const Clip = ({ text, w = "max-w-[180px] @4xl:max-w-[360px]" }: { text: string; w?: string }) => (
   <span className={`block truncate ${w}`} title={text}>
     {text || "—"}
   </span>
@@ -21,7 +21,7 @@ const Clip = ({ text, w = "max-w-[180px]" }: { text: string; w?: string }) => (
 const ORDER_COLS: Column<Order>[] = [
   { header: "Sipariş no", cell: (o) => <span className="font-mono">{o.orderNumber}</span> },
   { header: "Tarih", cell: (o) => dayText(o.orderDate) || "—" },
-  { header: "Şube", cell: (o) => <Clip text={o.branch?.name ?? ""} w="max-w-[120px]" /> },
+  { header: "Şube", cell: (o) => <Clip text={o.branch?.name ?? ""} w="max-w-[120px] @4xl:max-w-[220px]" /> },
   { header: "Kumaş", cell: (o) => <Clip text={lineLabelsText(o.lines, "item")} />, className: "w-full" },
   { header: "Metre", cell: (o) => orderMetreText(o), align: "right" },
   {
@@ -32,17 +32,17 @@ const ORDER_COLS: Column<Order>[] = [
   },
 ];
 
-export function RecentOrdersTable({ rows }: { rows: Order[] }) {
-  return <SummaryTable rows={rows} columns={ORDER_COLS} rowKey={(o) => o.id} />;
+export function RecentOrdersTable({ rows, onOpen }: { rows: Order[]; onOpen?: RowOpen<Order> }) {
+  return <SummaryTable rows={rows} columns={ORDER_COLS} rowKey={(o) => o.id} onRowClick={onOpen} />;
 }
 
-type OpenLineRow = { order: OpenOrder["order"]; line: OpenOrderLine };
+export type OpenLineRow = { order: OpenOrder["order"]; line: OpenOrderLine };
 
 const OPEN_COLS: Column<OpenLineRow>[] = [
   { header: "Sipariş no", cell: (r) => <span className="font-mono">{r.order.orderNumber}</span> },
-  { header: "Şube", cell: (r) => <Clip text={r.order.branch?.name ?? ""} w="max-w-[120px]" /> },
+  { header: "Şube", cell: (r) => <Clip text={r.order.branch?.name ?? ""} w="max-w-[120px] @4xl:max-w-[220px]" /> },
   { header: "Kumaş", cell: (r) => <Clip text={r.line.customerItemName ?? r.line.item.name} />, className: "w-full" },
-  { header: "Renk", cell: (r) => <Clip text={r.line.customerColorName ?? r.line.color?.name ?? ""} w="max-w-[120px]" /> },
+  { header: "Renk", cell: (r) => <Clip text={r.line.customerColorName ?? r.line.color?.name ?? ""} w="max-w-[120px] @4xl:max-w-[220px]" /> },
   { header: "En", cell: (r) => (r.line.width == null ? "—" : num(r.line.width, 0)), align: "right" },
   { header: "İstenen", cell: (r) => num(r.line.requested), align: "right" },
   { header: "Sevk", cell: (r) => num(r.line.shipped), align: "right" },
@@ -52,12 +52,12 @@ const OPEN_COLS: Column<OpenLineRow>[] = [
 /** En çok bu kadar kalem satırı çizilir; fazlası "Tümünü gör"de. */
 export const OPEN_LINE_CAP = SUMMARY_LIMIT;
 
-export function OpenOrdersTable({ orders }: { orders: OpenOrder[] }) {
+export function OpenOrdersTable({ orders, onOpen }: { orders: OpenOrder[]; onOpen?: RowOpen<OpenLineRow> }) {
   const all = orders.flatMap((o) => o.lines.map((line) => ({ order: o.order, line })));
   const shown = all.slice(0, OPEN_LINE_CAP);
   return (
     <>
-      <SummaryTable rows={shown} columns={OPEN_COLS} rowKey={(r) => r.line.lineId} />
+      <SummaryTable rows={shown} columns={OPEN_COLS} rowKey={(r) => r.line.lineId} onRowClick={onOpen} />
       {all.length > shown.length && (
         <p className="text-xs text-muted-foreground">+{all.length - shown.length} kalem daha</p>
       )}
@@ -75,8 +75,8 @@ const SHIP_COLS: Column<ShipmentListItem>[] = [
   { header: "İade", cell: (s) => (s._count.returns > 0 ? `${s._count.returns} top` : "—"), align: "right" },
 ];
 
-export function ShipmentsTable({ rows }: { rows: ShipmentListItem[] }) {
-  return <SummaryTable rows={rows} columns={SHIP_COLS} rowKey={(s) => `${s.kind}:${s.id}`} />;
+export function ShipmentsTable({ rows, onOpen }: { rows: ShipmentListItem[]; onOpen?: RowOpen<ShipmentListItem> }) {
+  return <SummaryTable rows={rows} columns={SHIP_COLS} rowKey={(s) => `${s.kind}:${s.id}`} onRowClick={onOpen} />;
 }
 
 const RETURN_COLS: Column<ReturnRow>[] = [
@@ -84,9 +84,9 @@ const RETURN_COLS: Column<ReturnRow>[] = [
   { header: "Tarih", cell: (r) => day(r.createdAt) },
   { header: "Sevk no", cell: (r) => <span className="font-mono">{r.fromShipment?.shipmentNo ?? "—"}</span> },
   { header: "Kumaş", cell: (r) => <Clip text={r.item?.name ?? ""} />, className: "w-full" },
-  { header: "Renk", cell: (r) => <Clip text={r.color?.name ?? ""} w="max-w-[120px]" /> },
+  { header: "Renk", cell: (r) => <Clip text={r.color?.name ?? ""} w="max-w-[120px] @4xl:max-w-[220px]" /> },
   { header: "Metre", cell: (r) => num(r.qty), align: "right" },
-  { header: "Neden", cell: (r) => <Clip text={r.reason?.name ?? r.reasonText ?? ""} w="max-w-[140px]" /> },
+  { header: "Neden", cell: (r) => <Clip text={r.reason?.name ?? r.reasonText ?? ""} w="max-w-[140px] @4xl:max-w-[260px]" /> },
 ];
 
 export function ReturnsTable({ rows }: { rows: ReturnRow[] }) {
@@ -95,7 +95,7 @@ export function ReturnsTable({ rows }: { rows: ReturnRow[] }) {
 
 const PROFILE_COLS: Column<CustomerOrderProfileRow>[] = [
   { header: "En sık kumaş", cell: (p) => <Clip text={p.topItemName ?? ""} />, className: "w-full" },
-  { header: "En sık renk", cell: (p) => <Clip text={p.topColorName ?? ""} w="max-w-[140px]" /> },
+  { header: "En sık renk", cell: (p) => <Clip text={p.topColorName ?? ""} w="max-w-[140px] @4xl:max-w-[260px]" /> },
   { header: "En", cell: (p) => (p.topWidth == null ? "—" : num(p.topWidth, 0)), align: "right" },
   { header: "Son sipariş", cell: (p) => day(p.lastOrderDate) },
 ];

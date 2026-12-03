@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { Plus, Pencil, Trash2, RotateCcw, PowerOff, Upload, Merge } from "lucide-react";
+import { Plus, Pencil, Trash2, RotateCcw, PowerOff, Upload, Merge, Eye } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import { ToolbarToggle } from "@/components/data-table/ToolbarToggle";
@@ -82,6 +82,14 @@ interface Props<T extends { id: string }> {
    * oturumda şube/alias/şablon sekmeleri arasında çalışmaya devam edebilir.
    * OLUŞTURMA her zaman kapanır (tek-adım kayıt → kapat). Varsayılan false. */
   keepFormOpenAfterSave?: boolean;
+  /**
+   * Salt-okur satır görünümü (ör. Cari özeti). Verilirse satır tıklaması ve satırdaki
+   * göz düğmesi bunu açar (yazma izni gerekmez); düzenleme kalemde kalır. `onEdit`
+   * görünümü kapatıp aynı satırın formunu açar. Verilmezse satır tıklaması yok (bugünkü).
+   */
+  renderView?: (params: { row: T | null; onOpenChange: (open: boolean) => void; onEdit: (row: T) => void }) => ReactNode;
+  /** Göz düğmesinin adı (title + aria-label). */
+  viewLabel?: string;
   renderForm: (params: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -117,9 +125,13 @@ export function CrudPage<T extends { id: string }>({
   restoreLabel,
   actionsPortal,
   keepFormOpenAfterSave,
+  renderView,
+  viewLabel = "Görüntüle",
 }: Props<T>) {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<T | null>(null);
+  const [viewing, setViewing] = useState<T | null>(null);
+  const hasView = Boolean(renderView);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [hardRemoving, setHardRemoving] = useState<T | null>(null);
   const [showInactive, setShowInactive] = useShowInactive(persistFilters);
@@ -149,16 +161,33 @@ export function CrudPage<T extends { id: string }>({
       {
         id: "actions",
         header: "",
-        size: 80,
+        size: hasView ? 112 : 80,
         cell: ({ row }) => {
           const isActive = (row.original as { isActive?: boolean }).isActive !== false;
           return (
             <div className="flex justify-end gap-1">
+              {hasView && (
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7"
+                  title={viewLabel}
+                  aria-label={viewLabel}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setViewing(row.original);
+                  }}
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                </Button>
+              )}
               <PermissionGate permission={writePermission}>
                 <Button
                   size="icon"
                   variant="ghost"
                   className="h-7 w-7"
+                  title="Düzenle"
+                  aria-label="Düzenle"
                   onClick={(e) => {
                     e.stopPropagation();
                     setEditing(row.original);
@@ -221,7 +250,7 @@ export function CrudPage<T extends { id: string }>({
     ],
     // restoreMutation.isPending → aktifleştir butonunun `disabled`'ı; state
     // setter'ları ve restoreMutation.mutate referans olarak kararlı.
-    [columns, writePermission, permanentDelete, onRemove, removeLabel, onRestore, restoreLabel, restoreMutation.isPending],
+    [columns, writePermission, permanentDelete, onRemove, removeLabel, onRestore, restoreLabel, restoreMutation.isPending, hasView, viewLabel],
   );
 
   const { table, query, search, setSearch, pagination, fetchAll } = useDataTable<T>({
@@ -351,7 +380,20 @@ export function CrudPage<T extends { id: string }>({
         errorText={apiErrorText(query.error, "İstek sunucuya ulaşamadı ya da reddedildi.")}
         pagination={pagination}
         emptyText="Kayıt bulunamadı."
+        onRowClick={hasView ? setViewing : undefined}
       />
+
+      {renderView?.({
+        row: viewing,
+        onOpenChange: (open) => {
+          if (!open) setViewing(null);
+        },
+        onEdit: (row) => {
+          setViewing(null);
+          setEditing(row);
+          setFormOpen(true);
+        },
+      })}
 
       {renderForm({
         open: formOpen,
