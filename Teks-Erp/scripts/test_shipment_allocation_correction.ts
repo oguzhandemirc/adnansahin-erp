@@ -14,12 +14,15 @@
 // §5 KAPILAR  — aynı clientToken tek işlem; başka listeyle aynı token 409; bayat 409; aday dışı 400
 // §6 STORNO + YENİDEN SEVK — FIFO düzeltmeyi geri bozmaz (hedef sipariş bayat kalmaz)
 // §7 YARIŞ    — claim anında tahsis başka tx'te damgalanmışsa 409 (claim koşulu)
+// §8 UYARI    — storno + onarım önizlemesi `allocationCorrected`: düzeltilmişte dolu,
+//               düzeltilmemişte/yalnız önizlenmişte null; engel değil (canUndo)
 // =============================================================================
 // ⭐ NEGATİF SONDALAR (2026-12-03, ölçüldü; her biri md5 ile geri alındı):
 //   1) clearAllocationsByIdTx where'inden `...ACTIVE_SACK_ALLOCATION` kaldır → §7 KIRMIZI
 //   2) validateCorrectionPlan'dan TARGET_NOT_CANDIDATE dalını kaldır → §5 aday dışı KIRMIZI
 //   3) correctTx'ten recomputeOrderStatusForOrdersTx çağrısını kaldır → §3/§4 KIRMIZI
 //   4) syncShipmentOrdersTx'te kaynak çıkarmayı kaldır → §4 küme + §6 KIRMIZI
+//   5) loadAllocationCorrectedMark hep null dönsün → §8 iki satır KIRMIZI
 // =============================================================================
 import { randomUUID } from "node:crypto";
 import { ItemType, RollStatus } from "@prisma/client";
@@ -164,6 +167,7 @@ async function main(): Promise<void> {
   const pA = pv.data.orders.find((o) => o.orderId === A.id);
   check("§2 önizleme önce→sonra: A 400→100 PARTIAL", pA?.before.shippedQty === 400 && pA.after.shippedQty === 100 && pA.after.status === "PARTIAL_SHIPPED", JSON.stringify(pA));
   check("§2 önizleme yazmadı", (await allocOf(s1)).orderLineId === A.line && Number((await ord(A.id)).shippedQty) === 400 && (await docV(SH1)) === v0);
+  check("§8a yalnız önizlenen düzeltme işaret DOĞURMAZ (storno önizlemesi allocationCorrected=null)", (await markOf(SH1)).undo === null);
 
   // ═══ §3 UYGULA ═══
   const tok1 = randomUUID();
@@ -226,6 +230,24 @@ async function main(): Promise<void> {
   await holder;
   check("§7 claim anında damgalanmış tahsis → 409 ALLOCATION_STALE", status(race) === 409 && code(race) === "ALLOCATION_STALE", code(race));
   check("§7 hedef siparişe hayalet sevk yazılmadı", Number((await ord(M.id)).shippedQty) === 0);
+
+  // ═══ §8 UYARI İŞARETİ — storno + onarım önizlemesi `allocationCorrected` (ENGEL YOK) ═══
+  const m1 = await markOf(SH1);
+  check("§8 düzeltilmiş sevkiyat: storno önizlemesi işaret dolu (1 düzeltme, bayrak kapalı)",
+    m1.undo?.count === 1 && m1.undo.workOrderPriorityOn === false && typeof m1.undo.lastAt === "string", JSON.stringify(m1.undo));
+  check("§8 düzeltilmiş sevkiyat: onarım önizlemesi aynı işaret", kanon(m1.repair) === kanon(m1.undo), JSON.stringify(m1.repair));
+  const m3 = await markOf(SH3);
+  check("§8 iki sevkiyatlı düzeltme her iki sevkiyatı işaretler", m3.undo?.count === 1 && (await markOf(SH4)).undo?.count === 1);
+  const m5 = await markOf(SH5);
+  check("§8 düzeltilmemiş sevkiyat: iki önizlemede de null", m5.undo === null && m5.repair === null && (await markOf(SH2)).undo === null);
+  check("§8 uyarı engel değil: düzeltilmiş sevkiyat geri alınabilir (canUndo)", m1.canUndo === true);
+}
+
+type Mark = { count: number; lastAt: string; workOrderPriorityOn: boolean } | null;
+async function markOf(shipmentId: string): Promise<{ undo: Mark; repair: Mark; canUndo: boolean }> {
+  const u = (await svc.getUndoDispatchPreview(shipmentId)) as { data: { allocationCorrected: Mark; canUndo: boolean } };
+  const r = (await svc.previewRepairAllocation(shipmentId)) as { data: { allocationCorrected: Mark } };
+  return { undo: u.data.allocationCorrected, repair: r.data.allocationCorrected, canUndo: u.data.canUndo };
 }
 
 main()

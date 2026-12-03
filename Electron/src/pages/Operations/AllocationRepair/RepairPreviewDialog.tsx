@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { allocationRepairService, type RepairPreview, type RepairableShipment } from "./service";
+import { AllocationCorrectedWarning } from "./AllocationCorrectedWarning";
 
 const m = (n: number) => `${Math.round(n).toLocaleString("tr-TR")} m`;
 
@@ -70,7 +71,11 @@ export function RepairPreviewDialog({
             <Skeleton className="h-32 w-full" />
           </div>
         ) : (
-          <Govde veri={veri} />
+          <>
+            {/* Elle düzeltilmiş tahsis: onarım FIFO ile geri bozabilir — UYARI, engel değil. */}
+            <AllocationCorrectedWarning mark={veri?.allocationCorrected} showLink={false} />
+            <Govde veri={veri} />
+          </>
         )}
 
         <DialogFooter>

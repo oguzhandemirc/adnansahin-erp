@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -45,7 +46,11 @@ const REPAIR_PERMISSION = "shipping:repair-allocation";
 export function AllocationRepairPage() {
   const { hasPermission } = useRoleAccess();
   const canMisallocated = hasPermission(REPAIR_PERMISSION);
-  const [tab, setTab] = useState<"unallocated" | "misallocated">("unallocated");
+  // Storno/onarım uyarısındaki bağlantı ikinci sekmeyi açtırır (`state.tab`, 2026-12-03).
+  const wantedTab = (useLocation().state as { tab?: string } | null)?.tab;
+  const [tab, setTab] = useState<"unallocated" | "misallocated">(
+    wantedTab === "misallocated" && canMisallocated ? "misallocated" : "unallocated",
+  );
   const [bodyEl, setBodyEl] = useState<HTMLDivElement | null>(null);
 
   return (
