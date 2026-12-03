@@ -475,13 +475,13 @@ function BatchLaneCard({
                 expanded && "rotate-180",
               )}
             />
-            <span className="inline-flex shrink-0 items-center rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-primary">
+            <span className="inline-flex shrink-0 items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-primary">
               {ordinal}. Parti
             </span>
             <span className="shrink-0 font-mono text-sm font-medium">{batch.batchNumber}</span>
             {batch.mergedInto && (
               <span
-                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
                 title="Bu parti birleştirmeyle kapandı — topları ve sevkleri hedef partide (K17 tarihçe satırı)"
               >
                 <GitMerge className="h-3 w-3" /> → {batch.mergedInto.batchNumber} altına birleşti
@@ -489,7 +489,7 @@ function BatchLaneCard({
             )}
             {atFason && (
               <span
-                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning"
                 title="Mal şu an bir fason firmasında (henüz dönmedi)"
               >
                 <Truck className="h-3 w-3" /> Fasonda
@@ -497,7 +497,7 @@ function BatchLaneCard({
             )}
             {batch.awaitingFasonDispatch && (
               <span
-                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-400/50 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-400/50 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
                 title="Toplar fason adımında üretimde ama sevk edilmemiş"
               >
                 <Truck className="h-3 w-3" /> Fasona sevk bekliyor
@@ -576,7 +576,7 @@ function BatchLaneCard({
         {/* Partinin topları — yalnız özet (sayı · metre · konum dağılımı). Topların
             ayrıntısı (çıkış kaydı + şu an) ortak "Çıkan Toplar" listesinde (2026-12-03). */}
         {batch.rolls.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-md border border-border/40 px-2 py-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-2 rounded-md border border-border/40 px-2 py-1.5 text-xs">
             <span className="font-medium tabular-nums">
               {batch.rolls.length} top ·{" "}
               {formatNumber(batch.rolls.reduce((s, r) => s + Number(r.currentQty ?? 0), 0), 0)} m
@@ -585,7 +585,7 @@ function BatchLaneCard({
               <Button
                 size="sm"
                 variant="ghost"
-                className="ml-auto h-6 px-2 text-[11px]"
+                className="ml-auto h-6 px-2 text-xs"
                 onClick={() => onShowRolls(batch.batchId)}
               >
                 Çıkan Toplar'da gör →
@@ -593,7 +593,7 @@ function BatchLaneCard({
             )}
           </div>
         ) : (
-          <div className="rounded-md border border-dashed p-2 text-center text-[11px] italic text-muted-foreground">
+          <div className="rounded-md border border-dashed p-2 text-center text-xs italic text-muted-foreground">
             Bu partide top yok.
           </div>
         )}
@@ -667,7 +667,7 @@ function BatchHistoryModal({
         </DialogHeader>
         <div className="max-h-[78vh] space-y-4 overflow-auto pr-1">
           {(batch.splitFrom || batch.splitChildren.length > 0) && (
-            <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
               {batch.splitFrom && (
                 <span className="inline-flex items-center gap-1">
                   <Split className="h-3 w-3" />
@@ -694,7 +694,7 @@ function BatchHistoryModal({
             </div>
             {dispatches.length > 0 ? (
               <div className="overflow-x-auto rounded-md border border-border/40">
-                <table className="w-full text-[11px]">
+                <table className="w-full text-xs">
                   <thead className="bg-muted/30 text-left text-muted-foreground">
                     <tr>
                       <th className="px-2 py-1 font-medium">Sevk No</th>
@@ -722,7 +722,7 @@ function BatchHistoryModal({
                           <button
                             type="button"
                             onClick={() => setShowCancelled((v) => !v)}
-                            className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                            className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
                           >
                             <ChevronDown
                               className={cn("h-3 w-3 transition-transform", showCancelled && "rotate-180")}
@@ -748,7 +748,7 @@ function BatchHistoryModal({
                 </table>
               </div>
             ) : (
-              <div className="text-[11px] italic text-muted-foreground">
+              <div className="text-xs italic text-muted-foreground">
                 Bu partide fason sevk yok.
               </div>
             )}
@@ -762,7 +762,7 @@ function BatchHistoryModal({
                 Fasondan Sevkler ({directShipments.length})
               </div>
               <div className="overflow-x-auto rounded-md border border-border/40">
-                <table className="w-full text-[11px]">
+                <table className="w-full text-xs">
                   <thead className="bg-muted/30 text-left text-muted-foreground">
                     <tr>
                       <th className="px-2 py-1 font-medium">Sevk No</th>
@@ -830,7 +830,7 @@ function DispatchRow({
     <tr className={cn(cancelled && "opacity-60")}>
       <td className="whitespace-nowrap px-2 py-1 font-mono">{dispatch.dispatchNo}</td>
       <td className="px-2 py-1">
-        <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-medium", meta.cls)}>
+        <span className={cn("rounded-full border px-2 py-0.5 text-xs font-medium", meta.cls)}>
           {meta.label}
         </span>
       </td>
@@ -839,7 +839,7 @@ function DispatchRow({
           {dispatch.subcontractorName}
         </span>
         {dispatch.stepName && (
-          <span className="block whitespace-nowrap text-[10px] text-muted-foreground">
+          <span className="block whitespace-nowrap text-xs text-muted-foreground">
             {stripFason(dispatch.stepName)} adımı
           </span>
         )}
@@ -901,7 +901,7 @@ function KapanisCell({ dispatch }: { dispatch: BatchLaneDispatch }) {
     return (
       <span
         title={title}
-        className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-success/30 bg-success/10 px-1.5 py-0.5 text-[10px] font-medium text-success"
+        className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-success/30 bg-success/10 px-1.5 py-0.5 text-xs font-medium text-success"
       >
         ✓ Kapandı
       </span>
@@ -909,7 +909,7 @@ function KapanisCell({ dispatch }: { dispatch: BatchLaneDispatch }) {
   }
   if (X === 0 && Y === 0) {
     return (
-      <span title={title} className="whitespace-nowrap text-[10px] text-muted-foreground">
+      <span title={title} className="whitespace-nowrap text-xs text-muted-foreground">
         Fasonda {formatNumber(D, 0)} m
       </span>
     );
@@ -922,7 +922,7 @@ function KapanisCell({ dispatch }: { dispatch: BatchLaneDispatch }) {
         {Y > 0 && <div className="bg-amber-500" style={{ width: pct(Y) }} />}
         {Z > 0 && <div className="bg-muted-foreground/25" style={{ width: pct(Z) }} />}
       </div>
-      <span className="whitespace-nowrap text-[10px] tabular-nums text-muted-foreground">
+      <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
         kalan {formatNumber(Z, 0)} m
       </span>
     </div>
@@ -964,7 +964,7 @@ function WorkOrderSplitChildRow({ child }: { child: WorkOrderSplitChild }) {
         <span className="font-mono font-medium text-foreground">{child.workOrderNumber}</span>
       </span>
       {child.targetColor && (
-        <span className="flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]">
+        <span className="flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs">
           {child.targetColor.hex && (
             <span
               className="h-2 w-2 rounded-full border"

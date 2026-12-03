@@ -31,7 +31,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "rounded-full border px-2 py-0.5 text-[11px] tabular-nums transition-colors",
+        "rounded-full border px-2 py-0.5 text-xs tabular-nums transition-colors",
         active ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground",
       )}
     >
@@ -67,7 +67,7 @@ export function OutputRollsFilters(p: Props) {
             className="h-7 pl-7 text-xs"
           />
         </div>
-        <span className="ml-2 text-[11px] text-muted-foreground">Kalite:</span>
+        <span className="ml-2 text-xs text-muted-foreground">Kalite:</span>
         {(p.options?.quality ?? []).map((o) => (
           <Chip key={o.key} active={p.quality.includes(o.key)} onClick={() => p.onToggleQuality(o.key)}>
             {QUALITY_LABEL[o.key]} {o.count}
@@ -76,7 +76,7 @@ export function OutputRollsFilters(p: Props) {
       </div>
       {(batches.length > 1 || nows.length > 0) && (
         <div className="flex flex-wrap items-center gap-1.5">
-          {batches.length > 1 && <span className="text-[11px] text-muted-foreground">Parti:</span>}
+          {batches.length > 1 && <span className="text-xs text-muted-foreground">Parti:</span>}
           {batches.length > 1 &&
             batches.map((b) => {
               const id = b.id ?? "none";
@@ -86,7 +86,7 @@ export function OutputRollsFilters(p: Props) {
                 </Chip>
               );
             })}
-          {nows.length > 0 && <span className="ml-2 text-[11px] text-muted-foreground">Şu an:</span>}
+          {nows.length > 0 && <span className="ml-2 text-xs text-muted-foreground">Şu an:</span>}
           {nows.map((o) => (
             <Chip key={o.key} active={p.now.includes(o.key)} onClick={() => p.onNow(toggle(p.now, o.key))}>
               {NOW_LABEL[o.key]} {o.count}

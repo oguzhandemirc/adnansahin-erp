@@ -46,7 +46,7 @@ export function NowCell({ now }: { now: OutputNow }) {
     <span className="inline-flex items-center gap-1.5" title={now.details.join("\n")}>
       {changes > 0 && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" aria-label="Çıkıştan bu yana değişti" />}
       <span>{now.label}</span>
-      {now.more > 0 && <span className="rounded bg-muted px-1 text-[10px] text-muted-foreground">+{now.more} değişiklik</span>}
+      {now.more > 0 && <span className="rounded bg-muted px-1 text-xs text-muted-foreground">+{now.more} değişiklik</span>}
     </span>
   );
 }
