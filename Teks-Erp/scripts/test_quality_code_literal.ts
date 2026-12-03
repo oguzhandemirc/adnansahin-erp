@@ -172,6 +172,12 @@ const MUAF: Record<string, { gerekce: string; izinli: string[] }> = {
       "SÜZGEÇ BOYUTUNUN adıdır, kalite kodu değil; değeri ekranda basılan başlık.",
     izinli: ["Kalite"],
   },
+  "mobil/src/screens/Modules/TartiPaket/SackFilterSheet.tsx": {
+    gerekce:
+      "Tablet çuval süzgeci seçici BAŞLIĞI (`Record<MultiKey, string>`): 'grades' yuvası " +
+      "bir SÜZGEÇ BOYUTUNUN adıdır, kalite kodu değil — ShipmentDetailToolbar emsali.",
+    izinli: ["Kalite"],
+  },
   "Electron/src/pages/Reports/tile-config.ts": {
     gerekce:
       "Rapor KATEGORİSİ başlığı ('quality' = kalite raporları kümesi). Yuva bir " +
