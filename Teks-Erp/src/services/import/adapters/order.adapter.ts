@@ -180,7 +180,7 @@ export const orderImportAdapter: ImportAdapter = {
     "⚠️ Bu şablon YALNIZ YENİ SİPARİŞ OLUŞTURUR — mevcut siparişi güncellemez. Aynı dosyayı ikinci kez yüklerseniz ikinci bir sipariş açılır.",
     "Sipariş numarasını (SIP…) sistem üretir; dosyadaki referans müşterinin kendi numarasıdır ve not olarak kalmaz — yalnız gruplama içindir.",
     "Aynı müşteri + aynı referans son 90 günde varsa UYARI verilir (engellenmez).",
-    "'Her kalem ayrı sipariş olarak kaydedilsin' (Özellik Anahtarları › Siparişler) AÇIKSA gruplama yapılmaz: HER SATIR ayrı bir sipariş olur, aynı referansı taşıyan satırlar da (12 satır → 12 sipariş).",
+    "'Her kalem ayrı sipariş olarak kaydedilsin' (Özellik Anahtarları › Siparişler) AÇIKSA gruplama yapılmaz: HER SATIR ayrı bir sipariş olur, aynı referansı taşıyan satırlar da (12 satır → 12 sipariş). Bu durumda aynı referanslı satırlardaki BOŞ başlık hücreleri (müşteri, şube, tarih, termin, para birimi) ilk satırdan alınır; dolu ve farklı değer hata verir.",
   ],
 
   // `order.oneLinePerOrder` (2026-12-03): açıkken her satır ayrı sipariş. Referans zaten saklanmadığı ve sipariş
