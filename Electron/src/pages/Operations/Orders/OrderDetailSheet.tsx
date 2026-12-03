@@ -57,6 +57,20 @@ const lineSig = (l: OrderLine) => `${l.itemId}::${l.colorId ?? ""}::${l.width ??
  */
 const lineRem = (l: OrderLine): number | null =>
   l.cancelledAt != null ? 0 : lineOpenMeasured(l);
+/**
+ * İş emrine alınabilecek TEK açık kalem varsa onun kimliği (yoksa ya da birden fazlaysa null).
+ * Uygunluk `woEligible` ve kalem satırındaki seçim kutusuyla AYNI: sipariş Onaylı/Kısmi sevk,
+ * kalem açık (`lineRem` null ya da > 0).
+ */
+function soleOpenLineIdOf(order: Order | null | undefined, canCreate: boolean): string | null {
+  if (!canCreate || !order) return null;
+  if (order.status !== "APPROVED" && order.status !== "PARTIAL_SHIPPED") return null;
+  const openLines = order.lines.filter((l) => {
+    const rem = lineRem(l);
+    return rem === null || rem > 0;
+  });
+  return openLines.length === 1 ? (openLines[0]?.id ?? null) : null;
+}
 /** Çapaya göre hangi nitelikler farklı — overlay'de "neden seçilemez" metni için. */
 const diffLabel = (anchor: OrderLine, line: OrderLine) => {
   const parts: string[] = [];
@@ -121,10 +135,15 @@ export function OrderDetailSheet({
   const [reason, setReason] = useState("");
   const [selectedLineIds, setSelectedLineIds] = useState<Set<string>>(new Set());
 
+  // Tek açık kalem varsa iş emri için kendiliğinden seçili gelir (2026-12-04 kullanıcı:
+  // "zaten bir kalem varsa direkt İş emri oluştur'a basılabilmeli"). Seçim kutusu yine
+  // görünür; kullanıcı kaldırabilir.
+  const soleOpenLineId = soleOpenLineIdOf(order, Boolean(onCreateWorkOrder));
+
   // Panel başka siparişe geçince veya kapanınca kalem seçimini sıfırla.
   useEffect(() => {
-    setSelectedLineIds(new Set());
-  }, [order?.id, open]);
+    setSelectedLineIds(soleOpenLineId ? new Set([soleOpenLineId]) : new Set());
+  }, [order?.id, open, soleOpenLineId]);
 
   const closeMut = useMutation({
     mutationFn: ({ id, r }: { id: string; r: string }) => orderService.manualClose(id, r),
