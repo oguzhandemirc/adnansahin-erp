@@ -3168,6 +3168,8 @@ export class ShippingService {
         customerId: shipment.customerId, branchId, expectedOrderIds: opts.expectedOrderIds,
       });
       dispatched = locked.dispatched;
+      // Belgesi hiç donmamış eski sevkiyat: bağlamadan ÖNCEKİ hâl v1 (reconstructed) olarak kalsın.
+      if (dispatched) await printedDocumentService.ensureBaselineVersionTx(tx, PrintedDocType.SHIPMENT_DISPATCH, shipmentId);
       const etkilenen = [...new Set([...locked.oldOrderIds, ...orderIds])];
 
       // ① Bu sevkiyatın tahsislerini DAMGALA (silme yok, K2) ve defteri onsuz yeniden hesapla.
