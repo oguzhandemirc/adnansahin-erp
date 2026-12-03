@@ -116,7 +116,8 @@ const quickCreateBody = z
 // `mobile:tambur` — Tambur ekranı kumaş seçicisi (manuel top ekleme + alan
 // düzeltme) bu listeyi çağırıyor. 2026-08-17'ye kadar YOKTU: yalnız Tambur
 // yetkisi taşıyan operatör sessiz 403 alıyordu (bekçi: test_mobile_screen_permissions).
-router.get("/", verifyToken, requireAnyPermission("item:read", "mobile:kk1", "mobile:siparis", "mobile:kumas", "mobile:tambur", "mobile:hizli-is-emri", "mobile:dokuma"), controller.findAll);
+// `mobile:tarti-paket` — Sevkiyat "Tüm Çuvallar" filtre sayfasının Kumaş seçicisi (2026-12-03).
+router.get("/", verifyToken, requireAnyPermission("item:read", "mobile:kk1", "mobile:siparis", "mobile:kumas", "mobile:tambur", "mobile:hizli-is-emri", "mobile:dokuma", "mobile:tarti-paket"), controller.findAll);
 
 /**
  * @openapi
