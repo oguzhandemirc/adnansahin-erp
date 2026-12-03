@@ -3,6 +3,7 @@ import { LayoutGrid } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTabsStore, type TabItem } from "@/store/tabs";
 import { TabStrip } from "./TabStrip";
+import { UnsavedChangesDialog } from "./UnsavedChangesDialog";
 import { TabRouter } from "./TabRouter";
 import { ActiveTabSourceProvider, TabActiveProvider, TabIdProvider, type ActiveTabSource } from "./tab-active";
 import { TabPortalProvider } from "./tab-portal";
@@ -39,6 +40,7 @@ export function TabHost() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <TabStrip />
+      <UnsavedChangesDialog />
       <ActiveTabSourceProvider value={activeTabSource}>
         <div className="relative min-h-0 flex-1">
           {tabs.map((tab) => (

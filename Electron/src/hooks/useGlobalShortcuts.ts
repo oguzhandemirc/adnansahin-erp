@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useTabsStore } from "@/store/tabs";
 import { isTyping } from "@/lib/scanner/is-typing";
+import { guardedNavigateActive } from "@/components/layout/tabs/unsaved-guard";
 
 // "g" sonrası tuş → hedef route (g-then-key gezinme deseni).
 const GO: Record<string, string> = {
@@ -34,7 +35,6 @@ interface Options {
  * ekranı) düşürebilirdi. Geri kararı tek yerden verilir: `backActive`.
  */
 export function useGlobalShortcuts({ onOpenCommand, onOpenHelp, isScannerCapturing }: Options) {
-  const navigateActive = useTabsStore((s) => s.navigateActive);
   const backActive = useTabsStore((s) => s.backActive);
 
   useEffect(() => {
@@ -69,7 +69,7 @@ export function useGlobalShortcuts({ onOpenCommand, onOpenHelp, isScannerCapturi
         clearGo();
         if (dest) {
           e.preventDefault();
-          navigateActive(dest);
+          guardedNavigateActive(dest);
         }
         return;
       }
@@ -107,5 +107,5 @@ export function useGlobalShortcuts({ onOpenCommand, onOpenHelp, isScannerCapturi
       window.removeEventListener("mousedown", mouseHandler);
       clearGo();
     };
-  }, [navigateActive, backActive, onOpenCommand, onOpenHelp, isScannerCapturing]);
+  }, [backActive, onOpenCommand, onOpenHelp, isScannerCapturing]);
 }

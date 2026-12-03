@@ -3,6 +3,7 @@ import { useTabsStore } from "@/store/tabs";
 import { useTabOpenMode } from "@/providers/PreferencesProvider";
 import type { TabOpenMode } from "@/types/preferences";
 import { tabPathname } from "./tab-meta";
+import { guardedNavigateActive } from "./unsaved-guard";
 
 interface ClickLike {
   button?: number;
@@ -24,7 +25,6 @@ function wantsNewTab(e?: ClickLike): boolean {
  */
 export function useOpenTarget() {
   const openTab = useTabsStore((s) => s.openTab);
-  const navigateActive = useTabsStore((s) => s.navigateActive);
 
   return (path: string, e?: ClickLike, state?: unknown) => {
     if (wantsNewTab(e)) {
@@ -33,7 +33,7 @@ export function useOpenTarget() {
       // shift/ctrl/cmd ile sol tık ise kasıtlı "oraya götür" → ön plana al.
       const background = e?.button === 1 || e?.button === 2;
       openTab(path, { forceNew: true, state, background });
-    } else navigateActive(path, { state });
+    } else guardedNavigateActive(path, { state });
   };
 }
 
@@ -55,7 +55,8 @@ export function openTopLevel(path: string, mode: TabOpenMode, opts?: { state?: u
   }
   const pathname = tabPathname(path);
   if (store.tabs.some((t) => t.path === pathname)) store.openTab(path, openOpts);
-  else store.navigateActive(path, openOpts);
+  // Yerinde gezinme kaydedilmemiş formu ezmesin: kirliyse sorar (`unsaved-guard.ts`).
+  else guardedNavigateActive(path, openOpts);
 }
 
 /** `openTopLevel`in tercihi okuyan hook biçimi — `(path, opts?) => void`. */
