@@ -16,7 +16,12 @@ vi.mock("./service", () => ({ orderService: { getById: vi.fn(() => new Promise((
 vi.mock("@/pages/Operations/Returns/service", () => ({ returnsService: { summaryForOrder: vi.fn(() => new Promise(() => {})) } }));
 vi.mock("@/pages/Operations/WorkOrders/CoveragePanel", () => ({ CoveragePanel: () => null }));
 vi.mock("./OrderShipmentsCard", () => ({ OrderShipmentsCard: () => null }));
-vi.mock("./OrderNeredeCard", () => ({ OrderNeredeCard: () => null }));
+// Nerede kartı yalnız aldığı `showSevk` ile işaretlenir (kartın kendi içi OrderNeredeCard.test.tsx'te).
+vi.mock("./OrderNeredeCard", () => ({
+  OrderNeredeCard: (p: { showSevk?: boolean }) => (
+    <div data-testid="nerede-mock" data-show-sevk={String(p.showSevk ?? true)} />
+  ),
+}));
 vi.mock("@/components/RecordInfoButton", () => ({ RecordInfoButton: () => null }));
 vi.mock("@/components/layout/tabs/use-tab-target", () => ({ useOpenTarget: () => vi.fn() }));
 
@@ -92,6 +97,11 @@ describe("OrderDetailSheet — tekrar yok", () => {
     await screen.findByTestId("kunye-sevk");
     expect(screen.queryByText(/Bir kısmı gönderildi \(/)).toBeNull();
     expect(screen.getAllByText(/4\.461,5 m/)).toHaveLength(1);
+  });
+
+  it("Nerede kartının 'Müşteriye: …' sevk satırı yan panelde kapalı (sevk künyede yazılı)", async () => {
+    render();
+    expect(await screen.findByTestId("nerede-mock")).toHaveAttribute("data-show-sevk", "false");
   });
 
   it("iş emri numarası yalnız Bağlı İş Emirleri kartında (kalemde çip yok)", async () => {
