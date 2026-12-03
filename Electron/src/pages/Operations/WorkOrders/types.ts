@@ -94,6 +94,9 @@ export interface WorkOrderStepLite {
   isUrgent?: boolean;
   /** Planlanan fason firma — fason adımının altında kartta gösterilir. */
   plannedSubcontractor?: { id: string; name: string } | null;
+  /** Adımın gerçek başlama / bitiş anı (findById döner; liste görünümünde yok). */
+  startedAt?: string | null;
+  completedAt?: string | null;
 }
 
 export interface WorkOrderTargetItem {
@@ -277,6 +280,9 @@ export interface WorkOrder {
       status: string;
     }>;
   } | null;
+  /** İptal anı + gerekçesi (findById döner). */
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
   /**
    * Sadece findById response'unda — bu WO'ya üretime giren ham toplar (girdi).
    * attachRolls ile ilk adıma bağlanan orijinal stok topları; tambur çıktısı ve

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { safeFormat } from "@/lib/format";
@@ -39,6 +39,7 @@ import { OrderCancelDialog } from "./OrderCancelDialog";
 import { OrderLineCancelDialog } from "./OrderLineCancelDialog";
 import { LinkedWorkOrdersCard } from "./LinkedWorkOrdersCard";
 import { RecordInfoButton } from "@/components/RecordInfoButton";
+import { KunyeBand as Band, KunyeRow as Row } from "@/components/operations/KunyeTable";
 import { OrderShipmentsCard } from "./OrderShipmentsCard";
 import { OrderNeredeCard } from "./OrderNeredeCard";
 import type { Order, OrderLine } from "./types";
@@ -80,23 +81,6 @@ const WO_SELECT_HINT =
   "Aynı kumaş · renk · en kombinasyonundaki kalemleri işaretle, ardından İş emri oluştur. Uyumsuz kalemler otomatik gri olur.";
 const MANUAL_CLOSE_HINT = "Manuel Kapat, eksik sevkiyat olsa bile siparişi tamamlanmış işaretler.";
 const UNMEASURED_HINT = "kg/adet kalemin sevki metre defterinden ölçülmez; sevk ve açık yalnız metre kalemlerinden.";
-
-/** Künye satırı: sol sütun etiket, sağ sütun değer — tablo gibi sabit hizada okunur. */
-function Row({ label, children, testId }: { label: ReactNode; children: ReactNode; testId?: string }) {
-  return (
-    <div className="contents" data-testid={testId}>
-      <dt className="bg-muted/40 px-3 py-1.5 text-sm text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 px-3 py-1.5 text-sm">{children}</dd>
-    </div>
-  );
-}
-
-/** Künye bandı — bantlar arasında tek ince ayraç (başlık yok). */
-function Band({ children, first }: { children: ReactNode; first?: boolean }) {
-  return (
-    <dl className={cn("grid grid-cols-[8.5rem_minmax(0,1fr)]", !first && "border-t")}>{children}</dl>
-  );
-}
 
 interface Props {
   order: Order | null;

@@ -1,9 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { FileText, Flag, History, Link2, Maximize2, PackageCheck, Palette, Pencil, Ruler } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { ConfirmDialog } from "@/components/forms/ConfirmDialog";
-import { PermissionGate } from "@/components/PermissionGate";
 import { workOrderStatusLabels, workOrderTypeLabels } from "@/types/enums";
 import { workOrderService } from "./service";
 import { WorkOrderDocumentsDialog } from "./WorkOrderDocumentsDialog";
@@ -11,21 +9,13 @@ import { WorkOrderEventsSheet } from "./WorkOrderEventsSheet";
 import { TravelerCardPrintDialog } from "./TravelerCardPrintDialog";
 import { FasonSevkPrintDialog } from "./FasonSevkPrintDialog";
 import { WorkOrderFinishWizard } from "./WorkOrderFinishWizard";
-import { canFinishWorkOrder } from "./finish-wizard";
 import { LinkOrderDialog } from "./LinkOrderDialog";
 import { useChangeTarget, WorkOrderChangeTargetDialog } from "./WorkOrderChangeTarget";
-import { AddBatchButton } from "./AddBatchButton";
-import { UnlinkOrdersButton } from "./UnlinkOrdersButton";
-import { AllocateOrdersButton } from "./AllocateOrderLinksDialog";
 import { FasonReceiveDialog } from "./FasonReceiveDialog";
-import { summarizeLinkedFulfillment } from "./order-fulfillment";
+import { WorkOrderSheetActions } from "./WorkOrderSheetActions";
 import { V3Section } from "./detail-v3/V3Section";
-import { KunyeCard } from "./detail-v3/KunyeCard";
+import { SheetKunye } from "./detail-v3/SheetKunye";
 import { RouteStepline } from "./detail-v3/RouteStepline";
-import { ProducedV3 } from "./detail-v3/ProducedV3";
-import { OutputRollsTeaser } from "./detail-v3/OutputRollsTeaser";
-import { SheetKpis } from "./detail-v3/SheetKpis";
-import { OrderLinksV3 } from "./detail-v3/OrderLinksV3";
 import { PlanningNoteCard } from "./detail-v3/PlanningNoteCard";
 import { useOpenTarget } from "@/components/layout/tabs/use-tab-target";
 import "./detail-v3/work-order-detail-v3.css";
@@ -48,20 +38,19 @@ const STATUS_PILL: Record<string, string> = {
 };
 
 /**
- * İş emri hızlı-bakış paneli — "Kurumsal Tasarım v3" diliyle (tam sayfa detayla
- * BİREBİR aynı token/bileşen sistemi: `.wo-v3` + KunyeCard/RouteStepline/
- * ProducedV3/V3Section). İçerik önceki panelle aynı; yalnız görsel dil kurumsal.
- * Dar panel için grid'ler `.wo-v3.sheet` override'larıyla 2 sütuna sabitlenir.
- * Operasyonel/derin içerik (top drill-down, fason aksiyonları, sevk irsaliyesi)
- * burada YOK — "Detayı Aç" ile tam sayfada.
+ * İş emri yan paneli (2026-12-03 sadeleştirme, sipariş paneliyle aynı kalıp). Sıra SABİT:
+ *   başlık (no + durum hapı)
+ *   → künye tablosu: kimlik (müşteri, sipariş, parti, kumaş/renk/en…) · miktar (sipariş,
+ *     giren, üretilen, sevk, açık) · durum/tarih (fasonda, oluşturma, başlama, termin, kapanış)
+ *   → rota & istasyonlar → planlama notu
+ *   → altta yapışık eylem şeridi (Detayı aç · Belgeler · İş emrini bitir + Diğer işlemler).
+ * Her bilgi BİR kez; açıklamalar ⓘ arkasında. Derin içerik "Detayı aç" ile tam sayfada.
  */
 export function WorkOrderDetailSheet({ workOrder, open, onOpenChange, onEdit }: Props) {
   const [documentsOpen, setDocumentsOpen] = useState(false);
   const [eventsOpen, setEventsOpen] = useState(false);
   const [linkOrderOpen, setLinkOrderOpen] = useState(false);
-  // Fason Kabul (2026-08-19): ince ayarlı kabul (kısmi teslimat + kalan-kapama).
   const [fasonReceiveOpen, setFasonReceiveOpen] = useState(false);
-  // Rengi/Eni Değiştir diyaloğu + bağ koparınca önerilen renk.
   const changeTarget = useChangeTarget();
   const [travelerCardOpen, setTravelerCardOpen] = useState(false);
   const [printDispatchId, setPrintDispatchId] = useState<string | null>(null);
@@ -78,34 +67,22 @@ export function WorkOrderDetailSheet({ workOrder, open, onOpenChange, onEdit }: 
     staleTime: 60_000,
   });
 
-  const wo = detail.data?.data ?? workOrder;
+  // Detay ucu parti/müşteri özetini taşımaz — liste satırındaki değer korunur.
+  const fetched = detail.data?.data;
+  const wo: WorkOrder | null = fetched
+    ? {
+        ...fetched,
+        batches: fetched.batches ?? workOrder?.batches,
+        customers: fetched.customers ?? workOrder?.customers,
+      }
+    : workOrder;
 
   const sortedSteps = useMemo(
     () => (wo?.steps ? [...wo.steps].sort((a, b) => a.stepSequence - b.stepSequence) : []),
     [wo?.steps],
   );
-  const wipSteps = useMemo(
-    () => sortedSteps.filter((s) => (s.currentRolls?.count ?? 0) > 0),
-    [sortedSteps],
-  );
-
-  const hasOrders = (wo?.orderLinks?.length ?? 0) > 0;
-  const fulfill = useMemo(
-    () => summarizeLinkedFulfillment(wo?.orderLinks ?? []),
-    [wo?.orderLinks],
-  );
-  // Kapanmış iş emrinde künye, canlı küme boşalsa da gösterilir (kapanıştaki hâl).
-  const hasProduced = (wo?.producedRolls?.count ?? 0) > 0 || !!wo?.closeSnapshot;
-  const showOrders = hasOrders || wo?.type === "STOCK_PRODUCTION";
-
+  const hasWip = sortedSteps.some((s) => (s.currentRolls?.count ?? 0) > 0);
   const canEdit = Boolean(wo && onEdit && (wo.status === "PLANNED" || wo.status === "IN_PROGRESS"));
-  const canFinish = canFinishWorkOrder(wo);
-  // Plan değişikliği (renk/en) bitmiş/iptal/devredilmiş iş emrinde KAPALI
-  // (2026-08-21 kullanıcı kararı); uyumlu "Sipariş Bağla" açık kalır (stoktan
-  // siparişe). Backend aynı kuralı 409 ile uygular — buton yalnız aynayı gösterir.
-  const canChangePlan = Boolean(
-    wo && wo.status !== "COMPLETED" && wo.status !== "CANCELLED" && wo.status !== "SUPERSEDED",
-  );
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -117,147 +94,62 @@ export function WorkOrderDetailSheet({ workOrder, open, onOpenChange, onEdit }: 
           <SheetDescription>{wo ? workOrderTypeLabels[wo.type] : "Yükleniyor"}</SheetDescription>
         </SheetHeader>
 
-        <div className="wo-v3 sheet">
-          <div className="sheet-wrap">
+        <div className="wo-v3 sheet flex min-h-full flex-col">
+          <div className="sheet-wrap flex-1">
             {detail.isLoading && !workOrder && (
               <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
                 <div className="card" style={{ height: "72px" }} />
-                <div className="card" style={{ height: "120px" }} />
                 <div className="card" style={{ height: "160px" }} />
               </div>
             )}
 
             {wo && (
-              <>
-                <div className="sheet-head">
-                  <div className="sheet-id">
-                    <span className="wonum mono">{wo.workOrderNumber}</span>
-                    <span className={`pill ${STATUS_PILL[wo.status] ?? "neutral"}`}>
-                      <span className="dot" />
-                      {workOrderStatusLabels[wo.status]}
-                    </span>
-                  </div>
-                  <div className="sheet-sub">
-                    {workOrderTypeLabels[wo.type]}
-                    {wo.routeTemplate && <> · Rota: {wo.routeTemplate.name}</>}
-                  </div>
-
-                  <div className="sheet-actions">
-                    <button
-                      type="button"
-                      className="btn primary"
-                      title="Sol tık: bu sekmede · Shift/Ctrl+tık: yeni sekmede"
-                      onClick={(e) => {
-                        onOpenChange(false);
-                        openTarget(`/operations/work-orders/${wo.id}`, e);
-                      }}
-                    >
-                      <Maximize2 className="h-3.5 w-3.5" /> Detayı Aç
-                    </button>
-
-                    {canEdit && (
-                      <PermissionGate permission="workorder:write">
-                        <button
-                          type="button"
-                          className="btn"
-                          onClick={() => {
-                            if (wo.status === "IN_PROGRESS") setInProgressConfirmOpen(true);
-                            else onEdit?.(wo);
-                          }}
-                        >
-                          <Pencil className="h-3.5 w-3.5" /> Düzenle
-                          {wo.status === "IN_PROGRESS" && (
-                            <span style={{ color: "var(--warn)" }} aria-label="üretim devam ediyor">
-                              ⚠
-                            </span>
-                          )}
-                        </button>
-                      </PermissionGate>
-                    )}
-
-                    {/* Dar kapılar (2026-08-17): tek bir şeyi değiştirirler ve
-                        "Düzenle"nin aksine rota/hedef/metrajı açmazlar. Üretim
-                        başlamış iş emrinde de kullanılabilirler — asıl amaç bu. */}
-                    <PermissionGate permission="workorder:write">
-                      <button type="button" className="btn" onClick={() => setLinkOrderOpen(true)}>
-                        <Link2 className="h-3.5 w-3.5" /> Sipariş Bağla
-                      </button>
-                      {canChangePlan && (
-                        <>
-                          <button type="button" className="btn" onClick={() => changeTarget.open("color")}>
-                            <Palette className="h-3.5 w-3.5" /> Rengi Değiştir
-                          </button>
-                          <button type="button" className="btn" onClick={() => changeTarget.open("width")}>
-                            <Ruler className="h-3.5 w-3.5" /> Eni Değiştir
-                          </button>
-                        </>
-                      )}
-                      <button type="button" className="btn" onClick={() => setFasonReceiveOpen(true)}>
-                        <PackageCheck className="h-3.5 w-3.5" /> Fason Kabul
-                      </button>
-                    </PermissionGate>
-                    <UnlinkOrdersButton
-                      wo={wo}
-                      look="sheet"
-                      onSuggestColor={changeTarget.suggestColor}
-                    />
-                    <AllocateOrdersButton wo={wo} look="sheet" />
-                    <AddBatchButton wo={wo} look="sheet" />
-
-                    <button type="button" className="btn" onClick={() => setDocumentsOpen(true)}>
-                      <FileText className="h-3.5 w-3.5" /> Belgeler
-                    </button>
-
-                    <button type="button" className="btn" onClick={() => setEventsOpen(true)}>
-                      <History className="h-3.5 w-3.5" /> Hareketler
-                    </button>
-
-                    {canFinish && (
-                      <PermissionGate permission="workorder:write">
-                        <button
-                          type="button"
-                          className="btn danger"
-                          style={{ marginLeft: "auto" }}
-                          onClick={() => setFinishOpen(true)}
-                        >
-                          <Flag className="h-3.5 w-3.5" /> İş emrini bitir
-                        </button>
-                      </PermissionGate>
-                    )}
-                  </div>
+              <div className="space-y-4">
+                <div className="sheet-id">
+                  <span className="wonum mono whitespace-nowrap">{wo.workOrderNumber}</span>
+                  <span className={`pill ${STATUS_PILL[wo.status] ?? "neutral"} whitespace-nowrap`}>
+                    <span className="dot" />
+                    {workOrderStatusLabels[wo.status]}
+                  </span>
                 </div>
 
-                <SheetKpis wo={wo} fulfill={fulfill} hasOrders={hasOrders} />
-
-                <V3Section title="İş Emri Künyesi">
-                  <KunyeCard wo={wo} />
-                </V3Section>
+                <SheetKunye wo={wo} onBeforeOpen={() => onOpenChange(false)} />
 
                 {sortedSteps.length > 0 && (
-                  <V3Section title="Rota & İstasyonlar" active={wipSteps.length > 0}>
+                  <V3Section title="Rota & İstasyonlar" active={hasWip}>
                     <RouteStepline steps={sortedSteps} />
-                  </V3Section>
-                )}
-
-                {hasProduced && (
-                  <V3Section title="Üretilen Toplar">
-                    <ProducedV3 wo={wo} />
-                    <OutputRollsTeaser workOrderId={wo.id} onBeforeOpen={() => onOpenChange(false)} />
-                  </V3Section>
-                )}
-
-                {showOrders && (
-                  <V3Section title="Bağlı Sipariş(ler)">
-                    <OrderLinksV3 wo={wo} />
                   </V3Section>
                 )}
 
                 <V3Section title="Planlama Notu">
                   <PlanningNoteCard workOrderId={wo.id} />
                 </V3Section>
-              </>
+              </div>
             )}
           </div>
+
+          {wo && (
+            <WorkOrderSheetActions
+              wo={wo}
+              canEdit={canEdit}
+              onOpenDetail={(e) => {
+                onOpenChange(false);
+                openTarget(`/operations/work-orders/${wo.id}`, e);
+              }}
+              onEdit={() => {
+                if (wo.status === "IN_PROGRESS") setInProgressConfirmOpen(true);
+                else onEdit?.(wo);
+              }}
+              onDocuments={() => setDocumentsOpen(true)}
+              onEvents={() => setEventsOpen(true)}
+              onLinkOrder={() => setLinkOrderOpen(true)}
+              onChangeColor={() => changeTarget.open("color")}
+              onChangeWidth={() => changeTarget.open("width")}
+              onFasonReceive={() => setFasonReceiveOpen(true)}
+              onFinish={() => setFinishOpen(true)}
+              onSuggestColor={changeTarget.suggestColor}
+            />
+          )}
         </div>
 
         <WorkOrderEventsSheet workOrder={eventsOpen && wo ? wo : null} onClose={() => setEventsOpen(false)} />
@@ -278,11 +170,7 @@ export function WorkOrderDetailSheet({ workOrder, open, onOpenChange, onEdit }: 
 
         {wo && (
           <>
-            <FasonReceiveDialog
-              open={fasonReceiveOpen}
-              onOpenChange={setFasonReceiveOpen}
-              workOrderId={wo.id}
-            />
+            <FasonReceiveDialog open={fasonReceiveOpen} onOpenChange={setFasonReceiveOpen} workOrderId={wo.id} />
             <LinkOrderDialog
               open={linkOrderOpen}
               onOpenChange={setLinkOrderOpen}
@@ -299,11 +187,7 @@ export function WorkOrderDetailSheet({ workOrder, open, onOpenChange, onEdit }: 
           </>
         )}
 
-        <TravelerCardPrintDialog
-          workOrder={wo ?? null}
-          open={travelerCardOpen}
-          onOpenChange={setTravelerCardOpen}
-        />
+        <TravelerCardPrintDialog workOrder={wo ?? null} open={travelerCardOpen} onOpenChange={setTravelerCardOpen} />
 
         <FasonSevkPrintDialog
           dispatchId={printDispatchId}

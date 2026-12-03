@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
+import { InfoHint } from "@/components/ui/info-hint";
 import { useRoleAccess } from "@/hooks/useRoleAccess";
 import { safeFormat } from "@/lib/format";
 import { toastServerSuccess } from "@/lib/serverNotes";
@@ -69,6 +70,7 @@ export function PlanningNoteCard({ workOrderId }: { workOrderId: string }) {
             >
               {text.length}/{PLANNING_NOTE_MAX}
             </span>
+            <InfoHint text={NOTE_HINT} />
             <span style={{ flex: 1 }} />
             {dirty && (
               <button type="button" className="btn sm" onClick={() => setDraft(null)} disabled={save.isPending}>
@@ -96,15 +98,20 @@ export function PlanningNoteCard({ workOrderId }: { workOrderId: string }) {
   );
 }
 
+/** Açıklama paragraf değil, sayacın yanındaki ⓘ arkasında (sade ekran kuralı 2026-12-03). */
+const NOTE_HINT = "Bu not yalnız panelde görünür; istasyonlara, karta ve etikete çıkmaz.";
+
 function NoteFooter({ updatedAt, updatedBy }: { updatedAt: string | null; updatedBy: string | null }) {
   return (
-    <div style={{ marginTop: "8px", fontSize: "0.75rem", color: "var(--muted)", lineHeight: 1.5 }}>
+    <div
+      style={{ marginTop: "8px", fontSize: "0.75rem", color: "var(--muted)", lineHeight: 1.5 }}
+      className="flex items-center gap-1"
+    >
       {updatedAt && updatedBy && (
-        <div data-testid="planning-note-meta">
+        <span data-testid="planning-note-meta">
           Son düzenleyen: {updatedBy} · {safeFormat(updatedAt, "dd.MM.yyyy HH:mm")}
-        </div>
+        </span>
       )}
-      <div>Bu not yalnız panelde görünür; istasyonlara, karta ve etikete çıkmaz.</div>
     </div>
   );
 }

@@ -42,7 +42,9 @@ describe("PlanningNoteCard", () => {
     expect(await screen.findByLabelText("Planlama notu")).toHaveValue("Önce X firmasına");
     expect(screen.getByTestId("planning-note-count")).toHaveTextContent("16/2000");
     expect(screen.getByTestId("planning-note-meta")).toHaveTextContent("Son düzenleyen: Planlamacı Bir");
-    expect(screen.getByText(/yalnız panelde görünür; istasyonlara, karta ve etikete çıkmaz/)).toBeInTheDocument();
+    // Açıklama paragraf değil, ⓘ arkasında (sade ekran kuralı 2026-12-03).
+    expect(screen.queryByText(/yalnız panelde görünür/)).toBeNull();
+    expect(screen.getByRole("button", { name: /yalnız panelde görünür; istasyonlara, karta ve etikete çıkmaz/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Kaydet" })).toBeDisabled();
     expect(saveNote).not.toHaveBeenCalled();
   });
