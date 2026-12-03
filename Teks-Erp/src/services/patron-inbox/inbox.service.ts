@@ -28,7 +28,9 @@ import {
   type InboxRejectCode,
   type OrderMessage,
 } from "../../cloud-sync/wire";
-import { finishInboxOrder, insertInboxOrderTx, prepareInboxOrder } from "./order-create";
+import { finishInboxOrder, inboxLineToken, insertInboxOrderTx, prepareInboxOrder, splitPreparedInboxOrder } from "./order-create";
+import { readOrderOneLinePerOrder } from "../system-setting.service";
+import { SPLIT_ORDER_IDS_KEY } from "./receipt-keys";
 import { cloudAuthorHolds } from "../../cloud-sync/users-export";
 import { CLOUD_PERMISSION_CODES } from "../../cloud-sync/user-permission-map";
 import { finishInboxCard, inboxCardWriter, type SimilarCustomer } from "./customer-create";
@@ -190,6 +192,68 @@ async function createOrderFromMessage(f: ReceiptFields, w: OrderMessage, replay:
   return outcomeFromReceipt(r.receipt);
 }
 
+/**
+ * Bölünmüş mesajın `belgeNo`su (tel sınırı `INBOX_RESULT_DOC_NO_MAX` = 60, uygulama yalnız "Fabrika no: …" diye
+ * GÖSTERİR, ayrıştırmaz): sığarsa virgüllü tam liste, sığmazsa "ilk … son (N sipariş)", o da sığmazsa "ilk +N-1".
+ */
+export function splitDocNo(numbers: readonly string[]): string {
+  const max = INBOX_RESULT_DOC_NO_MAX;
+  const full = numbers.join(", ");
+  if (full.length <= max) return full;
+  const range = `${numbers[0]} … ${numbers[numbers.length - 1]} (${numbers.length} sipariş)`;
+  if (range.length <= max) return range;
+  return `${numbers[0]} +${numbers.length - 1}`.slice(0, max);
+}
+
+function splitNote(numbers: readonly string[], priceIgnored: boolean): string {
+  const head = `Her kalem ayrı sipariş: ${numbers.length} sipariş oluşturuldu${priceIgnored ? ` (${PRICE_IGNORED_NOTE})` : ""}: `;
+  const text = head + numbers.join(", ");
+  return text.length > INBOX_RESULT_MESSAGE_MAX ? `${text.slice(0, INBOX_RESULT_MESSAGE_MAX - 1)}…` : text;
+}
+
+/**
+ * SİPARİŞ, `order.oneLinePerOrder` AÇIK ve mesaj > 1 kalem (2026-12-03 kararı): kapılar TAM mesaj üstünde bir kez
+ * (ilk kusurlu kalem bütün mesajı reddeder — hepsi ya da hiçbiri), sonra kalem başına sipariş. N sipariş + TEK makbuz
+ * AYNI tx'te; 8036 kilidi yine tx'in ilk ifadesi, tekrar makbuzdan döner. Makbuz sözleşmesi DEĞİŞMEZ: `varlikId` =
+ * ilk sipariş, `belgeNo` = numaralar (`splitDocNo`), `mesaj` = okunur özet; bütün kimlikler fabrika-içi sonuçta.
+ */
+async function createSplitOrdersFromMessage(f: ReceiptFields, w: OrderMessage, replay: ReceiptReplay, actorUserId: string): Promise<InboxOutcome> {
+  const data = orderWireToFactory(w, f.msg.mesajId);
+  const parts = splitPreparedInboxOrder(await prepareInboxOrder(data, f.msg.mesajId), f.msg.mesajId);
+  const priceIgnored = orderWireHasPrice(w);
+  const r = await withBarcodeRetry(
+    () =>
+      prisma.$transaction(async (tx) => {
+        const replayed = await replay.inTx(tx, f.msg.mesajId);
+        if (replayed) return { replay: true as const, replayed };
+        const orders: Array<{ id: string; orderNumber: string }> = [];
+        // SIRAYLA (tx.* + Promise.all yasak): kalem sırası = numara sırası.
+        for (const part of parts) orders.push(await insertInboxOrderTx(tx, part, actorUserId));
+        const numbers = orders.map((o) => o.orderNumber);
+        const receipt = await tx.cloudInboxReceipt.create({
+          data: receiptData(f, CloudInboxOutcome.ISLENDI, orders[0]!.id, {
+            varlikId: orders[0]!.id,
+            belgeNo: splitDocNo(numbers),
+            kod: null,
+            mesaj: splitNote(numbers, priceIgnored),
+            [SPLIT_ORDER_IDS_KEY]: orders.map((o) => o.id),
+          }),
+        });
+        return { replay: false as const, orders, receipt };
+      }),
+    undefined,
+    (err) => !isClientTokenP2002(err),
+  );
+  if (r.replay) return r.replayed;
+  const lines = data.lines as unknown[];
+  const stamp = { ...sourceStamp(f.msg), ...(priceIgnored ? { birimFiyatYokSayildi: true } : {}) };
+  for (const [i, order] of r.orders.entries()) {
+    await finishInboxOrder(order, { ...data, lines: [lines[i]], clientToken: inboxLineToken(f.msg.mesajId, i) }, actorUserId, { ...stamp, bolunmus: { sira: i + 1, toplam: r.orders.length } });
+  }
+  await auditReceipt(r.receipt, actorUserId);
+  return outcomeFromReceipt(r.receipt);
+}
+
 function describeSimilar(s: SimilarCustomer): string {
   const parts = [s.code ? `${s.name} (${s.code})` : s.name];
   if (s.mergedIntoName) parts.push(`→ ${s.mergedIntoName} kartına birleştirilmiş`);
@@ -254,6 +318,8 @@ export async function processInboxMessage(msg: ClaimedMessage, actorUserId: stri
       const parsed = OrderMessageSchema.safeParse(msg.govde);
       if (!parsed.success) throw new InboxRejection("GOVDE_GECERSIZ", "Sipariş gövdesi sözleşmeye uymuyor.");
       await assertOrderReferencesExist(parsed.data);
+      // Bayrak KAPALI (varsayılan) ya da tek kalem: bugünkü yol, bayt-bayt aynı.
+      if (parsed.data.kalemler.length > 1 && (await readOrderOneLinePerOrder())) return await createSplitOrdersFromMessage(f, parsed.data, replay, actorUserId);
       return await createOrderFromMessage(f, parsed.data, replay, actorUserId);
     }
     const parsed = CustomerMessageSchema.safeParse(msg.govde);

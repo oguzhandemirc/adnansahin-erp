@@ -9,6 +9,7 @@
 
 import prisma from "../../lib/prisma";
 import { readPatronCloudUserId } from "../helpers/patron-cloud-user.helper";
+import { SPLIT_ORDER_IDS_KEY } from "../patron-inbox/receipt-keys";
 import {
   notificationKindDef,
   type NotificationAuditMatch,
@@ -73,10 +74,18 @@ async function resolveAuthor(kind: NotificationKind, facts: NotificationFacts, e
   const technicalUserId = userId ? await readPatronCloudUserId() : null;
   if (userId && technicalUserId && userId === technicalUserId) {
     // Telefon yolu: aktör teknik kullanıcıdır; gerçek yazar makbuzdaki bulut hesabıdır (= fabrika users.id).
-    const receipt = await prisma.cloudInboxReceipt.findFirst({
-      where: { entityId, outcome: "ISLENDI" },
-      select: { cloudAccountId: true, cloudAccountName: true },
-    });
+    // Bölünmüş mesajda (her kalem ayrı sipariş, 2026-12-03) makbuz `entityId`si ilk siparişi taşır; sonrakiler
+    // makbuzun fabrika-içi `siparisIdleri` listesindedir — yazar her siparişte aynı bulut hesabıdır.
+    const receipt =
+      (await prisma.cloudInboxReceipt.findFirst({
+        where: { entityId, outcome: "ISLENDI" },
+        select: { cloudAccountId: true, cloudAccountName: true },
+      })) ??
+      (await prisma.cloudInboxReceipt.findFirst({
+        where: { outcome: "ISLENDI", kind: "SIPARIS", result: { path: [SPLIT_ORDER_IDS_KEY], array_contains: [entityId] } },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        select: { cloudAccountId: true, cloudAccountName: true },
+      }));
     userId = receipt?.cloudAccountId ?? null;
     fallbackName = receipt?.cloudAccountName ?? null;
   }

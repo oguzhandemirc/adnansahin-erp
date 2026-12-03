@@ -14,7 +14,8 @@ import { RefreshButton } from "@/components/RefreshButton";
 import { PermissionGate } from "@/components/PermissionGate";
 import { useDataTable } from "@/hooks/useDataTable";
 import { SHOW_CANCELLED_PARAM, useHideCancelledInUrl } from "@/hooks/useHideCancelled";
-import { usePricingEnabled, useFeatureFlags } from "@/hooks/usePricingEnabled";
+import { usePricingEnabled, useFeatureFlags, useOrderOneLinePerOrder } from "@/hooks/usePricingEnabled";
+import { useSplitOrderCreate } from "./useSplitOrderCreate";
 import { OrdersFilterRow } from "./OrdersFilterRow";
 import { ORDER_FILTERS, orderPersistConfig } from "./orders-filter-defs";
 import { DataTableTools } from "@/components/data-table/DataTableTools";
@@ -189,6 +190,10 @@ export function OrdersPage() {
   useEffect(() => {
     if (formOpen && !editing) createAttempt.renew();
   }, [formOpen, editing, createAttempt]);
+  // "Her kalem ayrı sipariş" (`order.oneLinePerOrder`): açıkken create yolu kalem başına ayrı çağrıdır
+  // (kalem başına token, `order-split.ts`); kapalıyken yukarıdaki tek çağrı bayt-bayt bugünkü.
+  const oneLinePerOrder = useOrderOneLinePerOrder();
+  const splitCreate = useSplitOrderCreate(formOpen && !editing);
 
   // Deep-link: `?focus=<orderId>` (İE detayından "bağlı sipariş" tıklaması, Dashboard
   // yaklaşan siparişler vb.) → siparişi çekip detay panelini otomatik aç. Param sonra
@@ -516,17 +521,30 @@ export function OrdersPage() {
         open={formOpen}
         onOpenChange={handleFormClose}
         order={editing}
+        oneLinePerOrder={oneLinePerOrder}
         onSubmit={async (v) => {
           if (editing) {
             await updateMut.mutateAsync({
               id: editing.id,
               payload: buildUpdatePayload(v, pricingEnabled, editing),
             });
+          } else if (oneLinePerOrder) {
+            // Token'ı kalem başına `splitCreate` verir; buradaki boş token yüke yazılmaz.
+            const results = await splitCreate.submit(
+              buildCreatePayload(v, pricingEnabled, ""),
+              v.lines.map((l) => l.clientId),
+            );
+            if (results.every((r) => r.ok)) {
+              const numbers = results.map((r) => (r.ok ? r.orderNumber : null)).filter(Boolean).join(", ");
+              toast.success(results.length === 1 ? "Sipariş oluşturuldu." : `${results.length} sipariş oluşturuldu: ${numbers}`);
+              setFormOpen(false);
+            }
+            return results;
           } else {
             await createMut.mutateAsync(buildCreatePayload(v, pricingEnabled, createAttempt.token()));
           }
         }}
-        isSubmitting={createMut.isPending || updateMut.isPending}
+        isSubmitting={createMut.isPending || updateMut.isPending || splitCreate.pending}
       />
     </PageShell>
   );

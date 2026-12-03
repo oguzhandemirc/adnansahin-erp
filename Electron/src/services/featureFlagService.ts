@@ -235,6 +235,9 @@ export interface FeatureFlags {
   /** ERP'nin kurulduğu firmanın adı — panel başlığı + uygulama geneli. */
   companyName: string;
   pricingEnabled: boolean;
+  /** Her kalem ayrı sipariş (`order.oneLinePerOrder`, varsayılan false). Açıkken yeni sipariş formu
+   *  N kalemi N ayrı tek kalemli siparişe böler; mevcut siparişe kalem eklenmez. */
+  orderOneLinePerOrder: boolean;
   /** Ön muhasebe modülü (cari · fatura · tahsilat · kasa/banka). Varsayılan
    *  KAPALI — kapalıyken menüde tek satır bile çizilmez ve route 403 verir.
    *  ⚠️ `pricingEnabled` ile bağımsız: o OPERASYON ekranlarındaki fiyat

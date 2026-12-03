@@ -127,6 +127,12 @@ export const orderService = {
   create: (data: Partial<Order>): Promise<ApiResponse<Order>> =>
     apiClient.post<ApiResponse<Order>>("/api/orders", data, { suppressErrorToast: Boolean((data as { orderNumber?: string }).orderNumber) }).then((r) => r.data),
   /**
+   * "Her kalem ayrı sipariş" bölmesinin tek kalemli yaratma çağrısı — AYNI uç (`POST /api/orders`), yalnız genel
+   * hata toast'ı bastırılır: N çağrının sonucu formda tek özet olarak gösterilir (`order-split.ts`).
+   */
+  createSplitPart: (data: Partial<Order>): Promise<ApiResponse<Order>> =>
+    apiClient.post<ApiResponse<Order>>("/api/orders", data, { suppressErrorToast: true }).then((r) => r.data),
+  /**
    * Özet şeridi sayıları — listeyle AYNI query parametrelerini alır.
    * Backend where'i `buildListWhere` ile kurar, yani liste ile sapamaz.
    */

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { isMeasuredUnit } from '../../../lib/item-unit';
 import Toast from 'react-native-toast-message';
@@ -13,6 +13,22 @@ import {
   tokenForSubmit,
   type EntryAttemptState,
 } from '../../../offline/entryAttempt';
+import { useAttemptToken } from '../../../offline/attemptToken';
+import { runSplitCreate, splitAttemptOutcome } from './orderSplit';
+
+/** "Her kalem ayrı sipariş" kipinde açılan sipariş ve kaynağı olan kalem (sonuç ekranı için). */
+export interface SplitCreated {
+  orderNumber: string;
+  itemName: string;
+  quantity: number;
+  unit?: string;
+}
+/** Kaydedilemeyen kalem — taslakta kalır, neden gösterilir. */
+export interface SplitFailed {
+  clientId: string;
+  message: string;
+  code: string | null;
+}
 
 // =============================================================================
 // Yeni Sipariş sihirbazının TÜM durumu ve kuralları. Ekran bileşenleri yalnız
@@ -82,6 +98,14 @@ export function useNewOrder() {
   // kesin 4xx'te tazelenir — yoksa "pasif ürün" gibi bir hatada operatör
   // kalemi düzeltince bile aynı token sonsuza dek geri gönderilirdi.
   const [attempt, setAttempt] = useState<EntryAttemptState>(IDLE_ATTEMPT);
+
+  // "Her kalem ayrı sipariş" (`order.oneLinePerOrder`): kayıt basışı tek deneme, kalem token'ı alt anahtar.
+  const splitAttempt = useAttemptToken();
+  const [splitCreated, setSplitCreated] = useState<SplitCreated[]>([]);
+  const [splitFailed, setSplitFailed] = useState<SplitFailed[]>([]);
+  const [splitPending, setSplitPending] = useState(false);
+  // Çift dokunuş kilidi: state bir sonraki render'a kadar eski kalır, ref anında kapanır.
+  const splitInflight = useRef(false);
 
   const selectCustomer = useCallback(
     (id: string, name: string) => {
@@ -167,8 +191,72 @@ export function useNewOrder() {
    * payload'a HİÇ konmaz. `null` göndermek "şubesiz sipariş" demek olurdu; alanı
    * hiç göndermemek "şube kavramı bu fabrikada yok" demek — ikisi ayrı cümledir.
    */
+  /**
+   * Bölme kipi: kalemler SIRAYLA ayrı sipariş olur. Açılanlar taslaktan düşer ve sonuç listesine yazılır;
+   * düşenler nedeniyle taslakta kalır ("Tekrar Dene" yalnız onları gönderir, belirsiz hatada aynı token'larla).
+   */
+  const submitSplit = useCallback(
+    async (branchesEnabled: boolean) => {
+      if (!customerId || lines.length === 0 || splitInflight.current) return;
+      splitInflight.current = true;
+      const sent = lines;
+      const base: Omit<NewOrderPayload, 'clientToken'> = {
+        customerId,
+        lines: sent.map((l) => ({ itemId: l.itemId, colorId: l.colorId, quantity: l.quantity, width: l.width })),
+      };
+      if (branchesEnabled) base.branchId = branchId;
+      if (deadlineIso) base.deadline = deadlineIso;
+      setSplitPending(true);
+      try {
+        const results = await runSplitCreate({
+          payload: base,
+          keys: sent.map((l) => l.clientId),
+          tokenFor: (key) => splitAttempt.keyed(key),
+          create: (p) => orderService.create(p),
+        });
+        const outcome = splitAttemptOutcome(results);
+        if (outcome.ok) splitAttempt.onSuccess();
+        else splitAttempt.onFailure(outcome.error);
+
+        const byKey = new Map(sent.map((l) => [l.clientId, l]));
+        const created: SplitCreated[] = [];
+        const okKeys = new Set<string>();
+        let lastOrder: CreatedOrder | null = null;
+        for (const r of results) {
+          if (!r.ok) continue;
+          okKeys.add(r.key);
+          const l = byKey.get(r.key);
+          lastOrder = r.order ?? lastOrder;
+          created.push({ orderNumber: r.order?.orderNumber ?? '—', itemName: l?.itemName ?? '', quantity: l?.quantity ?? 0, unit: l?.unit });
+        }
+        const failed: SplitFailed[] = results.flatMap((r) => (r.ok ? [] : [{ clientId: r.key, message: r.message, code: r.code }]));
+        setSplitCreated((prev) => [...prev, ...created]);
+        setSplitFailed(failed);
+        setLines((prev) => prev.filter((l) => !okKeys.has(l.clientId)));
+        if (failed.length === 0) {
+          setResult(lastOrder);
+          Toast.show({ type: 'success', text1: results.length === 1 ? `Sipariş açıldı: ${lastOrder?.orderNumber ?? ''}` : `${results.length} sipariş açıldı` });
+        } else {
+          Toast.show({
+            type: 'error',
+            text1: `${failed.length} kalem kaydedilemedi`,
+            text2: created.length > 0 ? `${created.length} sipariş açıldı; kalanlar taslakta.` : failed[0]?.message,
+          });
+        }
+      } finally {
+        splitInflight.current = false;
+        setSplitPending(false);
+      }
+    },
+    [customerId, branchId, deadlineIso, lines, splitAttempt],
+  );
+
   const submit = useCallback(
-    (branchesEnabled: boolean) => {
+    (branchesEnabled: boolean, oneLinePerOrder = false) => {
+      if (oneLinePerOrder) {
+        void submitSplit(branchesEnabled);
+        return;
+      }
       if (!customerId || lines.length === 0 || mutation.isPending) return;
       const payload: NewOrderPayload = {
         customerId,
@@ -184,7 +272,7 @@ export function useNewOrder() {
       if (deadlineIso) payload.deadline = deadlineIso;
       mutation.mutate(payload);
     },
-    [customerId, branchId, deadlineIso, lines, attempt, mutation],
+    [customerId, branchId, deadlineIso, lines, attempt, mutation, submitSplit],
   );
 
   /** Başarıdan sonra "yeni sipariş" — müşteri KORUNUR (aynı müşteriye peş peşe
@@ -193,7 +281,10 @@ export function useNewOrder() {
     setLines([]);
     setResult(null);
     setAttempt(IDLE_ATTEMPT);
-  }, []);
+    setSplitCreated([]);
+    setSplitFailed([]);
+    splitAttempt.renew();
+  }, [splitAttempt]);
 
   /** Adım ilerlemesini ENGELLEYEN sebep (null = ilerlenebilir). */
   const stepBlock = useCallback(
@@ -225,9 +316,13 @@ export function useNewOrder() {
     submit,
     startNext,
     stepBlock,
-    submitting: mutation.isPending,
+    submitting: mutation.isPending || splitPending,
+    /** Bölme kipinde açılan siparişler (bu sihirbaz turunda, yeniden denemelerde birikir). */
+    splitCreated,
+    /** Bölme kipinde son denemede kaydedilemeyen kalemler (taslakta kaldılar). */
+    splitFailed,
     /** Ortada tekrarlanmayı bekleyen bir deneme var → CTA "Tekrar Dene"ye döner. */
-    retrying: isRetrying(attempt),
+    retrying: isRetrying(attempt) || splitFailed.length > 0,
   };
 }
 

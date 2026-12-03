@@ -2,7 +2,8 @@
 //
 // Kullanım senaryosu: müşteri kendi Excel'inde sipariş gönderir; planlamacı onu
 // tek tek girmek yerine yükler. Bir sipariş = N satır (her satır bir KALEM);
-// satırlar "Sipariş Referansı" sütununa göre gruplanır.
+// satırlar "Sipariş Referansı" sütununa göre gruplanır. `order.oneLinePerOrder`
+// AÇIKKEN gruplama kapanır, her satır ayrı sipariştir (`splitGroups`, 2026-12-03).
 //
 // ⚠️ `numberSource` KAPISI BU YOLDA TETİKLENMEZ ve bu ÖLÇÜLDÜ (2026-09-23):
 // şablonda sipariş numarası SÜTUNU YOKTUR — `createOne` payload'ına `orderNumber`
@@ -33,6 +34,7 @@ import type {
   PreparedRow,
 } from "../import.types";
 import { upperTr } from "../../../utils/tr-case";
+import { readOrderOneLinePerOrder } from "../../system-setting.service";
 
 const COLUMNS: ImportColumn[] = [
   // ── Başlık (grubun İLK satırından) ────────────────────────────────────────
@@ -178,7 +180,12 @@ export const orderImportAdapter: ImportAdapter = {
     "⚠️ Bu şablon YALNIZ YENİ SİPARİŞ OLUŞTURUR — mevcut siparişi güncellemez. Aynı dosyayı ikinci kez yüklerseniz ikinci bir sipariş açılır.",
     "Sipariş numarasını (SIP…) sistem üretir; dosyadaki referans müşterinin kendi numarasıdır ve not olarak kalmaz — yalnız gruplama içindir.",
     "Aynı müşteri + aynı referans son 90 günde varsa UYARI verilir (engellenmez).",
+    "'Her kalem ayrı sipariş olarak kaydedilsin' (Özellik Anahtarları › Siparişler) AÇIKSA gruplama yapılmaz: HER SATIR ayrı bir sipariş olur, aynı referansı taşıyan satırlar da (12 satır → 12 sipariş).",
   ],
+
+  // `order.oneLinePerOrder` (2026-12-03): açıkken her satır ayrı sipariş. Referans zaten saklanmadığı ve sipariş
+  // numarası her kayıtta sunucuda üretildiği için numara çakışması doğmaz; yaratma yine `orderService.create`.
+  splitGroups: () => readOrderOneLinePerOrder(),
 
   // Sipariş referansı bizde SAKLANMAZ (kolonu yok) → eşleşme aranmaz, her grup
   // yeni kayıttır. Boş Map dönmek "hiçbiri mevcut değil" demektir.

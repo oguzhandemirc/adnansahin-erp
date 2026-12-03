@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
@@ -22,6 +22,8 @@ import { currencyService } from "@/services/featureFlagService";
 import { OrderLinesEditor, type OrderLineErrors } from "./OrderLinesEditor";
 import { OrderNumberField, apiErrorMessage, orderNumberConflictMessage } from "./OrderNumberField";
 import type { Order } from "./types";
+import { SPLIT_MANUAL_NUMBER_ERROR, splitNotice, type SplitResult } from "./order-split";
+import { SplitReportBox, type SplitReportState } from "./SplitReportBox";
 import {
   newLineClientId,
   orderFormDefaults,
@@ -34,9 +36,15 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   /** Edit mode: doluysa pre-fill + header-only update. Yoksa create. */
   order?: Order | null;
-  onSubmit: (values: OrderFormValues) => Promise<void>;
+  /** Bölme kipinde (yeni sipariş + `oneLinePerOrder`) kalem başına sonuç döner; aksi hâlde void. */
+  onSubmit: (values: OrderFormValues) => Promise<void | SplitResult[]>;
+  /** `order.oneLinePerOrder`: yeni siparişte her kalem ayrı sipariş; düzenlemede yeni kalem eklenmez. */
+  oneLinePerOrder?: boolean;
   isSubmitting?: boolean;
 }
+
+/** Düzenlemede "Her kalem ayrı sipariş" açıkken yeni kalem düğmesinin açıklaması. */
+export const EDIT_ADD_LINE_BLOCKED = "Her kalem ayrı sipariş — yeni kalem için yeni sipariş açın.";
 
 function orderToFormValues(order: Order): OrderFormValues {
   return {
@@ -62,7 +70,7 @@ function orderToFormValues(order: Order): OrderFormValues {
   };
 }
 
-export function OrderFormDialog({ open, onOpenChange, order, onSubmit, isSubmitting }: Props) {
+export function OrderFormDialog({ open, onOpenChange, order, onSubmit, isSubmitting, oneLinePerOrder = false }: Props) {
   // Müşteri seçici, kalem alanları ve "Kalem Ekle" butonu aynı paylaşılan saatten
   // beslenir ([[usePulseSync]]) — hepsi aynı hız + aynı fazda yanıp söner.
   const dim = usePulseSync();
@@ -94,11 +102,35 @@ export function OrderFormDialog({ open, onOpenChange, order, onSubmit, isSubmitt
     defaultValues: orderFormDefaults,
   });
 
+  // "Her kalem ayrı sipariş" (yalnız YENİ siparişte bölünür; düzenlemede yalnız yeni kalem eklenmez).
+  const splitMode = !isEdit && oneLinePerOrder;
+  const [splitReport, setSplitReport] = useState<SplitReportState | null>(null);
+  const lineCount = form.watch("lines")?.length ?? 0;
+
   useEffect(() => {
     if (!open) return;
     form.reset(order ? orderToFormValues(order) : orderFormDefaults);
+    setSplitReport(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, order?.id]);
+
+  /** Bölme sonucu: kaydedilenler özete, kaydedilemeyenler formda kalır (yeniden deneme yalnız onlar için). */
+  const applySplitResults = (v: OrderFormValues, results: SplitResult[]) => {
+    const failedKeys = new Set(results.filter((r) => !r.ok).map((r) => r.key));
+    const remaining = v.lines.filter((l) => failedKeys.has(l.clientId));
+    const failed = results.flatMap((r) => (r.ok ? [] : [{ key: r.key, message: r.message, code: r.code }]));
+    setSplitReport((prev) => ({
+      created: [...(prev?.created ?? []), ...results.flatMap((r) => (r.ok ? [r.orderNumber ?? "—"] : []))],
+      failed: failed.map((f) => ({ ...f, position: remaining.findIndex((l) => l.clientId === f.key) + 1 })),
+    }));
+    if (remaining.length === 0) return;
+    form.setValue("lines", remaining);
+    // Tek kalemde elle numara çakışması bugünkü gibi ALAN hatasıdır.
+    const only = failed.length === 1 && remaining.length === 1 ? failed[0] : undefined;
+    if (only && /numaralı sipariş zaten var/.test(only.message)) {
+      form.setError("orderNumber", { type: "manual", message: only.message });
+    }
+  };
 
   const lineSummary = useMemo(() => {
     if (!order) return "";
@@ -133,8 +165,13 @@ export function OrderFormDialog({ open, onOpenChange, order, onSubmit, isSubmitt
 
         <form
           onSubmit={form.handleSubmit(async (v) => {
+            if (splitMode && v.lines.length > 1 && v.orderNumber?.trim()) {
+              form.setError("orderNumber", { type: "manual", message: SPLIT_MANUAL_NUMBER_ERROR });
+              return;
+            }
             try {
-              await onSubmit(v);
+              const results = await onSubmit(v);
+              if (splitMode && Array.isArray(results)) applySplitResults(v, results);
             } catch (err) {
               // ② Sipariş no çakışması ALAN hatasıdır (toast değil). Elle numarada servis genel toast'ı
               // bastırdığı için öteki hataları burada toast'larız; otomatik numarada genel toast zaten çıktı.
@@ -258,6 +295,7 @@ export function OrderFormDialog({ open, onOpenChange, order, onSubmit, isSubmitt
                     customerId={form.watch("customerId") || null}
                     // SALE fiyat önerisinin para birimi bağlamı (F2 dikişi 2026-08-14).
                     currency={form.watch("currency")}
+                    addDisabledReason={isEdit && oneLinePerOrder ? EDIT_ADD_LINE_BLOCKED : undefined}
                   />
                 )}
               />
@@ -267,6 +305,13 @@ export function OrderFormDialog({ open, onOpenChange, order, onSubmit, isSubmitt
               <span className="font-medium text-foreground">Kalemler kilitli</span> · {lineSummary}.
               İş emri açılmış kalemleri değiştirmek için önce iş emrini iptal et.
             </div>
+          )}
+
+          {splitReport && <SplitReportBox report={splitReport} />}
+          {splitMode && lineCount > 1 && (
+            <p className="mx-2 shrink-0 rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-xs" data-testid="split-notice">
+              {splitNotice(lineCount)} Müşteri, şube ve termin her siparişe kopyalanır.
+            </p>
           )}
 
           <DialogFooter className="shrink-0 border-t pt-3">
@@ -280,7 +325,9 @@ export function OrderFormDialog({ open, onOpenChange, order, onSubmit, isSubmitt
                   : "Oluşturuluyor..."
                 : isEdit
                   ? "Güncelle"
-                  : "Sipariş Oluştur"}
+                  : splitMode && lineCount > 1
+                    ? `${lineCount} Sipariş Oluştur`
+                    : "Sipariş Oluştur"}
             </Button>
           </DialogFooter>
         </form>
