@@ -3,7 +3,7 @@
 // =============================================================================
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { axisNotes, axisParams, parseCsv, toCsv, type AxisKey, type Destination, type DestinationAxis } from "./reportAxisFilters";
+import { axisNotes, axisParams, parseCsv, toCsv, type AxisKey, type Destination, type DestinationAxis, type KnownAxisLabels } from "./reportAxisFilters";
 import type { ReportSecenekler, ReportSuzgec } from "../_services/types";
 
 export interface ReportAxesState {
@@ -62,14 +62,14 @@ export function useAxisNotes(
   data: { meta?: { secenekler?: ReportSecenekler }; suzgec?: ReportSuzgec } | undefined,
   sel: ReportAxesState["sel"],
   eksenler: readonly AxisKey[],
-  opts: { destination?: DestinationAxis; ek?: string[] } = {},
+  opts: { destination?: DestinationAxis; ek?: string[]; bilinen?: KnownAxisLabels } = {},
 ): { secenekler: ReportSecenekler | undefined; notes: string[] } {
   const secenekler = data?.meta?.secenekler;
   const suzgec = data?.suzgec;
-  const { destination, ek } = opts;
+  const { destination, ek, bilinen } = opts;
   const notes = useMemo(
-    () => axisNotes({ eksenler, destination, secenekler, sel, dusenSatir: suzgec?.dusenSatir, ek, uygulanan: data ? (suzgec ?? null) : undefined }),
-    [eksenler, destination, secenekler, sel, suzgec, ek, data],
+    () => axisNotes({ eksenler, destination, secenekler, sel, dusenSatir: suzgec?.dusenSatir, ek, uygulanan: data ? (suzgec ?? null) : undefined, bilinen }),
+    [eksenler, destination, secenekler, sel, suzgec, ek, data, bilinen],
   );
   return { secenekler, notes };
 }

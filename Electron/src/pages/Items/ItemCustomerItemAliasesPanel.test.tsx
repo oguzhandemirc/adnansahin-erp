@@ -107,6 +107,20 @@ describe("ItemCustomerItemAliasesPanel", () => {
     expect(screen.queryByRole("button", { name: /Ekle/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Sil" })).toBeNull();
   });
+
+  it("⭐ liste yüklenemezse 'ad verilmemiş' DEMEZ, ekleme satırı kapalı; 'Tekrar dene' yeniden ister", async () => {
+    // Negatif sonda (kırmızı görüldü): `q.isError` dalı ya da AddRow'daki `q.isSuccess` kapısı kaldırılınca bu vaka ❌.
+    svc.listItemAliasesByItem.mockRejectedValueOnce(new Error("404"));
+    const user = userEvent.setup();
+    renderWithProviders(<ItemCustomerItemAliasesPanel item={ITEM} />);
+    expect(await screen.findByText("Yüklenemedi")).toBeInTheDocument();
+    expect(screen.queryByText(/müşteriye özel ad verilmemiş/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Ekle/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Tekrar dene" }));
+    expect(await screen.findByDisplayValue("AKTOS")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Ekle/ })).toBeInTheDocument();
+    expect(svc.listItemAliasesByItem).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("ItemCardTabs — Müşteri Kumaş Adları", () => {

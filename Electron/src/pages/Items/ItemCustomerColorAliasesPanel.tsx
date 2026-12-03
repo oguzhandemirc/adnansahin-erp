@@ -14,6 +14,7 @@ import { customerAliasService, type CustomerItemColorAlias } from "@/pages/Custo
 import { AliasEditRow, ColorLabel } from "@/pages/Customers/AliasEditRow";
 import { colorAcceptsAlias, itemAliasDeleteText } from "@/pages/Customers/colorAliasChain";
 import { ITEM_CUSTOMER_COLOR_ALIASES_QUERY_KEY, useItemColorAliasMutations } from "@/pages/Customers/useItemColorAliasMutations";
+import { AliasLoadError } from "./AliasLoadError";
 
 interface Props {
   item: { id: string; name: string; lifecycle: ItemLifecycleStatus; allowedColorIds: string[] };
@@ -135,7 +136,8 @@ export function ItemCustomerColorAliasesPanel({ item }: Props) {
       <p className="text-xs text-muted-foreground">
         Müşterinin bu kumaşta kullandığı renk adı. Burada verilen ad, o müşterinin genel renk adının önüne geçer.
       </p>
-      {canWrite && itemOpen && (
+      {/* Liste GELMEDEN ekleme yok: hata/yükleniyor iken upsert mevcut adı görmeden ezebilir. */}
+      {canWrite && itemOpen && q.isSuccess && (
         <AddRow item={item} pending={mut.upsert.isPending} onAdd={(customerId, colorId, alias) => mut.upsert.mutateAsync({ customerId, itemId: item.id, colorId, alias })} />
       )}
       {canWrite && !itemOpen && (
@@ -145,6 +147,8 @@ export function ItemCustomerColorAliasesPanel({ item }: Props) {
       )}
       {q.isLoading ? (
         <Skeleton className="h-32 w-full" />
+      ) : q.isError ? (
+        <AliasLoadError onRetry={() => void q.refetch()} />
       ) : groups.length === 0 ? (
         <div className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">Bu kumaşta müşteriye özel renk adı yok.</div>
       ) : (

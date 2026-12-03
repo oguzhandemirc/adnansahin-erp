@@ -3,9 +3,10 @@
 // =============================================================================
 // §1 veri basılır: müşteri kırılımı, ekstre satırı, "Doğrudan" işareti, eni boş satırda "—", toplam satırı.
 // §2 müşteri satırına tıklama süzgeci kurar: bir sonraki istek `customerId` taşır.
-// §3 `rowsOmitted > 0` → "ilk 2000 satır" uyarısı; 0 iken yok.
+// §3 `rowsOmitted > 0` → "en yeni 2000 satır" uyarısı; 0 iken yok.
 // §4 sekme: istek `itemId`=bu kumaş ile gider; "Raporda aç" raporu `?itemId=` ile YENİ sekmede açar.
 // §5 sekme kapısı: `report:sales` yok ya da rapor kapalı → "Sevkler" sekmesi çizilmez.
+// §8 sekme: kumaş sunucu seçeneklerinde yoksa süzgeç şerhi ham UUID değil kartın bildiği `item.name`i basar.
 // =============================================================================
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
@@ -81,7 +82,7 @@ describe("ProductShipmentStatementPage", () => {
     expect(within(ekstre).getByText("TOPLAM")).toBeInTheDocument();
     expect(screen.getByText("Toplam metre (brüt)")).toBeInTheDocument();
     expect(screen.getByText(/Metreler brüttür; iade düşülmez/)).toBeInTheDocument();
-    expect(screen.queryByText(/ilk 2000 satır/)).toBeNull();
+    expect(screen.queryByText(/en yeni 2000 satır/)).toBeNull();
   });
 
   it("⭐ §2 müşteri satırına tıklayınca o müşteriye süzülür (istek customerId taşır)", async () => {
@@ -96,7 +97,7 @@ describe("ProductShipmentStatementPage", () => {
   it("⭐ §3 rowsOmitted > 0 ise uyarı ve toplam satırı tüm kümeyi söyler", async () => {
     omitted = 345;
     renderAt(<ProductShipmentStatementPage />);
-    expect(await screen.findByText(/Ekstrede ilk 2000 satır gösteriliyor; 345 satır daha var/)).toBeInTheDocument();
+    expect(await screen.findByText(/Ekstrede en yeni 2000 satır gösteriliyor; 345 eski satır daha var/)).toBeInTheDocument();
     expect(screen.getByText("TOPLAM (tüm küme)")).toBeInTheDocument();
   });
 
@@ -128,6 +129,15 @@ describe("Kumaş kartı — Sevkler sekmesi", () => {
     const [path, opts] = openTab.mock.calls[0]!;
     expect(String(path)).toMatch(/^\/reports\/sales\/product-shipment-statement\?itemId=x&dateFrom=/);
     expect(opts).toEqual({ forceNew: true });
+  });
+
+  it("⭐ §8 kumaş sunucu seçeneklerinde yoksa (pencerede sevk yok) şerh ham UUID değil kartın bildiği adı basar", async () => {
+    // Negatif sonda (kırmızı görüldü): panelde `{ bilinen }` kaldırılınca şerh "Kumaş: —" olur, bu vaka ❌.
+    const id = "3f2a1b4c-0000-4000-8000-00000000abcd";
+    renderAt(<ItemShipmentsPanel item={{ id, name: "GENİŞ ALP" }} />, "/items");
+    await screen.findByText("SVK-0001");
+    expect(screen.getByText(/SÜZGEÇ — Kumaş: GENİŞ ALP\./)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain(id);
   });
 
   it("⭐ §5 sekme izin + rapor kapısına bağlı", () => {

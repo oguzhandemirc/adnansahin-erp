@@ -55,7 +55,9 @@ export function ItemShipmentsPanel({ item }: { item: { id: string; name: string 
     [range],
   );
   const query = useProductShipmentStatement({ ...dateParams, ...axes.params });
-  const { secenekler, notes } = useAxisNotes(query.data, axes.sel, NOTE_AXES);
+  // Kart kendi kumaşını bilir: sunucu seçeneklerinde yoksa (pencerede sevk yok, yükleniyor, hata, 200+ kumaş) şerh ham UUID değil bu adı basar.
+  const bilinen = useMemo(() => ({ itemId: [{ id: item.id, ad: item.name }] }), [item.id, item.name]);
+  const { secenekler, notes } = useAxisNotes(query.data, axes.sel, NOTE_AXES, { bilinen });
   const openTab = useTabsStore((s) => s.openTab);
   const st = query.data?.data;
   const periodLabel = `${fmtDate(dateParams.dateFrom)} – ${fmtDate(dateParams.dateTo)}`;
