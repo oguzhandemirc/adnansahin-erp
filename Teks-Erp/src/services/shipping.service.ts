@@ -5435,7 +5435,9 @@ export class ShippingService {
     );
 
     const data = orders.map((o) => ({
-      order: { id: o.id, orderNumber: o.orderNumber, status: o.status, deadline: o.deadline, customer: o.customer, branch: o.branch },
+      // `orderDate` (2026-12-03): panel Sevkiyat Kur tablosu FIFO sırası ve
+      // "oluşturma tarihi" sütunu için — ek alan, eski istemciler yok sayar.
+      order: { id: o.id, orderNumber: o.orderNumber, status: o.status, deadline: o.deadline, orderDate: o.orderDate, customer: o.customer, branch: o.branch },
       lines: o.lines.map((l) => {
         const requested = new Prisma.Decimal(l.quantity);
         const shipped = new Prisma.Decimal(l.shippedQty);
