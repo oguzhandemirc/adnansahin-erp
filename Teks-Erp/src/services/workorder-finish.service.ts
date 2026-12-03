@@ -28,6 +28,7 @@ import {
   type FinishInput,
 } from "./helpers/workorder-finish-decisions.helper";
 import { findOpenProductionIssueTx } from "./helpers/production-issue-ledger.helper";
+import { loadRawQtyHints, resolveFinishMeters } from "./helpers/workorder-finish-meters.helper";
 import { SubcontractorService } from "./subcontractor.service";
 import { InventoryService } from "./inventory.service";
 import {
@@ -94,6 +95,9 @@ export class WorkOrderFinishService {
     }
     const cancelBlockReason = cancelBlockOf(wo.status);
     const byId = new Map(scope.rolls.map((r) => [r.id, r]));
+    const rawHints = await prisma.$transaction((tx) =>
+      loadRawQtyHints(tx, scope.rolls.filter((r) => r.unmeasured).map((r) => r.id)),
+    );
     const travelerCardCount = await prisma.travelerCard.count({ where: { workOrderId: id, status: "ACTIVE" } });
     return {
       success: true,
@@ -115,7 +119,15 @@ export class WorkOrderFinishService {
           dyedCount: g.rollIds.filter((rid) => byId.get(rid)?.dyed).length,
           rolls: g.rollIds.slice(0, 200).map((rid) => {
             const r = byId.get(rid)!;
-            return { id: r.id, barcode: r.barcode, qty: r.currentQty, dyed: r.dyed };
+            return {
+              id: r.id,
+              barcode: r.barcode,
+              qty: r.currentQty,
+              dyed: r.dyed,
+              // Ham stoğa dönerse metresi sorulur; ipucu topun ham hâlinin metresi (bilinmiyorsa null).
+              unmeasured: r.unmeasured,
+              rawQty: r.unmeasured ? (rawHints.get(r.id) ?? null) : null,
+            };
           }),
         })),
         untouched: scope.untouched,
@@ -136,6 +148,8 @@ export class WorkOrderFinishService {
     // ── 2) TAZE SINIFLAMA + KARAR EŞLEMESİ ───────────────────────────────────
     const scope = await scopeOf(wo);
     const { decisionOf, scrapReasonCode } = resolveDecisions(scope, input);
+    // Ölçülmemiş top ham stoğa dönüyorsa metresi ZORUNLU — ret hiçbir şey yazmadan döner.
+    const meters = resolveFinishMeters(scope, decisionOf, input);
 
     // ── 3) FASON ÖN ADIMI ────────────────────────────────────────────────────
     const pre = await runFasonPreStep({
@@ -162,6 +176,7 @@ export class WorkOrderFinishService {
           : [],
       scrapReasonCode,
       remainderClosed: pre.remainderClosed,
+      meters,
     };
 
     if (input.mode === "CANCEL") {

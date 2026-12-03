@@ -14,6 +14,8 @@ import { WorkOrderEventsSheet } from "./WorkOrderEventsSheet";
 import { TravelerCardPrintDialog } from "./TravelerCardPrintDialog";
 import { WorkOrderFinishWizard } from "./WorkOrderFinishWizard";
 import { canFinishWorkOrder } from "./finish-wizard";
+import { canShowFasonReceive, canShowLinkOrder } from "./work-order-actions";
+import { useRoleAccess } from "@/hooks/useRoleAccess";
 import { FasonSevkPrintDialog } from "./FasonSevkPrintDialog";
 import { FasonReceiveDialog } from "./FasonReceiveDialog";
 import { LinkOrderDialog } from "./LinkOrderDialog";
@@ -80,6 +82,11 @@ export function WorkOrderDetailHeader({
   const canChangePlan = Boolean(
     wo && wo.status !== "COMPLETED" && wo.status !== "CANCELLED" && wo.status !== "SUPERSEDED",
   );
+  // Sipariş Bağla / Fason Kabul görünürlüğü yan panel menüsüyle TEK kaynaktan
+  // (`work-order-actions`): iptal/devredilmişte bağ yok; fason kabul yalnız Üretimde.
+  const { hasPermission } = useRoleAccess();
+  const showLinkOrder = Boolean(wo && canShowLinkOrder(wo, hasPermission));
+  const showFasonReceive = Boolean(wo && canShowFasonReceive(wo, hasPermission));
 
   return (
     <>
@@ -135,9 +142,11 @@ export function WorkOrderDetailHeader({
                 </PermissionGate>
               )}
               <PermissionGate permission="workorder:write">
-                <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => setLinkOrderOpen(true)}>
-                  <Link2 className="h-3.5 w-3.5" /> Sipariş Bağla
-                </Button>
+                {showLinkOrder && (
+                  <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => setLinkOrderOpen(true)}>
+                    <Link2 className="h-3.5 w-3.5" /> Sipariş Bağla
+                  </Button>
+                )}
                 {canChangePlan && (
                   <>
                     <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => changeTarget.open("color")}>
@@ -148,9 +157,11 @@ export function WorkOrderDetailHeader({
                     </Button>
                   </>
                 )}
-                <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => setFasonReceiveOpen(true)}>
-                  <PackageCheck className="h-3.5 w-3.5" /> Fason Kabul
-                </Button>
+                {showFasonReceive && (
+                  <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => setFasonReceiveOpen(true)}>
+                    <PackageCheck className="h-3.5 w-3.5" /> Fason Kabul
+                  </Button>
+                )}
               </PermissionGate>
               <UnlinkOrdersButton
                 wo={wo}

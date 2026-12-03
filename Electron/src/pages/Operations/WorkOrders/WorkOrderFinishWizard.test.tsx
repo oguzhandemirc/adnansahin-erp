@@ -191,3 +191,61 @@ describe("WorkOrderFinishWizard — adım akışı", () => {
     expect(svc.getFinishPreview).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("WorkOrderFinishWizard — ölçülmemiş top (2026-12-04)", () => {
+  // Tambur'da bekleyen 0 m boyalı açık kumaş + metresi olan top.
+  const tambur: FinishGroup = {
+    ...dyedStation,
+    rollIds: ["u", "m"],
+    rollCount: 2,
+    meters: 80,
+    dyedCount: 2,
+    rolls: [
+      { id: "u", barcode: null, qty: 0, dyed: true, unmeasured: true, rawQty: 120 },
+      { id: "m", barcode: null, qty: 80, dyed: true, unmeasured: false, rawQty: null },
+    ],
+  };
+
+  it("ham stokta metre kutusu (boş) + ham ipucu; boşken İleri kapalı, dolunca açık; metre gövdede gider", async () => {
+    svc.getFinishPreview.mockResolvedValue(preview({ groups: [tambur] }));
+    render();
+    await userEvent.click(await screen.findByRole("button", { name: "Vazgeçildi" }));
+    const row = await screen.findByTestId("finish-group-STATION:s1");
+    const box = within(row).getByRole("textbox", { name: "Açık kumaş metre" });
+    expect(box).toHaveValue("");
+    // Yalnız ölçülmemiş topa kutu: metresi olan topa sorulmaz.
+    expect(within(row).getAllByRole("textbox")).toHaveLength(1);
+    expect(within(row).getByText("Ham hâli: 120 m")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "İleri" })).toBeDisabled();
+    await userEvent.type(box, "0");
+    expect(screen.getByRole("button", { name: "İleri" })).toBeDisabled();
+    await userEvent.clear(box);
+    await userEvent.type(box, "95,5");
+    expect(screen.getByRole("button", { name: "İleri" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "İleri" }));
+    await userEvent.type(await screen.findByRole("textbox", { name: "Sebep" }), "Yanlış açıldı{Enter}");
+    await userEvent.click(await screen.findByRole("button", { name: "İptal et" }));
+    await waitFor(() => expect(svc.finish).toHaveBeenCalledTimes(1));
+    expect(svc.finish.mock.calls[0]![1]).toMatchObject({
+      mode: "CANCEL",
+      groups: [{ key: "STATION:s1", rollIds: ["u", "m"], action: "STOCK" }],
+      meters: [{ rollId: "u", qty: 95.5 }],
+    });
+  });
+
+  it("Fire seçilince metre sorulmaz, gövdede metre yok", async () => {
+    svc.getFinishPreview.mockResolvedValue(preview({ groups: [tambur] }));
+    render();
+    await userEvent.click(await screen.findByRole("button", { name: "Vazgeçildi" }));
+    const row = await screen.findByTestId("finish-group-STATION:s1");
+    await userEvent.click(within(row).getByRole("radio", { name: "Fire" }));
+    expect(within(row).queryByRole("textbox")).toBeNull();
+    expect(screen.getByRole("button", { name: "İleri" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "İleri" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Top başı" }));
+    await userEvent.type(await screen.findByRole("textbox", { name: "Sebep" }), "Yanlış açıldı{Enter}");
+    await userEvent.click(await screen.findByRole("button", { name: "İptal et" }));
+    await waitFor(() => expect(svc.finish).toHaveBeenCalledTimes(1));
+    expect(svc.finish.mock.calls[0]![1].meters).toBeUndefined();
+  });
+});

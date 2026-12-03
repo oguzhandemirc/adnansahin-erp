@@ -18,12 +18,14 @@ import {
   finishErrorMessage,
   FINISH_REASON_SUGGESTIONS,
   hasTransfer,
+  metersComplete,
   stepsFor,
   summaryLines,
   type FinishMode,
   type FinishPreview,
   type FinishStep,
   type GroupChoices,
+  type MeterInputs,
   type RollOverrides,
 } from "./finish-wizard";
 
@@ -54,6 +56,7 @@ export function WorkOrderFinishWizard({
   const [mode, setMode] = useState<FinishMode | null>(null);
   const [choices, setChoices] = useState<GroupChoices>({});
   const [overrides, setOverrides] = useState<RollOverrides>({});
+  const [meters, setMeters] = useState<MeterInputs>({});
   const [keepOrderLink, setKeepOrderLink] = useState<boolean | null>(null);
   const [scrapReason, setScrapReason] = useState<PickedReason | null>(null);
   const [cancelReason, setCancelReason] = useState<PickedReason | null>(null);
@@ -86,6 +89,7 @@ export function WorkOrderFinishWizard({
     setMode(null);
     setChoices({});
     setOverrides({});
+    setMeters({});
     setKeepOrderLink(null);
     setScrapReason(null);
     setCancelReason(null);
@@ -135,6 +139,7 @@ export function WorkOrderFinishWizard({
           scrapReasonCode: scrapReason?.code ?? null,
           scrapReasonText: scrapReason?.text ?? null,
           keepOrderLink: keepOrderLink ?? undefined,
+          meters,
         }),
       ),
     onSuccess: (res) => {
@@ -161,6 +166,8 @@ export function WorkOrderFinishWizard({
   });
 
   const title = workOrderNumber ?? preview?.workOrderNumber;
+  // Ölçülmemiş top ham stoğa dönüyorsa metresi girilmeden ilerlenmez ve bitirilmez.
+  const metersOk = Boolean(preview && metersComplete(preview.groups, choices, overrides, meters));
   const showTransferLink = Boolean(
     preview && effMode === "CLOSE" && hasTransfer(preview.groups, choices, overrides),
   );
@@ -209,6 +216,8 @@ export function WorkOrderFinishWizard({
                   return next;
                 })
               }
+              meters={meters}
+              onMeter={(rid, text) => setMeters((prev) => ({ ...prev, [rid]: text }))}
               keepOrderLink={keepOrderLink ?? preview.orderLinked}
               onKeepOrderLink={setKeepOrderLink}
               showTransferLink={showTransferLink}
@@ -273,7 +282,7 @@ export function WorkOrderFinishWizard({
             {current === "rolls" && (
               <Button
                 type="button"
-                disabled={!preview || !allDecided(preview.groups, choices)}
+                disabled={!preview || !allDecided(preview.groups, choices) || !metersOk}
                 onClick={goNext}
               >
                 İleri
@@ -283,7 +292,7 @@ export function WorkOrderFinishWizard({
               <Button
                 type="button"
                 variant="destructive"
-                disabled={finishMut.isPending || !reason}
+                disabled={finishMut.isPending || !reason || !metersOk}
                 onClick={() => finishMut.mutate()}
               >
                 {finishMut.isPending ? "İşleniyor…" : effMode === "CLOSE" ? "Kapat" : "İptal et"}

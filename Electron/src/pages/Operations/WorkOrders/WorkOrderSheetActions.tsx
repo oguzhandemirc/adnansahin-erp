@@ -28,6 +28,7 @@ import { UnlinkOrderLinksDialog } from "./UnlinkOrderLinksDialog";
 import { canShowAllocate } from "./order-allocation";
 import { canShowUnlinkOrders } from "./unlink-order-links";
 import { canFinishWorkOrder } from "./finish-wizard";
+import { canShowFasonReceive, canShowLinkOrder } from "./work-order-actions";
 import type { WorkOrder } from "./types";
 
 interface Props {
@@ -47,7 +48,6 @@ interface Props {
 }
 
 const OPEN = new Set(["PLANNED", "IN_PROGRESS"]);
-const TERMINAL = new Set(["CANCELLED", "SUPERSEDED"]);
 
 /** Hangi ikincil işlem bu durumda anlamlı — çizilmeyen düğme yok sayılır. */
 export function sheetMenuItems(
@@ -59,13 +59,12 @@ export function sheetMenuItems(
   const open = OPEN.has(wo.status);
   const items: string[] = [];
   if (canEdit && write) items.push("edit");
-  if (write && !TERMINAL.has(wo.status)) items.push("link");
+  if (canShowLinkOrder(wo, perms.has)) items.push("link");
   if (write && open) items.push("color", "width");
-  if (write && wo.status === "IN_PROGRESS" && (wo.steps ?? []).some((s) => s.station?.type === "EXTERNAL")) {
-    items.push("fason");
-  }
+  if (canShowFasonReceive(wo, perms.has)) items.push("fason");
   if (canShowUnlinkOrders(wo, perms.hasAny)) items.push("unlink");
-  if (open && canShowAllocate(wo, perms.has)) items.push("allocate");
+  // Paylaştır tam sayfa başlıkla AYNI kural: tamamlanmışta da açık, yalnız iptal/devredilmişte yok.
+  if (canShowAllocate(wo, perms.has)) items.push("allocate");
   if (write && open) items.push("batch");
   items.push("events");
   return items;

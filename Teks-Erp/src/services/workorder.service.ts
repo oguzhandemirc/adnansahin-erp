@@ -23,6 +23,7 @@ import { ACTIVE_ORDER_LINK, unlinkOrderLinesTx, withActiveOrderLinks } from "./h
 import { WAREHOUSE_STOCK_STATUSES } from "./helpers/warehouse-stock.helper";
 import { postStockMove, qtyYazilabilir } from "./helpers/warehouse-ledger.helper";
 import { cancelReturnNote, findOpenProductionIssueTx } from "./helpers/production-issue-ledger.helper";
+import { measuredQtyTrail, type FinishMeasuredQty } from "./helpers/workorder-finish-meters.helper";
 import { reverseStockMove } from "./helpers/warehouse-ledger-reverse.helper";
 import { warehouseStampManyTx, warehouseStampWhereTx } from "./helpers/warehouse.helper";
 import { STOCK_MOVE_REASON } from "../constants/stock-move-reasons";
@@ -453,6 +454,12 @@ export interface FinishEngineOptions {
   scrapReasonCode: string | null;
   /** Ön adımda fason kalanı kapatıldı mı (tek adımlı WO kendiliğinden COMPLETED olabilir). */
   remainderClosed: boolean;
+  /**
+   * Ölçülmemiş top ham stoğa dönerken girilen metre (2026-12-04, tx DIŞINDA doğrulandı —
+   * `resolveFinishMeters`). Tx İÇİNDE dispozisyondan ÖNCE yazılır (`applyFinishMetersTx`),
+   * giriş satırını mevcut motor yeni metreyle yazar.
+   */
+  meters: FinishMeasuredQty[];
 }
 
 /** Manuel kapatma payload'ı. */
@@ -3878,6 +3885,36 @@ export class WorkOrderService {
   }
 
   /**
+   * İş emrini bitir (2026-12-04): ölçülmemiş topun metresini tx İÇİNDE yazar — iki motor
+   * (iptal · kapatma) dispozisyondan ÖNCE çağırır ki giriş satırı yeni metreyle doğsun.
+   * Doğrulama `resolveFinishMeters`te (tx dışında). Her yazım ATOMİK CLAIM: top hâlâ
+   * işlemde, bu iş emrinin bir adımında ve ölçülmemiş olmalı; değilse 409
+   * `FINISH_SCOPE_CHANGED` (tüm bitirme geri sarılır).
+   * `initialQty` yalnız girilen metreden küçükse yukarı çekilir (ilk ölçüm ya da aşım).
+   */
+  private async applyFinishMetersTx(tx: Prisma.TransactionClient, stepIds: string[], meters: FinishMeasuredQty[]): Promise<void> {
+    for (const m of meters) {
+      const qty = new Prisma.Decimal(m.qty);
+      const unmeasuredHere = {
+        id: m.rollId,
+        status: RollStatus.IN_PRODUCTION,
+        currentStepId: { in: stepIds },
+        currentQty: { lte: 0 },
+      } satisfies Prisma.RollWhereInput;
+      // `rolls_qty_le_initial` (current ≤ initial): önce `initialQty` yalnız AŞIMDA yukarı
+      // çekilir (Tambur kesim kuralının aynısı — dolu ve büyük ilk metre ezilmez), sonra
+      // metre claim'le yazılır. Claim düşerse tx ikisini birden geri sarar.
+      await tx.roll.updateMany({ where: { ...unmeasuredHere, initialQty: { lt: qty } }, data: { initialQty: qty } });
+      const claim = await tx.roll.updateMany({ where: unmeasuredHere, data: { currentQty: qty } });
+      if (claim.count !== 1) {
+        throw AppError.conflict("Ölçülmemiş top bu sırada değişti — pencereyi kapatıp yeniden açın.", {
+          code: "FINISH_SCOPE_CHANGED",
+        });
+      }
+    }
+  }
+
+  /**
    * İş emrini bitir: fason ön adımının dışarıda bıraktığı topları tx İÇİNDE işlemdeki
    * kümeye geri koyar. Her grup ATOMİK CLAIM'dir (beklenen statü + adım); arada biri
    * değiştiyse 409 ve tüm bitirme geri sarılır. Defter etkisi yok: `STOCK`a sevk
@@ -4110,6 +4147,10 @@ export class WorkOrderService {
       if (finish) {
         await this.applyFinishFlipBackTx(tx, finish);
         await this.assertFinishScopeTx(tx, stepIds, finish);
+        // Ölçülmemiş top ham stoğa dönüyorsa metresi ŞİMDİ yazılır: aşağıdaki iki
+        // ham stok yolu (boyalı → motor, ham → returnRawRollsOnCancelTx) giriş
+        // satırını bu metreyle yazar.
+        await this.applyFinishMetersTx(tx, stepIds, finish.meters);
       }
 
       // GUARD (claim'den SONRA — F57): Fasonda (boyahanede) işlem gören/görmüş
@@ -4303,6 +4344,8 @@ export class WorkOrderService {
       newData: {
         status: WorkOrderStatus.CANCELLED,
         ...(applied.length > 0 ? { dispositionCount: applied.length, reason } : {}),
+        // Ham top toplu geri çekmeyle döndüğü için top başına iz satırı yok; metre burada.
+        ...(finish && finish.meters.length > 0 ? { measuredRolls: finish.meters } : {}),
       },
     });
 
@@ -4323,6 +4366,7 @@ export class WorkOrderService {
           reason,
           reasonCode: a.action === "SCRAP" ? (finish?.scrapReasonCode ?? null) : cancelReasonCode,
           ...(a.barcodeGenerated ? { barcodeGenerated: a.barcode } : {}),
+          ...measuredQtyTrail(finish, a.rollId),
           workOrderNumber: existing.workOrderNumber,
         },
       });
@@ -4632,7 +4676,11 @@ export class WorkOrderService {
         if (stepIds.length > 0) {
           // İŞ EMRİNİ BİTİR (2026-12-03): fasondan içeri alınan toplar işlemdeki kümeye
           // claim'li döner; aşağıdaki GUARD 2 kapsamı birebir doğrular.
-          if (data.finish) await this.applyFinishFlipBackTx(tx, data.finish);
+          if (data.finish) {
+            await this.applyFinishFlipBackTx(tx, data.finish);
+            // Ölçülmemiş top "Stoğa geri" kararında metresiyle döner (giriş satırı motorda).
+            await this.applyFinishMetersTx(tx, stepIds, data.finish.meters);
+          }
           // Guard'lar claim'den SONRA (cancel deseni): tripleyince tüm tx (claim dahil)
           // geri sarılır → WO IN_PROGRESS kalır, mal "kapalı WO'da takılı" limbosuna
           // düşmez.
@@ -4879,6 +4927,7 @@ export class WorkOrderService {
           ...(data.finish
             ? { reasonCode: a.action === "SCRAP" ? data.finish.scrapReasonCode : cancelReasonCode }
             : {}),
+          ...measuredQtyTrail(data.finish, a.rollId),
         },
       });
     }

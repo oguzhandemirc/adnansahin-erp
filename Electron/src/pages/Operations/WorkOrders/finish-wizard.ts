@@ -19,7 +19,18 @@ export interface FinishGroup {
   meters: number;
   hasDyed: boolean;
   dyedCount: number;
-  rolls: { id: string; barcode: string | null; qty: number; dyed: boolean }[];
+  rolls: FinishRollRow[];
+}
+
+export interface FinishRollRow {
+  id: string;
+  barcode: string | null;
+  qty: number;
+  dyed: boolean;
+  /** Ölçülmemiş (0 m) top — ham stoğa dönerse metresi sorulur (sunucu `isUnmeasuredRoll`). */
+  unmeasured?: boolean;
+  /** Topun ham hâlinin metresi (ipucu; bilinmiyorsa null). */
+  rawQty?: number | null;
 }
 
 export interface FinishPreview {
@@ -64,7 +75,12 @@ export interface FinishPayload {
   groups: Array<FinishDecision & { key: string; rollIds: string[] }>;
   rolls?: Array<FinishDecision & { rollId: string }>;
   transferOrderMode?: "stock" | "keep";
+  /** Ölçülmemiş top ham stoğa dönerken girilen metre (sunucu 400 `WO_FINISH_METERS_REQUIRED`). */
+  meters?: Array<{ rollId: string; qty: number }>;
 }
+
+/** Ölçülmemiş topların metre kutuları: rollId → yazılan metin (ön doldurulmaz). */
+export type MeterInputs = Record<string, string>;
 
 export const MIN_FINISH_REASON = 3;
 
@@ -141,6 +157,29 @@ export function allDecided(groups: FinishGroup[], choices: GroupChoices): boolea
   return groups.every((g) => choices[g.key]?.action != null);
 }
 
+/** Grubun metresi sorulacak topları: ölçülmemiş ∧ etkin kararı ham stok (STOCK). */
+export function metersNeededIn(group: FinishGroup, choices: GroupChoices, overrides: RollOverrides): FinishRollRow[] {
+  return group.rolls.filter(
+    (r) => r.unmeasured === true && decisionOfRoll(r.id, group, choices, overrides).action === "STOCK",
+  );
+}
+
+/** "12,5" / "12.5" → 12.5; boş, sayı değil ya da ≤0 → null. */
+export function parseMeters(text: string | undefined): number | null {
+  const n = Number((text ?? "").trim().replace(",", "."));
+  return (text ?? "").trim() !== "" && Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** Metresi sorulan her topa pozitif metre girildi mi (girilmeden bitirilmez). */
+export function metersComplete(
+  groups: FinishGroup[],
+  choices: GroupChoices,
+  overrides: RollOverrides,
+  meters: MeterInputs,
+): boolean {
+  return groups.every((g) => metersNeededIn(g, choices, overrides).every((r) => parseMeters(meters[r.id]) !== null));
+}
+
 export function hasScrap(groups: FinishGroup[], choices: GroupChoices, overrides: RollOverrides): boolean {
   return groups.some((g) => g.rollIds.some((rid) => decisionOfRoll(rid, g, choices, overrides).action === "SCRAP"));
 }
@@ -197,6 +236,8 @@ export function buildFinishPayload(a: {
   scrapReasonCode: string | null;
   scrapReasonText: string | null;
   keepOrderLink?: boolean;
+  /** Ölçülmemiş topların metre kutuları — yalnız metresi sorulan toplarınki gider. */
+  meters?: MeterInputs;
 }): FinishPayload {
   const placeOf = new Map<string, FinishGroup["place"]>();
   for (const g of a.preview.groups) for (const rid of g.rollIds) placeOf.set(rid, g.place);
@@ -222,6 +263,13 @@ export function buildFinishPayload(a: {
   if (a.mode === "CLOSE" && hasTransfer(a.preview.groups, a.choices, a.overrides)) {
     payload.transferOrderMode = (a.keepOrderLink ?? a.preview.orderLinked) ? "keep" : "stock";
   }
+  const meters = a.preview.groups.flatMap((g) =>
+    metersNeededIn(g, a.choices, a.overrides).flatMap((r) => {
+      const qty = parseMeters(a.meters?.[r.id]);
+      return qty === null ? [] : [{ rollId: r.id, qty }];
+    }),
+  );
+  if (meters.length > 0) payload.meters = meters;
   return payload;
 }
 
