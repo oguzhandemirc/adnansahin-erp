@@ -1225,11 +1225,15 @@ router.get("/:id/finish-preview", verifyToken, requirePermission("workorder:writ
  *               groups: { type: array, items: { type: object } }
  *               rolls: { type: array, items: { type: object } }
  *               transferOrderMode: { type: string, enum: [stock, keep] }
+ *               meters:
+ *                 type: array
+ *                 description: Ölçülmemiş top ham stoğa dönerken metresi (rollId + qty > 0)
+ *                 items: { type: object }
  *     responses:
  *       200:
  *         description: İş emri bitirildi
  *       400:
- *         description: Geçersiz karar / sebep eksik
+ *         description: Geçersiz karar / sebep eksik / ölçülmemiş topun metresi eksik (WO_FINISH_METERS_REQUIRED)
  *       409:
  *         description: Toplar değişti (FINISH_SCOPE_CHANGED) ya da durum uygun değil
  */

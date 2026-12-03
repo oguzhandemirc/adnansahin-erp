@@ -2,13 +2,17 @@
 // Negatif sonda (kırmızı görüldü): optionsFor'da boyalı süzgeci kaldırınca, stepsFor'da
 // noProduction koşulu ters çevrilince, buildFinishPayload'da rollIds kopyalanıp süzülünce
 // ve fason firesinde taraf varsayılanı silinince ilgili vaka ❌.
+// 2026-12-04: sihirbazda İleri/İptal et kapısından `!metersOk` kaldırılınca ölçülmemiş top vakası ❌ (WorkOrderFinishWizard.test).
 import { describe, expect, it } from "vitest";
 import {
   applyAction,
   buildFinishPayload,
   canFinishWorkOrder,
   defaultChoices,
+  metersComplete,
+  metersNeededIn,
   optionsFor,
+  parseMeters,
   stepsFor,
   summaryLines,
   type FinishGroup,
@@ -165,5 +169,44 @@ describe("canFinishWorkOrder", () => {
     expect(canFinishWorkOrder({ status: "COMPLETED" })).toBe(false);
     expect(canFinishWorkOrder({ status: "SUPERSEDED" })).toBe(false);
     expect(canFinishWorkOrder(null)).toBe(false);
+  });
+});
+
+describe("ölçülmemiş top metresi (2026-12-04)", () => {
+  const g = station({
+    rolls: [
+      { id: "r1", barcode: null, qty: 0, dyed: true, unmeasured: true, rawQty: 120 },
+      { id: "r2", barcode: "B2", qty: 100, dyed: false, unmeasured: false },
+    ],
+  });
+  it("parseMeters: virgül/nokta, boş ve ≤0 null", () => {
+    expect(parseMeters("12,5")).toBe(12.5);
+    expect(parseMeters("40")).toBe(40);
+    expect(parseMeters("")).toBeNull();
+    expect(parseMeters("0")).toBeNull();
+    expect(parseMeters("-3")).toBeNull();
+    expect(parseMeters("abc")).toBeNull();
+  });
+  it("yalnız ham stoğa dönen ölçülmemiş top sorulur; top top fire ezmesi soruyu kaldırır", () => {
+    const stock = { [g.key]: { action: "STOCK" as const } };
+    expect(metersNeededIn(g, stock, {}).map((r) => r.id)).toEqual(["r1"]);
+    expect(metersNeededIn(g, { [g.key]: { action: "SCRAP" as const } }, {})).toEqual([]);
+    expect(metersNeededIn(g, stock, { r1: { action: "CANCELLED" } })).toEqual([]);
+    expect(metersComplete([g], stock, {}, {})).toBe(false);
+    expect(metersComplete([g], stock, {}, { r1: "95" })).toBe(true);
+  });
+  it("gövdeye yalnız sorulan topun metresi gider", () => {
+    const body = buildFinishPayload({
+      mode: "CANCEL",
+      preview: { groups: [g], orderLinked: false },
+      choices: { [g.key]: { action: "STOCK" } },
+      overrides: {},
+      reason: "test",
+      reasonCode: null,
+      scrapReasonCode: null,
+      scrapReasonText: null,
+      meters: { r1: "95,5", r2: "999" },
+    });
+    expect(body.meters).toEqual([{ rollId: "r1", qty: 95.5 }]);
   });
 });

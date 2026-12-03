@@ -34,6 +34,8 @@ export interface FinishInput {
   /** "Top top seç" — gruptaki tek topun kararını ezer (ikincil yol). */
   rolls?: Array<FinishDecision & { rollId: string }>;
   transferOrderMode?: "stock" | "keep";
+  /** Ölçülmemiş top ham stoğa dönerken girilen metre (`workorder-finish-meters.helper`). */
+  meters?: Array<{ rollId: string; qty: number }>;
 }
 
 export const CANCEL_ACTIONS: FinishAction[] = ["STOCK", "SCRAP", "CANCELLED"];

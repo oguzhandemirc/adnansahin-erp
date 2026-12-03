@@ -42,6 +42,13 @@ export interface FinishRoll {
   /** Fasondan dönmüş (boyalı) mal — kapatmada ham stoğa çekilemez, iptalde çekilebilir. */
   dyed: boolean;
   fasonKind: FinishFasonKind | null;
+  /**
+   * Ölçülmemiş top (2026-12-04): istasyonda duran, metresi 0/boş kayıt — tipik olarak
+   * Kurşun+KK2 sonrası Tambur'da bekleyen, henüz kesilmemiş boyalı açık kumaş. Ham
+   * stoğa dönerken metresi SORULUR (`workorder-finish-meters.helper`). TEK tanım:
+   * önizleme ve uygulama bu alanı okur.
+   */
+  unmeasured: boolean;
   /** FASON topunun açık sevki (ORPHAN'da null). */
   dispatchId: string | null;
   groupKey: string;
@@ -69,6 +76,15 @@ export function finishGroupKey(place: FinishPlace, stepId: string): string {
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/**
+ * "Ölçülmemiş top" yüklemi — TEK kaynak. Yalnız istasyondaki (içerideki) top: fasondaki
+ * top sevkle çıktığı için metresi sevk kalemindedir ve kararı ön adımın motorlarında
+ * çözülür, bu yüklem onu kapsamaz.
+ */
+export function isUnmeasuredRoll(place: FinishPlace, currentQty: unknown): boolean {
+  return place === "STATION" && !(Number(currentQty ?? 0) > 0);
+}
 
 /**
  * İş emrinin bitişte karar sorulacak toplarını sınıflar. `client` tx de olabilir
@@ -113,6 +129,7 @@ export async function classifyFinishRolls(
         r.entrySource === RollEntrySource.SUBCONTRACTOR_RETURN ||
         r.status === RollStatus.RETURNED_FROM_SUBCONTRACTOR,
       fasonKind,
+      unmeasured: isUnmeasuredRoll(place, r.currentQty),
       dispatchId,
       groupKey: finishGroupKey(place, stepId),
     };

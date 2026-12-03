@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { InfoHint } from "@/components/ui/info-hint";
+import { Input } from "@/components/ui/input";
 import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { loadAllForPicker } from "@/lib/picker-loader";
@@ -10,6 +11,7 @@ import {
   QUALITY_ACTIONS,
   actionLabel,
   applyAction,
+  metersNeededIn,
   optionsFor,
   rollOptionsFor,
   type FinishAction,
@@ -18,6 +20,7 @@ import {
   type FinishScrapParty,
   type GroupChoice,
   type GroupChoices,
+  type MeterInputs,
   type RollOverrides,
 } from "./finish-wizard";
 
@@ -33,6 +36,9 @@ interface Props {
   keepOrderLink: boolean;
   onKeepOrderLink: (v: boolean) => void;
   showTransferLink: boolean;
+  /** Ölçülmemiş topun metre kutuları (ham stoğa dönerken sorulur, ön doldurulmaz). */
+  meters: MeterInputs;
+  onMeter: (rollId: string, text: string) => void;
 }
 
 /** "Toplar ne olacak?" — her grup tek satır, tek bölmeli seçim. Top top ezme ikincil açılırda. */
@@ -93,12 +99,15 @@ function GroupRow({
   overrides,
   onChoice,
   onOverride,
+  meters,
+  onMeter,
 }: Props & { group: FinishGroup; grades: { id: string; name: string }[] }) {
   const [open, setOpen] = useState(false);
   const choice = choices[g.key] ?? { action: null };
   const opts = optionsFor(g, mode);
   const showQuality = choice.action != null && QUALITY_ACTIONS.includes(choice.action);
   const overrideCount = g.rollIds.filter((rid) => overrides[rid]).length;
+  const needMeters = metersNeededIn(g, choices, overrides);
   return (
     <li className="space-y-2 px-3 py-2.5" data-testid={`finish-group-${g.key}`}>
       <div className="flex flex-wrap items-center gap-x-2 text-sm">
@@ -146,6 +155,34 @@ function GroupRow({
           </select>
         )}
       </div>
+      {needMeters.length > 0 && (
+        <ul className="space-y-2" data-testid={`finish-meters-${g.key}`}>
+          {needMeters.map((r, i) => {
+            const name = r.barcode ?? (needMeters.length > 1 ? `Açık kumaş ${i + 1}` : "Açık kumaş");
+            return (
+              <li key={r.id} className="text-sm">
+                <div className="flex items-center gap-2">
+                  <span className="w-32 shrink-0 truncate font-mono text-xs">{name}</span>
+                  <Input
+                    aria-label={`${name} metre`}
+                    inputMode="decimal"
+                    placeholder="Metre"
+                    className="h-8 w-28"
+                    value={meters[r.id] ?? ""}
+                    onChange={(e) => onMeter(r.id, e.target.value)}
+                  />
+                  <span className="text-muted-foreground">m</span>
+                </div>
+                {r.rawQty != null && r.rawQty > 0 && (
+                  <div className="ml-34 text-xs text-muted-foreground">
+                    Ham hâli: {formatNumber(r.rawQty, 0)} m
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
       <button
         type="button"
         className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"

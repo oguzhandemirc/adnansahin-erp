@@ -19,6 +19,9 @@
 //   §E depodaki çıktı dokunulmaz (önizlemede sayılır, iptal engellemez)
 //   §F kapatma yolunda fasondaki topun seçimi uygulanır
 //   §G yarış: iki eşzamanlı bitirme → biri 409, defter tek kez yazılır
+//   §H ölçülmemiş (0 m) top ham stoğa (2026-12-04): metresiz/0 m → 400
+//      WO_FINISH_METERS_REQUIRED (yazmaz) · metreli → topa yazıldı + giriş satırı o
+//      metreyle · metresi olan top etkilenmez · fire metre istemez · kapatma yolu da sorar
 //   §S statik: uçlar yalnız workorder:write · roll:manual-adjust aranmaz ·
 //      önizleme ve uygulama aynı sınıflayıcıyı çağırır · eski uçlar duruyor
 //
@@ -27,6 +30,10 @@
 //   2) scrapTrail geçişi kaldırıldı → D fire izi kırmızı (❌ 2)
 //   3) motorStockRollIds boş verildi → C-STOCK + D ham stok kırmızı (❌ 5)
 //   4) kapsam karşılaştırması `same = true` → bayat kapsam kırmızı (❌ 3)
+//   5) (2026-12-04) `resolveFinishMeters` reddi kapatıldı → §H kırmızı (❌ 10;
+//      top 0 m ile STOCK'a döndü — eski davranış)
+//   6) iptal motorunda `applyFinishMetersTx` çağrısı kaldırıldı → H1 yazım + defter (❌ 2);
+//      kapatma motorunda kaldırıldı → H3 (❌ 1)
 // =============================================================================
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -360,6 +367,77 @@ async function main(): Promise<void> {
       const rejStatus = rej.map((x) => (x.reason as { statusCode?: number }).statusCode);
       check("G yarış: biri geçti, diğeri 409", ok === 1 && rej.length === 1 && rejStatus[0] === 409, `ok=${ok} rej=${rejStatus.join()} ${rej.map((x) => (x.reason as Error).message.slice(0, 50)).join()}`);
       check("G yarış: defter TEK kez yazıldı", (await reversalOf(issueId)) === 1);
+    }
+
+    // ── §H ÖLÇÜLMEMİŞ TOP HAM STOĞA (metre sorulur, 2026-12-04) ────────────────
+    {
+      // H1 iptal: Tambur'da bekleyen 0 m boyalı açık kumaş + metresi olan boyalı top.
+      const wo = await makeWo("H1", [ic.id]);
+      const ham = await stockRoll(120);
+      const mk = async (qty: number, parentRollId: string | null) => {
+        const x = await prisma.roll.create({
+          data: { itemId: item.id, initialQty: qty, currentQty: qty, status: "IN_PRODUCTION", currentStepId: wo.steps[0], entrySource: "SUBCONTRACTOR_RETURN", colorId: color.id, width: 250, parentRollId },
+          select: { id: true },
+        });
+        rollIds.push(x.id);
+        return x.id;
+      };
+      const bos = await mk(0, ham);
+      const dolu = await mk(80, null);
+      const p = (await svc.getFinishPreview(wo.id)).data;
+      const pr = new Map(p.groups.flatMap((g) => g.rolls).map((r) => [r.id, r]));
+      check("H1 önizleme: 0 m top ölçülmemiş, ham ipucu 120 m", pr.get(bos)?.unmeasured === true && pr.get(bos)?.rawQty === 120, JSON.stringify(pr.get(bos)));
+      check("H1 önizleme: metresi olan top ölçülmüş, ipucu yok", pr.get(dolu)?.unmeasured === false && pr.get(dolu)?.rawQty === null, JSON.stringify(pr.get(dolu)));
+      const base = await inputFrom(wo.id, "CANCEL", () => ({ action: "STOCK" }));
+      const none = await errorOf(() => svc.finish(wo.id, base, userId));
+      check("H1 metresiz → 400 WO_FINISH_METERS_REQUIRED", none?.status === 400 && none.code === "WO_FINISH_METERS_REQUIRED", `${none?.status} ${none?.code} ${none?.message}`);
+      const zero = await errorOf(() => svc.finish(wo.id, { ...base, meters: [{ rollId: bos, qty: 0 }] }, userId));
+      check("H1 0 m → 400 WO_FINISH_METERS_REQUIRED", zero?.status === 400 && zero.code === "WO_FINISH_METERS_REQUIRED", `${zero?.status} ${zero?.code}`);
+      const other = await errorOf(() => svc.finish(wo.id, { ...base, meters: [{ rollId: dolu, qty: 50 }] }, userId));
+      check("H1 başka topun metresi ölçülmemişi kurtarmaz → 400", other?.status === 400 && other.code === "WO_FINISH_METERS_REQUIRED", `${other?.status} ${other?.code}`);
+      const bosNow = await prisma.roll.findUniqueOrThrow({ where: { id: bos }, select: { status: true, currentQty: true } });
+      check("H1 ret hiçbir şey yazmadı", (await woStatus(wo.id)) === "IN_PROGRESS" && bosNow.status === "IN_PRODUCTION" && Number(bosNow.currentQty) === 0, `${bosNow.status} ${Number(bosNow.currentQty)}`);
+      const ok = await errorOf(() => svc.finish(wo.id, { ...base, meters: [{ rollId: bos, qty: 95.5 }, { rollId: dolu, qty: 999 }] }, userId));
+      check("H1 metreli bitirme geçti", ok === null, JSON.stringify(ok));
+      const b = await prisma.roll.findUniqueOrThrow({ where: { id: bos }, select: { status: true, currentQty: true, initialQty: true, barcode: true } });
+      check("H1 ölçülmemiş top: STOCK + metre yazıldı (current + initial yukarı çekildi) + barkod", b.status === "STOCK" && Number(b.currentQty) === 95.5 && Number(b.initialQty) === 95.5 && b.barcode !== null, `${b.status} ${Number(b.currentQty)}/${Number(b.initialQty)} ${b.barcode}`);
+      const mv = await prisma.warehouseMovement.findMany({ where: { rollId: bos }, select: { eventType: true, qty: true, toWarehouseId: true, reasonCode: true } });
+      check("H1 depo defteri: tek giriş satırı girilen metreyle (PRODUCTION/DISPOSITION)", mv.length === 1 && mv[0].eventType === "PRODUCTION" && Number(mv[0].qty) === 95.5 && mv[0].toWarehouseId !== null && mv[0].reasonCode === "DISPOSITION", JSON.stringify(mv));
+      const d = await prisma.roll.findUniqueOrThrow({ where: { id: dolu }, select: { status: true, currentQty: true, initialQty: true } });
+      check("H1 metresi olan top etkilenmedi (gönderilen 999 yok sayıldı)", d.status === "STOCK" && Number(d.currentQty) === 80 && Number(d.initialQty) === 80, `${d.status} ${Number(d.currentQty)}`);
+      const hamNow = await prisma.roll.findUniqueOrThrow({ where: { id: ham }, select: { currentQty: true } });
+      check("H1 ham (ebeveyn) topa dokunulmadı", Number(hamNow.currentQty) === 120);
+    }
+    {
+      // H2 iptal: ölçülmemiş topa Fire → metre istenmez.
+      const wo = await makeWo("H2", [ic.id]);
+      const x = await prisma.roll.create({
+        data: { itemId: item.id, initialQty: 0, currentQty: 0, status: "IN_PRODUCTION", currentStepId: wo.steps[0], entrySource: "SUBCONTRACTOR_RETURN", colorId: color.id, width: 250 },
+        select: { id: true },
+      });
+      rollIds.push(x.id);
+      const err = await errorOf(async () => svc.finish(wo.id, await inputFrom(wo.id, "CANCEL", () => ({ action: "SCRAP" }), { scrapReasonCode: SCRAP_CODE }), userId));
+      check("H2 ölçülmemiş topa fire: metresiz geçti", err === null, err?.message ?? "");
+      const r = await prisma.roll.findUniqueOrThrow({ where: { id: x.id }, select: { status: true, currentQty: true } });
+      check("H2 top FİRE, metre yazılmadı", r.status === "SCRAP" && Number(r.currentQty) === 0, `${r.status} ${Number(r.currentQty)}`);
+    }
+    {
+      // H3 kapatma: ölçülmemiş ham top "Stoğa geri" → metre sorulur, motor yolu yazar.
+      const wo = await makeWo("H3", [ic.id]);
+      const x = await prisma.roll.create({
+        data: { itemId: item.id, initialQty: 0, currentQty: 0, status: "IN_PRODUCTION", currentStepId: wo.steps[0], width: 250, warehouseId: whId },
+        select: { id: true },
+      });
+      rollIds.push(x.id);
+      const base = await inputFrom(wo.id, "CLOSE", () => ({ action: "STOCK" }));
+      const none = await errorOf(() => svc.finish(wo.id, base, userId));
+      check("H3 kapatmada metresiz → 400 WO_FINISH_METERS_REQUIRED", none?.status === 400 && none.code === "WO_FINISH_METERS_REQUIRED", `${none?.status} ${none?.code}`);
+      const ok = await errorOf(() => svc.finish(wo.id, { ...base, meters: [{ rollId: x.id, qty: 40 }] }, userId));
+      check("H3 kapatma metreyle geçti", ok === null, ok?.message ?? "");
+      const r = await prisma.roll.findUniqueOrThrow({ where: { id: x.id }, select: { status: true, currentQty: true } });
+      const mv = await prisma.warehouseMovement.findFirst({ where: { rollId: x.id, eventType: "PRODUCTION" }, select: { qty: true } });
+      check("H3 top stokta 40 m + giriş satırı 40 m", r.status === "STOCK" && Number(r.currentQty) === 40 && Number(mv?.qty) === 40, `${r.status} ${Number(r.currentQty)} ${Number(mv?.qty)}`);
+      check("H3 iş emri TAMAMLANDI", (await woStatus(wo.id)) === "COMPLETED");
     }
 
     // ── §S STATİK SÖZLEŞME ─────────────────────────────────────────────────────

@@ -254,6 +254,12 @@ const finishSchema = z.object({
     .max(200)
     .optional(),
   transferOrderMode: z.enum(["stock", "keep"]).optional(),
+  // Ölçülmemiş top ham stoğa dönerken metresi (2026-12-04). Pozitiflik SERVİSTE
+  // denetlenir ki ret makine-okur kodla (`WO_FINISH_METERS_REQUIRED`) dönsün.
+  meters: z
+    .array(z.object({ rollId: z.string().uuid("Geçersiz top ID"), qty: z.number().finite() }))
+    .max(500)
+    .optional(),
 });
 const workOrderFinishService = new WorkOrderFinishService();
 
