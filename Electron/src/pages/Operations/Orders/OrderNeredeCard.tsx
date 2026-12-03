@@ -1,74 +1,64 @@
-import { Fragment } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import type { OrderStatus } from "@/types/enums";
 import { NeredeCell } from "./OrderNeredeCells";
-import { orderQtyText, orderSevkCardText } from "./order-cell-text";
+import { orderSevkCardText } from "./order-cell-text";
 import { orderService } from "./service";
-import type { OrderNeredeStep, OrderNeredeWorkOrder } from "./types";
+import type { OrderNeredeProgress, OrderNeredeProgressWo } from "./types";
 
-const STEP_GLYPH: Record<OrderNeredeStep["state"], string> = { DONE: "✓", CURRENT: "●", TODO: "○" };
-
-/** Rota ilerleme çizgisi: `✓ Ham kontrol → ● Boyahane (Fason) → ○ Tambur`. Yalnız ad + işaret; cümle sunucudan. */
-export function StepTrail({ steps }: { steps: OrderNeredeStep[] }) {
-  if (steps.length === 0) return null;
+/** İşi süren (ya da henüz başlanmamış) bir iş emri: başlık + sunucunun cümleleri + küçük gri son hareket. */
+export function NeredeProgressWoRow({ wo }: { wo: OrderNeredeProgressWo }) {
+  const subtitle = [wo.itemName, wo.colorName].filter(Boolean).join(" · ");
   return (
-    <div data-testid="nerede-trail" className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs">
-      {steps.map((s, i) => (
-        <Fragment key={s.id}>
-          {i > 0 && <span className="text-muted-foreground">→</span>}
-          <span
-            className={cn(
-              s.state === "DONE" && "text-success",
-              s.state === "CURRENT" && (s.isExternal ? "font-semibold text-warning" : "font-semibold text-info"),
-              s.state === "TODO" && "text-muted-foreground",
-            )}
-          >
-            {STEP_GLYPH[s.state]} {s.name}
-          </span>
-        </Fragment>
-      ))}
-    </div>
-  );
-}
-
-function qtyText(n: number | null, unit: string | null): string | null {
-  if (n == null) return null;
-  return orderQtyText(n, unit);
-}
-
-/** Bir iş emrinin kartı: başlık, ilerleme çizgisi, aşama başına top/metre, sevke hazır, son hareket. */
-export function NeredeWoCard({ wo }: { wo: OrderNeredeWorkOrder }) {
-  const busy = wo.steps.filter((s) => s.rollCount > 0);
-  const target = qtyText(wo.targetQuantity, wo.unit);
-  const subtitle = [wo.itemName, wo.colorName, target ? `hedef ${target}` : null].filter(Boolean).join(" · ");
-  return (
-    <li data-testid="nerede-wo" className="space-y-1 rounded-md border p-2">
+    <li data-testid="nerede-wo" className="space-y-0.5">
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span className="font-mono text-xs font-semibold">{wo.workOrderNumber}</span>
         {subtitle && <span className="text-xs text-muted-foreground">{subtitle}</span>}
       </div>
-      <StepTrail steps={wo.steps} />
-      {(busy.length > 0 || wo.ready.text) && (
-        <ul className="space-y-0.5 text-xs">
-          {busy.map((s) => (
-            <li key={s.id}>{s.text}</li>
-          ))}
-          {wo.ready.text && <li className="text-success">{wo.ready.text}</li>}
-        </ul>
+      <ul className="space-y-0.5 text-sm">
+        {wo.lines.map((l, i) => (
+          <li
+            key={`${l.kind}-${i}`}
+            className={cn(l.kind === "FASON" && "text-warning", l.kind === "NOT_STARTED" && "text-muted-foreground")}
+          >
+            {l.text}
+          </li>
+        ))}
+      </ul>
+      {wo.lastMovementText && (
+        <div className="text-[11px] text-muted-foreground">Son hareket: {wo.lastMovementText}</div>
       )}
-      <div className="text-[11px] text-muted-foreground">
-        Son hareket: {wo.lastMovementText ?? "kayıt yok"}
-      </div>
     </li>
   );
 }
 
+function ProgressBody({ progress }: { progress: OrderNeredeProgress }) {
+  return (
+    <>
+      {progress.text && (
+        <div data-testid="nerede-progress-text" className="text-sm font-medium">
+          {progress.text}
+        </div>
+      )}
+      {progress.workOrders.length > 0 && (
+        <ul className="space-y-2">
+          {progress.workOrders.map((wo) => (
+            <NeredeProgressWoRow key={wo.id} wo={wo} />
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
 /**
- * Sipariş detayında "Nerede?" — bağlı her iş emri için ilerleme. Sipariş başına
- * TEK istek (`GET /api/orders/:id/nerede`). Eski sunucuda uç yoksa kart çizilmez.
+ * Sipariş detayında "Nerede?" — yalnız BİTMEMİŞ iş (fasonda · aşamada), cümleler sunucudan (`progress`).
+ * Depodaki hazır top burada gösterilmez (depo miktarı Kapsama tablosunda). Sipariş başına TEK istek
+ * (`GET /api/orders/:id/nerede`). Eski sunucuda `progress` yoksa yalnız "Nerede?" rozeti + sevk satırı;
+ * uç hiç yoksa kart çizilmez.
  */
 export function OrderNeredeCard({
   orderId,
@@ -94,16 +84,14 @@ export function OrderNeredeCard({
       <CardContent className="space-y-2 p-3">
         <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <MapPin className="h-3.5 w-3.5" /> Nerede?
+          {data.progress && data.nerede.overdueText && (
+            <Badge variant="destructive" className="text-[10px]" data-testid="nerede-overdue">
+              {data.nerede.overdueText}
+            </Badge>
+          )}
         </div>
-        <NeredeCell order={data} />
+        {data.progress ? <ProgressBody progress={data.progress} /> : <NeredeCell order={data} />}
         <div className="text-xs">{orderSevkCardText({ status, sevk: data.sevk })}</div>
-        {data.workOrders.length > 0 && (
-          <ul className="space-y-1.5">
-            {data.workOrders.map((wo) => (
-              <NeredeWoCard key={wo.id} wo={wo} />
-            ))}
-          </ul>
-        )}
       </CardContent>
     </Card>
   );

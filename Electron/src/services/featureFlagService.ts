@@ -238,6 +238,9 @@ export interface FeatureFlags {
   /** Her kalem ayrı sipariş (`order.oneLinePerOrder`, varsayılan false). Açıkken yeni sipariş formu
    *  N kalemi N ayrı tek kalemli siparişe böler; mevcut siparişe kalem eklenmez. */
   orderOneLinePerOrder: boolean;
+  /** "Sevke hazır" / Kapsama "Depo" sayımına 2. kalite girsin mi (`order.readyIncludesSecondQuality`, default false =
+   *  yalnız 1. kalite). Eski backend göndermez → panel satırı kapalı görünür. */
+  orderReadyIncludesSecondQuality: boolean;
   /** Ön muhasebe modülü (cari · fatura · tahsilat · kasa/banka). Varsayılan
    *  KAPALI — kapalıyken menüde tek satır bile çizilmez ve route 403 verir.
    *  ⚠️ `pricingEnabled` ile bağımsız: o OPERASYON ekranlarındaki fiyat

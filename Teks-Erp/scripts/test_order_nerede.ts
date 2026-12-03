@@ -14,14 +14,27 @@
 //     S1 `shippedElsewhereOf` müşteri eşitliği (`c === customerId → false`) silindi → §2 (b) kırmızı.
 //     S2 sipariş müşterisi karşılaştırmaya verilmedi (`customerId` yerine undefined) → §2 (a) + §5 kırmızı.
 //     S3 sevk müşterisi sorgusu İE başına döngüye çevrildi → §4 (c) kırmızı (10 / 13).
+//   2026-12-03 sadeleştirme (`ready-roll.helper` + `progress`):
+//   §6 Sevke hazır kalite kuralı: ayar `order.readyIncludesSecondQuality` KAPALI (varsayılan) → yalnız 1. kalite
+//      (rol FIRST) + kalitesiz top; 2. kalite (FK ya da yalnız kod) ve A1_STOCK sayılmaz, "yer" de olmaz; AÇIK →
+//      sayılır; fire (SCRAP) hiçbir durumda. "Sevke hazır" sekmesi = yükleyicinin hazır yer kümesi (iki ayarda).
+//      Kapsama "Depo" (`getCoverageForLines` · `getSpecAvailability`) aynı kural.
+//   §7 "Dökme": ACIK form parçalar "dökme" sayılır ("2 top · 3 dökme").
+//   §8 Yan panel `progress`: yalnız bitmemiş iş; depodaki hazır top yok; "Üretim bitti" / "İşe başlanmadı" /
+//      "İş emri açılmadı" / kapalı sipariş cümlesi / "Toplar başka müşteriye gitti".
+//   Negatif sondalar (2026-12-03, md5 ile geri alındı): S4 ayar yok sayıldı (2. kalite hep) → 5 ✗ · S5 kalite
+//   koşulu kaldırıldı → 9 ✗ · S6 sekme eski durum-yalnız koşulu → 5 ✗ · S7 dökme sayılmadı → 6 ✗ ·
+//   S8 kartta hazır top da satır → 3 ✗.
 // Temizlik finally'de, yalnız kendi ürettiklerini siler (FK sırası).
 // =============================================================================
 import type { Request } from "express";
 import { Client } from "pg";
 import prisma from "../src/lib/prisma";
 import { orderService } from "../src/routes/order.routes";
-import { deriveOrderNerede, deriveOrderSevk, type NeredePlace } from "../src/services/helpers/order-nerede.helper";
-import { attachNerede } from "../src/services/helpers/order-nerede-load.helper";
+import { deriveOrderNerede, deriveOrderSevk, piecesText, type NeredePlace } from "../src/services/helpers/order-nerede.helper";
+import { attachNerede, loadNeredeContext, placesOf, rollsOfOrder, type NeredeLoadRow } from "../src/services/helpers/order-nerede-load.helper";
+import { loadQualityRoles } from "../src/services/helpers/quality-role.helper";
+import { SETTING_KEYS } from "../src/services/system-setting.service";
 import { factoryDayStart } from "../src/constants/time";
 import { ensureTestDyeHouse } from "./fixture-subcontractor";
 
@@ -85,9 +98,16 @@ function pureChecks(): void {
   check("§1 toplar gitmiş", deriveOrderNerede(open, { ...one, anyRoll: true }).text === "Üretilen toplar gönderildi");
   const elsewhere = deriveOrderNerede(open, { ...one, anyRoll: true, shippedElsewhere: true });
   check("§1 toplar başka müşteriye gitti (gri)", elsewhere.kind === "SHIPPED_ELSEWHERE" && elsewhere.tone === "gray" && elsewhere.text === "Toplar başka müşteriye gitti", elsewhere.text);
-  const pl =(kind: NeredePlace["kind"], name: string, rollCount: number, sequence: number, days: number | null = null): NeredePlace => ({
-    kind, key: `${kind}:${name}`, name, rollCount, sequence, days,
+  const pl = (kind: NeredePlace["kind"], name: string, rollCount: number, sequence: number, days: number | null = null, openCount = 0): NeredePlace => ({
+    kind, key: `${kind}:${name}`, name, rollCount, openCount, sequence, days,
   });
+  check("§7 yalnız top", piecesText(4, 0) === "4 top");
+  check("§7 yalnız dökme", piecesText(12, 12) === "12 dökme");
+  check("§7 karışık", piecesText(16, 12) === "4 top · 12 dökme", piecesText(16, 12));
+  const dk = deriveOrderNerede(open, { ...one, places: [pl("FASON", "Özbek Boya", 5, 2, 3, 5)] });
+  check("§7 fasonda dökme cümlesi", dk.text === "Fasonda – Özbek Boya · 5 dökme · 3 gündür", dk.text);
+  const st = deriveOrderNerede(open, { ...one, places: [pl("STEP", "Tambur", 16, 3, null, 12)] });
+  check("§7 aşamada karışık", st.text === "Tambur aşamasında · 4 top · 12 dökme", st.text);
   const fason = deriveOrderNerede(open, { ...one, places: [pl("FASON", "Akın Boya", 8, 2, 3)] });
   check("§1 fason cümlesi", fason.text === "Fasonda – Akın Boya · 8 top · 3 gündür" && fason.tone === "orange", fason.text);
   const today = deriveOrderNerede(open, { ...one, places: [pl("FASON", "Akın Boya", 1, 2, 0)] });
@@ -151,7 +171,7 @@ async function main(): Promise<void> {
     ids.stations.push(inSt.id, exSt.id);
 
     let n = 0;
-    const mkOrder = async (status: "APPROVED" | "PARTIAL_SHIPPED" | "COMPLETED" | "CANCELLED", qty: number, shipped: number, deadline: Date | null = null) => {
+    const mkOrder = async (status: "APPROVED" | "PARTIAL_SHIPPED" | "COMPLETED" | "CANCELLED", qty: number, shipped: number, deadline: Date | null = null, width: number | null = null) => {
       n++;
       const o = await prisma.order.create({
         data: {
@@ -160,7 +180,7 @@ async function main(): Promise<void> {
           status,
           deadline,
           shippedQty: shipped,
-          lines: { create: [{ itemId: item.id, quantity: qty, shippedQty: shipped, unit: "MT" }] },
+          lines: { create: [{ itemId: item.id, quantity: qty, shippedQty: shipped, unit: "MT", width }] },
         },
         select: { id: true, lines: { select: { id: true } } },
       });
@@ -186,12 +206,16 @@ async function main(): Promise<void> {
       ids.batches.push(b.id);
       return { id: wo.id, s1: wo.steps[0]!.id, s2: wo.steps[1]!.id, batchId: b.id };
     };
-    type RS = "IN_PRODUCTION" | "AT_SUBCONTRACTOR" | "WAREHOUSE" | "SHIPPED";
-    const mkRoll = async (status: RS, opts: { batchId?: string; stepId?: string; qty?: number; shipmentId?: string }) => {
+    type RS = "IN_PRODUCTION" | "AT_SUBCONTRACTOR" | "WAREHOUSE" | "A1_STOCK" | "SHIPPED";
+    const mkRoll = async (
+      status: RS,
+      opts: { batchId?: string; stepId?: string; qty?: number; shipmentId?: string; open?: boolean; gradeId?: string; gradeCode?: string },
+    ) => {
       const r = await prisma.roll.create({
         data: {
           itemId: item.id, initialQty: opts.qty ?? 100, currentQty: opts.qty ?? 100, width: 300, status,
           batchId: opts.batchId ?? null, currentStepId: opts.stepId ?? null, shipmentId: opts.shipmentId ?? null,
+          form: opts.open ? "ACIK" : "TOP", qualityGradeId: opts.gradeId ?? null, qualityGrade: opts.gradeCode ?? null,
         },
         select: { id: true },
       });
@@ -347,6 +371,149 @@ async function main(): Promise<void> {
     check("§5 detay: kendi müşterisine giden varsa = liste", detMine.nerede.text === "Üretilen toplar gönderildi", detMine.nerede.text);
     const nf = await errorCode(() => orderService.getNerede("00000000-0000-4000-8000-000000000000"));
     check("§5 olmayan sipariş 404", nf.startsWith("404"), nf);
+
+    // ── §8 yan panel progress (yalnız bitmemiş iş) ────────────────────────
+    type Prog = { kind: string; text: string | null; workOrders: Array<{ lines: Array<{ kind: string; text: string }>; lastMovementText: string | null }> };
+    const prog = async (o: { id: string }) => ((await orderService.getNerede(o.id)).data as { progress: Prog }).progress;
+    const pm = await prog(oMulti);
+    const pmLines = pm.workOrders[0]?.lines.map((l) => l.text) ?? [];
+    check(
+      "§8 işi süren İE: aşama + fason satırı rota sırasıyla, üst cümle yok",
+      pm.kind === "RUNNING" && pm.text === null && pm.workOrders.length === 1 &&
+        JSON.stringify(pmLines) === JSON.stringify([`${inSt.name} aşamasında · 3 top`, `Fasonda – ${dye.name} · 2 top · 5 gündür`]),
+      JSON.stringify(pmLines),
+    );
+    check("§8 işi süren İE'de son hareket", typeof pm.workOrders[0]?.lastMovementText === "string");
+    const pReady = await prog(oReady);
+    check("§8 depoda hazır top var, iş bitti → Üretim bitti (hazır top gösterilmez)", pReady.kind === "DONE" && pReady.text === "Üretim bitti" && pReady.workOrders.length === 0, JSON.stringify(pReady));
+    const pTie = await prog(oTie);
+    check("§8 hazır + fason → yalnız fason satırı", pTie.workOrders.length === 1 && pTie.workOrders[0]?.lines.length === 1 && pTie.workOrders[0].lines[0]?.kind === "FASON", JSON.stringify(pTie.workOrders));
+    const pPlanned = await prog(oPlanned);
+    check("§8 hiç top yok → İşe başlanmadı", pPlanned.kind === "NOT_STARTED" && pPlanned.text === "İşe başlanmadı", JSON.stringify(pPlanned));
+    const pNoWo = await prog(oNoWo);
+    check("§8 İE yok → İş emri açılmadı", pNoWo.kind === "NO_WORK_ORDER" && pNoWo.text === "İş emri açılmadı");
+    const pCancel = await prog(oCancel);
+    check("§8 iptal sipariş mevcut cümleyi korur", pCancel.kind === "CLOSED" && pCancel.text === "Sipariş iptal edildi");
+    const pDone = await prog(oDone);
+    check("§8 tamamlanan sipariş mevcut cümleyi korur", pDone.kind === "CLOSED" && pDone.text === "Hepsi gönderildi");
+    const pElse = await prog(oElse);
+    check("§8 toplar başka müşteriye gitti korunur", pElse.kind === "SHIPPED_ELSEWHERE" && pElse.text === "Toplar başka müşteriye gitti");
+    const pShipped = await prog(oShipped);
+    check("§8 toplar gönderilmiş → Üretim bitti", pShipped.kind === "DONE" && pShipped.text === "Üretim bitti");
+    // Çok İE'li: biri işi sürüyor, biri başlamadı → ikisi satır, bitmiş İE satır değil.
+    const oMix = await mkOrder("APPROVED", 300, 0);
+    await prisma.workOrderToOrderLine.create({ data: { workOrderId: woMulti.id, orderLineId: oMix.lineId } });
+    await prisma.workOrderToOrderLine.create({ data: { workOrderId: woReady.id, orderLineId: oMix.lineId } });
+    await mkWo("PLANNED", [oMix.lineId]);
+    const pMix = await prog(oMix);
+    check(
+      "§8 karışık: süren İE + başlanmamış İE satır, bitmiş İE yok",
+      pMix.kind === "RUNNING" && pMix.workOrders.length === 2 && pMix.workOrders[1]?.lines[0]?.text === "İşe başlanmadı" && pMix.workOrders[1].lastMovementText === null,
+      JSON.stringify(pMix.workOrders.map((w) => w.lines.map((l) => l.text))),
+    );
+
+    // ── §7 dökme (liste + detay) ──────────────────────────────────────────
+    const oDokme = await mkOrder("APPROVED", 500, 0);
+    const woDokme = await mkWo("IN_PROGRESS", [oDokme.lineId]);
+    for (let i = 0; i < 2; i++) await mkRoll("IN_PRODUCTION", { batchId: woDokme.batchId, stepId: woDokme.s1 });
+    for (let i = 0; i < 3; i++) await mkRoll("IN_PRODUCTION", { batchId: woDokme.batchId, stepId: woDokme.s1, open: true });
+    const subDk = await mkRoll("AT_SUBCONTRACTOR", { batchId: woDokme.batchId, stepId: woDokme.s2, open: true });
+    await mkDispatch(woDokme, woDokme.s2, new Date(now.getTime() - 2 * DAY), [subDk]);
+    const listDk = new Map((await list()).data.map((r) => [r.id, r]));
+    const dkText = listDk.get(oDokme.id)?.nerede?.text;
+    check("§7 liste: ACIK parçalar dökme", dkText === `${inSt.name} aşamasında · 2 top · 3 dökme · +1 yerde daha`, dkText);
+    const pDk = await prog(oDokme);
+    const dkLines = pDk.workOrders[0]?.lines.map((l) => l.text) ?? [];
+    check(
+      "§7 detay: aşama + fason dökme",
+      JSON.stringify(dkLines) === JSON.stringify([`${inSt.name} aşamasında · 2 top · 3 dökme`, `Fasonda – ${dye.name} · 1 dökme · 2 gündür`]),
+      JSON.stringify(dkLines),
+    );
+
+    // ── §6 sevke hazır kalite kuralı ──────────────────────────────────────
+    const roles = await loadQualityRoles(prisma);
+    const first = roles.find("FIRST");
+    const second = roles.find("SECOND");
+    const scrap = roles.find("SCRAP");
+    if (!first || !second || !scrap) throw new Error("Fikstür eksik: kalite kataloğunda FIRST/SECOND/SCRAP rolü yok");
+    const KEY = SETTING_KEYS.ORDER_READY_INCLUDES_SECOND_QUALITY;
+    const prevSetting = await prisma.systemSetting.findUnique({ where: { key: KEY }, select: { value: true } });
+    const setSecond = async (on: boolean | null) => {
+      if (on === null) await prisma.systemSetting.deleteMany({ where: { key: KEY } });
+      else await prisma.systemSetting.upsert({ where: { key: KEY }, update: { value: on }, create: { key: KEY, value: on } });
+    };
+    try {
+      await setSecond(null); // kayıt yok = varsayılan
+      const mkWh = async (b: string, o: Parameters<typeof mkRoll>[1] = {}, st: RS = "WAREHOUSE") => mkRoll(st, { batchId: b, ...o });
+      // oQual: kalitesiz + 1. kalite + 2. kalite (FK) + 2. kalite (yalnız kod) + fire + A1_STOCK
+      const oQual = await mkOrder("APPROVED", 900, 0);
+      const woQual = await mkWo("COMPLETED", [oQual.lineId]);
+      await mkWh(woQual.batchId);
+      await mkWh(woQual.batchId, { gradeId: first.id, gradeCode: first.code });
+      await mkWh(woQual.batchId, { gradeId: second.id, gradeCode: second.code });
+      await mkWh(woQual.batchId, { gradeCode: second.code });
+      await mkWh(woQual.batchId, { gradeId: scrap.id, gradeCode: scrap.code });
+      await mkWh(woQual.batchId, {}, "A1_STOCK");
+      // oA1: elde yalnız 2. kalite top.
+      const oA1 = await mkOrder("APPROVED", 100, 0);
+      const woA1 = await mkWo("COMPLETED", [oA1.lineId]);
+      await mkWh(woA1.batchId, { gradeId: second.id, gradeCode: second.code });
+      // oFire: elde yalnız fire kaliteli top.
+      const oFire = await mkOrder("APPROVED", 100, 0);
+      const woFire = await mkWo("COMPLETED", [oFire.lineId]);
+      await mkWh(woFire.batchId, { gradeId: scrap.id, gradeCode: scrap.code });
+      // Kapsama: genişliği 300 olan, İE'siz satır (Depo kovası en BİREBİR).
+      const oCov = await mkOrder("APPROVED", 5000, 0, null, 300);
+
+      const readyCount = async (): Promise<Map<string, number>> => {
+        const rows = (await list()).data as unknown as NeredeLoadRow[];
+        const ctx = await loadNeredeContext(rows);
+        return new Map(rows.map((r) => [r.id, placesOf(rollsOfOrder(ctx, r.id)).filter((p) => p.kind === "READY").reduce((a, p) => a + p.rollCount, 0)]));
+      };
+      const tabEqualsCount = async (label: string) => {
+        const counts = await readyCount();
+        const tab = (await list({ "filter[nerede]": "SEVKE_HAZIR" })).data.map((r) => r.id).sort();
+        const st = await stats({ "filter[nerede]": "SEVKE_HAZIR" });
+        const openIds = new Set((await list({ "filter[nerede]": "BEKLEYEN" })).data.map((r) => r.id));
+        const want = [...counts].filter(([id, c]) => c > 0 && openIds.has(id)).map(([id]) => id).sort();
+        check(`§6 ${label}: "Sevke hazır" sekmesi = sayımı > 0 olan açık siparişler`, JSON.stringify(tab) === JSON.stringify(want) && st === want.length, `sekme=${tab.length} sayım=${want.length} stats=${st}`);
+        return { counts, tab: new Set(tab) };
+      };
+      const covFree = async () => {
+        const c = (await orderService.getCoverageForLines({ lineIds: [oCov.lineId] })).data as Array<{ freeWarehouse: unknown }>;
+        const sp = (await orderService.getSpecAvailability({ itemId: item.id, colorId: null, width: 300 })).data as { freeWarehouse: number };
+        return { cov: Number(String(c[0]?.freeWarehouse)), spec: sp.freeWarehouse };
+      };
+
+      // Ayar KAPALI (kayıt yok): yalnız kalitesiz + 1. kalite.
+      const off = await tabEqualsCount("ayar kapalı");
+      check("§6 kapalı: kalitesiz + 1. kalite sayılır, 2. kalite (FK · kod) / A1_STOCK / fire sayılmaz", off.counts.get(oQual.id) === 2, String(off.counts.get(oQual.id)));
+      const lq = new Map((await list()).data.map((r) => [r.id, r]));
+      check("§6 kapalı: liste cümlesi 2 top", lq.get(oQual.id)?.nerede?.text === "Sevke hazır · 2 top", lq.get(oQual.id)?.nerede?.text);
+      check("§6 kapalı: yalnız 2. kalitesi olan sipariş sekmede yok ve 'Sevke hazır' demez", !off.tab.has(oA1.id) && lq.get(oA1.id)?.nerede?.kind !== "READY", lq.get(oA1.id)?.nerede?.text);
+      check("§6 fire hiç sayılmaz (kapalı)", !off.tab.has(oFire.id) && lq.get(oFire.id)?.nerede?.kind !== "READY", lq.get(oFire.id)?.nerede?.text);
+      const fOff = await covFree();
+      // Bu müşterinin depo topları (sevksiz, çuvalsız, en 300): oReady 2 + oTie 1 + oQual 2 sayılır.
+      check("§6 kapalı: Kapsama Depo yalnız 1. kalite + kalitesiz (500 m)", fOff.cov === 500 && fOff.spec === 500, JSON.stringify(fOff));
+
+      // Ayar AÇIK: 2. kalite (FK + kod) + A1_STOCK da sayılır; fire yine sayılmaz.
+      await setSecond(true);
+      const on = await tabEqualsCount("ayar açık");
+      check("§6 açık: 2. kalite (FK · kod) + A1_STOCK sayılır, fire sayılmaz", on.counts.get(oQual.id) === 5, String(on.counts.get(oQual.id)));
+      check("§6 açık: yalnız 2. kalitesi olan sipariş sekmede", on.tab.has(oA1.id));
+      check("§6 fire hiç sayılmaz (açık)", !on.tab.has(oFire.id) && (on.counts.get(oFire.id) ?? 0) === 0);
+      const fOn = await covFree();
+      // + oQual 2. kalite FK + kod + A1_STOCK (3) + oA1 (1) = +400 m; fire hâlâ dışarıda.
+      check("§6 açık: Kapsama Depo 2. kalite dahil, fire hariç (900 m)", fOn.cov === 900 && fOn.spec === 900, JSON.stringify(fOn));
+
+      // Açık kayıt false = kapalı.
+      await setSecond(false);
+      const offAgain = await readyCount();
+      check("§6 kayıt false = kapalı", offAgain.get(oQual.id) === 2);
+    } finally {
+      if (prevSetting) await prisma.systemSetting.upsert({ where: { key: KEY }, update: { value: prevSetting.value ?? false }, create: { key: KEY, value: prevSetting.value ?? false } });
+      else await setSecond(null);
+    }
   } finally {
     await prisma.subcontractorDispatchItem.deleteMany({ where: { dispatchId: { in: ids.dispatches } } });
     await prisma.subcontractorDispatch.deleteMany({ where: { id: { in: ids.dispatches } } });

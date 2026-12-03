@@ -354,6 +354,10 @@ export const SETTING_KEYS = {
    *  (bugünkü davranış: çok kalemli sipariş). Açıkken panel + tablet formu çok kalem alır ama kayıtta
    *  kalem başına ayrı `POST /api/orders` atar (istemcide bölme; yaratma ucu DEĞİŞMEZ). */
   ORDER_ONE_LINE_PER_ORDER: "order.oneLinePerOrder",
+  /** "Sevke hazır" / Kapsama "Depo" sayımına 2. kalite (rol SECOND, ör. A1) girsin mi. Default false =
+   *  yalnız 1. kalite (kullanıcı kararı 2026-12-03; bugünkü "her kalite" davranışından BİLİNÇLİ sapma).
+   *  Tek okuyucu `helpers/ready-roll.helper.ts`. */
+  ORDER_READY_INCLUDES_SECOND_QUALITY: "order.readyIncludesSecondQuality",
   /** İş emri oluştururken plannedEndDate verilmediyse plannedStartDate + N gün. Default 7. */
   WORKORDER_DEFAULT_PLAN_DURATION_DAYS: "workorder.defaultPlanDurationDays",
   /** Sahadaki operatör Fason Sevk'te fason talimatını telefondan girebilsin mi.
@@ -1560,6 +1564,9 @@ export interface FeatureFlags {
   /** Her kalem ayrı sipariş (`order.oneLinePerOrder`, default false = bugünkü çok kalemli sipariş).
    *  Bölme istemcidedir: panel ve tablet N kalemi N ayrı tek kalemli `POST /api/orders` ile kaydeder. */
   orderOneLinePerOrder: boolean;
+  /** "Sevke hazır" / Kapsama "Depo" sayımına 2. kalite girsin mi (`order.readyIncludesSecondQuality`,
+   *  default false = yalnız 1. kalite). Fire hiçbir durumda sayılmaz. */
+  orderReadyIncludesSecondQuality: boolean;
   /** Ön muhasebe modülü (cari · fatura · tahsilat · kasa/banka) açık mı.
    *  Varsayılan KAPALI — üretici fabrika bu modülü kullanmıyor ve kapalıyken
    *  menüde tek satır bile görünmez. `pricingEnabled` ile bağımsız. */
@@ -2099,6 +2106,7 @@ export class SystemSettingService {
       companyName: await readCompanyName(cacheClient),
       pricingEnabled: await readPricingEnabled(cacheClient),
       orderOneLinePerOrder: await readOrderOneLinePerOrder(cacheClient),
+      orderReadyIncludesSecondQuality: await readOrderReadyIncludesSecondQuality(cacheClient),
       financeEnabled: await readFinanceEnabled(cacheClient),
       financeBlockNegativeCashEnabled: await readFinanceBlockNegativeCashEnabled(cacheClient),
       financeDefaultVatRate: await readFinanceDefaultVatRate(cacheClient),
@@ -2386,6 +2394,18 @@ export class SystemSettingService {
         SETTING_KEYS.ORDER_ONE_LINE_PER_ORDER,
         input.orderOneLinePerOrder,
         "Sipariş formunda her kalem ayrı sipariş olarak kaydedilsin",
+        userId
+      );
+    }
+
+    if (Object.prototype.hasOwnProperty.call(input, "orderReadyIncludesSecondQuality")) {
+      if (typeof input.orderReadyIncludesSecondQuality !== "boolean") {
+        throw AppError.badRequest("2. kalite sayımı ayarı true/false olmalı");
+      }
+      await this.set(
+        SETTING_KEYS.ORDER_READY_INCLUDES_SECOND_QUALITY,
+        input.orderReadyIncludesSecondQuality,
+        "Sevke hazır ve kapsama depo sayımına 2. kalite (ör. A1) dahil edilsin",
         userId
       );
     }
@@ -4057,6 +4077,21 @@ export async function readOrderOneLinePerOrder(
   const client = tx ?? prisma;
   const setting = await client.systemSetting.findUnique({
     where: { key: SETTING_KEYS.ORDER_ONE_LINE_PER_ORDER },
+    select: { value: true },
+  });
+  return asBoolean(setting?.value);
+}
+
+/**
+ * "Sevke hazır" / Kapsama "Depo" sayımına 2. kalite girsin mi? Kayıt yoksa false = yalnız 1. kalite
+ * (kullanıcı kararı 2026-12-03). Kuralın kendisi `helpers/ready-roll.helper.ts`te.
+ */
+export async function readOrderReadyIncludesSecondQuality(
+  tx?: Pick<typeof prisma, "systemSetting">,
+): Promise<boolean> {
+  const client = tx ?? prisma;
+  const setting = await client.systemSetting.findUnique({
+    where: { key: SETTING_KEYS.ORDER_READY_INCLUDES_SECOND_QUALITY },
     select: { value: true },
   });
   return asBoolean(setting?.value);

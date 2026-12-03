@@ -12,17 +12,16 @@
 // "Toplar başka müşteriye gitti"). Bekçi: scripts/test_order_nerede.ts (sorgu sayısı
 // sayfa boyundan bağımsız).
 // =============================================================================
-import { ItemUnit, OrderStatus, Prisma, RollStatus, StationType, StepStatus, WorkOrderStatus } from "@prisma/client";
-import prisma from "../../lib/prisma";
+import { ItemUnit, OrderStatus, Prisma, RollStatus, WorkOrderStatus } from "@prisma/client";
 import { AppError } from "../../utils/app-error";
 import { readFilterList } from "../../utils/query-parser";
 import { validate as isUuidString } from "uuid";
-import { factoryDateTimeTr, factoryDayKeyUtcMidnight, factoryDayStart } from "../../constants/time";
+import { factoryDayKeyUtcMidnight, factoryDayStart } from "../../constants/time";
 import { isActiveLine, isMeasuredLine } from "./order-line-scope.helper";
 import { ACTIVE_ORDER_LINK } from "./order-link.helper";
 import { rollAtFasonWhere } from "./roll-place.helper";
-import { ACTIVE_MOVEMENT } from "./roll-movement.helper";
-import { whereRollsOfWorkOrders, workOrderHasRollWhere } from "./workorder-rolls.helper";
+import { readyRollWhere, type ReadyPolicy } from "./ready-roll.helper";
+import { workOrderHasRollWhere } from "./workorder-rolls.helper";
 
 // ── Kümeler ──────────────────────────────────────────────────────────────────
 /** Siparişe bağlı sayılan İE durumları (iptal/yerini-alan hariç; liste rozetiyle aynı). */
@@ -31,10 +30,14 @@ export const NEREDE_ACTIVE_WO: WorkOrderStatus[] = [
   WorkOrderStatus.IN_PROGRESS,
   WorkOrderStatus.COMPLETED,
 ];
-/** Sevke hazır = depoda / 2. kalite stokta duran top. */
+/**
+ * Yükleyicinin getirdiği topu "hazır" yerine koyan DURUM sınıflaması. Hangi topun sevke hazır SAYILDIĞI
+ * (kalite rolü + ayar) burada DEĞİL, `ready-roll.helper.ts` `readyRollWhere`te: yükleyici sayılmayan topu
+ * (ayar kapalıyken 2. kalite, fire) hiç getirmez — o top ne sayılır ne "yer" olarak görünür.
+ */
 export const NEREDE_READY: RollStatus[] = [RollStatus.WAREHOUSE, RollStatus.A1_STOCK];
-/** "Bir yerde duran" top: üretimde, fasonda, sevke hazır. Diğerleri (gönderildi/tüketildi/iptal) yer değildir. */
-export const NEREDE_LIVE: RollStatus[] = [RollStatus.IN_PRODUCTION, RollStatus.AT_SUBCONTRACTOR, ...NEREDE_READY];
+/** İşi süren top: üretimde (aşamada) ya da fasonda. */
+export const NEREDE_WORKING: RollStatus[] = [RollStatus.IN_PRODUCTION, RollStatus.AT_SUBCONTRACTOR];
 
 const OPEN_ORDER: Prisma.OrderWhereInput = { status: { notIn: [OrderStatus.COMPLETED, OrderStatus.CANCELLED] } };
 const DAY_MS = 86_400_000;
@@ -65,6 +68,8 @@ export interface NeredePlace {
   key: string;
   name: string;
   rollCount: number;
+  /** Bunlardan açık formdakiler (`RollForm.ACIK`, sahada "dökme"); kalanı top (rulo). */
+  openCount: number;
   /** Rota sırası (eşitlik kırıcı); hazır toplarda en büyük. */
   sequence: number;
   /** FASON: en eski gönderimden bugüne fabrika günü. */
@@ -83,14 +88,22 @@ export function factoryDaysBetween(from: Date, now: Date): number {
 
 export const daysText = (d: number): string => (d === 0 ? "bugün gönderildi" : `${d} gündür`);
 
+/** Parça sayısı: rulo "top", açık kumaş "dökme" (saha dili); karışıksa "4 top · 12 dökme". */
+export function piecesText(rollCount: number, openCount: number): string {
+  const open = Math.min(Math.max(openCount, 0), rollCount);
+  const tops = rollCount - open;
+  if (open === 0) return `${tops} top`;
+  if (tops === 0) return `${open} dökme`;
+  return `${tops} top · ${open} dökme`;
+}
+
 export function placeText(p: NeredePlace): string {
-  if (p.kind === "READY") return `Sevke hazır · ${p.rollCount} top`;
+  const pieces = piecesText(p.rollCount, p.openCount);
+  if (p.kind === "READY") return `Sevke hazır · ${pieces}`;
   if (p.kind === "FASON") {
-    return p.name
-      ? `Fasonda – ${p.name} · ${p.rollCount} top · ${daysText(p.days ?? 0)}`
-      : `Fasonda · ${p.rollCount} top`;
+    return p.name ? `Fasonda – ${p.name} · ${pieces} · ${daysText(p.days ?? 0)}` : `Fasonda · ${pieces}`;
   }
-  return `${p.name} aşamasında · ${p.rollCount} top`;
+  return `${p.name} aşamasında · ${pieces}`;
 }
 
 const KIND_RANK: Record<NeredePlace["kind"], number> = { READY: 3, FASON: 2, STEP: 1 };
@@ -251,9 +264,15 @@ const readRaw = (v: unknown): string | undefined => {
 /**
  * `filter[nerede]`, `filter[fasonFirma]`, `filter[fasonGun]` → sipariş where parçaları.
  * Tanınmayan değer 400 `INVALID_FILTER_VALUE` (fail-closed). Liste, cursor ve /stats
- * aynı `extraWhere`den geçer → üçü aynı kümeyi görür.
+ * aynı `extraWhere`den geçer → üçü aynı kümeyi görür. "Sevke hazır" sekmesi sayımla AYNI
+ * `readyRollWhere`den doğar; çağıran politikayı (`loadReadyPolicy`) önceden yükler — yoksa 500
+ * (sessizce eski "her kalite" kümesine düşmez).
  */
-export function buildNeredeWhere(filters: Record<string, unknown>, now: Date = new Date()): Prisma.OrderWhereInput[] {
+export function buildNeredeWhere(
+  filters: Record<string, unknown>,
+  readyPolicy: ReadyPolicy | undefined,
+  now: Date = new Date(),
+): Prisma.OrderWhereInput[] {
   const conds: Prisma.OrderWhereInput[] = [];
 
   const tab = readRaw(filters.nerede);
@@ -267,7 +286,8 @@ export function buildNeredeWhere(filters: Record<string, unknown>, now: Date = n
         conds.push(orderHasActiveWo(workOrderHasRollWhere({ status: RollStatus.AT_SUBCONTRACTOR })));
         break;
       case "SEVKE_HAZIR":
-        conds.push(orderHasActiveWo(workOrderHasRollWhere({ status: { in: NEREDE_READY } })));
+        if (!readyPolicy) throw AppError.internal("Sevke hazır süzgeci için kalite politikası yüklenmedi.");
+        conds.push(orderHasActiveWo(workOrderHasRollWhere(readyRollWhere(readyPolicy))));
         break;
       case "KISMEN":
         conds.push({ shippedQty: { gt: 0 } });

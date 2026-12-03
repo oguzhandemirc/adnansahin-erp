@@ -84,6 +84,7 @@ import { buildNeredeWhere } from "./helpers/order-nerede.helper";
 import { attachNerede } from "./helpers/order-nerede-load.helper";
 import { summarizeOrderAllocations } from "./helpers/order-link-allocation.helper";
 import { loadOrderNeredeDetail } from "./helpers/order-nerede-detail.helper";
+import { loadReadyPolicy, readyRollWhere, type ReadyPolicy } from "./helpers/ready-roll.helper";
 import { CustomerAliasService } from "./customer-alias.service";
 import { colorScopeOf, loadCustomerColorIndex, resolveName } from "./helpers/customer-name.helper";
 import {
@@ -359,6 +360,17 @@ type OrderWithLines = {
 
 export class OrderService extends BaseService {
   private aliasService = new CustomerAliasService();
+  /**
+   * İstek başına "sevke hazır" politikası — `extraWhere` senkron olduğu için async uçlar (liste, /stats)
+   * onu önceden yükler; "Sevke hazır" sekme süzgeci ile satırın sayımı AYNI anlık görüntüden doğar.
+   */
+  private readyPolicyByReq = new WeakMap<Request, ReadyPolicy>();
+
+  private async preloadReadyPolicy(req: Request): Promise<ReadyPolicy> {
+    const p = await loadReadyPolicy();
+    this.readyPolicyByReq.set(req, p);
+    return p;
+  }
 
   constructor(config: BaseServiceConfig) {
     super(config);
@@ -392,8 +404,9 @@ export class OrderService extends BaseService {
    * offset + cursor; sayfa başına sabit sorgu. Where/cursor/özet bundan etkilenmez.
    */
   override async findAll(req: Request): Promise<PaginatedResponse<unknown> | CursorPaginatedResponse<unknown>> {
+    const policy = await this.preloadReadyPolicy(req);
     const res = await super.findAll(req);
-    const rows = await attachNerede(res.data as { id: string }[]);
+    const rows = await attachNerede(res.data as { id: string }[], new Date(), policy);
     const totals = await summarizeOrderAllocations(prisma, rows.map((r) => r.id));
     const data = rows.map((r) => ({ ...r, ...(totals.get(r.id) ?? { allocatedMeters: 0, measuredMeters: null }) }));
     return { ...res, data } as typeof res;
@@ -424,7 +437,7 @@ export class OrderService extends BaseService {
     if (hideCancelled) conds.push(hideCancelled);
 
     // "Nerede?" hızlı sekmeleri + fason firma/gün (tanınmayan değer 400).
-    conds.push(...(buildNeredeWhere(filters) as Record<string, unknown>[]));
+    conds.push(...(buildNeredeWhere(filters, this.readyPolicyByReq.get(req)) as Record<string, unknown>[]));
 
     if (conds.length === 0) return undefined;
     return conds.length === 1 ? conds[0] : { AND: conds };
@@ -683,6 +696,7 @@ export class OrderService extends BaseService {
    * metraj basmasın (gösterim koruması; muhasebe defteri değil).
    */
   async getOrderStats(req: Request): Promise<ApiResponse<OrderStats>> {
+    await this.preloadReadyPolicy(req);
     const params = parseQueryParams(req);
     const where = this.buildListWhere(params, req) as Prisma.OrderWhereInput;
 
@@ -1667,17 +1681,19 @@ export class OrderService extends BaseService {
       a == null || b == null ? a == null && b == null : new Prisma.Decimal(a).equals(b);
 
     // Serbest stok — spec bazında grupla; hiçbir çuvala/sevkiyata girmemiş (shipmentId=null
-    // + sackId=null) WAREHOUSE + STOCK toplar (fungible havuz). sackId:null: çuvaldaki
-    // (bekleyen) mal serbest stok sayılmaz.
+    // + sackId=null) sevke hazır + STOCK toplar (fungible havuz). sackId:null: çuvaldaki
+    // (bekleyen) mal serbest stok sayılmaz. "Depo" = `readyRollWhere` (2026-12-03: ayar kapalıyken
+    // yalnız 1. kalite; "Nerede?" sevke hazır sayımıyla TEK koşul).
     const itemIds = [...new Set(lines.map((l) => l.itemId))];
+    const readyPolicy = await loadReadyPolicy();
     const freeGrouped = await prisma.roll.groupBy({
       // `entrySource`: ham ↔ yarı mamul ayrımı statüden çıkmaz (ikisi de STOCK).
       by: ["itemId", "colorId", "width", "status", "entrySource"],
       where: {
-        shipmentId: null,
-        sackId: null,
-        itemId: { in: itemIds },
-        status: { in: [RollStatus.WAREHOUSE, RollStatus.STOCK] },
+        AND: [
+          { shipmentId: null, sackId: null, itemId: { in: itemIds } },
+          { OR: [{ status: RollStatus.STOCK }, readyRollWhere(readyPolicy)] },
+        ],
       },
       _sum: { currentQty: true },
     });
@@ -1697,7 +1713,9 @@ export class OrderService extends BaseService {
       semi?: boolean,
     ): Prisma.Decimal =>
       freeGrouped.reduce((sum, g) => {
-        if (g.status !== status) return sum;
+        // Depo kovası: STOCK dışındaki her grup (sorgu yalnız `readyRollWhere`e uyanı getirir; A1_STOCK dahil).
+        const bucket = g.status === RollStatus.STOCK ? RollStatus.STOCK : RollStatus.WAREHOUSE;
+        if (bucket !== status) return sum;
         if (g.itemId !== line.itemId) return sum;
         if (semi !== undefined && (g.entrySource === RollEntrySource.SEMI_FINISHED) !== semi) {
           return sum;
@@ -1815,15 +1833,16 @@ export class OrderService extends BaseService {
     const colorId = params.colorId ?? null;
     const width = params.width == null ? null : new Prisma.Decimal(params.width);
 
-    // Serbest stok — hiçbir çuvala/sevkiyata girmemiş WAREHOUSE + STOCK (fungible havuz).
+    // Serbest stok — hiçbir çuvala/sevkiyata girmemiş sevke hazır (`readyRollWhere`) + STOCK (fungible havuz).
+    const readyPolicy = await loadReadyPolicy();
     const freeGrouped = await prisma.roll.groupBy({
       // `entrySource`: ham ↔ yarı mamul statüden ayrılmaz (ikisi de STOCK).
       by: ["colorId", "width", "status", "entrySource"],
       where: {
-        shipmentId: null,
-        sackId: null,
-        itemId: params.itemId,
-        status: { in: [RollStatus.WAREHOUSE, RollStatus.STOCK] },
+        AND: [
+          { shipmentId: null, sackId: null, itemId: params.itemId },
+          { OR: [{ status: RollStatus.STOCK }, readyRollWhere(readyPolicy)] },
+        ],
       },
       _sum: { currentQty: true },
     });
@@ -1837,7 +1856,7 @@ export class OrderService extends BaseService {
     let freeSemiFinished = new Prisma.Decimal(0);
     for (const g of freeGrouped) {
       const qty = g._sum.currentQty ?? new Prisma.Decimal(0);
-      if (g.status === RollStatus.WAREHOUSE) {
+      if (g.status !== RollStatus.STOCK) {
         // Depo: renk + en BİREBİR.
         if ((g.colorId ?? null) !== colorId) continue;
         if (!widthEqual(g.width, width)) continue;

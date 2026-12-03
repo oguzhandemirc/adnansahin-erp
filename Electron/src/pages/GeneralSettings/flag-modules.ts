@@ -173,6 +173,7 @@ export const FLAG_MODULE: Readonly<Record<FlagRowKey | SystemSettingKey, FlagOwn
   // ulaşılamaz yapardı.
   pricingEnabled: "cekirdek",
   orderOneLinePerOrder: "cekirdek",
+  orderReadyIncludesSecondQuality: "cekirdek",
   customerBranchesEnabled: "cekirdek",
   duplicatesFuzzyEnabled: "cekirdek",
   duplicatesFuzzyThresholdPct: "cekirdek",
