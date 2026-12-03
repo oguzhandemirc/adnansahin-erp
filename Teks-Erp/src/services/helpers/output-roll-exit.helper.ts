@@ -25,6 +25,7 @@
 import { Prisma, QualityGradeRole, RollEntrySource, WarehouseEventType, type PrismaClient } from "@prisma/client";
 import { gradeRoleOf, qualityRolesWhere } from "./ready-roll.helper";
 import type { QualityRoles } from "./quality-role.helper";
+import { MOVEMENT_ASC } from "./warehouse-ledger.helper";
 
 type ReadDb = PrismaClient | Prisma.TransactionClient;
 
@@ -74,7 +75,7 @@ export async function loadExitLedgerRows(
       reversesMovementId: null,
       reversedBy: { none: {} },
     },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    orderBy: MOVEMENT_ASC,
     select: { rollId: true, qty: true, createdAt: true },
   });
   const out = new Map<string, { qty: Prisma.Decimal; at: Date }>();
