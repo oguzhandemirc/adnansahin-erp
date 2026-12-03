@@ -37,7 +37,7 @@ export function useTabShortcuts() {
       if (mod && !e.shiftKey && (e.key === "w" || e.key === "W")) {
         if (!s.activeId) return;
         e.preventDefault();
-        s.closeTab(s.activeId);
+        closeTabsWithUndo("self", s.activeId);
         return;
       }
 

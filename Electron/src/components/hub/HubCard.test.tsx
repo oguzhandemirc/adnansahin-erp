@@ -13,9 +13,13 @@ import { HubCard } from "./HubCard";
 
 const openTab = vi.fn();
 const navigateActive = vi.fn();
+// Sol tık yerinde gezinmesi kaydedilmemiş form kapısından (`unsaved-guard.ts`) geçer;
+// kapı store'u `getState()` ile okur — aktif sekme yok ⇒ doğrudan `navigateActive`.
 vi.mock("@/store/tabs", () => ({
-  useTabsStore: (sel: (s: { openTab: unknown; navigateActive: unknown }) => unknown) =>
-    sel({ openTab, navigateActive }),
+  useTabsStore: Object.assign(
+    (sel: (s: { openTab: unknown; navigateActive: unknown }) => unknown) => sel({ openTab, navigateActive }),
+    { getState: () => ({ tabs: [], activeId: null, openTab, navigateActive }) },
+  ),
 }));
 
 const card = () => screen.getByRole("button", { name: /Envanter/ });

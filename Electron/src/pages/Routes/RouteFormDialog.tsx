@@ -22,6 +22,7 @@ import {
 import type { ProductionRoute } from "./types";
 
 import { SimilarNamesWarning } from "@/components/forms/SimilarNamesWarning";
+import { useUnsavedChanges } from "@/components/layout/tabs/unsaved-changes";
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -87,6 +88,8 @@ export function RouteFormDialog({
     resolver: zodResolver(routeFormSchema as any) as unknown as Resolver<RouteFormValues>,
     defaultValues: buildDefaults(initial),
   });
+  // Yerinde gezinme / sekme kapatma bu formu sormadan ezmesin (`unsaved-guard.ts`).
+  useUnsavedChanges(open && form.formState.isDirty, "Rota formu");
 
   const [stepsError, setStepsError] = useState<string | null>(null);
   const [copySourceId, setCopySourceId] = useState<string | null>(null);

@@ -12,6 +12,7 @@ import {
 import type { ZodType } from "zod";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { useUnsavedChanges } from "@/components/layout/tabs/unsaved-changes";
 
 interface Props<TValues extends FieldValues> {
   open: boolean;
@@ -43,6 +44,8 @@ export function EntityFormDialog<TValues extends FieldValues>({
     resolver: zodResolver(schema as any) as unknown as Resolver<TValues>,
     defaultValues,
   });
+  // Yerinde gezinme / sekme kapatma bu formu sormadan ezmesin (`unsaved-guard.ts`).
+  useUnsavedChanges(open && form.formState.isDirty, title);
 
   useEffect(() => {
     if (open) form.reset(defaultValues);

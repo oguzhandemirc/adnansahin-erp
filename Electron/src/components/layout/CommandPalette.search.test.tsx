@@ -46,6 +46,9 @@ vi.mock("@/providers/PreferencesProvider", () => ({
 vi.mock("next-themes", () => ({ useTheme: () => ({ theme: "light", setTheme: vi.fn() }) }));
 
 const openTab = vi.fn();
+// Üst düzey açılış `useTopLevelOpen` üzerinden (sekme tercihi, 2026-12-03); mod/odak kararı
+// `tabs/use-tab-target.test.tsx`in sorusu — burada yalnız HANGİ hedefin açıldığı ölçülür.
+vi.mock("@/components/layout/tabs/use-tab-target", () => ({ useTopLevelOpen: () => openTab }));
 vi.mock("@/store/tabs", () => ({
   useTabsStore: (sel: (s: { openTab: unknown }) => unknown) => sel({ openTab }),
 }));

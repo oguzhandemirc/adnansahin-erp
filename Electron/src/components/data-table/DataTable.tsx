@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, type MutableRefObject, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useRef, type MutableRefObject, type ReactNode } from "react";
 import { flexRender, type ColumnDef, type Header, type Row, type Table as TanstackTable } from "@tanstack/react-table";
 import { toast } from "sonner";
 import {
@@ -151,6 +151,20 @@ export function DataTable<T>({
   const visibleColumnIds = table.getVisibleLeafColumns().map((c) => c.id).join(",");
   const columnDefs = table.options.columns;
 
+  // ⚠️ KARARLI SATIR HANDLER'LARI — LOAD-BEARING (2026-12-03). Sayfalar `rowContextMenu` /
+  // `onRowClick`i inline verir (8 sayfa); her ebeveyn render'ında yeni referans DataTableRow
+  // memo'sunu kırıyor, 1000+ satır × hücre + satır başına Radix ContextMenu yeniden çiziliyordu
+  // (saha 2026-12-03: Siparişler her sekme giriş/çıkışında kasıyordu). Fonksiyonlar ref'te,
+  // satıra [] bağımlı sarmalayıcı gider; varlık ayrı boolean (undefined↔tanımlı değişimi memo'yu
+  // doğru kırar). Menü İÇERİĞİ açılış anında güncel fonksiyonla hesaplanır (`RowMenuContent`).
+  // Bekçi: DataTable.rowMemo.test.tsx (negatif sonda ölçüldü).
+  const onRowClickRef = useRef(onRowClick);
+  onRowClickRef.current = onRowClick;
+  const rowContextMenuRef = useRef(rowContextMenu);
+  rowContextMenuRef.current = rowContextMenu;
+  const stableRowClick = useCallback((data: T) => onRowClickRef.current?.(data), []);
+  const stableRowMenu = useCallback((data: T) => rowContextMenuRef.current?.(data), []);
+
   // Sonsuz kaydırma: liste dibine gelince pagination.loadMore otomatik tetiklenir
   // ("Daha Fazla Yükle" butonu kaldırıldı). rootRef = kaydırma kapsayıcısı,
   // sentinelRef = tablonun sonundaki görünmez eleman.
@@ -298,8 +312,10 @@ export function DataTable<T>({
                         index={i}
                         isSelected={row.getIsSelected()}
                         selectable={selectable}
-                        onRowClick={onRowClick}
-                        rowContextMenu={rowContextMenu}
+                        hasRowClick={Boolean(onRowClick)}
+                        onRowClick={stableRowClick}
+                        hasRowMenu={Boolean(rowContextMenu)}
+                        rowContextMenu={stableRowMenu}
                         openTimer={openTimer}
                         selRef={selRef}
                         visibleColumnIds={visibleColumnIds}
@@ -394,8 +410,13 @@ interface DataTableRowProps<T> {
   index: number;
   isSelected: boolean;
   selectable: boolean;
-  onRowClick?: (row: T) => void;
-  rowContextMenu?: (row: T) => ReactNode;
+  /** Ebeveyn `onRowClick` verdi mi — `onRowClick` kendisi KARARLI sarmalayıcıdır. */
+  hasRowClick: boolean;
+  onRowClick: (row: T) => void;
+  /** Ebeveyn `rowContextMenu` verdi mi — `rowContextMenu` kendisi KARARLI sarmalayıcıdır
+   *  ve her çağrıda ebeveynin EN GÜNCEL fonksiyonunu çalıştırır. */
+  hasRowMenu: boolean;
+  rowContextMenu: (row: T) => ReactNode;
   openTimer: MutableRefObject<ReturnType<typeof setTimeout> | null>;
   selRef: MutableRefObject<string>;
   // Memo geçersizleştirme sinyalleri — gövdede doğrudan kullanılmaz, React.memo
@@ -419,7 +440,9 @@ function DataTableRowInner<T>({
   index,
   isSelected,
   selectable,
+  hasRowClick,
   onRowClick,
+  hasRowMenu,
   rowContextMenu,
   openTimer,
   selRef,
@@ -427,10 +450,10 @@ function DataTableRowInner<T>({
   const rowEl = (
     <TableRow
       data-state={isSelected ? "selected" : undefined}
-      className={cn("row-enter", onRowClick && "cursor-pointer")}
+      className={cn("row-enter", hasRowClick && "cursor-pointer")}
       style={{ animationDelay: `${Math.min(index, 10) * 25}ms` }}
       onClick={(e) => {
-        if (!onRowClick) return;
+        if (!hasRowClick) return;
         // Bekleyen açılışı HER tıkta iptal et — çift-tıkın 2. tıkı
         // (aşağıdaki guard'lardan erken çıksa bile) 1. tıkın
         // zamanlayıcısını öldürsün.
@@ -470,8 +493,9 @@ function DataTableRowInner<T>({
     </TableRow>
   );
 
-  const menu = rowContextMenu?.(row.original);
-  if (!menu) return rowEl;
+  // `null` dönen satır menüsüz kalır (ör. depoda olmayan çuval) — karar satır render'ında, içerik
+  // ise açılışta `RowMenuContent`te güncel fonksiyonla yeniden hesaplanır (bayat closure yok).
+  if (!hasRowMenu || !rowContextMenu(row.original)) return rowEl;
   return (
     <ContextMenu>
       <ContextMenuTrigger
@@ -485,10 +509,16 @@ function DataTableRowInner<T>({
       </ContextMenuTrigger>
       <ContextMenuContent>
         <SelectionCopyItem getText={() => selRef.current} />
-        {menu}
+        <RowMenuContent data={row.original} render={rowContextMenu} />
       </ContextMenuContent>
     </ContextMenu>
   );
+}
+
+/** Menü içeriği: Radix içeriği yalnız AÇIKKEN mount eder → her açılışta ebeveynin güncel
+ *  `rowContextMenu` closure'ı (izin, sayfa state'i) çalışır; memo'lu satır bayat menü göstermez. */
+function RowMenuContent<T>({ data, render }: { data: T; render: (row: T) => ReactNode }) {
+  return <>{render(data)}</>;
 }
 
 // memo + generic korunumu: memo default shallow karşılaştırması props için yeterli

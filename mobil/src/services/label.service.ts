@@ -47,7 +47,15 @@ export const labelService = {
   getRollNative: (
     rollId: string,
     kind: 'ROLL_RAW' | 'ROLL_FINISHED',
-    ctx?: { orderLineId?: string | null; customerId?: string | null; stock?: boolean; confirmScrap?: boolean },
+    ctx?: {
+      orderLineId?: string | null;
+      customerId?: string | null;
+      stock?: boolean;
+      confirmScrap?: boolean;
+      /** Kopya adedi (1..5, backend kıskacı). Verilmezse parametre GİTMEZ →
+       *  backend sistem ayarını (`labelCopies`) basar — bugünkü davranış. */
+      copies?: number;
+    },
     rasterCapable?: boolean,
   ): Promise<{ content: string; encoding: 'text' | 'base64'; language: string }> => {
     const params = {
@@ -56,6 +64,7 @@ export const labelService = {
       ...(ctx?.customerId ? { customerId: ctx.customerId } : {}),
       ...(ctx?.stock ? { stock: '1' } : {}),
       ...(ctx?.confirmScrap ? { confirmScrap: '1' } : {}),
+      ...(ctx?.copies != null ? { copies: String(ctx.copies) } : {}),
     };
     // rasterCapable (mobileRasterEnabled) → encoding=b64: backend cihazın rasterMode'unu
     // ONURLANDIRIR → raster GW bitmap (ya da komut), ikisi de base64 byte olarak JSON döner.

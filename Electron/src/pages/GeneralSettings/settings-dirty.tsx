@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect } from "react";
+import { useUnsavedChanges } from "@/components/layout/tabs/unsaved-changes";
 
 /**
  * Aktif ayar sekmesinin "kaydedilmemiş değişiklik var mı" bilgisini sayfaya taşır.
@@ -13,6 +14,9 @@ export const SettingsDirtyProvider = SettingsDirtyContext.Provider;
 /** Bir ayar bölümü, taslak kirlilik durumunu buradan bildirir. */
 export function useRegisterSettingsDirty(dirty: boolean): void {
   const register = useContext(SettingsDirtyContext);
+  // Aynı kirlilik sekme defterine de yazılır: menüden yerinde gezinme / sekme
+  // kapatma ayar taslağını sormadan ezmesin (`components/layout/tabs/unsaved-guard.ts`).
+  useUnsavedChanges(dirty, "Ayarlar");
   useEffect(() => {
     register(dirty);
     return () => register(false);

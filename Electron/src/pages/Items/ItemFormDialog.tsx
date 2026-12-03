@@ -40,6 +40,7 @@ import { ITEM_SHIPMENTS_TAB, ItemCardTabs } from "./ItemCardTabs";
 import { RecordInfoButton } from "@/components/RecordInfoButton";
 import { SimilarNamesWarning } from "@/components/forms/SimilarNamesWarning";
 import { loadAllForPicker } from "@/lib/picker-loader";
+import { useUnsavedChanges } from "@/components/layout/tabs/unsaved-changes";
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -86,6 +87,8 @@ export function ItemFormDialog({
     resolver: zodResolver(schema) as Resolver<ItemFormValues>,
     defaultValues: defaults,
   });
+  // Yerinde gezinme / sekme kapatma bu formu sormadan ezmesin (`unsaved-guard.ts`).
+  useUnsavedChanges(open && form.formState.isDirty, "Ürün formu");
 
   useEffect(() => {
     if (open) {

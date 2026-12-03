@@ -25,6 +25,7 @@ import {
 import { RawCodePanel } from "../RawCodePanel";
 import { TemplateTestPrintDialog } from "../TemplateTestPrintDialog";
 import { useEditorState } from "./useEditorState";
+import { useUnsavedChanges } from "@/components/layout/tabs/unsaved-changes";
 import { useCanvasLint } from "./useCanvasLint";
 import { CanvasStage } from "./CanvasStage";
 import { ElementPalette, fieldLabel } from "./ElementPalette";
@@ -68,6 +69,7 @@ export function LabelStudioPage() {
   const [testPrintOpen, setTestPrintOpen] = useState(false);
 
   const state = useEditorState();
+  useUnsavedChanges(state.dirty, "Etiket tasarımı");
   const canvas = {
     widthMm: activeVariant?.widthMm ?? 100,
     heightMm: activeVariant?.heightMm ?? 60,

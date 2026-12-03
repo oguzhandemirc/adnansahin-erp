@@ -38,6 +38,7 @@ import type { Item } from "@/pages/Items/types";
 import type { Customer } from "@/pages/Customers/types";
 import type { LabelCustomerContext } from "@/services/labelService";
 import { rollService, type InitialEntryPayload } from "./service";
+import { useUnsavedChanges } from "@/components/layout/tabs/unsaved-changes";
 
 // Radix Select boş string value kabul etmez → "Belirsiz" için sentinel.
 const QUALITY_NONE = "__none__";
@@ -156,6 +157,8 @@ export function ManualEntryDialog({ open, onOpenChange, target = "RAW_STOCK", on
     resolver: zodResolver(schema) as Resolver<FormValues>,
     defaultValues: defaults,
   });
+  // Yerinde gezinme / sekme kapatma bu formu sormadan ezmesin (`unsaved-guard.ts`).
+  useUnsavedChanges(open && form.formState.isDirty, "Manuel top girişi");
 
   // İdempotency anahtarı — mantıksal deneme başına (kk1.md). Timeout sonrası
   // tekrar basış aynı token'ı gönderir → backend cached top döner (hayalet stok

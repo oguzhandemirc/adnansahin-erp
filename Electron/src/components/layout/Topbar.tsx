@@ -19,9 +19,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuthStore } from "@/store/auth";
 import { ChangePasswordDialog } from "@/components/auth/ChangePasswordDialog";
-import { useTabsStore } from "@/store/tabs";
 import { useRoleAccess } from "@/hooks/useRoleAccess";
 import { upperTr } from "../../lib/tr-case";
+import { guardedLogout, guardedNavigateActive } from "@/components/layout/tabs/unsaved-guard";
 
 interface Props {
   onToggleSidebar: () => void;
@@ -45,7 +45,6 @@ export function Topbar({ onToggleSidebar, onOpenCommand }: Props) {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const { isAdmin, permissions } = useRoleAccess();
-  const navigateActive = useTabsStore((s) => s.navigateActive);
   const [passwordOpen, setPasswordOpen] = useState(false);
 
   return (
@@ -125,7 +124,7 @@ export function Topbar({ onToggleSidebar, onOpenCommand }: Props) {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => navigateActive("/settings")}>
+            <DropdownMenuItem onSelect={() => guardedNavigateActive("/settings")}>
               <Settings className="mr-2 h-4 w-4" /> Kullanıcı Tercihleri
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setPasswordOpen(true)}>
@@ -134,7 +133,7 @@ export function Topbar({ onToggleSidebar, onOpenCommand }: Props) {
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onSelect={() => {
-                void logout().then(() => (window.location.hash = "#/login"));
+                guardedLogout(() => void logout().then(() => (window.location.hash = "#/login")));
               }}
             >
               <LogOut className="mr-2 h-4 w-4" /> Çıkış

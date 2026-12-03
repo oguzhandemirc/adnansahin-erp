@@ -22,9 +22,10 @@
 // "yenile"ye basmak zorunda kalır (2026-08-04'te `RecentOutputModal`'da
 // birebir bu yaşandı).
 // =============================================================================
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, ScrollView } from 'react-native';
 import { Text, Icon, IconButton, TouchableRipple, ActivityIndicator } from 'react-native-paper';
+import Animated, { LinearTransition } from 'react-native-reanimated';
 import { useQuery } from '@tanstack/react-query';
 
 import { tamburService } from '../../../services/tambur.service';
@@ -32,6 +33,10 @@ import { useDeviceSettingsStore } from '../../../store/deviceSettingsStore';
 import type { QualityGrade, Roll } from '../../../types/models';
 import { nonFirstGradeBadge } from '../../../utils/qualityRole';
 import { palette } from '../../../theme/tokens';
+import { durations } from '../../../theme/motion';
+import ReprintCopiesPanel from './ReprintCopiesPanel';
+import ReprintPrintButton from './ReprintPrintButton';
+import { useTamburReprintCopies } from './useTamburReprintCopies';
 
 /** "SS:dd" — panelde tarih GEREKMEZ: kapsam zaten tek iş emri. */
 function hhmm(v: string | Date | null | undefined): string {
@@ -52,8 +57,10 @@ export default function WorkOrderOutputPanel({
   /** Kalite kataloğu (ekranın ZATEN çektiği) — satırdaki A1/fire rozeti için.
    *  1. kalite (rol FIRST) rozet almaz; rozet etiket durumundan bağımsızdır. */
   grades: readonly QualityGrade[];
-  /** Etiketi yeniden bas — parent'ın yazıcı akışına verir. */
-  onPrint: (roll: Roll) => void;
+  /** Etiketi yeniden bas — parent'ın yazıcı akışına verir. `copies` YALNIZ
+   *  kullanıcının kayıtlı tekrar basma tercihi varken dolu gelir; undefined =
+   *  bugünkü davranış (backend sistem ayarındaki adedi basar). */
+  onPrint: (roll: Roll, copies?: number) => void;
   /** Geri alma önizlemesini aç (yıkıcı-işlem kuralı: onaysız iptal yok). */
   onUndo: (roll: Roll) => void;
 }) {
@@ -98,10 +105,32 @@ export default function WorkOrderOutputPanel({
   const collapsed = useDeviceSettingsStore((st) => st.tamburOutputCollapsed);
   const setCollapsed = useDeviceSettingsStore((st) => st.setTamburOutputCollapsed);
 
+  // TEKRAR BASMA ADEDİ (2026-12-03): yazıcı tuşuna basılı tut → adet paneli;
+  // kaydedilen adet bu KULLANICININ sonraki her kısa dokunuşunda basılır.
+  const reprint = useTamburReprintCopies();
+  const [copiesRollId, setCopiesRollId] = useState<string | null>(null);
+  const rowY = useRef(new Map<string, number>());
+
+  const toggleCopiesPanel = (rollId: string) => {
+    const opening = copiesRollId !== rollId;
+    setCopiesRollId(opening ? rollId : null);
+    // Satırı listenin tepesine getir — panel altında açılır, aşağıdaki bir
+    // satırda görünmeden kalmasın.
+    const y = rowY.current.get(rollId);
+    if (opening && y != null) listRef.current?.scrollTo({ y, animated: true });
+  };
+  const saveCopies = async (roll: Roll, copies: number | null, andPrint: boolean) => {
+    if (!(await reprint.saveCopies(copies))) return; // hata toast'ı hook'ta; panel açık kalır
+    setCopiesRollId(null);
+    if (andPrint) onPrint(roll, copies ?? undefined);
+  };
+
   if (!workOrderId) return null;
 
   return (
-    <View style={s.wrap}>
+    // Adet paneli açıkken tavan geçici yükselir: 260'ta panel (≈190 px) satırla
+    // birlikte sığmıyor ve "Kaydet" görünmeden kalırdı. Kapanınca eski tavan.
+    <View style={[s.wrap, copiesRollId != null && s.wrapExpanded]}>
       {/* Başlık satırının TAMAMI aç/kapa tetiğidir (eldivenli parmak için
           geniş hedef); sağdaki yenile tuşu kendi dokunuşunu yutar. */}
       <TouchableRipple
@@ -152,6 +181,17 @@ export default function WorkOrderOutputPanel({
           <Text style={s.totalValue}>{totals.meters.toFixed(1)}</Text>
           <Text style={s.totalLabel}>m basılan</Text>
         </View>
+        {/* KEŞFEDİLEBİLİRLİK: basılı tutma görünmez bir jesttir. Kullanıcı kendi
+            adedini kaydedene dek küçük ipucu durur; kaydedince rozet zaten
+            "ayarlı" görünür ve ipucu yer kaplamaz. */}
+        {reprint.source === 'system' ? (
+          <View style={s.hint} testID="reprint-copies-hint">
+            <Icon source="gesture-tap-hold" size={14} color={palette.slate[500]} />
+            <Text style={s.hintText} numberOfLines={1}>
+              Yazıcıya basılı tut: adet
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {q.isLoading ? (
@@ -173,7 +213,12 @@ export default function WorkOrderOutputPanel({
             // ⚠️ SATIRA DOKUNMAK BASKI DEĞİL (2026-08-12 saha şikâyeti: listeye
             // her dokunuş kâğıt bastırıyordu). Baskı YALNIZ yazıcı tuşundan —
             // satırın kendisi pasif; tuşlar eldiven boyuna büyütüldü.
-            <View key={r.id} style={s.row}>
+            <Animated.View
+              key={r.id}
+              style={s.row}
+              layout={LinearTransition.duration(durations.fast)}
+              onLayout={(e) => rowY.current.set(r.id, e.nativeEvent.layout.y)}
+            >
               <View style={s.rowInner}>
                 <Text style={s.rowTime}>{hhmm(r.createdAt)}</Text>
                 <Text style={s.rowBarcode} numberOfLines={1}>
@@ -190,15 +235,14 @@ export default function WorkOrderOutputPanel({
                   </View>
                 )}
                 <Text style={s.rowQty}>{Number(r.initialQty ?? 0).toFixed(1)} m</Text>
-                <IconButton
-                  icon="printer"
-                  size={26}
-                  iconColor="#1e40af"
-                  containerColor="#eef2ff"
-                  mode="contained-tonal"
-                  onPress={() => onPrint(r)}
-                  style={s.rowBtn}
-                  accessibilityLabel="Etiketi bas"
+                {/* Kısa dokunuş: kayıtlı tercih varsa o adet, yoksa parametresiz
+                    (sistem ayarı — bugünkü davranış). */}
+                <ReprintPrintButton
+                  rollId={r.id}
+                  shown={reprint.shown}
+                  source={reprint.source}
+                  onPress={() => onPrint(r, reprint.copies)}
+                  onLongPress={() => toggleCopiesPanel(r.id)}
                 />
                 <IconButton
                   icon="undo-variant"
@@ -211,7 +255,17 @@ export default function WorkOrderOutputPanel({
                   accessibilityLabel="Geri al"
                 />
               </View>
-            </View>
+              {copiesRollId === r.id ? (
+                <ReprintCopiesPanel
+                  initial={reprint.shown}
+                  systemCopies={reprint.systemCopies}
+                  hasUserPref={reprint.source === 'user'}
+                  saving={reprint.saving}
+                  onSave={(copies, andPrint) => void saveCopies(r, copies, andPrint)}
+                  onClose={() => setCopiesRollId(null)}
+                />
+              ) : null}
+            </Animated.View>
             );
           })}
         </ScrollView>
@@ -232,6 +286,7 @@ const s = StyleSheet.create({
     // altında kalabilir bir kısmı sorun değil".
     maxHeight: 260,
   },
+  wrapExpanded: { maxHeight: 440 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -300,6 +355,8 @@ const s = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   rowBtn: { margin: 0, marginVertical: 4, width: 48, height: 48, borderRadius: 10 },
+  hint: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 'auto', flexShrink: 1 },
+  hintText: { fontSize: 12, color: palette.slate[500], fontWeight: '600' },
   empty: { paddingVertical: 18, alignItems: 'center' },
   emptyText: { fontSize: 13, color: '#94a3b8' },
 });

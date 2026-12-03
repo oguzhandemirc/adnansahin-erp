@@ -1,14 +1,23 @@
-import { memo, useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { memo, useEffect, useState } from "react";
 import { LayoutGrid } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTabsStore, type TabItem } from "@/store/tabs";
 import { TabStrip } from "./TabStrip";
+import { UnsavedChangesDialog } from "./UnsavedChangesDialog";
 import { TabRouter } from "./TabRouter";
-import { TabActiveProvider, TabIdProvider } from "./tab-active";
+import { ActiveTabSourceProvider, TabActiveProvider, TabIdProvider, type ActiveTabSource } from "./tab-active";
 import { TabPortalProvider } from "./tab-portal";
+import { useRefetchStaleOnTabActivate } from "./tab-refetch";
 
 const HOME_PATH = "/";
+
+/** Etkin sekmenin render tetiklemeyen kaynağı (sabit değer → sağlayıcı kimseyi yeniden çizmez). */
+const activeTabSource: ActiveTabSource = {
+  subscribe: (cb) =>
+    useTabsStore.subscribe((s, prev) => {
+      if (s.activeId !== prev.activeId) cb(s.activeId);
+    }),
+};
 
 /**
  * Sekme barındırıcı. Açık tüm sekmeler aynı anda mount kalır; yalnız aktif olan
@@ -31,12 +40,15 @@ export function TabHost() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <TabStrip />
-      <div className="relative min-h-0 flex-1">
-        {tabs.map((tab) => (
-          <TabPane key={tab.id} tab={tab} active={tab.id === activeId} />
-        ))}
-        {tabs.length === 0 && <EmptyTabs onOpen={() => openTab(HOME_PATH)} />}
-      </div>
+      <UnsavedChangesDialog />
+      <ActiveTabSourceProvider value={activeTabSource}>
+        <div className="relative min-h-0 flex-1">
+          {tabs.map((tab) => (
+            <TabPane key={tab.id} tab={tab} active={tab.id === activeId} />
+          ))}
+          {tabs.length === 0 && <EmptyTabs onOpen={() => openTab(HOME_PATH)} />}
+        </div>
+      </ActiveTabSourceProvider>
     </div>
   );
 }
@@ -93,20 +105,4 @@ function EmptyTabs({ onOpen }: { onOpen: () => void }) {
       </button>
     </div>
   );
-}
-
-/**
- * SEKMEYE DÖNÜŞ = SAYFAYA DÖNÜŞ (K21, 2026-09-23): sekmeler kapanana kadar bağlı kaldığı için
- * `refetchOnMount` dönüşte hiç tetiklenmiyor; başka istemcinin kaydı sekme açık kaldıkça
- * görünmüyordu (e2e TZ sondası). Etkin sekme değişince BAYAT (tazelik süresini aşmış) ve etkin
- * sorgular yeniden çekilir — taze olanlar çekilmez, yani 30 sn içindeki gidip gelmeler bedelsiz.
- */
-function useRefetchStaleOnTabActivate(activeId: string | null): void {
-  const qc = useQueryClient();
-  const prevId = useRef(activeId);
-  useEffect(() => {
-    if (prevId.current === activeId) return;
-    prevId.current = activeId;
-    void qc.refetchQueries({ type: "active", stale: true });
-  }, [activeId, qc]);
 }

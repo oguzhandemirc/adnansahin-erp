@@ -16,6 +16,11 @@ import { usePreferences } from "@/providers/PreferencesProvider";
 import { resolveVisibility, toStoredVisibility } from "@/lib/table-visibility";
 import { usePersistedTableFilters } from "@/hooks/usePersistedTableFilters";
 import type { TableFilterPersistConfig } from "@/components/data-table/filter-row/filter-persist";
+import { OWN_TAB_REFRESH_META, useRefetchStaleOnOwnTabActivate } from "@/components/layout/tabs/tab-refetch";
+import { useTrimInfiniteOnLeave } from "@/hooks/useTrimInfiniteOnLeave";
+
+/** Liste sorgusunun tazelik penceresi (bkz. aşağıdaki `staleTime` notu). */
+const LIST_STALE_MS = 15_000;
 
 interface Options<T> {
   queryKey: string;
@@ -211,8 +216,9 @@ export function useDataTable<T>({
     [baseKey.filters, baseKey.search, baseKey.dateField, baseKey.dateFrom, baseKey.dateTo],
   );
 
+  const listQueryKey = [...(queryKeyParts ?? [queryKey]), baseKey];
   const query = useInfiniteQuery({
-    queryKey: [...(queryKeyParts ?? [queryKey]), baseKey],
+    queryKey: listQueryKey,
     queryFn: ({ pageParam }) =>
       fetchFn({
         cursor: pageParam,
@@ -235,8 +241,14 @@ export function useDataTable<T>({
     // query remount'ta YÜKLÜ TÜM SAYFALARI seri çeker — 9 sayfalık Envanter'de sekme
     // içi her git-gel 9 istek. 15 sn'lik tazelik penceresi bunu 0'a indirir; mutasyon
     // tazeliği etkilenmez (invalidate staleTime'dan bağımsız olarak refetch tetikler).
-    staleTime: 15_000,
+    staleTime: LIST_STALE_MS,
+    // Sekme geçişi tazelemesini global TabHost DEĞİL bu liste kendi sekmesinde yapar (2026-12-03):
+    // gizli sekmedeki liste her geçişte yüklü tüm sayfalarını seri çekiyordu. `tab-refetch.ts`.
+    meta: { [OWN_TAB_REFRESH_META]: true },
   });
+  useRefetchStaleOnOwnTabActivate(listQueryKey, LIST_STALE_MS);
+  // Ayrılınca (aynı sekmede başka sayfaya geçiş) gözlemcisiz önbellek ilk sayfaya iner.
+  useTrimInfiniteOnLeave(listQueryKey);
 
   const { reportListResult } = persist;
   useEffect(() => {

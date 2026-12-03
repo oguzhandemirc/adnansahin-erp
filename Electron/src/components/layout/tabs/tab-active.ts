@@ -30,3 +30,22 @@ export const TabIdProvider = TabIdContext.Provider;
 export function useTabId(): string | null {
   return useContext(TabIdContext);
 }
+
+/**
+ * Etkin sekme kimliğinin RENDER TETİKLEMEYEN kaynağı (2026-12-03): okuyan bileşen sekme
+ * geçişinde yeniden çizilmez, yalnız effect içinde abone olur. TabHost sabit bir değerle
+ * (`useTabsStore` üstüne) sağlar; `@/store/tabs`ı doğrudan import etmek içerik sayfalarından
+ * store → tab-routers → content-routes döngüsü kurardı. Sekme sistemi dışında `null`.
+ */
+export interface ActiveTabSource {
+  /** Etkin sekme DEĞİŞİNCE yeni kimlikle çağrılır; dönen fonksiyon aboneliği bırakır. */
+  subscribe: (cb: (activeId: string | null) => void) => () => void;
+}
+
+const ActiveTabSourceContext = createContext<ActiveTabSource | null>(null);
+
+export const ActiveTabSourceProvider = ActiveTabSourceContext.Provider;
+
+export function useActiveTabSource(): ActiveTabSource | null {
+  return useContext(ActiveTabSourceContext);
+}

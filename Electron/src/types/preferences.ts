@@ -9,6 +9,15 @@
 
 export type ThemePref = "light" | "dark" | "system";
 export type DensityPref = "comfortable" | "compact";
+/** Üst düzey gezinmenin sol tık davranışı — bkz. `AppPreferences.tabs.openMode`. */
+export type TabOpenMode = "same" | "new";
+/** Tercih yokken (yeni hesap, yüklenmeden önce) geçerli mod. */
+export const DEFAULT_TAB_OPEN_MODE: TabOpenMode = "same";
+
+/** Bozuk/eksik değeri varsayılana düşürür (blob gevşek doğrulanır). */
+export function resolveTabOpenMode(prefs: AppPreferences | null | undefined): TabOpenMode {
+  return prefs?.tabs?.openMode === "new" ? "new" : DEFAULT_TAB_OPEN_MODE;
+}
 
 export interface SavedView {
   id: string;
@@ -80,6 +89,20 @@ export interface AppPreferences {
     /** "Excel (stok kalemi bazında)" modalının son seçimi — şekli `stock-line-export/options.ts`
      *  sahiplenir ve okurken süzer (bozuk/eski → varsayılan); burada bilerek `unknown`. */
     stockLineExport?: unknown;
+  };
+  /** Sekme tercihleri. */
+  tabs?: {
+    /**
+     * Menü / komut paleti / bildirim gibi ÜST DÜZEY gezinmede sol tık nerede açar:
+     *   same — aynı sekmede (yol başka sekmede açıksa ona odaklanır); varsayılan
+     *   new  — yol açıksa odaklanır, değilse yeni sekme (2026-08-17 davranışı)
+     * Ctrl/Cmd/Shift + tık, orta tık ve sağ tık her iki modda yeni sekme açar.
+     *
+     * ⚠️ Varsayılan `same` BUGÜNKÜ davranış DEĞİL — bayrak kuralına bilinçli istisna:
+     * kullanıcı 2026-12-03'te varsayılanın tek sekme olmasını açıkça istedi
+     * ("her tıkladığımda yeni sekme açıyor"). Eski davranış bu tercihle geri gelir.
+     */
+    openMode?: TabOpenMode;
   };
   // NOT: `scanner`, `labelPrinter`, `scaleDevice` — makineye bağlı donanım
   // ayarları — bilerek burada DEĞİL. `@/lib/machine-config` (secure-store,

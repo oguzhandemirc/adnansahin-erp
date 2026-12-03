@@ -8,10 +8,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useTabsStore } from "@/store/tabs";
 import { useDestekStore } from "./destek-store";
 import { badgeText } from "./unread";
 import { startReport } from "./useDestekShell";
+import { guardedNavigateActive } from "@/components/layout/tabs/unsaved-guard";
 
 const IS_MAC = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
 export const REPORT_SHORTCUT_LABEL = IS_MAC ? "⌘⇧B" : "Ctrl+Shift+B";
@@ -21,7 +21,6 @@ export function DestekTopbarButton() {
   const enabled = useDestekStore((s) => s.enabled);
   const unread = useDestekStore((s) => s.unreadMine);
   const unreadTenant = useDestekStore((s) => s.unreadTenant);
-  const navigateActive = useTabsStore((s) => s.navigateActive);
   if (!enabled) return null;
   const badge = badgeText(unread);
   // Firmanın kapsamı kişinin kendi taleplerini de içerir: toplamak çift sayardı.
@@ -52,7 +51,7 @@ export function DestekTopbarButton() {
           <MessageSquareWarning className="mr-2 h-4 w-4" /> Sorun bildir
           <span className="ml-auto text-[10px] tracking-wide text-muted-foreground">{REPORT_SHORTCUT_LABEL}</span>
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => navigateActive("/destek")}>
+        <DropdownMenuItem onSelect={() => guardedNavigateActive("/destek")}>
           <Inbox className="mr-2 h-4 w-4" /> Destek talepleri
           {total > 0 && (
             <span className="ml-auto rounded-full bg-destructive px-1.5 text-[10px] font-semibold text-destructive-foreground">

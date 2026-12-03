@@ -1,10 +1,16 @@
 import { toast } from "sonner";
 import { useTabsStore } from "@/store/tabs";
 import type { CloseScope } from "./tab-close";
+import { guardTabClose } from "./unsaved-guard";
 
-/** Toplu kapatma (menü / "Tümünü kapat" / Ctrl+Shift+W) TEK kapı: ≥2 sekme kapandıysa "Geri al"lı bildirim.
- *  Tekli kapatma bildirimsizdir (X ile aynı davranış). */
+/** Kullanıcının başlattığı HER sekme kapatmanın tek kapısı (×, orta tık, Ctrl+W, sağ tık menüsü,
+ *  "Tümünü kapat", Ctrl+Shift+W). Kapanacaklar arasında kaydedilmemiş formlu sekme varsa önce onay
+ *  ister (`unsaved-guard.ts`); ≥2 sekme kapandıysa "Geri al"lı bildirim. Tekli kapatma bildirimsizdir. */
 export function closeTabsWithUndo(scope: CloseScope, anchorId?: string | null): void {
+  guardTabClose(scope, anchorId ?? null, () => closeNow(scope, anchorId));
+}
+
+function closeNow(scope: CloseScope, anchorId?: string | null): void {
   const store = useTabsStore.getState();
   const before = store.lastBulkClose;
   store.closeTabs(scope, anchorId);
