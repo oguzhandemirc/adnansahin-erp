@@ -3,10 +3,11 @@ import { View, StyleSheet } from 'react-native';
 import { Button, Icon, IconButton, Text, TouchableRipple } from 'react-native-paper';
 import { useQuery } from '@tanstack/react-query';
 import { SackRollLine } from './SackRollLine';
-import { colors, palette, radius, spacing, typography } from '../../../theme';
+import { colors, radius, spacing, typography } from '../../../theme';
 import { packingService, type PoolSack, type PoolSackSwatch } from '../../../services/packing.service';
 import { sackRowKgText, sackRowMetaLead, sackRowMetaText } from './lotShip';
 import { MISMATCH_FOOT, sackMismatchView, sackTagChips } from './sackOps';
+import { InfoStrip, MismatchStrip } from './MismatchStrip';
 
 // =============================================================================
 // Paketleme PARTİ görünümünün kompakt çuval satırı — varsayılan KAPALI.
@@ -54,18 +55,17 @@ function MismatchBanner({ sackId, rollCount }: { sackId: string; rollCount: numb
   return (
     <View style={styles.bannerWrap} testID={`lot-sack-mismatch-${sackId}`}>
       {v.warning ? (
-        <View style={styles.warnBox}>
-          <Text style={styles.warnTitle}>⚠ {v.warning.title}</Text>
-          {v.warning.lines.map((l) => (
-            <Text key={l.key} style={styles.warnLine}>
-              <Text style={styles.mono}>{l.barcode}</Text> — {l.message}
-            </Text>
-          ))}
-          {v.warning.more > 0 ? <Text style={styles.warnLine}>… ve {v.warning.more} top daha</Text> : null}
-          <Text style={styles.warnFoot}>{MISMATCH_FOOT}</Text>
-        </View>
+        <MismatchStrip
+          title={v.warning.title}
+          lines={v.warning.lines}
+          more={v.warning.more}
+          info={v.info}
+          foot={MISMATCH_FOOT}
+          testID={`lot-sack-mismatch-strip-${sackId}`}
+        />
+      ) : v.info ? (
+        <InfoStrip text={v.info} testID={`lot-sack-mismatch-info-${sackId}`} />
       ) : null}
-      {v.info ? <Text style={styles.infoBox}>{v.info}</Text> : null}
     </View>
   );
 }
@@ -269,13 +269,7 @@ const styles = StyleSheet.create({
   rollBarLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs },
   rollBarLinkText: { fontSize: typography.size.sm, fontWeight: '700', color: colors.brand },
   rollBarBtn: { minHeight: 44 },
-  bannerWrap: { gap: spacing.xs, paddingVertical: spacing.xs },
-  warnBox: { borderWidth: 1, borderColor: palette.amber[500], backgroundColor: palette.amber[50], borderRadius: radius.md, padding: spacing.sm, gap: 2 },
-  warnTitle: { fontSize: typography.size.sm, fontWeight: '700', color: colors.warningText },
-  warnLine: { fontSize: typography.size.xs, color: colors.text },
-  warnFoot: { fontSize: typography.size.xs, color: colors.textSecondary, marginTop: 2 },
-  infoBox: { fontSize: typography.size.xs, color: colors.textSecondary, backgroundColor: colors.surfaceMuted, borderRadius: radius.md, padding: spacing.sm },
-  mono: { fontFamily: 'monospace' },
+  bannerWrap: { paddingVertical: spacing.xs },
   swatchTitle: { fontSize: typography.size.sm, fontWeight: '600', color: colors.text },
   swatchCode: { fontFamily: 'monospace', fontSize: typography.size.xs, color: colors.textMuted, marginTop: 1 },
   empty: { fontSize: typography.size.xs, color: colors.textMuted, fontStyle: 'italic', paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
