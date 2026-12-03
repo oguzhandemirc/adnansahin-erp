@@ -185,6 +185,9 @@ const BEKLENEN_ISTISNA_DOSYALARI = new Set<string>([
  */
 const BEKLENEN_SQL_DOSYALARI = new Set<string>([
   "src/cloud-sync/catalog-facts.ts", // WO_OF_ORDER_LINES · WO_OF_ORDERS — açık bağın iş emrini buluta yeniden gönderir
+  // Yanlış siparişe sayılmış sevk tahsisinin ADAY kümesi (2026-12-03): top → İE → AÇIK bağlı kalem;
+  // MATERIALIZED CTE'li tek sorgu (liste + düzeltme tx doğrulaması paylaşır), Prisma'ya çevrilemez.
+  "src/services/helpers/misallocation-candidates.helper.ts",
 ]);
 
 function astKontrolleri(): void {

@@ -76,6 +76,10 @@ export async function loadMisallocationRows(
       FROM sack_allocations a
       JOIN sacks s ON s.id = a."sackId"
       JOIN shipments sh ON sh.id = s."shipmentId" AND sh.status = 'DISPATCHED'::"ShipmentStatus"
+      -- aktif-kalem-muaf: KAYNAK kalem GEÇMİŞtir — tahsisin ŞU AN yazıldığı kalem. Kısmen sevkli kalem
+      -- "kalanı iptal" edilebilir, sevkli metre ve tahsisi yerinde kalır; o tahsis yanlış yazılmışsa
+      -- da listelenmeli ve taşınabilmeli (süzülse ids kipi satır döndürmez → ALLOCATION_STALE).
+      -- HEDEF kalemler (agg) iptali dışlar. [bekçi: test_shipment_allocation_correction §11]
       JOIN order_lines cl ON cl.id = a."orderLineId"
       WHERE a."clearedAt" IS NULL ${filterSql}
     ),

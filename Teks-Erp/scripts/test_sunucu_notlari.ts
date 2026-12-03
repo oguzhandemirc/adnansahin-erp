@@ -106,6 +106,10 @@ const OTOMATIK_YAZIMLAR: readonly { yer: string; sinif: Sinif; zarfUyarisi: bool
   // ve sevk sonrası sipariş bağlama penceresi (açılınca + sipariş seçimi değişince).
   { yer: "Electron/src/pages/Operations/SackContentEdit/ProducedForNotice.tsx::sackHubService.previewShipment", sinif: "PREVIEW_ON_OPEN", zarfUyarisi: false },
   { yer: "Electron/src/pages/Operations/Shipments/detail/LinkOrdersDialog.tsx::sackHubService.previewShipment", sinif: "PREVIEW_ON_OPEN", zarfUyarisi: false },
+  // Sevk Tahsis Onarımı → "Yanlış siparişe sayılan sevkler" önizlemesi (2026-12-03): pencere açılınca
+  // (seçili taşımalar değişince) `POST /shipping/repair/misallocated/preview`. Yan etkisiz: aynı motor
+  // tx içinde koşar ve `PreviewRollback` ile GERİ SARILIR — makbuz, irsaliye sürümü, audit yok; zarfta `warnings` yok.
+  { yer: "Electron/src/pages/Operations/AllocationRepair/MisallocationPreviewDialog.tsx::misallocatedService.preview", sinif: "PREVIEW_ON_OPEN", zarfUyarisi: false },
   { yer: "Electron/src/pages/Operations/WorkOrders/CoveragePanel.tsx::workOrderService.getCoverage", sinif: "PREVIEW_ON_OPEN", zarfUyarisi: false },
   { yer: "Electron/src/pages/Operations/WorkOrders/ManualMoveModal.tsx::workOrderService.getManualMovePreview", sinif: "PREVIEW_ON_OPEN", zarfUyarisi: false },
   { yer: "Electron/src/providers/PreferencesProvider.tsx::savePreferences", sinif: "AUTOSAVE", zarfUyarisi: false },

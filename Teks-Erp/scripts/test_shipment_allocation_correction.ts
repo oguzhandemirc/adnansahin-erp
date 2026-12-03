@@ -20,6 +20,7 @@
 //               + v2 (SONRASI); basılmışta yalnız v+1
 // §10 TAVAN   — uygulama isteği başına en çok CORRECTION_MAX_SHIPMENTS_PER_APPLY sevkiyat (aşan 400
 //               TOO_MANY_SHIPMENTS, yazmaz); önizleme tavansız; parçalı gönderim kabul
+// §11 İPTAL KAYNAK — kısmen sevkli + "kalanı iptal" edilmiş kalemdeki yanlış tahsis listelenir ve taşınır
 // =============================================================================
 // ⭐ NEGATİF SONDALAR (2026-12-03, ölçüldü; her biri md5 ile geri alındı):
 //   1) clearAllocationsByIdTx where'inden `...ACTIVE_SACK_ALLOCATION` kaldır → §7 KIRMIZI
@@ -29,12 +30,15 @@
 //   5) loadAllocationCorrectedMark hep null dönsün → §8 iki satır KIRMIZI
 //   6) correctTx'te `onLocked` (ensureBaselineVersionTx) çağrısını kaldır → §9 basılmamış KIRMIZI (yalnız v1)
 //   7) applyMisallocationCorrection'dan sevkiyat tavanı kontrolünü kaldır → §10 KIRMIZI
+//   8) helper `base` CTE'sinde kaynak kaleme `AND cl."cancelledAt" IS NULL` ekle → §11 iki satır KIRMIZI
+//      (satır listelenmez; düzeltme 409 ALLOCATION_STALE)
 // =============================================================================
 import { randomUUID } from "node:crypto";
 import { ItemType, RollStatus } from "@prisma/client";
 import prisma, { pool } from "../src/lib/prisma";
 import { ShippingService } from "../src/services/shipping.service";
 import { listMisallocatedAllocations } from "../src/services/misallocated-allocation.service";
+import { orderService } from "../src/routes/order.routes";
 import {
   applyMisallocationCorrection,
   CORRECTION_MAX_SHIPMENTS_PER_APPLY,
@@ -291,6 +295,23 @@ async function main(): Promise<void> {
   await applyMisallocationCorrection({ moves: many.slice(0, MAXS), reason: `${STAMP} tavan parça 1`, clientToken: randomUUID() }, ADMIN);
   await applyMisallocationCorrection({ moves: many.slice(MAXS), reason: `${STAMP} tavan parça 2`, clientToken: randomUUID() }, ADMIN);
   check(`§10 parçalı gönderim (${MAXS} + 1) kabul, toplam metre hedefte`, Number((await ord(T2.id)).shippedQty) === 10 * (MAXS + 1), String((await ord(T2.id)).shippedQty));
+
+  // ═══ §11 İPTAL KAYNAK KALEM — "kalanı iptal" edilmiş kalemde duran ETKİN tahsis ═══
+  // Kısmen sevk edilmiş kalem iptal edilebilir (sevk edilen metre gerçektir, tahsis yerinde kalır).
+  // O tahsis yanlış siparişe yazılmışsa da listelenir ve taşınabilir; kaynak kalem süzülseydi
+  // vaka görünmez, düzeltme ucu ise ALLOCATION_STALE derdi (helper `aktif-kalem-muaf` gerekçesi).
+  const U = await mkOrder(c1, 500);
+  const V = await mkOrder(c1, 100);
+  const s8 = await mkSack(c1, 100, await mkWoBatch([V.line]));
+  const SH7 = await mkShipment(c1, [s8], [U.id]);
+  await orderService.cancelOrderLine(U.id, U.line, ADMIN);
+  const uLine = async () => prisma.orderLine.findUniqueOrThrow({ where: { id: U.line }, select: { cancelledAt: true, shippedQty: true } });
+  check("§11 körlük zemini: kaynak kalem İPTAL ve 100 m sevkli, tahsis yerinde", (await uLine()).cancelledAt !== null && Number((await uLine()).shippedQty) === 100 && (await allocOf(s8)).orderLineId === U.line);
+  const r11 = (await listMisallocatedAllocations({ customerId: c1 })).data.find((r) => r.sackId === s8);
+  check("§11 ⭐ iptal kaynak kalemdeki yanlış tahsis listelenir, öneri asıl kalem", r11?.suggestedOrderLineId === V.line && r11.shipmentId === SH7, JSON.stringify(r11?.candidates.map((c) => c.orderNumber)));
+  const ap11 = await applyMisallocationCorrection({ moves: [{ allocationId: (await allocOf(s8)).id, toOrderLineId: V.line }], reason: `${STAMP} iptal kaynak`, clientToken: randomUUID() }, ADMIN).catch((e) => e);
+  check("§11 ⭐ düzeltilebilir: V 100, iptal kalem 0", Number((await ord(V.id)).shippedQty) === 100 && Number((await uLine()).shippedQty) === 0 && (await allocOf(s8)).orderLineId === V.line,
+    (ap11 as Error)?.message ?? "");
 }
 
 type Mark = { count: number; lastAt: string; workOrderPriorityOn: boolean } | null;
@@ -300,18 +321,46 @@ async function markOf(shipmentId: string): Promise<{ undo: Mark; repair: Mark; c
   return { undo: u.data.allocationCorrected, repair: r.data.allocationCorrected, canUndo: u.data.canUndo };
 }
 
+/**
+ * TEMİZLİK — bu koşumun kayıtları + önceki (çökmüş/eski sürüm) koşumların `TSTSAC` önekli
+ * kalıntıları. Eski temizlik sevkiyat/sipariş/kalemi BIRAKIYORDU: tahsis silinip kalem
+ * `shippedQty`si yerinde kaldığı için `test_consistency` §1 her yeniden koşumda drift
+ * görüyordu (2026-12-03 ölçümü: 154 satırın 154'ü TSTSAC). Önek süpürmesi
+ * `test_shipment_order_ledger` kalıbıdır; sıra FK sırasıdır (çocuk → ebeveyn).
+ */
+async function cleanup(): Promise<void> {
+  const P = "TSTSAC";
+  const q = async (f: () => Promise<unknown>) => f().catch((e) => console.error(`temizlik: ${(e as Error).message.slice(0, 160)}`));
+  const ids = <R extends { id: string }>(rows: R[]) => rows.map((r) => r.id);
+  const customers = [...new Set([...T.customer, ...ids(await prisma.customer.findMany({ where: { code: { startsWith: P } }, select: { id: true } }))])];
+  const orders = [...new Set([...T.order, ...ids(await prisma.order.findMany({ where: { OR: [{ orderNumber: { startsWith: P } }, { customerId: { in: customers } }] }, select: { id: true } }))])];
+  const sacks = [...new Set([...T.sack, ...ids(await prisma.sack.findMany({ where: { OR: [{ sackNo: { startsWith: P } }, { customerId: { in: customers } }] }, select: { id: true } }))])];
+  const rolls = [...new Set([...T.roll, ...ids(await prisma.roll.findMany({ where: { OR: [{ barcode: { startsWith: P } }, { sackId: { in: sacks } }] }, select: { id: true } }))])];
+  const shipments = [...new Set([...T.shipment, ...ids(await prisma.shipment.findMany({ where: { customerId: { in: customers } }, select: { id: true } }))])];
+  const wos = [...new Set([...T.wo, ...ids(await prisma.workOrder.findMany({ where: { workOrderNumber: { startsWith: P } }, select: { id: true } }))])];
+  const items = [...new Set([...T.item, ...ids(await prisma.item.findMany({ where: { code: { startsWith: P } }, select: { id: true } }))])];
+
+  await q(() => prisma.sackAllocationCorrection.deleteMany({ where: { reason: { startsWith: P } } }));
+  await q(() => prisma.sackAllocation.deleteMany({ where: { sackId: { in: sacks } } }));
+  await q(() => prisma.printedDocument.deleteMany({ where: { sourceId: { in: shipments } } }));
+  await q(() => prisma.shipmentOrder.deleteMany({ where: { shipmentId: { in: shipments } } }));
+  await q(() => prisma.rollMovement.deleteMany({ where: { rollId: { in: rolls } } }));
+  await q(() => prisma.roll.deleteMany({ where: { id: { in: rolls } } }));
+  await q(() => prisma.sack.deleteMany({ where: { id: { in: sacks } } }));
+  await q(() => prisma.shipment.deleteMany({ where: { id: { in: shipments } } }));
+  await q(() => prisma.workOrderToOrderLine.deleteMany({ where: { workOrderId: { in: wos } } }));
+  await q(() => prisma.batch.deleteMany({ where: { workOrderId: { in: wos } } }));
+  await q(() => prisma.workOrder.deleteMany({ where: { id: { in: wos } } }));
+  await q(() => prisma.orderLine.deleteMany({ where: { orderId: { in: orders } } }));
+  await q(() => prisma.order.deleteMany({ where: { id: { in: orders } } }));
+  await q(() => prisma.item.deleteMany({ where: { id: { in: items } } }));
+  await q(() => prisma.customer.deleteMany({ where: { id: { in: customers } } }));
+}
+
 main()
   .catch((e) => { console.error("Beklenmeyen hata:", e); fail++; })
   .finally(async () => {
-    const q = async (f: () => Promise<unknown>) => f().catch(() => undefined);
-    await q(() => prisma.sackAllocation.deleteMany({ where: { sackId: { in: T.sack } } }));
-    await q(() => prisma.shipmentOrder.deleteMany({ where: { shipmentId: { in: T.shipment } } }));
-    await q(() => prisma.rollMovement.deleteMany({ where: { rollId: { in: T.roll } } }));
-    await q(() => prisma.roll.deleteMany({ where: { id: { in: T.roll } } }));
-    await q(() => prisma.sack.deleteMany({ where: { id: { in: T.sack } } }));
-    await q(() => prisma.workOrderToOrderLine.deleteMany({ where: { workOrderId: { in: T.wo } } }));
-    await q(() => prisma.batch.deleteMany({ where: { id: { in: T.batch } } }));
-    await q(() => prisma.workOrder.deleteMany({ where: { id: { in: T.wo } } }));
+    await cleanup();
     console.log(`\n=== Sonuç: ${pass} geçti, ${fail} başarısız ===`);
     await prisma.$disconnect();
     await pool.end();
