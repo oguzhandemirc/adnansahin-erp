@@ -13,6 +13,17 @@
 // ⭐ NEGATİF SONDA: `staleTime: 15_000` yerine eski `refetchOnMount:"always"` +
 //    `staleTime: 0` konunca vaka 1 kırmızı verir (0 yerine 9 istek) —
 //    doğrulandı 2026-09-05.
+// ⭐ 2026-12-03 GÜNCELLEME — liste ayrılınca önbellek İLK SAYFAYA iner
+//    (`useTrimInfiniteOnLeave`; menü artık varsayılan aynı sekmede açıyor, liste daha
+//    sık unmount oluyor). Beklenti değişiklikleri ve nedeni:
+//     · vaka 1: dönüşte satır sayısı 9 → 1 (önbellekte yalnız ilk sayfa); istek yine 0.
+//     · vaka 3: pencere dolunca dönüş 9 → 1 istek — kırpmanın amacı tam bu.
+//     · vaka 4 (yeni): aynı listenin başka gözlemcisi (başka sekme) varken KIRPILMAZ.
+//     · vaka 5 (yeni): kırpma `dataUpdatedAt`ı tazelemez (bayat veri taze görünmez).
+//    NEGATİF SONDA (ölçüldü 2026-12-03): `useDataTable`tan `useTrimInfiniteOnLeave`
+//    satırı silinince vaka 1 (loaded 9) ve vaka 3 (9 istek) KIRMIZI; kırpmada
+//    gözlemci kontrolü (`getObserversCount() > 0`) kaldırılınca vaka 4 KIRMIZI;
+//    `updatedAt` seçeneği kaldırılınca vaka 5 KIRMIZI.
 // =============================================================================
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, act } from "@testing-library/react";
@@ -93,6 +104,7 @@ describe("useDataTable — remount istek sayısı", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const first = await mountWithNinePages(qc);
     first.unmount();
+    await tick(20); // ertelenmiş kırpma
 
     const second = render(
       <Wrap qc={qc}>
@@ -101,9 +113,39 @@ describe("useDataTable — remount istek sayısı", () => {
     );
     await tick(200);
     expect(calls).toBe(0);
-    // Satırlar cache'ten geri geliyor — liste boşalmıyor.
-    expect(api!.pagination.loaded).toBe(PAGES);
+    // İlk sayfa önbellekten geliyor — liste boşalmıyor; kalanı kaydırınca yüklenir.
+    expect(api!.pagination.loaded).toBe(1);
+    expect(api!.pagination.hasMore).toBe(true);
     second.unmount();
+  });
+
+  it("⭐ başka gözlemci (başka sekmede aynı liste) varken unmount önbelleği KIRPMAZ", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const first = await mountWithNinePages(qc);
+    const other = render(
+      <Wrap qc={qc}>
+        <Probe />
+      </Wrap>,
+    );
+    await tick();
+    first.unmount();
+    await tick(20);
+    const data = qc.getQueryCache().getAll()[0]!.state.data as { pages: unknown[] };
+    expect(data.pages).toHaveLength(PAGES);
+    expect(calls).toBe(0);
+    other.unmount();
+  });
+
+  it("⭐ kırpma veriyi tazelemez: dataUpdatedAt korunur", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const first = await mountWithNinePages(qc);
+    const entry = qc.getQueryCache().getAll()[0]!;
+    const old = Date.now() - 60_000;
+    (entry.state as { dataUpdatedAt: number }).dataUpdatedAt = old;
+    first.unmount();
+    await tick(20);
+    expect((entry.state.data as { pages: unknown[] }).pages).toHaveLength(1);
+    expect(entry.state.dataUpdatedAt).toBe(old);
   });
 
   it("⭐ mutasyon invalidate'i TÜM sayfaları yine tazeler (tazelik iddiası korunur)", async () => {
@@ -121,6 +163,7 @@ describe("useDataTable — remount istek sayısı", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const first = await mountWithNinePages(qc);
     first.unmount();
+    await tick(20); // ertelenmiş kırpma
 
     // 15 sn'lik pencereyi gerçek zaman beklemeden aş: sorgunun dataUpdatedAt'ini geri al.
     const entry = qc.getQueryCache().getAll()[0]!;
@@ -132,7 +175,8 @@ describe("useDataTable — remount istek sayısı", () => {
       </Wrap>,
     );
     await tick(250);
-    expect(calls).toBe(PAGES);
+    // Önbellek ayrılışta ilk sayfaya kırpıldı → bayat dönüş TEK istek (eskiden 9).
+    expect(calls).toBe(1);
     second.unmount();
   });
 });

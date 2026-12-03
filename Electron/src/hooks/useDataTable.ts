@@ -17,6 +17,7 @@ import { resolveVisibility, toStoredVisibility } from "@/lib/table-visibility";
 import { usePersistedTableFilters } from "@/hooks/usePersistedTableFilters";
 import type { TableFilterPersistConfig } from "@/components/data-table/filter-row/filter-persist";
 import { OWN_TAB_REFRESH_META, useRefetchStaleOnOwnTabActivate } from "@/components/layout/tabs/tab-refetch";
+import { useTrimInfiniteOnLeave } from "@/hooks/useTrimInfiniteOnLeave";
 
 /** Liste sorgusunun tazelik penceresi (bkz. aşağıdaki `staleTime` notu). */
 const LIST_STALE_MS = 15_000;
@@ -246,6 +247,8 @@ export function useDataTable<T>({
     meta: { [OWN_TAB_REFRESH_META]: true },
   });
   useRefetchStaleOnOwnTabActivate(listQueryKey, LIST_STALE_MS);
+  // Ayrılınca (aynı sekmede başka sayfaya geçiş) gözlemcisiz önbellek ilk sayfaya iner.
+  useTrimInfiniteOnLeave(listQueryKey);
 
   const { reportListResult } = persist;
   useEffect(() => {
