@@ -941,7 +941,8 @@ export const packingService = {
     orderIds?: string[];
   }): Promise<ApiResponse<ShipmentPreview>> =>
     apiClient
-      .post<ApiResponse<ShipmentPreview>>('/shipping/shipments/preview', body)
+      // Tablet "üretildiği sipariş" rozetini göstermiyor → sunucu o hesabı yapmasın (backend 2.15.0+; eskisi alanı yok sayar).
+      .post<ApiResponse<ShipmentPreview>>('/shipping/shipments/preview', { ...body, includeProducedFor: false })
       .then((r) => r.data),
 
   /** PLANNED sevkiyata havuzdan çuval ekle. */
