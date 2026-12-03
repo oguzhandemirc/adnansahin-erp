@@ -154,7 +154,8 @@ async function main(): Promise<void> {
   check("§16a tablet `PoolSack.packingGroupId` okur (opsiyonel — eski backend göndermez)", /packingGroupId\?: string \| null;/.test(poolIface));
   const ekran = readFileSync(join(MOBIL, "screens/Modules/TartiPaket/PaketlemeScreen.tsx"), "utf-8");
   check("§16b ⭐ \"Hemen Sevk Et\" kümesi grup süzgecinden (`groupSacks`), ham havuzdan DEĞİL",
-    /const groupSacks = sacksInSelection\(sacks, groupSel, packingGroupsEnabled\)/.test(ekran)
+    // Parti görünümü (2026-12-01, "lot packing view") kümeyi `sacksOfLot` ile sabitler; grup dalı aynen kalır.
+    /const groupSacks = (lotView && lotParam \? sacksOfLot\(sacks, lotParam\) : )?sacksInSelection\(sacks, groupSel, packingGroupsEnabled\)/.test(ekran)
       && /const shippableSacks = groupSacks\.filter/.test(ekran) && !/const shippableSacks = sacks\.filter/.test(ekran));
   check("§16b görünür liste ve okutma hedefi AYNI süzgeçten (`filteredSacks`/`sacksRef` ← groupSacks)",
     /sacksRef\.current = groupSacks;/.test(ekran) && /: groupSacks;\n/.test(ekran) && !/sacksRef\.current = sacks;/.test(ekran));

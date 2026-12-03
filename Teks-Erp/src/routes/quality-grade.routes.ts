@@ -30,6 +30,8 @@ const MOBILE_QUALITY_READ = [
   // Fason Dokuma Kabul: Top kabul sayfalı formunda kalite alanı katalogdan seçilir (serbest metin kalktı,
   // 2026-09-18) — operatörün JWT'sinde quality:read olmayabilir; yalnız LİSTE okuma.
   "mobile:fason-kabul",
+  // Sevkiyat "Tüm Çuvallar" filtre sayfasının Kalite seçicisi (2026-12-03) — yalnız okuma.
+  "mobile:tarti-paket",
 ] as const;
 
 // QualityGrade.targetStatus / returnTargetStatus = RollStatus enum; Tambur çıktısı bu

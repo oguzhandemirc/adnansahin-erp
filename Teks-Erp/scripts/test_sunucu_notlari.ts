@@ -102,6 +102,10 @@ const OTOMATIK_YAZIMLAR: readonly { yer: string; sinif: Sinif; zarfUyarisi: bool
   { yer: "Electron/src/pages/Operations/SackContentEdit/BulkDistributeSacksDialog.tsx::sackHubService.previewDistributeSacks", sinif: "PREVIEW_ON_OPEN", zarfUyarisi: false },
   { yer: "Electron/src/pages/Operations/SackContentEdit/ContentMismatchBanner.tsx::apiClient", sinif: "PREVIEW_ON_OPEN", zarfUyarisi: false },
   { yer: "Electron/src/pages/Operations/SackContentEdit/CreateShipmentDialog.tsx::sackHubService.previewShipment", sinif: "PREVIEW_ON_OPEN", zarfUyarisi: false },
+  // Aynı yan etkisiz önizleme ucu (2026-12-03): sevkiyat kur penceresinin "iş emri siparişleri" notu (açılınca)
+  // ve sevk sonrası sipariş bağlama penceresi (açılınca + sipariş seçimi değişince).
+  { yer: "Electron/src/pages/Operations/SackContentEdit/ProducedForNotice.tsx::sackHubService.previewShipment", sinif: "PREVIEW_ON_OPEN", zarfUyarisi: false },
+  { yer: "Electron/src/pages/Operations/Shipments/detail/LinkOrdersDialog.tsx::sackHubService.previewShipment", sinif: "PREVIEW_ON_OPEN", zarfUyarisi: false },
   { yer: "Electron/src/pages/Operations/WorkOrders/CoveragePanel.tsx::workOrderService.getCoverage", sinif: "PREVIEW_ON_OPEN", zarfUyarisi: false },
   { yer: "Electron/src/pages/Operations/WorkOrders/ManualMoveModal.tsx::workOrderService.getManualMovePreview", sinif: "PREVIEW_ON_OPEN", zarfUyarisi: false },
   { yer: "Electron/src/providers/PreferencesProvider.tsx::savePreferences", sinif: "AUTOSAVE", zarfUyarisi: false },

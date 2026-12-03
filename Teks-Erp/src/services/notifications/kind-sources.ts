@@ -217,6 +217,7 @@ export async function resolveNotificationEntities(via: NotificationEntityVia, re
     case "shipment-orders": {
       // Sevkiyatın siparişleri: başlık bağı (ShipmentOrder) + çuval tahsisleri (sevkte temizlenen dahil).
       const links = await prisma.shipmentOrder.findMany({ where: { shipmentId: recordId }, select: { orderId: true } });
+      // `clearedAt` SÜZÜLMEZ: aday küme — sevk/iptal tahsisi damgalar, damgalı satırın siparişi de alıcıdır; durumu yükleyici doğrular.
       const allocs = await prisma.sackAllocation.findMany({
         where: { OR: [{ sack: { shipmentId: recordId } }, { clearedShipmentId: recordId }] },
         select: { orderLine: { select: { orderId: true } } },
