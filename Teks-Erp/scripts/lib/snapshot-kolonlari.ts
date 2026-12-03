@@ -541,6 +541,22 @@ WHERE i."exchangeRate" <= 0`,
     yazan: [SVC + "stock-count.service.ts"],
     neden: "fotoğraf anındaki defter değeri; sayım tamamlanınca fark bundan hesaplanır, storno satıra dokunmaz",
   },
+  {
+    model: "Roll",
+    alan: "exitQualityGrade",
+    sinif: "DONMUS_ILERI",
+    // ⚠️ ÖLÇÜM SINIRI (vardiya karnesiyle aynı): yazım `...frozenExitData(…)` SPREAD'iyle gider
+    //    (tambur.service · roll-finalize.helper · subcontractor.service); §4b spread'i GÖRMEZ, bu yüzden
+    //    `yazan: []` ölçülen kümeyle eşittir ama "yazıcı yok" demek DEĞİLDİR.
+    yazan: [],
+    neden:
+      "top üretimden çıktığı an kalitesi (ve kardeşi `exitWidth`) BİR KEZ donar (`frozenExitData`, çıkış yolları onu yayar); " +
+      "kalite/en düzeltmesi dokunmaz. İş emri \"Çıkan Toplar\" değişikliği buna karşı gösterir. NULL = kolon öncesi kayıt; " +
+      "eski toplar yalnız elle `scripts/backfill_roll_exit_quality.ts` ile (boş satıra bir kez)",
+    bekci: [
+      { dosya: "test_wo_cikan_toplar.ts", bolum: "10", ne: "açık iş emrinde kalite/en düzeltmesi donmuş çıkış kolonuna dokunmaz" },
+    ],
+  },
 
   // ── MUAF (kapalı gerekçe kümesi) ────────────────────────────────────────
   {
