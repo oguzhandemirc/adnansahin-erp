@@ -50,7 +50,7 @@ export function AllocationRepairPage() {
   return (
     <PageShell>
       <PageHeader
-        title="Siparişe yazılamayan sevkiyatlar"
+        title="Sevk Tahsis Onarımı"
         description="Mal çıkmış ama sipariş defterine işlenmemiş ya da yanlış siparişe sayılmış sevkler."
         actions={
           <RefreshButton queryKey={tab === "misallocated" ? MISALLOCATED_QUERY_KEY : "allocation-repair"} />

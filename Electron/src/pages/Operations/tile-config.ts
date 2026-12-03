@@ -207,8 +207,8 @@ export const operationsTiles: OperationsTile[] = [
     // Defter onarımı — karo YALNIZ `shipping:repair-allocation` taşıyan kişiye
     // çizilir (sahadaki yönetici). `shipping:write` bu ekranı GÖRMEZ.
     key: "allocation-repair",
-    title: "Siparişe Yazılamayanlar",
-    description: "Mal çıkmış ama sipariş defterine işlenmemiş sevkiyatlar",
+    title: "Sevk Tahsis Onarımı",
+    description: "Siparişe yazılamayan ya da yanlış siparişe sayılan sevkler",
     icon: Wrench,
     to: "/operations/allocation-repair",
     group: "planning",

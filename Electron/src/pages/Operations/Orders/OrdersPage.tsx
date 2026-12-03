@@ -346,11 +346,11 @@ export function OrdersPage() {
                 size="sm"
                 variant="outline"
                 className="gap-1.5"
-                title="Mal çıkmış ama sipariş defterine işlenmemiş sevkiyatlar"
+                title="Siparişe yazılamayan ya da yanlış siparişe sayılan sevkler"
                 onClick={() => openTab("/operations/allocation-repair")}
               >
                 <Wrench className="h-4 w-4" />
-                Yazılamayanlar
+                Tahsis Onarımı
               </Button>
             </PermissionGate>
             <PermissionGate permission="order:write">
