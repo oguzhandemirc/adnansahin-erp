@@ -181,7 +181,7 @@ const vakaSacks = (pref?: string[]): (() => PoolSack[]) => () => [
     /readShippingPreferWorkOrderOrder\(\)/.test(repair) && /loadProducedForByRoll\(/.test(repair) && /\{ fazlaSevk, isEmriOnceligi \},\s*\)/.test(repair));
   const preview = src.slice(src.indexOf("async previewCreateShipment("), src.indexOf("async previewCreateShipment(") + 6000);
   check("§9c önizleme gerçek yazımla aynı motoru çağırır (`computeSackAllocations`) ve `producedForOrders` döner",
-    /this\.computeSackAllocations\(prisma/.test(preview) && /producedForOrders: await this\.loadProducedForOrdersSummary\(sackIds\)/.test(preview));
+    /this\.computeSackAllocations\(prisma/.test(preview) && /producedForOrders: data\.includeProducedFor === false \? \[\] : await this\.loadProducedForOrdersSummary\(sackIds\)/.test(preview));
 }
 
 console.log(`\n=== Sonuç: ${pass} geçti, ${fail} başarısız ===`);

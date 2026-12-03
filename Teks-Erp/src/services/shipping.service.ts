@@ -120,6 +120,7 @@ import {
   SACK_ABSENT_STATUSES,
   sackBlockMessage,
 } from "./helpers/sack-invariants.helper";
+import { PRESENT_ROLL_WHERE } from "./helpers/sack-content-totals.helper";
 import {
   clearSackTagsOnDispatchTx,
   restoreSackTagsOnUndoDispatchTx,
@@ -1271,7 +1272,10 @@ export class ShippingService {
       throw AppError.conflict("Sevkiyata bağlı sipariş yok — onarılacak defter yok");
     }
     const oncesi = await this.olcTahsis(shipmentId);
-    await this.setShipmentOrders(shipmentId, sh.orders.map((o) => o.orderId), userId);
+    // Okunan küme `expectedOrderIds` olarak da gider: arada biri bağı değiştirdiyse
+    // onarım o değişikliği bayat kümeyle GERİ ÇEVİRMESİN (409, kullanıcı yeniler).
+    const currentOrderIds = sh.orders.map((o) => o.orderId);
+    await this.setShipmentOrders(shipmentId, currentOrderIds, userId, { expectedOrderIds: currentOrderIds });
     const sonrasi = await this.olcTahsis(shipmentId);
     const kazanc = Math.round((sonrasi - oncesi) * 1000) / 1000;
     await AuditService.log({
@@ -2922,8 +2926,11 @@ export class ShippingService {
     customerId: string; customerName: string; branchId: string | null;
     meters: number; rollCount: number; specs: { itemId: string; colorId: string | null }[];
   }[]> {
+    // Yalnız fiziksel olarak çuvalda duran top (hayalet — kartela/tambur/fason/fire/iptal —
+    // rozet metresine girmez; çuval listesi ve irsaliyeyle aynı yüklem `PRESENT_ROLL_WHERE`).
+    // `select` iş emri bağının üç yolu + rozetin bastığı spec/metreyle sınırlı.
     const rolls = await prisma.roll.findMany({
-      where: { sackId: { in: sackIds } },
+      where: { sackId: { in: sackIds }, ...PRESENT_ROLL_WHERE },
       select: { id: true, itemId: true, colorId: true, currentQty: true, ...ROLL_WORK_ORDER_SELECT },
     });
     if (rolls.length === 0) return [];
@@ -2958,9 +2965,13 @@ export class ShippingService {
   /**
    * Sevkiyat kurulum ÖNİZLEMESİ (salt-okunur): çuval içerik dökümü + seçili siparişlere
    * hesaplanan tahsis + fazla/eşleşmeyen/mükerrer UYARILARI. DB'ye hiçbir şey yazmaz.
+   *
+   * `includeProducedFor` (2026-12-03): `false` → `producedForOrders` hesaplanmaz, `[]` döner
+   * (iki sorgu + üç ilişki birleşimi atlanır; tablet alanı hiç okumuyor). Varsayılan `true`
+   * = bugünkü davranış — sahadaki panel (≤ 1.3.26) alanı göndermeden rozet bekliyor.
    */
   async previewCreateShipment(
-    data: { sackIds: string[]; customerId?: string | null; branchId?: string | null; orderIds?: string[] }
+    data: { sackIds: string[]; customerId?: string | null; branchId?: string | null; orderIds?: string[]; includeProducedFor?: boolean }
   ): Promise<ApiResponse<unknown>> {
     const sackIds = [...new Set(data.sackIds)];
     if (sackIds.length === 0) {
@@ -3051,10 +3062,46 @@ export class ShippingService {
          * döner (panel rozet/sıra/uyarı için); tahsise etkisi yalnız `shipping.preferWorkOrderOrder`
          * açıkken. Eski istemci alanı yok sayar.
          */
-        producedForOrders: await this.loadProducedForOrdersSummary(sackIds),
+        producedForOrders: data.includeProducedFor === false ? [] : await this.loadProducedForOrdersSummary(sackIds),
         totals: { totalMeters: Number(totalMeters), sackCount: sacks.length, surplusMeters: Math.max(0, surplusMeters) },
       },
     };
+  }
+
+  /**
+   * `setShipmentOrders` tx'inin kilit önsözü. ⚠️ İLK İFADE sevkiyat kapsam kilidi (8023):
+   * "eski küme" okuması ve tahsis damgası bunun ALTINDA olmalı; sonrasına alınırsa iki
+   * eşzamanlı bağlama yine aynı bayat kümeyi okur. Ardından sevkiyat satırı claim'i
+   * (dispatch/cancel claim'iyle serileşir; iptalse 409) ve taze durum/müşteri/şube.
+   */
+  private async lockShipmentForOrderLinkTx(
+    tx: Prisma.TransactionClient,
+    shipmentId: string,
+    seen: { customerId: string; branchId: string | null; expectedOrderIds?: string[] },
+  ): Promise<{ dispatched: boolean; oldOrderIds: string[] }> {
+    await lockShipmentScopeTx(tx, shipmentId);
+    const touched = await tx.shipment.updateMany({
+      where: { id: shipmentId, status: { in: [ShipmentStatus.PLANNED, ShipmentStatus.DISPATCHED] } },
+      data: { updatedAt: new Date() },
+    });
+    if (touched.count === 0) {
+      throw AppError.conflict("Sevkiyat bu sırada iptal edildi — siparişe bağlanamaz. Sayfayı yenileyin.", {
+        code: "SHIPMENT_CANCELLED",
+      });
+    }
+    const fresh = await tx.shipment.findUniqueOrThrow({
+      where: { id: shipmentId },
+      select: { status: true, customerId: true, branchId: true },
+    });
+    const changed = () => AppError.conflict("Sevkiyat bu arada değişti, yenileyin.", { code: "SHIPMENT_ORDERS_CHANGED" });
+    if (fresh.customerId !== seen.customerId || (fresh.branchId ?? null) !== seen.branchId) throw changed();
+    const rows = await tx.shipmentOrder.findMany({ where: { shipmentId }, select: { orderId: true } });
+    const oldOrderIds = [...new Set(rows.map((o) => o.orderId))];
+    if (seen.expectedOrderIds !== undefined) {
+      const seenKey = [...new Set(seen.expectedOrderIds)].sort().join();
+      if (seenKey !== [...oldOrderIds].sort().join()) throw changed();
+    }
+    return { dispatched: fresh.status === ShipmentStatus.DISPATCHED, oldOrderIds };
   }
 
   /**
@@ -3072,8 +3119,26 @@ export class ShippingService {
    *
    * İrsaliye yeniden dondurulur (v+1): belge artık farklı bir sipariş kümesini
    * anlatıyor, eski sürüm tarihsel kayıt olarak durur.
+   *
+   * ⚠️ KİLİT SIRASI LOAD-BEARING (inceleme 2026-12-03): tx'in İLK ifadesi sevkiyat
+   * kapsam kilidi (8023) → sevkiyat SATIRI claim'i (dispatch/cancel claim'iyle
+   * serileşir) → tahsis satırları → kalem kilitleri. `undoDispatch` ve tahsis
+   * düzeltmesi (`shipment-allocation-correction.service`) aynı sırayı izler;
+   * dispatch 8023 almaz ama satır→kalem sırası aynıdır, döngü doğmaz.
+   * Kilitsiz hâlde iki eşzamanlı bağlama aynı ESKİ kümeyi okuyordu: ikincisi
+   * birincinin yeni tahsislerini görmeden damgalıyor, iki kümenin tahsisi birden
+   * etkin kalıyor ve aynı çuval iki siparişin `shippedQty`sine sayılıyordu.
+   *
+   * `expectedOrderIds` (opsiyonel): istemcinin GÖRDÜĞÜ mevcut küme. Verilirse ve
+   * kilit altındaki küme farklıysa 409 `SHIPMENT_ORDERS_CHANGED` — kullanıcı başka
+   * birinin az önce yaptığı bağlamayı bilmeden ezmesin. Verilmezse bugünkü davranış.
    */
-  async setShipmentOrders(shipmentId: string, orderIdsIn: string[], userId?: string): Promise<ApiResponse<unknown>> {
+  async setShipmentOrders(
+    shipmentId: string,
+    orderIdsIn: string[],
+    userId?: string,
+    opts: { expectedOrderIds?: string[] } = {},
+  ): Promise<ApiResponse<unknown>> {
     const orderIds = [...new Set(orderIdsIn)];
     const shipment = await prisma.shipment.findUnique({
       where: { id: shipmentId },
@@ -3091,11 +3156,15 @@ export class ShippingService {
     const branchId = shipment.branchId ?? null;
     await this.assertOrdersBelong(orderIds, shipment.customerId, branchId);
 
-    const dispatched = shipment.status === ShipmentStatus.DISPATCHED;
+    let dispatched = shipment.status === ShipmentStatus.DISPATCHED;
     let izSet: AllocationAuditTrail | null = null;
     await prisma.$transaction(async (tx) => {
-      const eski = await tx.shipmentOrder.findMany({ where: { shipmentId }, select: { orderId: true } });
-      const etkilenen = [...new Set([...eski.map((o) => o.orderId), ...orderIds])];
+      // ⓪ Kilit + taze durum + eski küme — TX'İN İLK İFADELERİ (yardımcıdaki SIRA notu).
+      const locked = await this.lockShipmentForOrderLinkTx(tx, shipmentId, {
+        customerId: shipment.customerId, branchId, expectedOrderIds: opts.expectedOrderIds,
+      });
+      dispatched = locked.dispatched;
+      const etkilenen = [...new Set([...locked.oldOrderIds, ...orderIds])];
 
       // ① Bu sevkiyatın tahsislerini DAMGALA (silme yok, K2) ve defteri onsuz yeniden hesapla.
       await clearShipmentAllocationsTx(tx, shipmentId, userId);

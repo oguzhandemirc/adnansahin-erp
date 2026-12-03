@@ -179,6 +179,9 @@ export const createShipmentSchema = z.object({
 const shipmentOrdersSchema = z.object({
   // Boş dizi MEŞRU: "sipariş bağını kaldır".
   orderIds: z.array(z.string().uuid("Geçersiz sipariş ID")).max(50),
+  // Opsiyonel (2026-12-03): istemcinin gördüğü MEVCUT küme; kilit altındaki küme farklıysa 409
+  // `SHIPMENT_ORDERS_CHANGED`. Göndermeyen (eski) istemci bugünkü davranışı görür.
+  expectedOrderIds: z.array(z.string().uuid("Geçersiz sipariş ID")).max(50).optional(),
 });
 // HIZLI SEVK — çuval YOK, doğrudan top listesi. Barkod İSTEMEZ (rollIds):
 // etiket basmayan kullanıcı birinci sınıf. 500 tavanı createShipment ile aynı
@@ -215,6 +218,8 @@ const previewShipmentSchema = z.object({
   customerId: z.string().uuid("Geçersiz müşteri ID").nullable().optional(),
   branchId: z.string().uuid("Geçersiz şube ID").nullable().optional(),
   orderIds: z.array(z.string().uuid("Geçersiz sipariş ID")).optional(),
+  // Opsiyonel (2026-12-03): `false` → `producedForOrders` hesaplanmaz (tablet). Yok = true (eski panel).
+  includeProducedFor: z.boolean().optional(),
 });
 const sackIdsSchema = z.object({ sackIds: z.array(z.string().uuid("Geçersiz çuval ID")).min(1, "Çuval seçilmeli").max(500) });
 const removeShipmentSackSchema = z.object({ sackId: z.string().uuid("Geçersiz çuval ID") });
@@ -601,7 +606,9 @@ export class ShippingController {
   setShipmentOrders = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const body = shipmentOrdersSchema.parse(req.body);
-      const result = await this.service.setShipmentOrders(req.params.id as string, body.orderIds, req.user?.userId);
+      const result = await this.service.setShipmentOrders(req.params.id as string, body.orderIds, req.user?.userId, {
+        expectedOrderIds: body.expectedOrderIds,
+      });
       res.json(result);
     } catch (e) { next(e); }
   };
@@ -646,7 +653,7 @@ export class ShippingController {
   previewCreateShipment = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const body = previewShipmentSchema.parse(req.body);
-      const result = await this.service.previewCreateShipment({ sackIds: body.sackIds, customerId: body.customerId ?? null, branchId: body.branchId ?? null, orderIds: body.orderIds });
+      const result = await this.service.previewCreateShipment({ sackIds: body.sackIds, customerId: body.customerId ?? null, branchId: body.branchId ?? null, orderIds: body.orderIds, includeProducedFor: body.includeProducedFor });
       res.status(200).json(result);
     } catch (e) { next(e); }
   };
