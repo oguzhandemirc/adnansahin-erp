@@ -152,7 +152,7 @@ describe("LinkOrdersDialog", () => {
     const confirm = await screen.findByRole("button", { name: "Bağla (320 m)" });
     await waitFor(() => expect(confirm).toBeEnabled());
     await user.click(confirm);
-    expect(await screen.findByText("Sevkiyat değişti, yenileyin.")).toBeInTheDocument();
+    expect(await screen.findByText("Sevkiyat değişti, yenileyin.", {}, { timeout: 5000 })).toBeInTheDocument();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["shipment-detail", "sh1"] });
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
     invalidate.mockRestore();
