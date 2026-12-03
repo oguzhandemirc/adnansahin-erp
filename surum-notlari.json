@@ -127,7 +127,7 @@
         {
           "kapsam": "panel",
           "tip": "yeni",
-          "metin": "Yazı boyutunu kendiniz seçebilirsiniz: sağ üstteki Görünüm menüsünde Yazı Boyutu → Normal / Büyük / Çok büyük. Seçim yalnız sizin hesabınızda geçerlidir; basılan belgeler değişmez."
+          "metin": "Yazı boyutunu kendiniz seçebilirsiniz: sağ üstteki Görünüm menüsünde Yazı Boyutu → Normal / Büyük / Çok büyük. Seçim yalnız sizin hesabınızda geçerlidir; basılan belgeler değişmez. Komut paletinden (Ctrl+K) de değiştirilebilir."
         },
         {
           "kapsam": "panel",
