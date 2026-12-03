@@ -10,6 +10,12 @@ import { allocationRepairService, type RepairableShipment } from "./service";
 import { RepairPreviewDialog } from "./RepairPreviewDialog";
 import { RepairCompareSheets } from "./RepairCompareSheets";
 import { RepairSummary, RepairShipmentTable } from "./RepairTable";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useRoleAccess } from "@/hooks/useRoleAccess";
+import { MisallocatedTab, MISALLOCATED_QUERY_KEY } from "./MisallocatedTab";
+
+/** Sayfanın route izniyle AYNI — ikinci sekme ayrı izin istemez (sunucu üç ucunda da bunu ister). */
+const REPAIR_PERMISSION = "shipping:repair-allocation";
 
 /**
  * SİPARİŞE YAZILAMAYAN SEVKİYATLAR — defter onarımı.
@@ -31,8 +37,48 @@ import { RepairSummary, RepairShipmentTable } from "./RepairTable";
  * ⚠️ NUMARALAR TIKLANABİLİR (2026-09-07): buradaki satırlar zaten gözden
  * kaçmış işlerdir; "bu sevkiyat neydi, o sipariş neydi" sorusu onarımdan ÖNCE
  * sorulur. Sipariş soldan, sevkiyat sağdan açılır ve ikisi aynı anda durur.
+ *
+ * İKİNCİ SEKME (2026-12-03): "Yanlış siparişe sayılan" — mal deftere yazılmış ama
+ * BAŞKA siparişe (`MisallocatedTab`). Aynı izin; izin yoksa sekme hiç çizilmez.
  */
 export function AllocationRepairPage() {
+  const { hasPermission } = useRoleAccess();
+  const canMisallocated = hasPermission(REPAIR_PERMISSION);
+  const [tab, setTab] = useState<"unallocated" | "misallocated">("unallocated");
+  const [bodyEl, setBodyEl] = useState<HTMLDivElement | null>(null);
+
+  return (
+    <PageShell>
+      <PageHeader
+        title="Siparişe yazılamayan sevkiyatlar"
+        description="Mal çıkmış ama sipariş defterine işlenmemiş ya da yanlış siparişe sayılmış sevkler."
+        actions={
+          <RefreshButton queryKey={tab === "misallocated" ? MISALLOCATED_QUERY_KEY : "allocation-repair"} />
+        }
+      />
+      {/* p-6: PageBody varsayilan olarak dolgu TASIMAZ (bkz. PageShell basligi). */}
+      <PageBody className="p-6" ref={setBodyEl}>
+        <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
+          <TabsList>
+            <TabsTrigger value="unallocated">Siparişe yazılamayan</TabsTrigger>
+            {canMisallocated && <TabsTrigger value="misallocated">Yanlış siparişe sayılan</TabsTrigger>}
+          </TabsList>
+          <TabsContent value="unallocated">
+            <UnallocatedSection />
+          </TabsContent>
+          {canMisallocated && (
+            <TabsContent value="misallocated">
+              <MisallocatedTab scrollRoot={bodyEl} />
+            </TabsContent>
+          )}
+        </Tabs>
+      </PageBody>
+    </PageShell>
+  );
+}
+
+/** İlk sekme — siparişe hiç yazılamamış sevkiyatlar (eski sayfa gövdesi, davranış aynı). */
+function UnallocatedSection() {
   const qc = useQueryClient();
   const [onizleme, setOnizleme] = useState<RepairableShipment | null>(null);
   const [orderId, setOrderId] = useState<string | null>(null);
@@ -67,38 +113,29 @@ export function AllocationRepairPage() {
   });
 
   return (
-    <PageShell>
-      <PageHeader
-        title="Siparişe yazılamayan sevkiyatlar"
-        description="Mal çıkmış ama sipariş defterine işlenmemiş sevkiyatlar — tek tek onarılır."
-        actions={<RefreshButton queryKey="allocation-repair" />}
-      />
-      {/* p-6: PageBody varsayilan olarak dolgu TASIMAZ (bkz. PageShell basligi) —
-          verilmeyince ozet kutulari basligin dibine yapisiyordu. */}
-      <PageBody className="p-6">
-        {liste.isLoading ? (
-          <div className="space-y-2">
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-40 w-full" />
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <RepairSummary
-              shipmentCount={satirlar.length}
-              gap={toplamBosluk}
-              repairableCount={onarilabilir.length}
-              gain={toplamKazanc}
-            />
-            <RepairShipmentTable
-              rows={satirlar}
-              onSelect={setOnizleme}
-              onOrder={setOrderId}
-              onShipment={setShipmentId}
-              busyId={mut.isPending ? (mut.variables as string | undefined) : undefined}
-            />
-          </div>
-        )}
-      </PageBody>
+    <>
+      {liste.isLoading ? (
+        <div className="space-y-2">
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-40 w-full" />
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <RepairSummary
+            shipmentCount={satirlar.length}
+            gap={toplamBosluk}
+            repairableCount={onarilabilir.length}
+            gain={toplamKazanc}
+          />
+          <RepairShipmentTable
+            rows={satirlar}
+            onSelect={setOnizleme}
+            onOrder={setOrderId}
+            onShipment={setShipmentId}
+            busyId={mut.isPending ? (mut.variables as string | undefined) : undefined}
+          />
+        </div>
+      )}
 
       <RepairPreviewDialog
         satir={onizleme}
@@ -113,6 +150,6 @@ export function AllocationRepairPage() {
         onOrderClose={() => setOrderId(null)}
         onShipmentClose={() => setShipmentId(null)}
       />
-    </PageShell>
+    </>
   );
 }
