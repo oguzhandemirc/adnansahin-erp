@@ -14,12 +14,21 @@
 // §5 KAPILAR  — aynı clientToken tek işlem; başka listeyle aynı token 409; bayat 409; aday dışı 400
 // §6 STORNO + YENİDEN SEVK — FIFO düzeltmeyi geri bozmaz (hedef sipariş bayat kalmaz)
 // §7 YARIŞ    — claim anında tahsis başka tx'te damgalanmışsa 409 (claim koşulu)
+// §8 UYARI    — storno + onarım önizlemesi `allocationCorrected`: düzeltilmişte dolu,
+//               düzeltilmemişte/yalnız önizlenmişte null; engel değil (canUndo)
+// §9 TEMBEL v1 — hiç donmuş irsaliyesi olmayan sevkiyatta düzeltme: v1 reconstructed (ÖNCESİ)
+//               + v2 (SONRASI); basılmışta yalnız v+1
+// §10 TAVAN   — uygulama isteği başına en çok CORRECTION_MAX_SHIPMENTS_PER_APPLY sevkiyat (aşan 400
+//               TOO_MANY_SHIPMENTS, yazmaz); önizleme tavansız; parçalı gönderim kabul
 // =============================================================================
 // ⭐ NEGATİF SONDALAR (2026-12-03, ölçüldü; her biri md5 ile geri alındı):
 //   1) clearAllocationsByIdTx where'inden `...ACTIVE_SACK_ALLOCATION` kaldır → §7 KIRMIZI
 //   2) validateCorrectionPlan'dan TARGET_NOT_CANDIDATE dalını kaldır → §5 aday dışı KIRMIZI
 //   3) correctTx'ten recomputeOrderStatusForOrdersTx çağrısını kaldır → §3/§4 KIRMIZI
 //   4) syncShipmentOrdersTx'te kaynak çıkarmayı kaldır → §4 küme + §6 KIRMIZI
+//   5) loadAllocationCorrectedMark hep null dönsün → §8 iki satır KIRMIZI
+//   6) correctTx'te `onLocked` (ensureBaselineVersionTx) çağrısını kaldır → §9 basılmamış KIRMIZI (yalnız v1)
+//   7) applyMisallocationCorrection'dan sevkiyat tavanı kontrolünü kaldır → §10 KIRMIZI
 // =============================================================================
 import { randomUUID } from "node:crypto";
 import { ItemType, RollStatus } from "@prisma/client";
@@ -28,6 +37,7 @@ import { ShippingService } from "../src/services/shipping.service";
 import { listMisallocatedAllocations } from "../src/services/misallocated-allocation.service";
 import {
   applyMisallocationCorrection,
+  CORRECTION_MAX_SHIPMENTS_PER_APPLY,
   previewMisallocationCorrection,
 } from "../src/services/shipment-allocation-correction.service";
 import { fixtureWarehouseId } from "./fixture-warehouse";
@@ -164,6 +174,7 @@ async function main(): Promise<void> {
   const pA = pv.data.orders.find((o) => o.orderId === A.id);
   check("§2 önizleme önce→sonra: A 400→100 PARTIAL", pA?.before.shippedQty === 400 && pA.after.shippedQty === 100 && pA.after.status === "PARTIAL_SHIPPED", JSON.stringify(pA));
   check("§2 önizleme yazmadı", (await allocOf(s1)).orderLineId === A.line && Number((await ord(A.id)).shippedQty) === 400 && (await docV(SH1)) === v0);
+  check("§8a yalnız önizlenen düzeltme işaret DOĞURMAZ (storno önizlemesi allocationCorrected=null)", (await markOf(SH1)).undo === null);
 
   // ═══ §3 UYGULA ═══
   const tok1 = randomUUID();
@@ -226,6 +237,67 @@ async function main(): Promise<void> {
   await holder;
   check("§7 claim anında damgalanmış tahsis → 409 ALLOCATION_STALE", status(race) === 409 && code(race) === "ALLOCATION_STALE", code(race));
   check("§7 hedef siparişe hayalet sevk yazılmadı", Number((await ord(M.id)).shippedQty) === 0);
+
+  // ═══ §8 UYARI İŞARETİ — storno + onarım önizlemesi `allocationCorrected` (ENGEL YOK) ═══
+  const m1 = await markOf(SH1);
+  check("§8 düzeltilmiş sevkiyat: storno önizlemesi işaret dolu (1 düzeltme, bayrak kapalı)",
+    m1.undo?.count === 1 && m1.undo.workOrderPriorityOn === false && typeof m1.undo.lastAt === "string", JSON.stringify(m1.undo));
+  check("§8 düzeltilmiş sevkiyat: onarım önizlemesi aynı işaret", kanon(m1.repair) === kanon(m1.undo), JSON.stringify(m1.repair));
+  const m3 = await markOf(SH3);
+  check("§8 iki sevkiyatlı düzeltme her iki sevkiyatı işaretler", m3.undo?.count === 1 && (await markOf(SH4)).undo?.count === 1);
+  const m5 = await markOf(SH5);
+  check("§8 düzeltilmemiş sevkiyat: iki önizlemede de null", m5.undo === null && m5.repair === null && (await markOf(SH2)).undo === null);
+  check("§8 uyarı engel değil: düzeltilmiş sevkiyat geri alınabilir (canUndo)", m1.canUndo === true);
+
+  // ═══ §9 İRSALİYE TEMBEL v1 — hiç donmuş sürümü olmayan (eski) sevkiyat ═══
+  const docs = async (sid: string) => prisma.printedDocument.findMany({
+    where: { docType: "SHIPMENT_DISPATCH", sourceId: sid }, orderBy: { version: "asc" },
+    select: { version: true, reconstructed: true, status: true, snapshot: true },
+  });
+  const P = await mkOrder(c1, 100);
+  const pNo = `${STAMP}-S${n}`;
+  const Q = await mkOrder(c1, 100);
+  const qNo = `${STAMP}-S${n}`;
+  const s7 = await mkSack(c1, 100, await mkWoBatch([Q.line]));
+  const SH6 = await mkShipment(c1, [s7], [P.id]);
+  // Sevk anında donan v1'i sil → sevk-anı dondurmasından ÖNCEKİ dönemin sevkiyatı (fikstür).
+  await prisma.printedDocument.deleteMany({ where: { docType: "SHIPMENT_DISPATCH", sourceId: SH6 } });
+  await applyMisallocationCorrection({ moves: [{ allocationId: (await allocOf(s7)).id, toOrderLineId: Q.line }], reason: `${STAMP} tembel v1 sondası`, clientToken: randomUUID() }, ADMIN);
+  const d6 = await docs(SH6);
+  const j = (s: unknown) => JSON.stringify(s);
+  check("§9 basılmamış sevkiyat: v1 reconstructed (değişiklik ÖNCESİ: eski sipariş) + v2 (yeni sipariş)",
+    d6.length === 2 && d6[0]!.version === 1 && d6[0]!.reconstructed === true && j(d6[0]!.snapshot).includes(pNo) && !j(d6[0]!.snapshot).includes(qNo) &&
+    d6[1]!.version === 2 && d6[1]!.reconstructed === false && j(d6[1]!.snapshot).includes(qNo),
+    d6.map((d) => `v${d.version}${d.reconstructed ? "R" : ""}`).join(","));
+  const d1 = await docs(SH1);
+  check("§9 basılmış sevkiyat: yalnız v+1, tembel kayıt doğmadı", d1.length === v0 + 1 && d1.every((d) => d.reconstructed === false), d1.map((d) => `v${d.version}${d.reconstructed ? "R" : ""}`).join(","));
+
+  // ═══ §10 SEVKİYAT TAVANI — uygulama isteği başına en çok CORRECTION_MAX_SHIPMENTS_PER_APPLY ═══
+  const MAXS = CORRECTION_MAX_SHIPMENTS_PER_APPLY;
+  const R = await mkOrder(c1, 10000);
+  const T2 = await mkOrder(c1, 10000);
+  const bt = await mkWoBatch([T2.line]);
+  const many: { allocationId: string; toOrderLineId: string }[] = [];
+  for (let i = 0; i <= MAXS; i++) {
+    const sk = await mkSack(c1, 10, bt);
+    await mkShipment(c1, [sk], [R.id]);
+    many.push({ allocationId: (await allocOf(sk)).id, toOrderLineId: T2.line });
+  }
+  const pv11 = await previewMisallocationCorrection({ moves: many }).catch((e) => e);
+  check(`§10 önizleme tavan dışı: ${MAXS + 1} sevkiyat tek istekte önizlenir`, (pv11 as { data?: { moves?: unknown[] } }).data?.moves?.length === MAXS + 1, String((pv11 as { data?: { moves?: unknown[] } }).data?.moves?.length));
+  const over = await applyMisallocationCorrection({ moves: many, reason: `${STAMP} tavan sondası`, clientToken: randomUUID() }, ADMIN).catch((e) => e);
+  check(`§10 ${MAXS + 1} sevkiyat tek istekte → 400 TOO_MANY_SHIPMENTS, hiçbir şey yazılmadı`,
+    status(over) === 400 && code(over) === "TOO_MANY_SHIPMENTS" && Number((await ord(T2.id)).shippedQty) === 0, code(over));
+  await applyMisallocationCorrection({ moves: many.slice(0, MAXS), reason: `${STAMP} tavan parça 1`, clientToken: randomUUID() }, ADMIN);
+  await applyMisallocationCorrection({ moves: many.slice(MAXS), reason: `${STAMP} tavan parça 2`, clientToken: randomUUID() }, ADMIN);
+  check(`§10 parçalı gönderim (${MAXS} + 1) kabul, toplam metre hedefte`, Number((await ord(T2.id)).shippedQty) === 10 * (MAXS + 1), String((await ord(T2.id)).shippedQty));
+}
+
+type Mark = { count: number; lastAt: string; workOrderPriorityOn: boolean } | null;
+async function markOf(shipmentId: string): Promise<{ undo: Mark; repair: Mark; canUndo: boolean }> {
+  const u = (await svc.getUndoDispatchPreview(shipmentId)) as { data: { allocationCorrected: Mark; canUndo: boolean } };
+  const r = (await svc.previewRepairAllocation(shipmentId)) as { data: { allocationCorrected: Mark } };
+  return { undo: u.data.allocationCorrected, repair: r.data.allocationCorrected, canUndo: u.data.canUndo };
 }
 
 main()

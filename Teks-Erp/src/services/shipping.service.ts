@@ -87,6 +87,7 @@ import { batchLoadAliases, batchLoadAliasesMulti, colorScopeOf, resolveName } fr
 import { specMatch } from "./helpers/allocation.helper";
 import { ROLL_WORK_ORDER_SELECT } from "./helpers/workorder-rolls.helper";
 import { loadRollProducedForOrders } from "./helpers/roll-produced-for.helper";
+import { loadAllocationCorrectedMark } from "./helpers/allocation-corrected-mark.helper";
 import {
   resolveOrderCoverage,
   assertCoverageAllowed,
@@ -1248,6 +1249,9 @@ export class ShippingService {
         enToleransCm: enTolerans,
         fazlaSevkYazilir: fazlaSevk,
         kalemler,
+        // Elle sipariş düzeltmesi yapılmış sevkiyat: onarım metreyi eski siparişe
+        // döndürebilir — ENGEL DEĞİL, panel uyarır (2026-12-03 kullanıcı kararı).
+        allocationCorrected: await loadAllocationCorrectedMark(prisma, sh.id),
       },
     };
   }
@@ -4104,6 +4108,9 @@ export class ShippingService {
         // Sevk irsaliyesi İPTAL (VOIDED) olacak — kullanıcı bunu onaydan ÖNCE bilmeli.
         voidsDispatchNote: true,
         confirmationEnabled,
+        // Elle sipariş düzeltmesi yapılmış sevkiyat: storno + yeniden sevk metreyi eski
+        // siparişe döndürebilir — ENGEL DEĞİL, panel uyarır (2026-12-03 kullanıcı kararı).
+        allocationCorrected: await loadAllocationCorrectedMark(prisma, shipment.id),
         returnTargets: shelves.map((g) => ({
           status: g.preShipStatus ?? RollStatus.WAREHOUSE,
           rollCount: g._count._all,

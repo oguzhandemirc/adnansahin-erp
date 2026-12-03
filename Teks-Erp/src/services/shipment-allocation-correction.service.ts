@@ -15,7 +15,8 @@
 //   ⑥ ShipmentOrder: hedef sipariş EKLENİR (storno/yeniden sevk onu yeniden hesaplasın),
 //      bu sevkiyatta etkin tahsisi kalmayan kaynak sipariş ÇIKARILIR (sonraki FIFO düzeltmeyi
 //      geri bozmasın) ⑦ recompute (elle kapalı + defter yetiyor → otomatik COMPLETED)
-//   ⑧ irsaliye v+1 · ⑨ makbuz (clientToken). Önizleme aynı motoru koşup GERİ SARAR.
+//   ⑧ irsaliye v+1 (hiç sürümü yoksa ① sonrası değişiklik ÖNCESİ içerik v1 reconstructed,
+//      `ensureBaselineVersionTx`) · ⑨ makbuz (clientToken). Önizleme aynı motoru koşup GERİ SARAR.
 // Bütün tahsis taşınır (hedef kalem kapasitesi aşılsa da — önizleme `exceedsLine` der).
 // =============================================================================
 import { PrintedDocType, Prisma } from "@prisma/client";
@@ -44,6 +45,13 @@ export type { CorrectionMove, CorrectionResultDto } from "./helpers/allocation-c
 
 export const CORRECTION_REASON_MIN = 10;
 export const CORRECTION_MAX_MOVES = 200;
+/**
+ * UYGULAMA isteği başına sevkiyat tavanı (2026-12-03 ölçümü): her sevkiyat kilit + irsaliye
+ * dondurma (+ gerekirse tembel v1) taşır; 100+ sevkiyatlık tek tx 20 sn tavanına yaklaşıyordu.
+ * Panel seçimi sevkiyat sınırından PARÇALAYIP ardışık gönderir (her parça kendi clientToken'ı).
+ * Önizleme yazmaz/dondurmaz → tek istekte kalır (birleşik önce→sonra doğru olsun diye).
+ */
+export const CORRECTION_MAX_SHIPMENTS_PER_APPLY = 10;
 
 /** Önizlemenin tx'i geri sarmak için fırlattığı taşıyıcı — dışarı sızmaz. */
 class PreviewRollback extends Error {
@@ -173,8 +181,11 @@ async function correctTx(
   tx: Prisma.TransactionClient,
   input: { moves: CorrectionMove[]; shipmentIds: string[]; enTolerans: number },
   userId?: string,
+  /** Kilitlerden SONRA, ilk yazımdan ÖNCE — uygulama tembel irsaliye v1'ini burada garantiler. */
+  onLocked?: () => Promise<void>,
 ): Promise<CorrectionResultDto> {
   for (const sid of input.shipmentIds) await lockShipmentScopeTx(tx, sid);
+  if (onLocked) await onLocked();
   const rows: MisallocationRawRow[] = await loadMisallocationRows(
     tx, { mode: "ids", allocationIds: input.moves.map((m) => m.allocationId) }, input.enTolerans,
   );
@@ -240,9 +251,23 @@ export async function applyMisallocationCorrection(
   });
   return replay.run(input.clientToken, async () => {
     const shipmentIds = await shipmentIdsOf(moves.map((m) => m.allocationId));
+    if (shipmentIds.length > CORRECTION_MAX_SHIPMENTS_PER_APPLY) {
+      throw AppError.badRequest(
+        `Tek seferde en çok ${CORRECTION_MAX_SHIPMENTS_PER_APPLY} sevkiyat düzeltilebilir (seçimde ${shipmentIds.length} var) — seçimi parçalara bölün`,
+        { code: "TOO_MANY_SHIPMENTS", max: CORRECTION_MAX_SHIPMENTS_PER_APPLY, count: shipmentIds.length },
+      );
+    }
     const enTolerans = await readShippingAllocWidthToleranceCm();
+    const baselines: { id: string; documentNo: string; shipmentId: string }[] = [];
     const result = await prisma.$transaction(async (tx) => {
-      const r = await correctTx(tx, { moves, shipmentIds, enTolerans }, userId);
+      // ⑧ öncesi: hiç donmuş irsaliyesi olmayan (eski) sevkiyatta değişiklik ÖNCESİ içerik
+      // v1 (reconstructed) doğar, aşağıdaki freeze v2'yi yazar — eski hâl tarihsel kalır.
+      const r = await correctTx(tx, { moves, shipmentIds, enTolerans }, userId, async () => {
+        for (const sid of shipmentIds) {
+          const b = await printedDocumentService.ensureBaselineVersionTx(tx, PrintedDocType.SHIPMENT_DISPATCH, sid);
+          if (b) baselines.push({ ...b, shipmentId: sid });
+        }
+      });
       for (const s of r.shipments) {
         await printedDocumentService.freezeForSource(tx, PrintedDocType.SHIPMENT_DISPATCH, s.shipmentId, userId);
         const v = await tx.printedDocument.findFirst({
@@ -257,6 +282,12 @@ export async function applyMisallocationCorrection(
       return r;
     });
     await auditCorrection(result, reason, userId);
+    for (const b of baselines) {
+      await AuditService.log({
+        userId: undefined, action: "CREATE", tableName: "PRINTED_DOCUMENT", recordId: b.id,
+        newData: { docType: PrintedDocType.SHIPMENT_DISPATCH, sourceId: b.shipmentId, documentNo: b.documentNo, event: "LAZY_RECONSTRUCT" },
+      });
+    }
     return respond(result);
   });
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -17,7 +17,15 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { Textarea } from "@/components/ui/textarea";
 import { useAttemptToken } from "@/lib/attemptToken";
 import { orderStatusLabels } from "@/types/enums";
-import { errorCode, metre, REASON_MAX, REASON_MIN, STALE_CODES } from "./misallocated-utils";
+import {
+  chunkMovesByShipment,
+  errorCode,
+  metre,
+  REASON_MAX,
+  REASON_MIN,
+  SHIPMENTS_PER_APPLY,
+  STALE_CODES,
+} from "./misallocated-utils";
 import { misallocatedService, type CorrectionResult, type MisallocationMove } from "./misallocatedService";
 
 interface Props {
@@ -56,24 +64,61 @@ export function MisallocationPreviewDialog({ moves, onOpenChange, onApplied, onS
     staleTime: 0,
   });
 
+  const result = previewQuery.data?.data;
+  // PARÇALAMA (2026-12-03 ölçümü): sunucu uygulama isteği başına en çok SHIPMENTS_PER_APPLY
+  // sevkiyat kabul eder. Hamleler sevkiyat sınırından bölünür (sevkiyat önizlemeden bilinir),
+  // parçalar ARDIŞIK gider, her parça kendi clientToken'ı (ilk parça ana deneme token'ı).
+  const chunks = useMemo(
+    () =>
+      chunkMovesByShipment(moves ?? [], new Map((result?.moves ?? []).map((m) => [m.allocationId, m.shipmentId]))),
+    [moves, result],
+  );
+  const [progress, setProgress] = useState(0);
+  const doneParts = useRef(0);
+
   const apply = useMutation({
-    mutationFn: () =>
-      misallocatedService.apply({ moves: moves ?? [], reason: reason.trim(), clientToken: attempt.token() }),
-    onSuccess: (res) => {
+    mutationFn: async () => {
+      doneParts.current = 0;
+      let moved = 0;
+      let message: string | undefined;
+      for (let i = 0; i < chunks.length; i++) {
+        setProgress(i);
+        const res = await misallocatedService.apply({
+          moves: chunks[i]!,
+          reason: reason.trim(),
+          clientToken: i === 0 ? attempt.token() : attempt.keyed(`parca-${i}`),
+        });
+        doneParts.current = i + 1;
+        moved += res.data.moves.length;
+        message = res.message;
+      }
+      return { moved, parts: chunks.length, message };
+    },
+    onSuccess: (r) => {
       attempt.onSuccess();
-      toast.success(res.message ?? "Tahsisler asıl siparişine taşındı");
+      toast.success(
+        r.parts > 1
+          ? `${r.moved} tahsis ${r.parts} parçada asıl siparişine taşındı — sipariş defteri güncellendi`
+          : (r.message ?? "Tahsisler asıl siparişine taşındı"),
+      );
       onApplied();
     },
-    // onError'da toast YOK: apiClient hatayı zaten basar (EL-17). Yalnız token ve liste durumu.
+    // onError'da hata toast'ı YOK: apiClient zaten basar (EL-17). Yalnız token ve liste durumu.
     onError: (err) => {
       attempt.onFailure(err);
+      const done = doneParts.current;
+      if (done > 0) {
+        // Önceki parçalar YAZILDI: diyalogu kapat, liste tazelensin; kalan satırlar listede durur.
+        toast.warning(`${chunks.length} parçanın ${done} tanesi uygulandı — kalan satırları listeden yeniden seçin`);
+        onApplied();
+        return;
+      }
       const code = errorCode(err);
       if (code && STALE_CODES.has(code)) onStale();
     },
   });
 
   const len = reason.trim().length;
-  const result = previewQuery.data?.data;
   const ready = !!result && !previewQuery.isError && len >= REASON_MIN && !apply.isPending;
 
   return (
@@ -98,6 +143,12 @@ export function MisallocationPreviewDialog({ moves, onOpenChange, onApplied, onS
           <p className="text-sm text-muted-foreground">Önizleme alınamadı.</p>
         )}
 
+        {chunks.length > 1 && (
+          <p className="text-xs text-muted-foreground" data-testid="apply-parts">
+            Seçim {chunks.length} parçada sırayla uygulanır (parça başına en çok {SHIPMENTS_PER_APPLY} sevkiyat).
+          </p>
+        )}
+
         <ReasonField value={reason} onChange={setReason} length={len} />
 
         <DialogFooter>
@@ -106,7 +157,7 @@ export function MisallocationPreviewDialog({ moves, onOpenChange, onApplied, onS
           </Button>
           <Button onClick={() => apply.mutate()} disabled={!ready} className="gap-1.5">
             {apply.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-            Onayla
+            {apply.isPending && chunks.length > 1 ? `Uygulanıyor ${progress + 1}/${chunks.length}` : "Onayla"}
           </Button>
         </DialogFooter>
       </DialogContent>

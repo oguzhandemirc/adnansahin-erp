@@ -18,6 +18,7 @@ import { FormField } from "@/components/forms/FormField";
 import { rollStatusLabels, type RollStatus } from "@/types/enums";
 import { shipmentService } from "./service";
 import { UndoAffectedList } from "./UndoAffectedList";
+import { AllocationCorrectedWarning } from "@/pages/Operations/AllocationRepair/AllocationCorrectedWarning";
 import { invalidateSackHub } from "@/pages/Operations/SackContentEdit/useSackData";
 
 interface Props {
@@ -151,6 +152,9 @@ export function UndoDispatchDialog({ shipmentId, onOpenChange }: Props) {
                 </>
               )}
             </div>
+
+            {/* Elle düzeltilmiş tahsis: storno + yeniden sevk FIFO ile geri bozabilir — UYARI, engel değil. */}
+            <AllocationCorrectedWarning mark={p.allocationCorrected} />
 
             <UndoAffectedList preview={p} />
 

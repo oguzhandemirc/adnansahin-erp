@@ -1,5 +1,6 @@
 import apiClient from "@/services/apiClient";
 import type { ApiResponse } from "@/types/api";
+import type { AllocationCorrectedMark } from "./AllocationCorrectedWarning";
 
 /** Siparişe yazılamamış bir sevkiyat — onarım adayı. */
 export interface RepairableShipment {
@@ -48,6 +49,8 @@ export interface RepairPreview {
   enToleransCm: number;
   fazlaSevkYazilir: boolean;
   kalemler: RepairPreviewLine[];
+  /** Elle sipariş düzeltmesi yapılmışsa dolu (uyarı — engel değil); eski sunucu göndermez. */
+  allocationCorrected?: AllocationCorrectedMark | null;
 }
 
 export interface RepairResult {

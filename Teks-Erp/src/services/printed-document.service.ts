@@ -486,6 +486,56 @@ export class PrintedDocumentService {
   }
 
   /**
+   * Tembel v1'in (reconstructed) TEK kurgusu — `getCurrent` lazy-init ve
+   * `ensureBaselineVersionTx` paylaşır. Kaynak uygun değilse null.
+   */
+  private async buildReconstructedV1(
+    db: Db,
+    docType: PrintedDocType,
+    sourceId: string,
+  ): Promise<Prisma.PrintedDocumentUncheckedCreateInput | null> {
+    const entry = requireBuilder(docType);
+    const built = await (entry.lazyInit ?? entry.fresh)(db, sourceId);
+    if (!built) return null;
+    const snapshot = await buildSnapshotEnvelope(db, docType, built.doc, sourceId);
+    return {
+      docType,
+      sourceId,
+      version: 1,
+      status: built.voidInfo ? PrintedDocStatus.VOIDED : PrintedDocStatus.ACTIVE,
+      documentNo: built.documentNo,
+      snapshot: snapshot as unknown as Prisma.InputJsonValue,
+      reconstructed: true,
+      ...(built.voidInfo ? { voidedAt: built.voidInfo.at, voidReason: built.voidInfo.reason } : {}),
+    };
+  }
+
+  /**
+   * DEĞİŞİKLİKTEN ÖNCE TEMBEL v1'İ GARANTİLE (2026-12-03). Kaynağı sonradan değiştirip
+   * `freezeForSource` ile v+1 donduran yol, kaynağın HİÇ donmuş sürümü yoksa değişiklik
+   * SONRASI içeriği v1 diye doğururdu ve "eski hâl tarihsel kayıt kalır" bozulurdu.
+   * Çağıran bunu tx içinde, kilitlerinden SONRA ve değişiklikten ÖNCE çağırır: önceki
+   * sürüm yoksa bugünkü (değişiklik öncesi) içerik v1 `reconstructed:true` doğar, ardından
+   * gelen freeze v2'yi yazar. Önceki sürüm varsa hiçbir şey yapmaz (davranış aynen v+1).
+   * `skipDuplicates`: kilitsiz `getCurrent` lazy-init yarışı tx'i P2002 ile düşürmesin.
+   * Dönüş: yeni doğan v1'in id'si (audit için — çağıran tx DIŞINDA `LAZY_RECONSTRUCT` yazar) ya da null.
+   */
+  async ensureBaselineVersionTx(
+    tx: Prisma.TransactionClient,
+    docType: PrintedDocType,
+    sourceId: string,
+  ): Promise<{ id: string; documentNo: string } | null> {
+    const prev = await tx.printedDocument.findFirst({ where: { docType, sourceId }, select: { id: true } });
+    if (prev) return null;
+    const data = await this.buildReconstructedV1(tx, docType, sourceId);
+    if (!data) return null;
+    const n = await tx.printedDocument.createMany({ data: [data], skipDuplicates: true });
+    if (n.count === 0) return null;
+    const created = await tx.printedDocument.findFirst({ where: { docType, sourceId, version: 1 }, select: { id: true } });
+    return created ? { id: created.id, documentNo: data.documentNo } : null;
+  }
+
+  /**
    * Güncel belgeyi getirir = en yüksek versiyon (ACTIVE ya da VOIDED).
    * Hiç belge yoksa lazy-init dener (eski kayıtların geriye dönük dondurulması);
    * kaynak uygun değilse (örn. Shipment hâlâ hazırlıkta) data:null döner —
@@ -515,32 +565,17 @@ export class PrintedDocumentService {
       return { success: true, data: existing };
     }
 
-    const entry = requireBuilder(docType);
-    const built = await (entry.lazyInit ?? entry.fresh)(prisma, sourceId);
-    if (!built) return { success: true, data: null };
+    const data = await this.buildReconstructedV1(prisma, docType, sourceId);
+    if (!data) return { success: true, data: null };
 
-    const snapshot = await buildSnapshotEnvelope(prisma, docType, built.doc, sourceId);
     try {
-      const created = await prisma.printedDocument.create({
-        data: {
-          docType,
-          sourceId,
-          version: 1,
-          status: built.voidInfo ? PrintedDocStatus.VOIDED : PrintedDocStatus.ACTIVE,
-          documentNo: built.documentNo,
-          snapshot: snapshot as unknown as Prisma.InputJsonValue,
-          reconstructed: true,
-          ...(built.voidInfo
-            ? { voidedAt: built.voidInfo.at, voidReason: built.voidInfo.reason }
-            : {}),
-        },
-      });
+      const created = await prisma.printedDocument.create({ data });
       await AuditService.log({
         userId: undefined,
         action: "CREATE",
         tableName: "PRINTED_DOCUMENT",
         recordId: created.id,
-        newData: { docType, sourceId, documentNo: built.documentNo, event: "LAZY_RECONSTRUCT" },
+        newData: { docType, sourceId, documentNo: data.documentNo, event: "LAZY_RECONSTRUCT" },
       });
       // Geriye-dönük kayıt güncel veriden kuruldu → şablonu tanımgereği güncel (stale=false).
       return {

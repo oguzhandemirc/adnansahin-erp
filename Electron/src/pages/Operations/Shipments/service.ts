@@ -1,6 +1,7 @@
 import { createCrudService } from "@/services/crudService";
 import apiClient from "@/services/apiClient";
 import type { ApiResponse } from "@/types/api";
+import type { AllocationCorrectedMark } from "@/pages/Operations/AllocationRepair/AllocationCorrectedWarning";
 import type {
   ShipmentListItem,
   ShipmentDetail,
@@ -158,4 +159,6 @@ export interface UndoDispatchPreview {
   confirmationEnabled: boolean;
   /** Topların döneceği raflar (WAREHOUSE / A1_STOCK …) — 2. kalite ayrımı görünür kalsın. */
   returnTargets: { status: string; rollCount: number }[];
+  /** Elle sipariş düzeltmesi yapılmışsa dolu (uyarı — engel değil); eski sunucu göndermez. */
+  allocationCorrected?: AllocationCorrectedMark | null;
 }
