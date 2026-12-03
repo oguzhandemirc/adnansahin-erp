@@ -139,6 +139,7 @@ export default function RollArchivePage() {
             onPdf={exportAll.onPdf}
             onExcel={exportAll.onExcel}
             onCsv={exportAll.onCsv}
+            columnChoice={exportAll.columnChoice}
           />
         }
       />

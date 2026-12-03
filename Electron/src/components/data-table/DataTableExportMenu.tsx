@@ -13,7 +13,12 @@ import {
 import { exportTableToPdf, exportTableToXlsx, exportTableToCsv, exportListName } from "@/lib/table-export";
 import { useExportRange } from "@/hooks/useExportRange";
 
-type ExportKind = "pdf" | "xlsx" | "csv";
+import {
+  ExportColumnsDialog,
+  ExportColumnsMenuItem,
+  useTableExportChoice,
+  type ExportKind,
+} from "./ExportColumnsDialog";
 
 /** Ekranın kendi dışa aktarma seçeneği (ör. Siparişler "Excel (stok kalemi bazında)…"). */
 export interface ExtraExportOption {
@@ -33,9 +38,11 @@ function useTableExportRun<T>(table: Table<T>, exportName: string, fetchAll?: Ta
   const [busy, setBusy] = useState<null | ExportKind>(null);
   const [progress, setProgress] = useState<{ loaded: number; total?: number } | null>(null);
   const range = useExportRange();
+  const columnChoice = useTableExportChoice(table, exportName);
 
-  const runExport = async (kind: ExportKind) => {
+  const runExport = async (kind: ExportKind, columnIds?: string[]) => {
     if (busy) return;
+    const ids = columnIds ?? columnChoice.selectedIds;
     setBusy(kind);
     setProgress(null);
     try {
@@ -47,9 +54,9 @@ function useTableExportRun<T>(table: Table<T>, exportName: string, fetchAll?: Ta
         return;
       }
       const name = exportListName(exportName, { range });
-      if (kind === "pdf") await exportTableToPdf(table, rows, name);
-      else if (kind === "csv") await exportTableToCsv(table, rows, name);
-      else await exportTableToXlsx(table, rows, name);
+      if (kind === "pdf") await exportTableToPdf(table, rows, name, ids);
+      else if (kind === "csv") await exportTableToCsv(table, rows, name, ids);
+      else await exportTableToXlsx(table, rows, name, ids);
     } catch {
       toast.error("İndirme hazırlanamadı.");
     } finally {
@@ -58,11 +65,11 @@ function useTableExportRun<T>(table: Table<T>, exportName: string, fetchAll?: Ta
     }
   };
 
-  return { busy, progress, runExport };
+  return { busy, progress, runExport, columnChoice };
 }
 
 /**
- * "Dışa aktar ▾" — Excel · (ekranın ek seçenekleri) · PDF · CSV. Çıktı ekrandaki sütunlardır;
+ * "Dışa aktar ▾" — Excel · (ekranın ek seçenekleri) · PDF · CSV. Sütunlar "Sütunları seç…" ile seçilir (hatırlanır; yoksa ekrandakiler);
  * `fetchAll` verilirse süzgece uyan TÜM kayıtlar (sektör standardı), yoksa yüklü satırlar.
  */
 export function DataTableExportMenu<T>({
@@ -79,7 +86,8 @@ export function DataTableExportMenu<T>({
   /** 2xl altında yazı düşer (simge + ok kalır); indirme sürerken sayaç yine görünür. */
   compact?: boolean;
 }) {
-  const { busy, progress, runExport } = useTableExportRun(table, exportName, fetchAll);
+  const { busy, progress, runExport, columnChoice } = useTableExportRun(table, exportName, fetchAll);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   // Uzun "tümünü indir"de sayaç (30K'da 30+ sn sürebilir; belirsiz spinner "dondu mu?" dedirtir).
   const triggerLabel = !busy
@@ -91,6 +99,7 @@ export function DataTableExportMenu<T>({
   const extras = extraExports ?? [];
 
   return (
+    <>
     <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -98,7 +107,7 @@ export function DataTableExportMenu<T>({
             size="sm"
             className="h-8 gap-1.5"
             disabled={busy !== null}
-            title={`Listeyi dosyaya aktar (${scope}, ekrandaki sütunlar)`}
+            title={`Listeyi dosyaya aktar (${scope}, ${columnChoice.selectedIds.length} sütun)`}
             aria-label={compact && !busy ? "Dışa aktar" : undefined}
           >
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
@@ -126,7 +135,16 @@ export function DataTableExportMenu<T>({
           >
             <FileType2 className="h-4 w-4 text-muted-foreground" /> CSV
           </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <ExportColumnsMenuItem choice={columnChoice} onOpen={() => setPickerOpen(true)} />
         </DropdownMenuContent>
       </DropdownMenu>
+      <ExportColumnsDialog
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        choice={columnChoice}
+        onExport={(kind, ids) => runExport(kind, ids)}
+      />
+    </>
   );
 }
