@@ -47,6 +47,7 @@ import { shippingService } from "../src/services/shipping.service";
 import { workOrderOutputRollsService, type OutputRollsQuery, type OutputRollsResult } from "../src/services/workorder-output-rolls.service";
 import { completeWorkOrderIfStepsDone } from "../src/services/helpers/roll-step.helper";
 import { finalizeRollsAtLastStep } from "../src/services/helpers/roll-finalize.helper";
+import type { ExitQualitySource } from "../src/services/helpers/output-roll-exit.helper";
 import { runExitBackfill } from "./lib/roll-exit-backfill";
 import { SETTING_KEYS } from "../src/services/system-setting.service";
 import { roleGrade } from "./fixture-quality-grade";
@@ -74,6 +75,13 @@ let step2Id = "";
 let itemId = "";
 let customerId = "";
 let prevSetting: { value: unknown } | null = null;
+// Katalog kodu OLMAYAN sabitler — tek yerde adlandırılır (test_quality_code_literal):
+// kalite KAYNAĞI (`ExitQualitySource`, kapalı küme) · sunucunun 1. kalite ekran etiketi
+// (`qualityLabelOf`, rolden türer) · doldurma betiğinin dokunmaması gereken BİLEREK
+// katalog dışı işaret (ölçümün kendisi).
+const SRC_CIKIS: ExitQualitySource = "CIKIS";
+const ILK_KALITE_ETIKETI = "1.K";
+const KORU_ISARETI = "ZZ-KORU";
 
 const list = async (q: OutputRollsQuery = {}, wo = woId): Promise<OutputRollsResult> => (await workOrderOutputRollsService.list(wo, q)).data;
 const ALL_Q: OutputRollsQuery["quality"] = ["FIRST", "SECOND", "SCRAP", "OTHER"];
@@ -238,7 +246,7 @@ async function main(): Promise<void> {
   check("§5f çocuk barkoduyla arama ana satırı bulur", (await list({ search: kids[0]!.barcode ?? "" })).items.map((i) => i.id).join() === c4!.id);
 
   // §6 kapanış künyesi ↔ liste
-  check("§6@ kapanış öncesi kalite kaynağı CIKIS (Tambur doğuşta dondurdu — künye beklenmez)", (await list()).items.every((i) => i.exitSource.quality === "CIKIS"));
+  check("§6@ kapanış öncesi kalite kaynağı CIKIS (Tambur doğuşta dondurdu — künye beklenmez)", (await list()).items.every((i) => i.exitSource.quality === SRC_CIKIS));
   const [e1] = await finalize(p3, [{ length: 50, qualityGrade: g1.code }]);
   await prisma.workOrderStep.updateMany({ where: { workOrderId: woId }, data: { status: StepStatus.COMPLETED } });
   await prisma.$transaction((tx) => completeWorkOrderIfStepsDone(tx, woId, { trigger: "TAMBUR_FINALIZE", userId: admin.id }));
@@ -251,7 +259,7 @@ async function main(): Promise<void> {
   // §7 düzeltme sonrası donmuş çıkış
   await inventory.applyManualProperties(d1!.id, { colorId: null, currentQty: 110, qualityGrade: g2.code, width: 320, reason: "TEST ölçüm + kalite + en" }, admin.id);
   const fixed = await itemOf(d1!.id);
-  check("§7a çıkış metresi DONMUŞ (120), kalite çıkış kolonundan DONMUŞ (1.K)", fixed?.exitQtyM === 120 && fixed?.exitQualityLabel === "1.K" && fixed.exitSource.quality === "CIKIS", JSON.stringify(fixed && { m: fixed.exitQtyM, q: fixed.exitQualityLabel }));
+  check("§7a çıkış metresi DONMUŞ (120), kalite çıkış kolonundan DONMUŞ (1.K)", fixed?.exitQtyM === 120 && fixed?.exitQualityLabel === ILK_KALITE_ETIKETI && fixed.exitSource.quality === SRC_CIKIS, JSON.stringify(fixed && { m: fixed.exitQtyM, q: fixed.exitQualityLabel }));
   check("§7b şu an değişikliği söyler: kalite + en + metre, '+2 değişiklik'",
     fixed?.now.label === `Kalite: 1.K → ${g2.code}` && fixed.now.more === 2 && fixed.now.details.includes("Metre: 110 m (çıkışta 120 m)"),
     JSON.stringify(fixed?.now));
@@ -303,7 +311,7 @@ async function main(): Promise<void> {
   const snaps2 = await prisma.workOrderCloseSnapshot.count({ where: { workOrderId: wo2Id } });
   const o = (await list({ quality: ALL_Q, pageSize: 200 }, wo2Id)).items.find((i) => i.id === o1!.id);
   check("§10b ⭐ açık İE (künye yok): 'Kalite: 1.K → A1' + 'En: 330 → 320', kaynak CIKIS",
-    snaps2 === 0 && o?.exitSource.quality === "CIKIS" && o.exitQualityLabel === "1.K"
+    snaps2 === 0 && o?.exitSource.quality === SRC_CIKIS && o.exitQualityLabel === ILK_KALITE_ETIKETI
       && o.now.label === `Kalite: 1.K → ${g2.code}` && o.now.details.includes("En: 330 → 320"),
     JSON.stringify(o && { src: o.exitSource, now: o.now }));
   check("§10c varsayılan (1. kalite) liste düzeltilen topu ÇIKIŞ kalitesiyle tutar", (await list({}, wo2Id)).items.some((i) => i.id === o1!.id));
@@ -325,14 +333,14 @@ async function main(): Promise<void> {
   const scopeIds = [...w1Ids, o1!.id, k.id];
   // Kolon öncesi eski kayıt benzeri: hepsini boşalt, c1 DOLU kalsın (dokunulmamalı).
   await prisma.roll.updateMany({ where: { id: { in: scopeIds.filter((id) => id !== c1!.id) } }, data: { exitQualityGrade: null, exitWidth: null } });
-  await prisma.roll.update({ where: { id: c1!.id }, data: { exitQualityGrade: "ZZ-KORU" } });
+  await prisma.roll.update({ where: { id: c1!.id }, data: { exitQualityGrade: KORU_ISARETI } });
   const empty = scopeIds.length - 1;
   const dry = await runExitBackfill(prisma, { apply: false, scopeIds });
   const nullAfterDry = await prisma.roll.count({ where: { id: { in: scopeIds }, exitQualityGrade: null } });
   check("§11a ⭐ dry-run HİÇBİR şey yazmaz (plan = boş kolon sayısı)", dry.planned === empty && dry.written === 0 && nullAfterDry === empty, `plan ${dry.planned} · boş ${nullAfterDry}/${empty}`);
   const app = await runExitBackfill(prisma, { apply: true, scopeIds, batchSize: 2 }); // küçük parti: keyset sırası sınanır
   const filled = new Map((await prisma.roll.findMany({ where: { id: { in: scopeIds } }, select: { id: true, exitQualityGrade: true, exitWidth: true } })).map((r) => [r.id, r]));
-  check("§11b ⭐ --apply yalnız boşları doldurur, dolu kolon (c1) korunur", app.written === empty && filled.get(c1!.id)?.exitQualityGrade === "ZZ-KORU"
+  check("§11b ⭐ --apply yalnız boşları doldurur, dolu kolon (c1) korunur", app.written === empty && filled.get(c1!.id)?.exitQualityGrade === KORU_ISARETI
     && [...filled.values()].every((r) => r.exitQualityGrade !== null), `yazılan ${app.written}/${empty}`);
   check("§11c kaynak: kapanmış İE topu künyeden (d1 1.K · 330 — düzeltme kapanıştan sonra), künyesiz top bugünkü değerden (o1 A1 · 320)",
     filled.get(d1!.id)?.exitQualityGrade === g1.code && Number(filled.get(d1!.id)?.exitWidth) === 330

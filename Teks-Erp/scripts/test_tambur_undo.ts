@@ -39,6 +39,7 @@ import {
 import prisma, { pool } from "../src/lib/prisma";
 import { TamburService } from "../src/services/tambur.service";
 import { TamburUndoService, UNDO_FULL_PERMISSION } from "../src/services/tambur-undo.service";
+import { firstGrade } from "./fixture-quality-grade";
 
 let pass = 0;
 let fail = 0;
@@ -82,6 +83,8 @@ async function main(): Promise<void> {
   const ts = Date.now();
   const rollIds: string[] = [];
   let itemId = "";
+  // 1. kalite ROLDEN çözülür (fabrika kodu bekçiye çakılmaz — fixture-quality-grade.ts).
+  let gradeCode = "";
   const ADMIN = [UNDO_FULL_PERMISSION];
 
   /** Depo topu + N kesim üretir. `overCut` son kesimde aşım yaptırır. */
@@ -97,7 +100,7 @@ async function main(): Promise<void> {
         status: RollStatus.WAREHOUSE,
         initialQty: initial,
         currentQty: initial,
-        qualityGrade: "1.KALITE",
+        qualityGrade: gradeCode,
         entrySource: "MANUAL_ENTRY",
       },
       select: { id: true },
@@ -107,7 +110,7 @@ async function main(): Promise<void> {
     for (const len of cuts) {
       const res = await tambur.cutWarehouseRoll(
         parent.id,
-        { cutLength: len, qualityGrade: "1.KALITE" },
+        { cutLength: len, qualityGrade: gradeCode },
         undefined,
       );
       const childId = (res.data as { childRoll: { id: string } }).childRoll.id;
@@ -123,6 +126,7 @@ async function main(): Promise<void> {
       select: { id: true },
     });
     itemId = item.id;
+    gradeCode = (await firstGrade()).code;
 
     // ── §1 MOD SORULUYOR ────────────────────────────────────────────────────
     console.log("\n── §1 Mod artık SORULUYOR (sistemden türetilmiyor) ──");
@@ -716,7 +720,7 @@ async function main(): Promise<void> {
         initialQty: 100,
         currentQty: 100,
         status: RollStatus.IN_PRODUCTION,
-        qualityGrade: "1.KALITE",
+        qualityGrade: gradeCode,
         entrySource: RollEntrySource.SUBCONTRACTOR_RETURN,
         currentStepId: s11Step.id,
       },
@@ -801,7 +805,7 @@ async function main(): Promise<void> {
         initialQty: 477,
         currentQty: 477,
         status: RollStatus.IN_PRODUCTION,
-        qualityGrade: "1.KALITE",
+        qualityGrade: gradeCode,
         entrySource: RollEntrySource.SUBCONTRACTOR_RETURN,
         currentStepId: s11Step.id,
       },

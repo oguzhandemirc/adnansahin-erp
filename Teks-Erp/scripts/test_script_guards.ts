@@ -23,7 +23,7 @@
 // =============================================================================
 import { readFileSync } from "fs";
 import { git } from "./lib/git";
-import { join, relative } from "path";
+import { join, posix, relative } from "path";
 import { execFileSync, spawnSync } from "child_process";
 import { walkTs } from "./lib/ts-tarama";
 import { FABRIKA_HACIM_ESIGI, hacimEngeliMetni, cocukOrtami } from "./lib/hedef-db-kapisi";
@@ -161,6 +161,34 @@ const HEDEF_KURAN_TAVAN = 1;
  */
 const APPLY_BEYANSIZ_TAVAN = 16;
 
+/**
+ * KAPISI ÇAĞIRANDA OLAN yazıcı çekirdekler (§6b/§6d) — `scripts/lib/` altında
+ * yazan ama hedef seçmeyen modüller.
+ *
+ * NEDEN (ölçüldü 2026-12-03, tam paket: §6b 43 > 42): `lib/roll-exit-backfill.ts`
+ * `$executeRaw` taşıyor ve kapı çağırmıyor. Kapı VAR — ama bilerek ÇAĞIRANDA:
+ * çekirdek hem fabrikada koşan betiğe (`--apply --onay=<N> --hedef=<db>`, iki
+ * teyit) hem de bekçiye (`test_wo_cikan_toplar`, koşucunun test-DB kapısı arkasında)
+ * hizmet ediyor; kapıyı çekirdeğe koymak bekçiyi kırar ya da bayrağı ikiye böler.
+ * Çekirdek pakete `dist/tools/` aracının içinde girer — onu değiştirmek paket
+ * içeriğini değiştirirdi; beyan bu bekçide durur.
+ *
+ * ⚠️ BEYAN "geçsin" DEĞİL, ÖLÇÜLEN bir iddiadır (fail-closed): çekirdeği import eden
+ * HER test-dışı betik ya beyandaki çağırandır ya da kapılıdır; çağıran gerçekten
+ * çekirdeği import eder ve `--hedef=` + `--onay=` teyidini `hedefDbAdi()` ile
+ * karşılaştırır. Biri tutmazsa çekirdek KAPISIZ sayılır ve §6d KIRMIZI verir.
+ * Ölü beyan (çekirdek artık yazmıyor) da KIRMIZI.
+ */
+const KAPI_CAGIRANDA: Record<string, { cagiran: string; gerekce: string }> = {
+  "lib/roll-exit-backfill.ts": {
+    cagiran: "backfill_roll_exit_quality.ts",
+    gerekce: "çıkış kalitesi doldurma çekirdeği; kapı `--apply --onay=<N> --hedef=<db>` çağıranda (dist/tools aracı)",
+  },
+};
+
+/** Çağıranın hedef/onay teyidi — üç parça birlikte aranır (yalnız bayrak adı yetmez). */
+const CAGIRAN_TEYIDI = ["hedefDbAdi(", "--hedef=", "--onay="];
+
 const MUAFLAR: Record<string, string> = {
   "test_db_invariants.ts":
     "TRUNCATE bir STRING SABİTİNDE geçiyor (trigger tanımı: 'BEFORE DELETE OR UPDATE OR TRUNCATE') — yorum ayıklaması bunu elemez, çalıştırılan bir ifade de değil",
@@ -273,13 +301,49 @@ function main(): void {
   const KAPISIZ_TAVAN = 42;
   const prismaYikicilar: string[] = [];
   const prismaKapisizlar: string[] = [];
+  /** `f` dosyası `hedef` modülünü (scripts/ köküne göre yol) import ediyor mu? */
+  const importEdiyor = (f: string, kod: string, hedef: string): boolean => {
+    const aranan = hedef.replace(/\.ts$/, "");
+    return [...kod.matchAll(/(?:\bfrom\s+|\bimport\s*\(\s*)["']([^"']+)["']/g)].some(([, spec]) => {
+      if (!spec!.startsWith(".")) return false;
+      return posix.normalize(posix.join(posix.dirname(f), spec!)).replace(/\.ts$/, "") === aranan;
+    });
+  };
+  /** §6d — beyanlı çekirdeğin kapısı çağıranda GERÇEKTEN var mı (ölçülen iddia). */
+  const cagirandaSorunlari = new Map<string, string[]>();
+  for (const [cekirdek, { cagiran }] of Object.entries(KAPI_CAGIRANDA)) {
+    const sorun: string[] = [];
+    if (!dosyalar.includes(cagiran)) sorun.push(`çağıran yok: ${cagiran}`);
+    else {
+      const ck = kodSatirlari(readFileSync(join(dizin, cagiran), "utf8"));
+      if (!importEdiyor(cagiran, ck, cekirdek)) sorun.push(`${cagiran} çekirdeği import ETMİYOR`);
+      const eksik = CAGIRAN_TEYIDI.filter((t) => !ck.includes(t));
+      if (eksik.length > 0 && !kapiliMi(ck)) sorun.push(`${cagiran} teyidi eksik: ${eksik.join(", ")}`);
+    }
+    for (const g of dosyalar) {
+      if (g === cagiran || g === cekirdek || g.startsWith("test_") || g.startsWith("fixture-")) continue;
+      const gk = kodSatirlari(readFileSync(join(dizin, g), "utf8"));
+      if (importEdiyor(g, gk, cekirdek) && !kapiliMi(gk)) sorun.push(`beyansız kapısız çağıran: ${g}`);
+    }
+    cagirandaSorunlari.set(cekirdek, sorun);
+  }
   for (const f of dosyalar) {
     if (f.startsWith("test_") || f.startsWith("fixture-")) continue;
     const kod = kodSatirlari(readFileSync(join(dizin, f), "utf8"));
     if (!prismaYikiciMi(kod)) continue;
     prismaYikicilar.push(f);
-    if (!kapiliMi(kod)) prismaKapisizlar.push(f);
+    if (kapiliMi(kod)) continue;
+    if (f in KAPI_CAGIRANDA && cagirandaSorunlari.get(f)?.length === 0) continue;
+    prismaKapisizlar.push(f);
   }
+  const oluCagiran = Object.keys(KAPI_CAGIRANDA).filter((f) => !prismaYikicilar.includes(f));
+  const cagirandaKirik = [...cagirandaSorunlari].flatMap(([f, s]) => s.map((x) => `${f}: ${x}`));
+  check(
+    "§6d ⭐ kapısı ÇAĞIRANDA beyanlı çekirdekler: çağıran teyidi ölçüldü, ölü beyan yok",
+    oluCagiran.length === 0 && cagirandaKirik.length === 0,
+    [...oluCagiran.map((f) => `ölü beyan (yazmıyor): ${f}`), ...cagirandaKirik].join(" | ") ||
+      `${Object.keys(KAPI_CAGIRANDA).length} beyan · ${Object.values(KAPI_CAGIRANDA).map((b) => b.cagiran).join(", ")}`,
+  );
   check(
     "§6a körlük zemini: Prisma ile silen betik bulundu",
     prismaYikicilar.length >= 10,

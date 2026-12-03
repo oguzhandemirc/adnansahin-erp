@@ -132,7 +132,7 @@ const AGACLAR: Array<{ kok: string; tavan: number; dilim: string; sadece?: RegEx
   // ⚠️ TAVAN 0'A İNMEZ ve bu bilinçlidir: kalan küme DÜZELTİLMESİ YANLIŞ OLAN
   // sınıfları taşır (bilerek katalog DIŞI kodlar, belge örnek verisi, ad biçimi).
   // Sayı bir BORÇ değil, beyan edilmiş bir BİLEŞİMDİR; bileşim commit mesajında.
-  { kok: "Teks-Erp/scripts", tavan: 108, dilim: "bekçi borcu — dilim 1-4 indi; kalan sınıflar beyanlı", sadece: /\/scripts\/test_[^/]+\.ts$/ },
+  { kok: "Teks-Erp/scripts", tavan: 105, dilim: "bekçi borcu — dilim 1-4 indi; 2026-12-03 108→105; kalan sınıflar beyanlı", sadece: /\/scripts\/test_[^/]+\.ts$/ },
   { kok: "mobil/src", tavan: 0, dilim: "(ii) — indi 2026-09-13" },
   { kok: "Electron/src", tavan: 0, dilim: "(iii) — indi 2026-09-13" },
 ];
@@ -210,6 +210,38 @@ const MUAF: Record<string, { gerekce: string; izinli: string[] }> = {
       "('A'/'B'); etiket önizlemesinin aksine belge şablonunda kaliteye bağlı " +
       "KOŞULLU ELEMAN yoktur, yani yanlış önizleme üretmez.",
     izinli: ["A", "B"],
+  },
+  // ── İE "Çıkan Toplar" (2026-12-03) — dördü de ölçülmüş YANLIŞ POZİTİF ──────
+  // Ortak sınıf: kalite KAYNAĞI ve kalite KOVASI kapalı kümelerdir (sunucu
+  // sözleşmesi), fabrikanın açık katalog kodu değil. Adlarında "Quality" geçtiği
+  // için yuva/tip ölçütüne takılıyorlar.
+  "Teks-Erp/src/services/helpers/output-roll-exit.helper.ts": {
+    gerekce:
+      "`ExitQualitySource = 'CIKIS' | 'KUNYE' | 'CANLI'` çıkış kalitesinin hangi " +
+      "KAYITTAN okunduğunu söyler (donmuş kolon / kapanış künyesi / canlı kolon); " +
+      "üyeleri katalog kodu değil, sözleşmedeki kaynak anahtarlarıdır.",
+    izinli: ["type ExitQualitySource"],
+  },
+  "Teks-Erp/src/services/workorder-output-rolls.service.ts": {
+    gerekce:
+      "`exit.qualitySource !== 'CANLI'` bir KAYNAK karşılaştırmasıdır " +
+      "(`ExitQualitySource` üyesi): 'izi yok' durumunda kalite değişikliği söylenmez. " +
+      "Kalite kodu karşılaştırılmıyor.",
+    izinli: ["CANLI"],
+  },
+  "Electron/src/pages/Operations/WorkOrders/detail-v3/output-rolls.ts": {
+    gerekce:
+      "`OutputQualityKey = 'FIRST' | 'SECOND' | 'SCRAP' | 'OTHER'` sunucunun " +
+      "`OUTPUT_QUALITY_KEYS` kova anahtarlarının AYNASIDIR: QualityGradeRole üyeleri " +
+      "+ rolsüz kova OTHER. Şema enum'uyla birebir örtüşmediği (OTHER) için ayna " +
+      "istisnasına düşmüyor; katalog kodu taşımaz.",
+    izinli: ["type OutputQualityKey"],
+  },
+  "Electron/src/pages/GeneralSettings/flag-modules.ts": {
+    gerekce:
+      "Ayar anahtarı → MODÜL sözlüğü: `orderReadyIncludesSecondQuality` bir bayrak " +
+      "ADIDIR, değeri ('cekirdek') ait olduğu modülün kimliğidir; kalite kodu değil.",
+    izinli: ["cekirdek"],
   },
 };
 
@@ -515,7 +547,9 @@ function main(): void {
             .map((t) => (t.literal as tsc.StringLiteralLike).text);
           // AYNA İSTİSNASI: kapalı bir şema enum'unun istemci kopyası kusur
           // değildir; fabrikanın AÇIK katalog kodlarını tipe gömmek kusurdur.
-          if (!semaAynasiMi(nd.name.text, uyeler)) ekle("§3", nd, `type ${nd.name.text}`);
+          // Muaf DEĞERİ `type <Ad>`dır: tip muafı da dosya değil TEK ad düzeyinde
+          // kalır; aynı dosyada yeni bir kalite birleşimi yine KIRMIZI verir.
+          if (!semaAynasiMi(nd.name.text, uyeler)) ekle("§3", nd, `type ${nd.name.text}`, `type ${nd.name.text}`);
         }
         // §4 — kalite nesnesinin ADINA uygulanan regex
         if (
