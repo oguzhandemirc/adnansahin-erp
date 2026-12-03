@@ -73,6 +73,81 @@
           "kapsam": "panel",
           "tip": "iyilestirme",
           "metin": "Sistem Kayıtları sadeleşti: her satır tek Türkçe cümle; numarayla arama, cihaz süzgeci ve tarih sıralaması var."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Sevk Tahsis Onarımı'nda yanlış siparişe sayılanlar listesi daha hızlı açılır; çok sevkiyat seçilince düzeltme parça parça uygulanır, tek özet gösterilir."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "duzeltme",
+          "metin": "Elle düzeltilmiş bir sevkiyat geri alınırken ya da Onar ile yeniden yazılırken uyarı çıkar: metre eski siparişe dönebilir. Uyarıdaki düğme düzeltme ekranını açar; işlem engellenmez."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "duzeltme",
+          "metin": "İrsaliyesi hiç basılmamış eski bir sevkiyat düzeltilince ya da siparişe bağlanınca irsaliyenin önceki hâli de kayıtlı kalır."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "yeni",
+          "metin": "Raporlar → Satış altında \"Ürün Sevk Ekstresi\": bir kumaştan hangi müşteriye, hangi tarihte, hangi irsaliyeyle kaç top ve kaç metre gittiği görülür. Renk, en, müşteri ve tarihe göre süzülür; metreler brüt, iade ayrı sütunda."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "yeni",
+          "metin": "Ekstrede müşterinin yanındaki \"Özet\" düğmesi o müşterinin siparişlerini, sevklerini ve iadelerini tek pencerede açar."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "yeni",
+          "metin": "Kumaş kartında \"Sevkler\" sekmesi: bu kumaşın kime ne kadar gittiği karttan görülür."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "yeni",
+          "metin": "Kumaş kartında \"Müşteri Kumaş Adları\" sekmesi: müşterilerin bu kumaşa verdiği adlar karttan görülür."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Sekmeler arasında geçerken program artık takılmıyor; açık olmayan sekmelerdeki listeler boşuna yeniden yüklenmiyor."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "yeni",
+          "metin": "Menüden açılan sayfalar artık aynı sekmede açılır; yeni sekme için sağ tık ya da Ctrl ile tıklayın. Eski davranış Ayarlar → Çalışma Tercihleri'nden seçilebilir."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "yeni",
+          "metin": "Kaydedilmemiş bir form varken başka sayfaya geçer, sekmeyi kapatır ya da çıkış yaparsanız uyarı çıkar; formu kaybetmeden yeni sekmede açabilirsiniz."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "yeni",
+          "metin": "Yazı boyutunu kendiniz seçebilirsiniz: sağ üstteki Görünüm menüsünde Yazı Boyutu → Normal / Büyük / Çok büyük. Seçim yalnız sizin hesabınızda geçerlidir; basılan belgeler değişmez."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Ekranlardaki çok küçük yazılar büyütüldü; parti no, barkod, iş emri ve sipariş numaraları daha rahat okunuyor."
+        },
+        {
+          "kapsam": "tablet",
+          "tip": "yeni",
+          "metin": "Tamburda yazdır düğmesine basılı tutarak tekrar basılacak etiket adedini kendinize göre ayarlayabilirsiniz (ör. 1); Çıkanlar penceresinden tekrar basma da aynı adedi kullanır. Kesip basan mor düğme sistemdeki adedi basmaya devam eder."
+        },
+        {
+          "kapsam": "tablet",
+          "tip": "iyilestirme",
+          "metin": "Sevkiyat Kur'da \"uygun olmayabilir\" uyarısı tek satıra indi; ayrıntı dokununca açılır."
+        },
+        {
+          "kapsam": "tablet",
+          "tip": "duzeltme",
+          "metin": "Yalnız sevkiyat yetkisiyle girenlerde çuval süzgecindeki Kumaş ve Kalite seçicileri artık dolu geliyor."
         }
       ]
     },
