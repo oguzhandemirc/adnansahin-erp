@@ -298,6 +298,7 @@ export function useDataTable<T>({
     // Seçim entity id'sine bağlı — sayfa yüklendikçe index kaymasından etkilenmez.
     getRowId: (row) => (row as { id: string }).id,
     getCoreRowModel: getCoreRowModel(),
+    meta: { exportKey: queryKey }, // dışa aktarım sütun seçimi tablo başına hatırlanır
     manualPagination: true,
     manualSorting: true,
     manualFiltering: true,

@@ -7,6 +7,10 @@ import {
   exportTableToPdf,
   exportTableToXlsx,
 } from "@/lib/table-export";
+import {
+  useTableExportChoice,
+  type ExportColumnChoice,
+} from "@/components/data-table/ExportColumnsDialog";
 import { useExportRange } from "./useExportRange";
 
 /**
@@ -14,6 +18,8 @@ import { useExportRange } from "./useExportRange";
  * yazar. `DataTableTools` ile AYNI işi yapar; bu hook, indirmeyi araç menüsünde değil
  * kendi düğmesinde (ör. sayfalama çubuğunda `ExportMenu`) gösteren sayfalar içindir.
  * İki yerde ayrı ayrı yazılmıştı; ayrışınca "aynı listeden iki farklı dosya" olurdu.
+ * Sütunlar: hatırlanan dışa aktarım seçimi (yoksa ekrandakiler); `columnChoice`
+ * `ExportMenu`'ya verilince menüde "Sütunları seç…" çıkar.
  */
 export function useTableExportAll<T>(opts: {
   table: Table<T>;
@@ -23,14 +29,18 @@ export function useTableExportAll<T>(opts: {
 }): {
   /** İndirme sürerken "N / ~T indiriliyor…" — `ExportMenu.busyLabel`'a verilir. */
   busyLabel: string | undefined;
-  onPdf: () => Promise<void>;
-  onExcel: () => Promise<void>;
-  onCsv: () => Promise<void>;
+  onPdf: (columnIds?: string[]) => Promise<void>;
+  onExcel: (columnIds?: string[]) => Promise<void>;
+  onCsv: (columnIds?: string[]) => Promise<void>;
+  /** `ExportMenu.columnChoice`'a verilir. */
+  columnChoice: ExportColumnChoice;
 } {
   const [progress, setProgress] = useState<{ loaded: number; total?: number } | null>(null);
   const range = useExportRange();
+  const columnChoice = useTableExportChoice(opts.table, opts.name);
 
-  const run = async (kind: "pdf" | "xlsx" | "csv"): Promise<void> => {
+  const run = async (kind: "pdf" | "xlsx" | "csv", columnIds?: string[]): Promise<void> => {
+    const ids = columnIds ?? columnChoice.selectedIds;
     setProgress(null);
     try {
       const rows = await opts.fetchAll((loaded, total) => setProgress({ loaded, total }));
@@ -39,9 +49,9 @@ export function useTableExportAll<T>(opts: {
         return;
       }
       const filename = exportListName(opts.name, { range });
-      if (kind === "pdf") await exportTableToPdf(opts.table, rows, filename);
-      else if (kind === "csv") await exportTableToCsv(opts.table, rows, filename);
-      else await exportTableToXlsx(opts.table, rows, filename);
+      if (kind === "pdf") await exportTableToPdf(opts.table, rows, filename, ids);
+      else if (kind === "csv") await exportTableToCsv(opts.table, rows, filename, ids);
+      else await exportTableToXlsx(opts.table, rows, filename, ids);
     } catch {
       toast.error("İndirme hazırlanamadı.");
     } finally {
@@ -55,8 +65,9 @@ export function useTableExportAll<T>(opts: {
           progress.total ? ` / ~${progress.total.toLocaleString("tr-TR")}` : ""
         } indiriliyor…`
       : undefined,
-    onPdf: () => run("pdf"),
-    onExcel: () => run("xlsx"),
-    onCsv: () => run("csv"),
+    onPdf: (ids) => run("pdf", ids),
+    onExcel: (ids) => run("xlsx", ids),
+    onCsv: (ids) => run("csv", ids),
+    columnChoice,
   };
 }
