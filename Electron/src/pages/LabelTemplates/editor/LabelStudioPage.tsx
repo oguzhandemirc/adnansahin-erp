@@ -196,7 +196,7 @@ export function LabelStudioPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <VariantTabs templateId={template.id} variants={variants}
                   activeId={activeVariantId} onSelect={setActiveVariantId} dirty={state.dirty} />
-                {state.dirty && <Badge variant="outline" className="text-[10px] text-amber-600">Kaydedilmedi</Badge>}
+                {state.dirty && <Badge variant="outline" className="text-xs text-amber-600">Kaydedilmedi</Badge>}
               </div>
               <VariantMismatchBanner variants={variants} />
             </div>
@@ -299,7 +299,7 @@ export function LabelStudioPage() {
               <TabsContent value="code" className="mt-3 xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
                 <RawCodePanel kind={previewKind} catalog={flowCatalogQ.data?.data?.fields ?? []}
                   rawCode={rawCode} onChange={setRawCode} />
-                <p className="mt-2 text-[10px] text-muted-foreground">
+                <p className="mt-2 text-xs text-muted-foreground">
                   Bir dil için kod doluysa o dilde KANVAS DA basılmaz — kod her şeyi ezer. "Kaydet" raw kodu da yazar.
                 </p>
               </TabsContent>

@@ -123,7 +123,7 @@ export function SackDetailSheet({ sack, onOpenChange }: Props) {
                       `null` (legacy tartı) → rozet yok. Belgeye HİÇ girmez. */}
                   {sack.weightKg != null && weightSource && weightSourceBadge[weightSource] && (
                     <div
-                      className={`mt-0.5 text-[10px] font-medium ${
+                      className={`mt-0.5 text-xs font-medium ${
                         weightSource === "SIMULATED" ? "text-destructive" : "text-muted-foreground"
                       }`}
                     >
@@ -142,8 +142,8 @@ export function SackDetailSheet({ sack, onOpenChange }: Props) {
                     <Truck className="h-3.5 w-3.5" /> Sevkiyat
                   </span>
                   <span className="flex flex-wrap items-center justify-end gap-2">
-                    <span className="font-mono text-xs">{sack.shipment.shipmentNo}</span>
-                    <Badge variant="muted" className="text-[10px]">
+                    <span className="font-mono text-sm">{sack.shipment.shipmentNo}</span>
+                    <Badge variant="muted" className="text-xs">
                       {shipmentStatusLabels[sack.shipment.status]}
                     </Badge>
                     <span className="text-xs text-muted-foreground">
@@ -185,7 +185,7 @@ export function SackDetailSheet({ sack, onOpenChange }: Props) {
               />
               {/* Kartelalar tabloda YOK (barkodsuz olabilir) → adet ayrı satır. */}
               {swatches.length > 0 && (
-                <p className="mt-2 text-[11px] text-muted-foreground">{swatches.length} kartela</p>
+                <p className="mt-2 text-xs text-muted-foreground">{swatches.length} kartela</p>
               )}
             </div>
           </div>

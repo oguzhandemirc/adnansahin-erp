@@ -36,7 +36,7 @@ export function RollLocateCard({ roll, onClear }: { roll: LocatedRoll; onClear: 
       <div className="min-w-0 flex-1 text-sm">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-base font-semibold">{roll.barcode}</span>
-          <Badge variant="outline" className="text-[10px]">
+          <Badge variant="outline" className="text-xs">
             {ROLL_STATUS_LABEL[roll.status] ?? roll.status}
           </Badge>
         </div>

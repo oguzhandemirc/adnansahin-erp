@@ -185,7 +185,7 @@ export function SackTagsBulkMenu({
                   </span>
                   {/* Niyet ETİKETİ — "kaldırılacak" ile "hiç yok" aynı boş kutuyla
                       çizildiği için, kararın metni olmadan üç durum görünmez olurdu. */}
-                  <span className="ml-auto text-[11px] text-muted-foreground">
+                  <span className="ml-auto text-xs text-muted-foreground">
                     {intent === "add"
                       ? "bırakılacak"
                       : intent === "remove"

@@ -33,7 +33,7 @@ function SidebarServerStatus() {
     return (
       <span
         title="Sunucuya ulaşılamıyor"
-        className="flex items-center gap-1.5 text-[10px] font-medium leading-tight text-destructive"
+        className="flex items-center gap-1.5 text-xs font-medium leading-tight text-destructive"
       >
         <span className="h-2 w-2 shrink-0 rounded-full bg-destructive" />
         Bağlantı yok
@@ -42,7 +42,7 @@ function SidebarServerStatus() {
   }
   if (status === "connecting") {
     return (
-      <span className="flex items-center gap-1.5 text-[10px] font-medium leading-tight text-muted-foreground">
+      <span className="flex items-center gap-1.5 text-xs font-medium leading-tight text-muted-foreground">
         <span className="h-2 w-2 shrink-0 rounded-full bg-muted-foreground/40" />
         Bağlanıyor…
       </span>
@@ -51,7 +51,7 @@ function SidebarServerStatus() {
   return (
     <span
       title={`Sunucu saati · ${fullFmt.format(serverDate)}`}
-      className="flex items-center gap-1.5 text-[10px] font-medium leading-tight text-muted-foreground"
+      className="flex items-center gap-1.5 text-xs font-medium leading-tight text-muted-foreground"
     >
       <span className="live-dot shrink-0" />
       {dateFmt.format(serverDate)} · {timeFmt.format(serverDate)}
@@ -116,7 +116,7 @@ export function SidebarFooter({ collapsed }: { collapsed: boolean }) {
           onClick={handleClick}
           aria-label="Etkili Yazılım"
           title={`${PRODUCT_NAME}${version ? ` v${version}` : ""} · etkiliyazilim.com`}
-          className="text-[10px] font-medium tracking-wider text-muted-foreground/50 transition-colors hover:text-foreground"
+          className="text-xs font-medium tracking-wider text-muted-foreground/50 transition-colors hover:text-foreground"
         >
           EY
         </button>
@@ -133,7 +133,7 @@ export function SidebarFooter({ collapsed }: { collapsed: boolean }) {
         type="button"
         onClick={() => guardedNavigateActive(RELEASE_NOTES_PATH)}
         title="Sürüm notları — bu sürümde neler değişti"
-        className="block w-full truncate text-left text-[10px] font-semibold leading-tight text-muted-foreground transition-colors hover:text-foreground"
+        className="block w-full truncate text-left text-xs font-semibold leading-tight text-muted-foreground transition-colors hover:text-foreground"
       >
         {PRODUCT_NAME}
         {version ? ` v${version}` : ""}
@@ -143,7 +143,7 @@ export function SidebarFooter({ collapsed }: { collapsed: boolean }) {
         type="button"
         onClick={handleClick}
         title="etkiliyazilim.com"
-        className="text-[10px] text-muted-foreground/50 transition-colors hover:text-foreground"
+        className="text-xs text-muted-foreground/50 transition-colors hover:text-foreground"
       >
         by Etkili Yazılım
       </button>

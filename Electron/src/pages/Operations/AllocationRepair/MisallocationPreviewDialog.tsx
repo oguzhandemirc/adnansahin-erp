@@ -216,7 +216,7 @@ function PreviewBody({ result }: { result: CorrectionResult }) {
           <tbody>
             {result.orders.map((o) => (
               <tr key={o.orderId} className="border-t" data-testid={`siparis-${o.orderNumber}`}>
-                <td className="px-2 py-1.5 font-mono text-xs">{o.orderNumber}</td>
+                <td className="px-2 py-1.5 font-mono text-sm">{o.orderNumber}</td>
                 <td className="whitespace-nowrap px-2 py-1.5 text-right">
                   {metre(o.before.shippedQty)} → <strong>{metre(o.after.shippedQty)}</strong>
                 </td>
@@ -260,10 +260,10 @@ function MovesTable({ moves }: { moves: CorrectionResult["moves"] }) {
         <tbody>
           {moves.map((m) => (
             <tr key={m.allocationId} className="border-t">
-              <td className="px-2 py-1.5 font-mono text-xs">{m.shipmentNo}</td>
-              <td className="px-2 py-1.5 font-mono text-xs">{m.sackNo ?? "—"}</td>
+              <td className="px-2 py-1.5 font-mono text-sm">{m.shipmentNo}</td>
+              <td className="px-2 py-1.5 font-mono text-sm">{m.sackNo ?? "—"}</td>
               <td className="whitespace-nowrap px-2 py-1.5 text-right">{metre(m.qty)}</td>
-              <td className="px-2 py-1.5 font-mono text-xs">
+              <td className="px-2 py-1.5 font-mono text-sm">
                 <span className="inline-flex items-center gap-1">
                   {m.from.orderNumber} <ArrowRight className="h-3 w-3" /> {m.to.orderNumber}
                   {m.exceedsLine && (

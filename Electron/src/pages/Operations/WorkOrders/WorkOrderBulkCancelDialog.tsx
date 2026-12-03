@@ -168,7 +168,7 @@ function ReasonField({ value, onChange, disabled }: { value: string; onChange: (
             type="button"
             disabled={disabled}
             onClick={() => onChange(p)}
-            className="rounded border px-1.5 py-0.5 text-[11px] hover:bg-muted"
+            className="rounded border px-1.5 py-0.5 text-xs hover:bg-muted"
           >
             {p}
           </button>

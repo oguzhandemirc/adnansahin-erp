@@ -62,7 +62,7 @@ export function ScanResultOverlay() {
             <ScanLine className="h-4 w-4" /> Okutuldu
             {pending && <Badge variant="secondary">{KIND_LABEL[pending.kind]}</Badge>}
           </DialogTitle>
-          <DialogDescription className="font-mono text-xs">{pending?.code}</DialogDescription>
+          <DialogDescription className="font-mono text-sm">{pending?.code}</DialogDescription>
         </DialogHeader>
 
         {q.isLoading ? (

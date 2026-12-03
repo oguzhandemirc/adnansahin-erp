@@ -67,7 +67,7 @@ export const rowColumns: ColumnDef<ProductShipmentRow, unknown>[] = [
       <span className="whitespace-nowrap">
         {row.original.docNo}
         {row.original.sourceKind === "DIRECT" ? (
-          <span className="ml-1 rounded bg-muted px-1 py-0.5 text-[10px] text-muted-foreground" title="Fasondan doğrudan sevk">
+          <span className="ml-1 rounded bg-muted px-1 py-0.5 text-xs text-muted-foreground" title="Fasondan doğrudan sevk">
             Doğrudan
           </span>
         ) : null}

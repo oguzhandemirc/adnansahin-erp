@@ -147,7 +147,7 @@ export function UpdateSection() {
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder="https://…/guncelleme/electron/"
-              className="h-8 min-w-[280px] flex-1 font-mono text-xs"
+              className="h-8 min-w-[280px] flex-1 font-mono text-sm"
             />
             <Button size="sm" onClick={handleSaveUrl}>
               Kaydet
@@ -159,8 +159,8 @@ export function UpdateSection() {
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0 space-y-0.5">
-              <div className="truncate font-mono text-xs">{status.feedUrl}</div>
-              <p className="text-[11px] text-muted-foreground">
+              <div className="truncate font-mono text-sm">{status.feedUrl}</div>
+              <p className="text-xs text-muted-foreground">
                 {status.feedUrlOverridden
                   ? "Bu bilgisayara özel adres (varsayılan değil)."
                   : "Varsayılan adres — uygulamayla birlikte gelir."}

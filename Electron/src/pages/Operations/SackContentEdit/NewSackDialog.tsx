@@ -290,7 +290,7 @@ function LotFields({ lot }: { lot: ReturnType<typeof useNewSackLot> }) {
             </option>
           ))}
         </select>
-        {blocked && <p className="mt-1 text-[11px] text-destructive">{blocked}</p>}
+        {blocked && <p className="mt-1 text-xs text-destructive">{blocked}</p>}
       </label>
       {showNo && (
         <label className="block text-sm">
@@ -303,7 +303,7 @@ function LotFields({ lot }: { lot: ReturnType<typeof useNewSackLot> }) {
           />
           {/* Sıradaki numara ROZET olarak — yer tutucuda değil (silik metin okunmuyor, saha 2026-09-22).
               İpucu yalnız hata ya da zorunlu modda; "boş bırakırsan" cümlesi yer tutucuda zaten var. */}
-          <div className="mt-1.5 flex items-center gap-2 text-[11px] text-muted-foreground">
+          <div className="mt-1.5 flex items-center gap-2 text-xs text-muted-foreground">
             {siradaki != null && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-primary px-2.5 py-0.5 text-xs font-medium text-primary-foreground shadow-sm">
                 Sıradaki numara: <span className="tabular-nums font-semibold">{siradaki}</span>

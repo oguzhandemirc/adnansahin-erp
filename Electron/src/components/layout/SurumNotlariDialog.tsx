@@ -58,7 +58,7 @@ function YayinKarti({ yayin }: { yayin: SurumNotuYayini }) {
         </div>
         <div className="flex shrink-0 gap-1">
           {surumler.map((s) => (
-            <Badge key={s} variant="outline" className="font-mono text-[10px]">
+            <Badge key={s} variant="outline" className="font-mono text-sm">
               {s}
             </Badge>
           ))}
@@ -74,7 +74,7 @@ function YayinKarti({ yayin }: { yayin: SurumNotuYayini }) {
               <Ikon className={`mt-0.5 h-4 w-4 shrink-0 ${g.sinif}`} aria-label={g.etiket} />
               <div className="min-w-0 flex-1">
                 <p className="text-sm leading-snug">{m.metin}</p>
-                <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                <span className="text-xs uppercase tracking-wide text-muted-foreground">
                   {KAPSAM_ETIKET[m.kapsam]}
                 </span>
               </div>

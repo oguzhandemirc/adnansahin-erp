@@ -1031,7 +1031,7 @@ export function WorkOrderFormView({
                   </PopoverTrigger>
                   <PopoverContent align="start" className="w-80 space-y-2">
               <div className="text-xs font-medium">Bu iş emrini şablon olarak kaydet</div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Kumaş + renk + özellik + en + akış tek isimle saklanır; sonraki iş
                 emirlerinde "İş emri şablonundan doldur" ile gelir.
               </p>

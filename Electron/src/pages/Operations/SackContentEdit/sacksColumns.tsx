@@ -47,14 +47,14 @@ const SACKS_KOLONLARI: ColumnDef<SackSearchRow>[] = [
         <div className="flex flex-col items-start gap-0.5">
           <span
             className={cn(
-              "inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide",
+              "inline-flex w-fit items-center rounded-md px-2 py-0.5 text-xs font-bold uppercase tracking-wide",
               b.className,
             )}
           >
             {b.label}
           </span>
           {s.shipment && (
-            <span className="font-mono text-[10px] text-muted-foreground">{s.shipment.shipmentNo}</span>
+            <span className="font-mono text-sm text-muted-foreground">{s.shipment.shipmentNo}</span>
           )}
         </div>
       );
@@ -64,7 +64,7 @@ const SACKS_KOLONLARI: ColumnDef<SackSearchRow>[] = [
     accessorKey: "sackNo",
     header: () => <SortableHeader field="sackNo" label="Çuval No" />,
     meta: { label: "Çuval No" },
-    cell: ({ row }) => <span className="font-mono text-xs">{row.original.sackNo}</span>,
+    cell: ({ row }) => <span className="font-mono text-sm">{row.original.sackNo}</span>,
   },
   {
     // SEVK PARTİSİ içi ambalaj no (2026-09-21) — skaler kolon, SIRALANABİLİR (keyset
@@ -98,7 +98,7 @@ const SACKS_KOLONLARI: ColumnDef<SackSearchRow>[] = [
         <span>
           {b.name}
           {b.code && (
-            <span className="ml-1 font-mono text-xs text-muted-foreground">({b.code})</span>
+            <span className="ml-1 font-mono text-sm text-muted-foreground">({b.code})</span>
           )}
         </span>
       );
@@ -179,7 +179,7 @@ const SACKS_KOLONLARI: ColumnDef<SackSearchRow>[] = [
       const g = row.original.packingGroup;
       if (!g) return <span className="text-muted-foreground">—</span>;
       return (
-        <span className="inline-flex whitespace-nowrap rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary">
+        <span className="inline-flex whitespace-nowrap rounded bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary">
           {g.name}
         </span>
       );
@@ -239,7 +239,7 @@ const SACKS_KOLONLARI: ColumnDef<SackSearchRow>[] = [
               key={t.id}
               title={t.isActive ? t.name : `${t.name} (katalogdan çıkarıldı)`}
               className={cn(
-                "inline-flex whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold",
+                "inline-flex whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold",
                 // Pasif etiketin ESKİ ataması SOLUK çizilir ama GÖSTERİLİR —
                 // gizleme bir görünürlük kararıdır, geçmişi silme değil.
                 !t.isActive && "opacity-50",

@@ -40,7 +40,7 @@ export const specColumns: ColumnDef<DemandSpecRow, unknown>[] = [
     cell: ({ row }) => (
       <div className="text-right font-medium tabular-nums">
         {fmtNum(row.original.qty)} m
-        <span className="ml-1 text-[10px] text-muted-foreground">
+        <span className="ml-1 text-xs text-muted-foreground">
           ({fmtPercent(row.original.sharePct)})
         </span>
       </div>
@@ -56,7 +56,7 @@ export const specColumns: ColumnDef<DemandSpecRow, unknown>[] = [
         className={`text-right tabular-nums ${row.original.customerCount === 1 ? "text-muted-foreground" : ""}`}
       >
         {fmtInt(row.original.customerCount)}
-        <span className="ml-1 text-[10px] text-muted-foreground">
+        <span className="ml-1 text-xs text-muted-foreground">
           / {fmtInt(row.original.lineCount)} kalem
         </span>
       </div>

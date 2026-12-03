@@ -106,7 +106,7 @@ export function PackingLotSummaryCards({
               <span>{c.title}</span>
             </div>
             <div className={cn("mt-1 text-2xl font-semibold tabular-nums leading-tight", c.tone)}>{c.value}</div>
-            <div className="mt-0.5 text-[11px] text-muted-foreground">{c.hint}</div>
+            <div className="mt-0.5 text-xs text-muted-foreground">{c.hint}</div>
           </>
         );
         // Tıklanmayan kart `div` — hiçbir şey yapmayan buton, olmayan bir yolu vaat eder.

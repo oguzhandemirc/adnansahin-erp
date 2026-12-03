@@ -38,7 +38,7 @@ export function DestekTopbarButton() {
         >
           <LifeBuoy className="h-4 w-4" />
           {badge && (
-            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground">
+            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[0.625rem] font-semibold text-destructive-foreground">
               {badge}
             </span>
           )}
@@ -49,12 +49,12 @@ export function DestekTopbarButton() {
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => void startReport()}>
           <MessageSquareWarning className="mr-2 h-4 w-4" /> Sorun bildir
-          <span className="ml-auto text-[10px] tracking-wide text-muted-foreground">{REPORT_SHORTCUT_LABEL}</span>
+          <span className="ml-auto text-xs tracking-wide text-muted-foreground">{REPORT_SHORTCUT_LABEL}</span>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => guardedNavigateActive("/destek")}>
           <Inbox className="mr-2 h-4 w-4" /> Destek talepleri
           {total > 0 && (
-            <span className="ml-auto rounded-full bg-destructive px-1.5 text-[10px] font-semibold text-destructive-foreground">
+            <span className="ml-auto rounded-full bg-destructive px-1.5 text-xs font-semibold text-destructive-foreground">
               {total > 9 ? "9+" : total}
             </span>
           )}

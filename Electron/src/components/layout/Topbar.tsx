@@ -68,7 +68,7 @@ export function Topbar({ onToggleSidebar, onOpenCommand }: Props) {
         >
           <Search className="h-3.5 w-3.5 shrink-0" />
           <span className="flex-1 text-left">Ara veya komut…</span>
-          <kbd className="rounded border border-border/60 bg-muted px-1.5 py-0.5 text-[10px] font-medium">
+          <kbd className="rounded border border-border/60 bg-muted px-1.5 py-0.5 text-xs font-medium">
             ⌘K
           </kbd>
         </button>
@@ -108,7 +108,7 @@ export function Topbar({ onToggleSidebar, onOpenCommand }: Props) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="sm" className="gap-2 pl-1.5">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
                 {initials(user?.username)}
               </span>
               <span className="text-sm">{user?.username ?? "—"}</span>

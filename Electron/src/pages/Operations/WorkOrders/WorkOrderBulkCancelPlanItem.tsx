@@ -38,7 +38,7 @@ export function WorkOrderBulkCancelPlanItem({ item }: { item: WoPlanned }) {
           ) : (
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-left text-[11px] text-muted-foreground">
+                <tr className="text-left text-xs text-muted-foreground">
                   <th scope="col" className="py-0.5 pr-2 font-medium">Barkod</th>
                   <th scope="col" className="py-0.5 pr-2 text-right font-medium">Metre</th>
                   <th scope="col" className="py-0.5 pr-2 font-medium">Şu an</th>
@@ -65,7 +65,7 @@ export function WorkOrderBulkCancelPlanItem({ item }: { item: WoPlanned }) {
             </table>
           )}
           {item.rollsTruncated && (
-            <div className="mt-1 text-[11px] text-muted-foreground">
+            <div className="mt-1 text-xs text-muted-foreground">
               İlk {shownCount} / {item.rollCount} top gösteriliyor
             </div>
           )}

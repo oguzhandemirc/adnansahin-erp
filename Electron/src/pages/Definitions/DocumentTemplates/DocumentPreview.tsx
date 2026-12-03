@@ -88,10 +88,10 @@ export function DocumentPreview({
     // → `h-full` orada sıfıra çöker. Bu yüzden taban `70vh`, lg'de `h-full`.
     <div className="flex h-[70vh] min-h-0 flex-col rounded-md border bg-muted/30 lg:h-full">
       <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1.5">
-        <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Önizleme — örnek veri (gerçek baskı çıktısı)
         </span>
-        <span className="text-[11px] text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           {pageSize} · {dim.w}×{dim.h} mm
         </span>
       </div>
@@ -168,7 +168,7 @@ function PagedPreview({
     <>
       {pages != null && (
         <div
-          className={`shrink-0 border-b px-3 py-1 text-[11px] ${
+          className={`shrink-0 border-b px-3 py-1 text-xs ${
             pages > 1
               ? "bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
               : "bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"

@@ -75,13 +75,13 @@ function Row({
         />
       </td>
       <td className="px-2 py-2">
-        <div className="font-mono text-xs">{row.shipmentNo}</div>
+        <div className="font-mono text-sm">{row.shipmentNo}</div>
         <div className="text-xs text-muted-foreground">{safeFormat(row.dispatchedAt, "dd.MM.yyyy")}</div>
       </td>
-      <td className="px-2 py-2 font-mono text-xs">{row.sackNo ?? "—"}</td>
+      <td className="px-2 py-2 font-mono text-sm">{row.sackNo ?? "—"}</td>
       <td className="whitespace-nowrap px-2 py-2 text-right font-medium">{metre(row.qty)}</td>
       <td className="px-2 py-2">
-        <div className="font-mono text-xs">{row.current.orderNumber}</div>
+        <div className="font-mono text-sm">{row.current.orderNumber}</div>
         <div className="text-xs text-muted-foreground">{lineLabel(row)}</div>
       </td>
       <td className="px-0 py-2 text-muted-foreground">
@@ -91,7 +91,7 @@ function Row({
         {row.needsChoice ? (
           <div className="flex items-center gap-2">
             {target ? (
-              <span className="font-mono text-xs">{target.orderNumber}</span>
+              <span className="font-mono text-sm">{target.orderNumber}</span>
             ) : (
               <span className="text-xs font-medium text-amber-700 dark:text-amber-400">Seçim gerekli</span>
             )}
@@ -101,7 +101,7 @@ function Row({
             <span className="text-xs text-muted-foreground">{row.candidates.length} aday</span>
           </div>
         ) : (
-          <span className="font-mono text-xs">{target?.orderNumber ?? "—"}</span>
+          <span className="font-mono text-sm">{target?.orderNumber ?? "—"}</span>
         )}
       </td>
     </tr>

@@ -111,13 +111,13 @@ export function TravelerCardPreview({
               sabittir (1:√2) — A4 ve A5 ekranda BİREBİR aynı şekilde görünür,
               yalnız gerçek boyları farklıdır. Ölçekli bir önizlemede bu fark
               görsel olarak ANLATILAMAZ; tek dürüst yol mm'yi yazmaktır. */}
-          <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Önizleme — örnek veri · {config.pageSize} ({pageW}×{pageH} mm)
           </span>
           {fit != null && (
             <span
               className={
-                "shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium " +
+                "shrink-0 rounded px-1.5 py-0.5 text-xs font-medium " +
                 (overflowing
                   ? "bg-destructive/10 text-destructive"
                   : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400")
@@ -145,7 +145,7 @@ export function TravelerCardPreview({
                 type="button"
                 onClick={() => setFitToPage(o.v)}
                 className={
-                  "px-2 py-1 text-[11px] font-medium transition-colors " +
+                  "px-2 py-1 text-xs font-medium transition-colors " +
                   (fitToPage === o.v ? "bg-primary text-primary-foreground" : "bg-background hover:bg-muted")
                 }
                 title={

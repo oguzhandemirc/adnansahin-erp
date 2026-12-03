@@ -85,7 +85,7 @@ export function ReportIssueDialog() {
             <AttachmentField drafts={drafts} onEdit={shots.startEdit} onCapture={shots.capture} disabled={isPending} />
             {error && <Callout tone="danger">{error.message}</Callout>}
             <DialogFooter className="items-center sm:justify-between">
-              <p className="text-[11px] text-muted-foreground">{DISCLOSURE}</p>
+              <p className="text-xs text-muted-foreground">{DISCLOSURE}</p>
               <div className="flex gap-2">
                 <Button type="button" variant="outline" disabled={isPending} onClick={closeReport}>Vazgeç</Button>
                 <Button type="submit" disabled={isPending}>{isPending ? "Gönderiliyor…" : error ? "Tekrar dene" : "Gönder"}</Button>

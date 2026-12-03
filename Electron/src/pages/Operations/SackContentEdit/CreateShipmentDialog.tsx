@@ -244,7 +244,7 @@ export function CreateShipmentDialog({ sacks, onOpenChange, onCreated }: Props) 
                 <div className="flex h-9 items-center gap-2 rounded-md border bg-muted/40 px-3 text-sm">
                   <UserRound className="h-4 w-4 text-primary" />
                   <span className="truncate font-medium">{lockedCustomerName}</span>
-                  <span className="ml-auto text-[10px] text-muted-foreground">çuvaldan</span>
+                  <span className="ml-auto text-xs text-muted-foreground">çuvaldan</span>
                 </div>
               ) : (
                 /* ⚠️ ARAMALI picker (2026-09-04 saha isteği) — eski düz `Select`

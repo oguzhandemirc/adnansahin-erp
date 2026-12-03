@@ -73,7 +73,7 @@ export const lineColumns: ColumnDef<CoverageLineRow, unknown>[] = [
       const d = new Date(l.deadline).toLocaleDateString("tr-TR");
       return l.daysLate != null ? (
         <span className="font-medium text-destructive">
-          {d} <span className="text-[10px]">({fmtInt(l.daysLate)} gün geçti)</span>
+          {d} <span className="text-xs">({fmtInt(l.daysLate)} gün geçti)</span>
         </span>
       ) : (
         <span>{d}</span>

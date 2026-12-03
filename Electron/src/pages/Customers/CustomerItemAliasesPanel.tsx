@@ -157,7 +157,7 @@ function AliasRow({
   return (
     <li className="flex items-center gap-2 p-2 text-sm">
       <div className="min-w-0 flex-1">
-        <span className="font-mono text-xs text-muted-foreground">
+        <span className="font-mono text-sm text-muted-foreground">
           {row.item?.code}
         </span>
         <span className="ml-1.5 font-medium">{row.item?.name}</span>

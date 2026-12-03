@@ -61,7 +61,7 @@ export function ShipmentPreviewPanel({ preview, isLoading }: Props) {
         <div className="overflow-hidden rounded-md border">
           <table className="w-full text-xs">
             <thead>
-              <tr className="border-b bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+              <tr className="border-b bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <th className="px-3 py-1.5 font-medium">Sipariş · Kumaş</th>
                 <th className="px-3 py-1.5 text-right font-medium">İhtiyaç</th>
                 <th className="px-3 py-1.5 text-right font-medium">Bu sevk</th>

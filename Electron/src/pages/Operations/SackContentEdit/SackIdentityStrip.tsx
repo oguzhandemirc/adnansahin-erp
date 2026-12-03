@@ -68,11 +68,11 @@ export function SackIdentityStrip({
       )}
       {(target.branchName || target.branchCode) && (
         <div className="flex flex-col justify-center gap-1">
-          {target.branchName && <Badge variant="secondary" className="text-[10px]">{target.branchName}</Badge>}
+          {target.branchName && <Badge variant="secondary" className="text-xs">{target.branchName}</Badge>}
           {target.branchCode && (
             <Badge
               variant="outline"
-              className="gap-1 border-amber-500/40 font-mono text-[10px] text-amber-600"
+              className="gap-1 border-amber-500/40 font-mono text-sm text-amber-600"
               title="Şube ihracat kodu — sevk belgesinde 'İhracat Kodu' olarak basılır"
             >
               İhracat Kodu: {target.branchCode}
@@ -154,7 +154,7 @@ function Hucre({
   );
   const body = (
     <>
-      <div className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-muted-foreground">
+      <div className="flex items-center gap-1 text-xs uppercase tracking-wide text-muted-foreground">
         <Icon className="h-3 w-3" /> {label}
         {onClick && <Pencil className="ml-auto h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />}
       </div>

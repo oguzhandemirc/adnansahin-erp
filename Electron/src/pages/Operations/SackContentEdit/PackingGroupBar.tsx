@@ -210,7 +210,7 @@ export function PackingGroupEditDialog({
             <Label htmlFor="pgd-ad">Ad</Label>
             <Input id="pgd-ad" value={ad} maxLength={64} onChange={(e) => setAd(e.target.value)} />
             {adDegisti && grup?.seq != null && (
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Adı elle değiştirdiğinizde bu grup sıra numarasını bırakır ({grup.name}); sıradaki
                 yeni grup o numarayı KULLANMAZ, sayaç bulunduğu yerden devam eder.
               </p>
@@ -266,7 +266,7 @@ function GrupCipi({
         onClick={onSec}
       >
         {grup.name}
-        <span className="ml-1.5 text-[11px] opacity-70">
+        <span className="ml-1.5 text-xs opacity-70">
           {grup.sackCount} çuval · {fmtQty(grup.totalQty)} m
         </span>
       </Button>

@@ -76,7 +76,7 @@ export function SackNoteDialog({
             placeholder="Çuval notu…"
             className="w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           />
-          <div className="mt-1 text-right text-[10px] text-muted-foreground">
+          <div className="mt-1 text-right text-xs text-muted-foreground">
             {text.trim().length} / {MAX}
           </div>
         </div>

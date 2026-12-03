@@ -80,7 +80,7 @@ export function SackContentDumpMenu({ dumps, load, hasNotes, label, scopeLabel, 
               Çuval notunu dahil et
             </DropdownMenuCheckboxItem>
           )}
-          <DropdownMenuLabel className="text-[11px] font-normal text-muted-foreground">
+          <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
             Kumaş + renk adı
           </DropdownMenuLabel>
           {SACK_DUMP_NAME_MODE_OPTIONS.map((o) => (

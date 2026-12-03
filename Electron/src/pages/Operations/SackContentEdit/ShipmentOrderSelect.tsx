@@ -235,7 +235,7 @@ export function ShipmentOrderSelect({ customerId, branchId, selectedIds, onToggl
       <div className="max-h-[40vh] overflow-auto rounded-md border">
         <table className="w-full text-xs">
           <thead className="sticky top-0 z-10 bg-muted">
-            <tr className="border-b text-left text-[11px] text-muted-foreground">
+            <tr className="border-b text-left text-xs text-muted-foreground">
               <th scope="col" className="w-8 px-2 py-1.5">
                 <span className="sr-only">Seç</span>
               </th>

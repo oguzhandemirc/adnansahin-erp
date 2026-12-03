@@ -30,7 +30,7 @@ export function DestinationLockField({ lock, isLoading, picked, onPick, hasBranc
           <Lock className="h-3 w-3" /> {destinationLabels[lock.destination]}
         </Badge>
         {lock.source && <span className="text-xs text-muted-foreground">{destinationSourceLabels[lock.source]}</span>}
-        {lock.exportCode && <span className="font-mono text-xs">İhracat Kodu: {lock.exportCode}</span>}
+        {lock.exportCode && <span className="font-mono text-sm">İhracat Kodu: {lock.exportCode}</span>}
       </div>
     );
   }

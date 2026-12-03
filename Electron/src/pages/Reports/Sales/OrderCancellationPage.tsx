@@ -32,7 +32,7 @@ const reasonColumns: ColumnDef<CancellationReasonRow, unknown>[] = [
     cell: ({ row }) => (
       <div className="text-right font-medium tabular-nums">
         {fmtInt(row.original.count)}
-        <span className="ml-1 text-[10px] text-muted-foreground">
+        <span className="ml-1 text-xs text-muted-foreground">
           ({fmtPercent(row.original.sharePct)})
         </span>
       </div>
@@ -111,7 +111,7 @@ const orderColumns: ColumnDef<CancellationDetailRow, unknown>[] = [
       <div className="text-right tabular-nums">
         {fmtNum(row.original.qty)} m
         {row.original.shippedQty > 0 ? (
-          <span className="ml-1 text-[10px] text-destructive">
+          <span className="ml-1 text-xs text-destructive">
             ({fmtNum(row.original.shippedQty)} m sevk edilmişti)
           </span>
         ) : null}

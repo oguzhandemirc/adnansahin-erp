@@ -45,7 +45,7 @@ export function CandidatePickerDialog({
               <tbody>
                 {row.candidates.map((c) => (
                   <tr key={c.orderLineId} className="border-t" data-testid={`aday-${c.orderNumber}`}>
-                    <td className="px-2 py-1.5 font-mono text-xs">{c.orderNumber}</td>
+                    <td className="px-2 py-1.5 font-mono text-sm">{c.orderNumber}</td>
                     <td className="px-2 py-1.5 text-right">{metre(c.quantity)}</td>
                     <td className="px-2 py-1.5 text-right">{metre(c.shippedQty)}</td>
                     <td className="px-2 py-1.5 text-xs">

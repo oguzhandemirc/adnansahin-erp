@@ -93,7 +93,7 @@ export function ProfileBar({
         >
           {p.name}
           {p._count ? (
-            <span className="ml-1 text-[10px] text-muted-foreground">
+            <span className="ml-1 text-xs text-muted-foreground">
               ({p._count.customers + p._count.subcontractors})
             </span>
           ) : null}
@@ -114,7 +114,7 @@ export function ProfileBar({
           </Button>
         )}
       </PermissionGate>
-      <span className="ml-auto text-[11px] text-muted-foreground">
+      <span className="ml-auto text-xs text-muted-foreground">
         Profil, genel ayarın üzerine biner; müşteri/fason kartından atanır.
       </span>
 

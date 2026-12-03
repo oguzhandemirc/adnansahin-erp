@@ -81,7 +81,7 @@ function CustomerLabel({ customer }: { customer: ItemCustomerAlias["customer"] }
   if (!customer) return <span className="text-muted-foreground">—</span>;
   return (
     <>
-      <span className="font-mono text-xs text-muted-foreground">{customer.code}</span>
+      <span className="font-mono text-sm text-muted-foreground">{customer.code}</span>
       <span className="truncate font-medium">{customer.name}</span>
       {!customer.isActive && <span className="text-xs text-muted-foreground">(pasif)</span>}
     </>

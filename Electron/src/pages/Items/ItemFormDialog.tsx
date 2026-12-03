@@ -489,7 +489,7 @@ function PickerTrigger({
         ) : (
           <div className="flex flex-wrap items-center gap-1">
             {previews.map((p) => (
-              <Badge key={p.key} variant="muted" className="gap-1 text-[10px]">
+              <Badge key={p.key} variant="muted" className="gap-1 text-xs">
                 {p.swatch && (
                   <span
                     className="h-2 w-2 rounded-full"
@@ -500,7 +500,7 @@ function PickerTrigger({
               </Badge>
             ))}
             {extra > 0 && (
-              <Badge variant="muted" className="text-[10px]">
+              <Badge variant="muted" className="text-xs">
                 +{extra}
               </Badge>
             )}

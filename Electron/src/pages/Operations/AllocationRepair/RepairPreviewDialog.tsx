@@ -162,7 +162,7 @@ function Govde({ veri }: { veri?: RepairPreview }) {
           <tbody>
             {veri.kalemler.map((k) => (
               <tr key={k.orderLineId} className="border-t">
-                <td className="px-2 py-1.5 font-mono text-xs">{k.orderNumber}</td>
+                <td className="px-2 py-1.5 font-mono text-sm">{k.orderNumber}</td>
                 <td className="px-2 py-1.5">{k.itemName}</td>
                 <td className="px-2 py-1.5">{k.colorName ?? "Ham"}</td>
                 <td className="px-2 py-1.5 text-right">{k.width != null ? `${k.width} cm` : "—"}</td>

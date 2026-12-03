@@ -77,7 +77,7 @@ export function SackContentsReadonlyTable({ rolls, isLoading, emptyText }: Props
             )}
           </div>
           {needle && (
-            <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
               {shown.length} eşleşme · {fmtQty(shownQty)}
             </span>
           )}

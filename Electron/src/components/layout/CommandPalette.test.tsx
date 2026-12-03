@@ -47,8 +47,10 @@ vi.mock("@/pages/Operations/useOperationsVisibility", () => ({
 vi.mock("@/hooks/useFavorites", () => ({
   useFavorites: () => ({ favorites: [], isFavorite: () => false, toggleFavorite: vi.fn(), reorderFavorites: vi.fn() }),
 }));
+const setPreference = vi.fn();
+let prefs: { density: string; fontScale?: string } = { density: "comfortable" };
 vi.mock("@/providers/PreferencesProvider", () => ({
-  usePreferences: () => ({ prefs: { density: "comfortable" }, setPreference: vi.fn() }),
+  usePreferences: () => ({ prefs, setPreference }),
 }));
 vi.mock("next-themes", () => ({ useTheme: () => ({ theme: "light", setTheme: vi.fn() }) }));
 
@@ -79,6 +81,23 @@ describe("CommandPalette", () => {
     permissions = ["report:production", "roll:read", "workorder:read", "admin:settings", "admin:users"];
     regime = { productionEnabled: true, financeEnabled: false };
     openTab.mockClear();
+    setPreference.mockClear();
+    prefs = { density: "comfortable" };
+  });
+
+  it("yazı boyutu eylemi punto ile bulunur ve sıradaki boyutu kaydeder", async () => {
+    open();
+    type("punto");
+    fireEvent.click(await screen.findByText("Yazı boyutu (punto): Büyük yap"));
+    expect(setPreference).toHaveBeenCalledWith({ fontScale: "large" });
+  });
+
+  it("yazı boyutu Çok büyük iken Normal'e döner", async () => {
+    prefs = { density: "comfortable", fontScale: "xlarge" };
+    open();
+    type("punto");
+    fireEvent.click(await screen.findByText("Yazı boyutu (punto): Normal yap"));
+    expect(setPreference).toHaveBeenCalledWith({ fontScale: "normal" });
   });
 
   it("rapor sayfaları arama yapmadan da listede", () => {

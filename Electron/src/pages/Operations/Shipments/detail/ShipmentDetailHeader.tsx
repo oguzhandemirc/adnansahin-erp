@@ -47,7 +47,7 @@ export function ShipmentDetailHeader({
             <span className="flex items-center gap-1.5">
               <StatusBadge status={d.status} labels={shipmentStatusLabels} tones={shipmentStatusTones} />
               {d.destination === "EXPORT" && (
-                <Badge variant="outline" className="gap-0.5 border-info/40 text-[10px] text-info">
+                <Badge variant="outline" className="gap-0.5 border-info/40 text-xs text-info">
                   <Globe className="h-3 w-3" /> İhracat
                 </Badge>
               )}
@@ -58,7 +58,7 @@ export function ShipmentDetailHeader({
               {d.defterBoslugu != null && d.defterBoslugu > 0.001 && (
                 <Badge
                   variant="outline"
-                  className="gap-0.5 border-amber-400/60 text-[10px] text-amber-700 dark:text-amber-400"
+                  className="gap-0.5 border-amber-400/60 text-xs text-amber-700 dark:text-amber-400"
                   title="Bu metraj sipariş defterine işlenmedi — sipariş 'Açık' kalır. Operasyon → Sevk Tahsis Onarımı ekranından onarılabilir."
                 >
                   <AlertTriangle className="h-3 w-3" /> Deftere yazılmayan{" "}

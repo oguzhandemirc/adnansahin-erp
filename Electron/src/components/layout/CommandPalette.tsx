@@ -8,6 +8,7 @@ import {
   Rows3,
   Search,
   Star,
+  Type,
   type LucideIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -42,6 +43,7 @@ import {
 import { isRollTabEntryVisible } from "@/pages/Operations/Rolls/tabs-regime";
 import { useFeatureFlags } from "@/hooks/usePricingEnabled";
 import { lowerTr } from "../../lib/tr-case";
+import { FONT_SCALES, resolveFontScale } from "@/lib/font-scale";
 
 interface Props {
   open: boolean;
@@ -136,6 +138,9 @@ export function CommandPalette({ open, onOpenChange, onShowHelp }: Props) {
 
   const nextTheme = theme === "dark" ? "light" : "dark";
   const nextDensity = prefs.density === "compact" ? "comfortable" : "compact";
+  // Yazı boyutu sırayla döner: Normal → Büyük → Çok büyük → Normal.
+  const fontIdx = FONT_SCALES.findIndex((s) => s.key === resolveFontScale(prefs.fontScale));
+  const nextFont = FONT_SCALES[(fontIdx + 1) % FONT_SCALES.length] ?? { key: "normal" as const, label: "Normal" };
   const actions: { key: string; label: string; icon: LucideIcon; run: () => void }[] = [
     {
       key: "theme",
@@ -151,6 +156,12 @@ export function CommandPalette({ open, onOpenChange, onShowHelp }: Props) {
       label: prefs.density === "compact" ? "Rahat moda geç" : "Sıkışık moda geç",
       icon: Rows3,
       run: () => setPreference({ density: nextDensity }),
+    },
+    {
+      key: "fontScale",
+      label: `Yazı boyutu (punto): ${nextFont.label} yap`,
+      icon: Type,
+      run: () => setPreference({ fontScale: nextFont.key }),
     },
     { key: "reload", label: "Sayfayı yenile", icon: RotateCw, run: () => window.location.reload() },
     { key: "help", label: "Klavye kısayolları", icon: Keyboard, run: () => onShowHelp?.() },

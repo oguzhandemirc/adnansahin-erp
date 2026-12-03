@@ -18,7 +18,7 @@ function IkiAd({ bizdeki, musterideki }: { bizdeki: string; musterideki: string 
     <div className="min-w-0 leading-tight">
       <div className="truncate text-sm">{bizdeki}</div>
       {musterideki && (
-        <div className="truncate text-[11px] text-muted-foreground" title={`Müşterideki ad: ${musterideki}`}>
+        <div className="truncate text-xs text-muted-foreground" title={`Müşterideki ad: ${musterideki}`}>
           ↳ {musterideki}
         </div>
       )}
@@ -62,7 +62,7 @@ function EtiketHucresi({ r }: { r: SackContentRoll }) {
         <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-500">
           <AlertTriangle className="h-3 w-3" /> bayat
         </span>
-        {ad && <div className="truncate text-[11px] text-muted-foreground">{ad}</div>}
+        {ad && <div className="truncate text-xs text-muted-foreground">{ad}</div>}
       </div>
     );
   }
@@ -99,7 +99,7 @@ export const sackContentsColumns: ColumnDef<SackContentRoll>[] = [
               // Rozet doğru sözlüğü kullanıyordu, tooltip ham enum basıyordu
               // ("(SHIPPED)") — aynı satırda iki dil. Tek kaynak: sackAbsentLabels.
               title={`Bu top fiziksel olarak çuvalda DEĞİL (${sackAbsentLabels[r.status!] ?? r.status}). Çuvaldan çıkarın — sayımlara ve belgelere girmiyor, ama sevkiyat kurulumunu bloklar.`}
-              className="inline-flex shrink-0 items-center gap-1 rounded border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive"
+              className="inline-flex shrink-0 items-center gap-1 rounded border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 text-xs font-medium text-destructive"
             >
               <AlertTriangle className="h-3 w-3" />
               {sackAbsentLabels[r.status!] ?? r.status}

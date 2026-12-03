@@ -228,7 +228,7 @@ function LotRow({ lot, onOpen, onDone, onAction }: { lot: PackingGroup; onOpen: 
           {lot.name}
         </span>
       </td>
-      <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{lot.code ?? ""}</td>
+      <td className="px-3 py-2 font-mono text-sm text-muted-foreground">{lot.code ?? ""}</td>
       <td className="px-3 py-2 text-right tabular-nums">{lotSackLabel(lot)}</td>
       <td className="px-3 py-2 text-right tabular-nums">{fmtQty(lot.totalQty)} m</td>
       <td className="px-3 py-2 text-right tabular-nums">{fmtKg(lot.weightKg)}</td>

@@ -24,13 +24,13 @@ function StatCell({ s, minSample }: { s: LeadTimeStats; minSample: number }) {
     return (
       <span className="text-muted-foreground">
         {fmtNum(s.medianDays)} gün
-        <span className="ml-1 text-[10px]">({fmtInt(s.sampleSize)} örnek — güvenilmez)</span>
+        <span className="ml-1 text-xs">({fmtInt(s.sampleSize)} örnek — güvenilmez)</span>
       </span>
     );
   return (
     <span className="font-medium tabular-nums">
       {fmtNum(s.medianDays)} gün
-      <span className="ml-1 text-[10px] text-muted-foreground">({fmtInt(s.sampleSize)} örnek)</span>
+      <span className="ml-1 text-xs text-muted-foreground">({fmtInt(s.sampleSize)} örnek)</span>
     </span>
   );
 }

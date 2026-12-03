@@ -60,7 +60,7 @@ export function RecentActivityButton() {
         <Button variant="ghost" size="icon" className="relative" aria-label="Son aktivite" title="Son aktivite">
           <Activity className="h-4 w-4" />
           {unseen > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
+            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-semibold text-primary-foreground">
               {unseen > 9 ? "9+" : unseen}
             </span>
           )}
@@ -85,7 +85,7 @@ export function RecentActivityButton() {
                       <span className="text-muted-foreground">{actionLabel(it.action)}</span>{" "}
                       <span className="font-medium">{tableLabel(it.tableName)}</span>
                     </p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       {formatDistanceToNow(new Date(it.createdAt), { addSuffix: true, locale: tr })}
                     </p>
                   </li>

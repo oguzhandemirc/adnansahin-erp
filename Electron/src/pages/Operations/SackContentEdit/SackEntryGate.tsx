@@ -259,7 +259,7 @@ function CustomerStep({ onPick }: { onPick: (bucket: SackCustomerBucket) => void
                       <span className="flex min-w-0 items-center gap-2">
                         <UserRound className={cn("h-4 w-4 shrink-0", r.customerId ? "text-muted-foreground" : "text-amber-600")} />
                         <span className="truncate font-medium">{r.name}</span>
-                        {r.code && <span className="shrink-0 font-mono text-xs text-muted-foreground">{r.code}</span>}
+                        {r.code && <span className="shrink-0 font-mono text-sm text-muted-foreground">{r.code}</span>}
                       </span>
                     </td>
                     {/* Sıfırlar SOLUK — sayıyı gizlemek modu değiştiren düğmeyi "bozuk" gösterirdi. */}

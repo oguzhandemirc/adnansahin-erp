@@ -421,7 +421,7 @@ export function SackEditorView({
                   {swatches.map((s) => (
                     <li key={s.id} className="flex items-center justify-between gap-2 px-6 py-1.5">
                       <span className="flex items-center gap-2">
-                        <span className="font-mono text-xs">{s.barcode ?? "Kartela"}</span>
+                        <span className="font-mono text-sm">{s.barcode ?? "Kartela"}</span>
                         <span className="text-muted-foreground">
                           {s.item.name}
                           {s.color ? ` · ${s.color.name}` : ""}
