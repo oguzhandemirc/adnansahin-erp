@@ -16,21 +16,26 @@ interface Props {
   /** Düzenlenen kart; yeni kartta null. */
   item: Item | null | undefined;
   children: ReactNode;
+  /** Etkin sekme değişince (ör. diyalog "Sevkler"de genişler). */
+  onTabChange?: (tab: string) => void;
 }
 
-export function ItemCardTabs({ item, children }: Props) {
+/** "Sevkler" sekmesinin değeri — diyalog bu sekmede ekstre sığsın diye genişler. */
+export const ITEM_SHIPMENTS_TAB = "shipments";
+
+export function ItemCardTabs({ item, children, onTabChange }: Props) {
   const { hasPermission } = useRoleAccess();
   const { isReportOpen } = useOperationsVisibilityContext();
   const aliases = hasPermission("customer-alias:read");
   const shipments = hasPermission("report:sales") && isReportOpen(PRODUCT_SHIPMENT_KEY);
   if (!item || item.itemType !== "FABRIC" || (!aliases && !shipments)) return <>{children}</>;
   return (
-    <Tabs defaultValue="info">
+    <Tabs defaultValue="info" onValueChange={onTabChange}>
       <TabsList>
         <TabsTrigger value="info">Bilgiler</TabsTrigger>
         {aliases ? <TabsTrigger value="customer-item-aliases">Müşteri Kumaş Adları</TabsTrigger> : null}
         {aliases ? <TabsTrigger value="customer-color-aliases">Müşteri Renk Adları</TabsTrigger> : null}
-        {shipments ? <TabsTrigger value="shipments">Sevkler</TabsTrigger> : null}
+        {shipments ? <TabsTrigger value={ITEM_SHIPMENTS_TAB}>Sevkler</TabsTrigger> : null}
       </TabsList>
       <TabsContent value="info">{children}</TabsContent>
       {aliases ? (
@@ -51,7 +56,7 @@ export function ItemCardTabs({ item, children }: Props) {
         </TabsContent>
       ) : null}
       {shipments ? (
-        <TabsContent value="shipments">
+        <TabsContent value={ITEM_SHIPMENTS_TAB}>
           <ItemShipmentsPanel item={{ id: item.id, name: item.name }} />
         </TabsContent>
       ) : null}
