@@ -5,7 +5,7 @@ import Toast from 'react-native-toast-message';
 
 import WizardSteps from '../../../components/WizardSteps';
 import { useOnlineStatus } from '../../../hooks/useOnlineStatus';
-import { useCustomerBranchesEnabled } from '../../../hooks/useFeatureFlags';
+import { useCustomerBranchesEnabled, useOrderOneLinePerOrder } from '../../../hooks/useFeatureFlags';
 import { colors, spacing, radius } from '../../../theme';
 import { useNewOrder, type DraftLine } from './useNewOrder';
 import StepCustomer from './StepCustomer';
@@ -37,6 +37,7 @@ export default function NewOrderView({ step, onStepChange, onCreated, onBackToLi
   const state = useNewOrder();
   const online = useOnlineStatus();
   const branchesEnabled = useCustomerBranchesEnabled();
+  const oneLinePerOrder = useOrderOneLinePerOrder();
 
   // null → kapalı; { line: null } → yeni kalem; { line } → düzenleme.
   const [lineSheet, setLineSheet] = useState<{ line: DraftLine | null } | null>(null);
@@ -68,15 +69,15 @@ export default function NewOrderView({ step, onStepChange, onCreated, onBackToLi
       });
       return;
     }
-    state.submit(branchesEnabled);
+    state.submit(branchesEnabled, oneLinePerOrder);
   };
 
   // Sipariş açılır açılmaz listeyi tazele — operatör geri döndüğünde yenisini
   // görsün (kabuk sayacı artırır; liste queryKey'i onu içerir).
   React.useEffect(() => {
-    if (state.result) onCreated();
+    if (state.result || state.splitCreated.length > 0) onCreated();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.result?.id]);
+  }, [state.result?.id, state.splitCreated.length]);
 
   const primaryLabel = done
     ? 'Yeni Sipariş'
@@ -84,7 +85,9 @@ export default function NewOrderView({ step, onStepChange, onCreated, onBackToLi
       ? 'Devam'
       : state.retrying
         ? 'Tekrar Dene'
-        : 'Siparişi Oluştur';
+        : oneLinePerOrder && state.lines.length > 1
+          ? `${state.lines.length} Sipariş Oluştur`
+          : 'Siparişi Oluştur';
 
   return (
     <View style={styles.root}>
@@ -99,7 +102,7 @@ export default function NewOrderView({ step, onStepChange, onCreated, onBackToLi
             onEdit={(line) => setLineSheet({ line })}
           />
         )}
-        {step === 2 && <StepConfirm state={state} branchesEnabled={branchesEnabled} online={online} />}
+        {step === 2 && <StepConfirm state={state} branchesEnabled={branchesEnabled} online={online} oneLinePerOrder={oneLinePerOrder} />}
       </View>
 
       <View style={styles.footer}>

@@ -4,7 +4,8 @@ import { Text, Surface, Icon, Divider } from 'react-native-paper';
 import dayjs from 'dayjs';
 
 import { colors, spacing, radius } from '../../../theme';
-import type { NewOrderState } from './useNewOrder';
+import type { NewOrderState, SplitCreated } from './useNewOrder';
+import { splitNotice } from './orderSplit';
 
 // =============================================================================
 // ③ ONAY — gönderilecek şeyin tamamı tek ekranda. Bu adımın varlık sebebi
@@ -16,13 +17,45 @@ interface Props {
   state: NewOrderState;
   branchesEnabled: boolean;
   online: boolean;
+  /** `order.oneLinePerOrder`: her kalem ayrı sipariş — onayda kısa bilgi gösterilir. */
+  oneLinePerOrder?: boolean;
 }
 
-export default function StepConfirm({ state, branchesEnabled, online }: Props) {
+/** Bölme kipinde açılan siparişler: numara + kalem. */
+function SplitCreatedList({ items }: { items: SplitCreated[] }) {
+  return (
+    <View style={styles.splitList}>
+      {items.map((c, i) => (
+        <Text key={`${c.orderNumber}-${i}`} style={styles.splitRow} numberOfLines={1}>
+          <Text style={styles.splitNumber}>{c.orderNumber}</Text> · {c.itemName} · {c.quantity.toLocaleString('tr-TR')}{' '}
+          {c.unit === 'KG' ? 'kg' : c.unit === 'ADET' ? 'adet' : 'm'}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+export default function StepConfirm({ state, branchesEnabled, online, oneLinePerOrder = false }: Props) {
   const deadlineText =
     state.deadlineDays == null
       ? 'Sistem varsayılanı'
       : `${dayjs().add(state.deadlineDays, 'day').format('DD.MM.YYYY')} (${state.deadlineDays} gün)`;
+
+  // "Her kalem ayrı sipariş": tümü açıldı → her siparişin numarası ve kalemi.
+  if (state.result && state.splitCreated.length > 0) {
+    return (
+      <ScrollView contentContainerStyle={styles.body}>
+        <Surface style={styles.doneCard} elevation={1}>
+          <Icon source="check-circle" size={48} color={colors.successDark} />
+          <Text style={styles.doneTitle}>
+            {state.splitCreated.length === 1 ? 'Sipariş açıldı' : `${state.splitCreated.length} sipariş açıldı`}
+          </Text>
+          <Text style={styles.doneSub}>{state.customerName}</Text>
+          <SplitCreatedList items={state.splitCreated} />
+        </Surface>
+      </ScrollView>
+    );
+  }
 
   // Sipariş açıldı — artık özet değil SONUÇ gösterilir.
   if (state.result) {
@@ -86,6 +119,37 @@ export default function StepConfirm({ state, branchesEnabled, online }: Props) {
         </View>
       </Surface>
 
+      {oneLinePerOrder && state.lines.length > 1 && (
+        <View style={styles.retryBox} testID="split-notice">
+          <Icon source="call-split" size={18} color={colors.infoText} />
+          <Text style={styles.retryText}>
+            {splitNotice(state.lines.length)} Müşteri, sevk noktası ve termin her siparişe kopyalanır.
+          </Text>
+        </View>
+      )}
+
+      {state.splitCreated.length > 0 && (
+        <Surface style={styles.card} elevation={1} testID="split-created">
+          <Text style={styles.label}>AÇILAN SİPARİŞLER ({state.splitCreated.length})</Text>
+          <SplitCreatedList items={state.splitCreated} />
+        </Surface>
+      )}
+
+      {state.splitFailed.length > 0 && (
+        <View style={styles.offlineBox} testID="split-failed">
+          <Icon source="alert-circle-outline" size={18} color={colors.dangerText} />
+          <Text style={styles.offlineText}>
+            Kaydedilemeyen kalemler ({state.splitFailed.length}) yukarıda taslakta kaldı:{'\n'}
+            {state.splitFailed
+              .map((f) => {
+                const l = state.lines.find((x) => x.clientId === f.clientId);
+                return `• ${l?.itemName ?? 'Kalem'}: ${f.message}${f.code ? ` (${f.code})` : ''}`;
+              })
+              .join('\n')}
+          </Text>
+        </View>
+      )}
+
       {!online && (
         <View style={styles.offlineBox}>
           <Icon source="wifi-off" size={18} color={colors.dangerText} />
@@ -96,7 +160,7 @@ export default function StepConfirm({ state, branchesEnabled, online }: Props) {
         </View>
       )}
 
-      {state.retrying && online && (
+      {state.retrying && online && state.splitFailed.length === 0 && (
         <View style={styles.retryBox}>
           <Icon source="information-outline" size={18} color={colors.infoText} />
           <Text style={styles.retryText}>
@@ -165,4 +229,7 @@ const styles = StyleSheet.create({
   doneTitle: { fontSize: 16, fontWeight: '700', color: colors.textSecondary },
   doneNumber: { fontSize: 26, fontWeight: '900', color: colors.text, letterSpacing: 0.5 },
   doneSub: { fontSize: 13, color: colors.textSecondary, textAlign: 'center' },
+  splitList: { alignSelf: 'stretch', marginTop: spacing.xs, gap: 2 },
+  splitRow: { fontSize: 13, color: colors.text },
+  splitNumber: { fontWeight: '800' },
 });
