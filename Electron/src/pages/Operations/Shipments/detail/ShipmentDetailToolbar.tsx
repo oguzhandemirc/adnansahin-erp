@@ -14,10 +14,11 @@ const chipPrefix: Record<FacetKind, string> = { item: "Kumaş", color: "Renk", q
 export function ShipmentDetailToolbar({ f }: { f: ShipmentDetailFilter }) {
   return (
     <div className="shrink-0 space-y-2 border-b bg-muted/20 px-3 py-2.5">
-      {/* Filtreler + (sağda) çuval/top özet pill'i + Tümünü Aç — TEK satır, sarmaz;
-          taşarsa satır yatay kaydırılır (pill hep üstte kalır, aşağı inmez). */}
-      <div className="flex items-center gap-2 overflow-x-auto">
-        <div className="relative w-72 shrink-0">
+      {/* Filtreler + (sağda) çuval/top özet pill'i + Tümünü Aç. Dar ekranda / büyük yazıda
+          SARAR: yatay kaydırmada sağ uç ("1 çuval · 4 top", "Tümünü Aç") kesik kalıyordu
+          (görsel tur 2026-12-03). */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-72 min-w-0 max-w-full">
           <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={f.q}

@@ -33,7 +33,7 @@ export function ReportAxisBar({ reportKey, showCompare, axes, secenekler, eksenl
   const id = reportKey.replace("/", "-");
   return (
     <div className="flex flex-wrap items-end gap-3 border-b px-4 py-3">
-      {dateFilter ?? <ReportDateFilter reportKey={reportKey} showCompare={showCompare} bare />}
+      {dateFilter ?? <ReportDateFilter reportKey={reportKey} showCompare={showCompare} bare stacked />}
       {eksenler.map((a) => (
         <ReportMultiSelect
           key={a}

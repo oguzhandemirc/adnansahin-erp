@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, Loader2, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { RepairableShipment } from "./service";
 
 const LINK_CLS = "cursor-pointer underline decoration-dotted underline-offset-4 hover:text-primary";
@@ -47,6 +48,10 @@ export function RepairSummary({
 /**
  * Sipariş numaraları — id GELDİYSE tıklanabilir, gelmediyse düz metin.
  *
+ * TEK SATIR: ilk numara + "+N"; "+N" tüm listeyi açar (id varsa her biri tıklanabilir),
+ * `title` tam listeyi taşır. Alt alta dizilen 30+ numara satırı ekrandan uzun yapıyor,
+ * sarmada satır başına yetim virgül düşüyordu (görsel tur 2026-12-03).
+ *
  * ⚠️ Eski sunucu `orders` alanını göndermez; o zaman numara okunur ama açılmaz.
  * Numaradan id'yi arayarak "yine de tıklanabilir yapmak" mükerrer numarada
  * YANLIŞ siparişi açardı — sessiz yanlış, görünür eksikten kötüdür.
@@ -58,21 +63,44 @@ function OrderNumberLinks({
   row: RepairableShipment;
   onOrder: (orderId: string) => void;
 }) {
-  if (row.orders?.length) {
-    return (
-      <span className="text-xs">
-        {row.orders.map((o, i) => (
-          <span key={o.id}>
-            {i > 0 && ", "}
-            <button type="button" className={LINK_CLS} onClick={() => onOrder(o.id)} title="Sipariş detayını aç">
-              {o.orderNumber}
-            </button>
-          </span>
+  const linked = row.orders?.length ? row.orders : null;
+  const numbers = linked ? linked.map((o) => o.orderNumber) : row.orderNumbers;
+  if (numbers.length === 0) return <span className="text-xs text-muted-foreground">—</span>;
+  const full = numbers.join(", ");
+  const extra = numbers.length - 1;
+  const link = (o: { id: string; orderNumber: string }) => (
+    <button type="button" className={LINK_CLS} onClick={() => onOrder(o.id)} title="Sipariş detayını aç">
+      {o.orderNumber}
+    </button>
+  );
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs" title={full}>
+      {linked ? link(linked[0]!) : <span className="text-muted-foreground">{numbers[0]}</span>}
+      {extra > 0 &&
+        (linked ? (
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-label={`Tüm siparişler (${numbers.length})`}
+                className="rounded border border-amber-500/40 bg-amber-500/10 px-1 font-semibold text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+              >
+                +{extra}
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="max-h-72 w-auto max-w-md overflow-auto p-2 text-xs">
+              <ul className="grid grid-cols-2 gap-x-4 gap-y-1">
+                {linked.map((o) => (
+                  <li key={o.id}>{link(o)}</li>
+                ))}
+              </ul>
+            </PopoverContent>
+          </Popover>
+        ) : (
+          <span className="text-muted-foreground">+{extra}</span>
         ))}
-      </span>
-    );
-  }
-  return <span className="text-xs text-muted-foreground">{row.orderNumbers.join(", ") || "—"}</span>;
+    </span>
+  );
 }
 
 /** Tek satır — tablo gövdesinden ayrı: numaralar tıklanabilir olunca uzadı. */
@@ -91,7 +119,7 @@ function RepairShipmentRow({
 }) {
   const repairable = s.onarilabilirMetraj > 0.001;
   return (
-    <tr className="border-t [&>td]:px-3 [&>td]:py-2">
+    <tr className="border-t [&>td]:px-3 [&>td]:py-2 [&>td]:align-top">
       <td className="font-medium">
         <button
           type="button"

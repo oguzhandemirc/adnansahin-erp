@@ -13,7 +13,8 @@
 // =============================================================================
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DatePickerInput } from "@/components/forms/DatePickerInput";
+import { Label } from "@/components/ui/label";
+import { DATE_INPUT_WIDTH, DatePickerInput } from "@/components/forms/DatePickerInput";
 import { DateRangeInput } from "@/components/forms/DateRangeInput";
 import { REPORT_BY_KEY, type ReportKey } from "@/lib/report-catalog";
 import { COMPARE_LABELS, useReportCompare, type CompareMode } from "../_hooks/useReportCompare";
@@ -23,8 +24,8 @@ import { useReportDayState } from "../_hooks/useReportDay";
 import { BACK_PRESETS, FORWARD_PRESETS, endOfDayIso, startOfDayIso, toYmd } from "../_lib/report-date";
 
 const COMPARE_ORDER: CompareMode[] = ["none", "prev", "prevYear", "custom"];
-// Genişlik: takvim düğmesi + "gg.aa.yyyy" (iç girdi text-sm, px-3) + temizle düğmesi sığmalı; 130px'te tarih "29.1" diye kırpılıyordu.
-const INPUT = "h-7 w-[168px] text-xs";
+// Genişlik ortak REM sabiti (`DATE_INPUT_WIDTH`): px genişlik "Çok büyük" yazıda tarihi kırpıyordu.
+const INPUT = `h-7 ${DATE_INPUT_WIDTH} text-xs`;
 const BTN = "h-7 px-2 text-xs";
 
 export interface DateWindowValue {
@@ -38,6 +39,8 @@ export interface ReportDateFilterProps {
   showCompare?: boolean;
   /** Sarmalayıcı satırı çizmez — özel filtre şeridine gömmek için. */
   bare?: boolean;
+  /** Etiket girdilerin ÜSTÜNDE (eksen seçicileriyle aynı hiza) — `ReportAxisBar` şeridi için. */
+  stacked?: boolean;
   /** `ileri-pencere`: backend'in "bugün"ü (ön ayarların çıpası). Veri gelmeden ön ayar çizilmez. */
   anchorToday?: string | null;
   /** `ileri-pencere`: URL boşken gösterilen backend penceresi (`window`). */
@@ -47,19 +50,32 @@ export interface ReportDateFilterProps {
   onChange?: (next: DateWindowValue) => void;
 }
 
-function Wrap({ bare, children }: { bare?: boolean; children: React.ReactNode }) {
-  if (bare) return <>{children}</>;
-  return <div className="flex flex-wrap items-center gap-1 border-b px-3 py-2 text-xs">{children}</div>;
+interface Layout {
+  bare?: boolean;
+  stacked?: boolean;
+}
+
+function Wrap({ bare, stacked, label, children }: Layout & { label: string; children: React.ReactNode }) {
+  if (stacked) {
+    return (
+      <div className="space-y-1">
+        <Label>{label}</Label>
+        <div className="flex flex-wrap items-center gap-1 text-xs">{children}</div>
+      </div>
+    );
+  }
+  const head = <span className="mr-1 text-muted-foreground">{label}</span>;
+  if (bare) return <>{head}{children}</>;
+  return <div className="flex flex-wrap items-center gap-1 border-b px-3 py-2 text-xs">{head}{children}</div>;
 }
 
 /** `aralik-iso` + `aralik-gun`: URL'deki ISO çift; iki tarih girdisi + geriye bakan ön ayarlar (+ karşılaştırma). */
-function RangeFilter({ reportKey, showCompare, bare }: { reportKey: ReportKey; showCompare: boolean; bare?: boolean }) {
+function RangeFilter({ reportKey, showCompare, bare, stacked }: Layout & { reportKey: ReportKey; showCompare: boolean }) {
   const { dateFrom, dateTo, setRange, applyPreset } = useReportDateRange(reportKey);
   const compare = useReportCompare();
   const hasRange = Boolean(dateFrom || dateTo);
   return (
-    <Wrap bare={bare}>
-      <span className="mr-1 text-muted-foreground">Tarih</span>
+    <Wrap bare={bare} stacked={stacked} label="Tarih">
       <DateRangeInput
         from={toYmd(dateFrom)}
         to={toYmd(dateTo)}
@@ -112,12 +128,11 @@ function RangeFilter({ reportKey, showCompare, bare }: { reportKey: ReportKey; s
 }
 
 /** `tek-gun` (fabrika günü) + `kesit` (günün sonu itibarıyla): tek girdi + "Bugün". Kesit ileriye bakamaz (`max`). */
-function DayFilter({ reportKey, bare }: { reportKey: ReportKey; bare?: boolean }) {
+function DayFilter({ reportKey, bare, stacked }: Layout & { reportKey: ReportKey }) {
   const { contract, ymd, todayYmd, setYmd, isToday } = useReportDayState(reportKey);
   const isSnapshot = contract === "kesit";
   return (
-    <Wrap bare={bare}>
-      <span className="mr-1 text-muted-foreground">{isSnapshot ? "Kesit" : "Fabrika günü"}</span>
+    <Wrap bare={bare} stacked={stacked} label={isSnapshot ? "Kesit" : "Fabrika günü"}>
       <DatePickerInput
         value={ymd}
         max={isSnapshot ? todayYmd : undefined}
@@ -134,13 +149,12 @@ function DayFilter({ reportKey, bare }: { reportKey: ReportKey; bare?: boolean }
 }
 
 /** `ileri-pencere`: URL `dueFrom/dueTo`; iki girdi + İLERİ bakan ön ayarlar (çıpa backend günü); "Son N gün" burada anlamsızdır. */
-function ForwardFilter({ reportKey, bare, anchorToday, windowFallback }: { reportKey: ReportKey; bare?: boolean; anchorToday?: string | null; windowFallback?: DateWindowValue | null }) {
+function ForwardFilter({ reportKey, bare, stacked, anchorToday, windowFallback }: Layout & { reportKey: ReportKey; anchorToday?: string | null; windowFallback?: DateWindowValue | null }) {
   const { from, to, hasWindow, setWindow, applyPreset } = useForwardWindow(reportKey);
   const fromValue = from || windowFallback?.from || "";
   const toValue = to || windowFallback?.to || "";
   return (
-    <Wrap bare={bare}>
-      <span className="mr-1 text-muted-foreground">Takvim penceresi</span>
+    <Wrap bare={bare} stacked={stacked} label="Takvim penceresi">
       <DateRangeInput from={fromValue} to={toValue} onFrom={(v) => setWindow(v, toValue)} onTo={(v) => setWindow(fromValue, v)} inputClassName={INPUT} fromLabel="Pencere başlangıcı" toLabel="Pencere bitişi" />
       {FORWARD_PRESETS.map((d) => (
         <Button key={d} type="button" size="sm" variant="outline" className={BTN} disabled={!anchorToday} onClick={() => applyPreset(anchorToday, d)}>
@@ -161,31 +175,30 @@ function ForwardFilter({ reportKey, bare, anchorToday, windowFallback }: { repor
  * backend `from > to` isteğini 400 ile reddediyor; seçicide o kombinasyonu hiç sunmamak,
  * kullanıcıyı geri alması gereken bir hataya sokmamaktır (elle yazımı engellemez).
  */
-function ControlledRange({ value, onChange, bare }: { value: DateWindowValue; onChange: (v: DateWindowValue) => void; bare?: boolean }) {
+function ControlledRange({ value, onChange, bare, stacked }: Layout & { value: DateWindowValue; onChange: (v: DateWindowValue) => void }) {
   return (
-    <Wrap bare={bare}>
-      <span className="mr-1 text-muted-foreground">Tarih</span>
+    <Wrap bare={bare} stacked={stacked} label="Tarih">
       <DateRangeInput from={value.from} to={value.to} onFrom={(v) => onChange({ from: v, to: value.to })} onTo={(v) => onChange({ from: value.from, to: v })} inputClassName={INPUT} fromLabel="Başlangıç" toLabel="Bitiş" />
     </Wrap>
   );
 }
 
-export function ReportDateFilter({ reportKey, showCompare = false, bare, anchorToday, windowFallback, value, onChange }: ReportDateFilterProps) {
+export function ReportDateFilter({ reportKey, showCompare = false, bare, stacked, anchorToday, windowFallback, value, onChange }: ReportDateFilterProps) {
   const entry = REPORT_BY_KEY.get(reportKey);
   if (!entry) throw new Error(`Rapor kataloğunda yok: ${reportKey}`);
   if (value && onChange) {
     if (entry.tarih !== "aralik-iso") throw new Error(`${reportKey}: kontrollü kip yalnız aralik-iso sözleşmesinde`);
-    return <ControlledRange value={value} onChange={onChange} bare={bare} />;
+    return <ControlledRange value={value} onChange={onChange} bare={bare} stacked={stacked} />;
   }
   switch (entry.tarih) {
     case "aralik-iso":
     case "aralik-gun":
-      return <RangeFilter reportKey={reportKey} showCompare={showCompare} bare={bare} />;
+      return <RangeFilter reportKey={reportKey} showCompare={showCompare} bare={bare} stacked={stacked} />;
     case "tek-gun":
     case "kesit":
-      return <DayFilter reportKey={reportKey} bare={bare} />;
+      return <DayFilter reportKey={reportKey} bare={bare} stacked={stacked} />;
     case "ileri-pencere":
-      return <ForwardFilter reportKey={reportKey} bare={bare} anchorToday={anchorToday} windowFallback={windowFallback} />;
+      return <ForwardFilter reportKey={reportKey} bare={bare} stacked={stacked} anchorToday={anchorToday} windowFallback={windowFallback} />;
     case "yok":
       return null;
   }

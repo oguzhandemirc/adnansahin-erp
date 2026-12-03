@@ -42,7 +42,7 @@ function PeriodControls({ range }: { range: RangeState }) {
         to={toYmd(dateTo)}
         onFrom={(v) => (v ? setRange(startOfDayIso(v), dateTo) : reset())}
         onTo={(v) => (v ? setRange(dateFrom, endOfDayIso(v)) : reset())}
-        inputClassName="h-7 w-[168px] text-xs"
+        inputClassName="h-7 text-xs"
         idPrefix="makine-hata-tarih"
         className="flex-nowrap"
       />

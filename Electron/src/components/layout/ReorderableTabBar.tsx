@@ -64,43 +64,45 @@ export function ReorderableTabBar({ tabs, pinnedTab, activeKey, onSelect, onReor
   };
 
   return (
-    <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b px-3 pt-2">
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        modifiers={[restrictToHorizontalAxis]}
-        onDragEnd={handleDragEnd}
-      >
-        <SortableContext items={tabs.map((t) => t.key)} strategy={horizontalListSortingStrategy}>
-          {tabs.map((t, i) => (
-            <Fragment key={t.key}>
-              {i > 0 && t.group !== tabs[i - 1]?.group ? <GroupDivider /> : null}
-              <SortableTab tab={t} active={activeKey === t.key} onSelect={() => onSelect(t.key)} />
-            </Fragment>
-          ))}
-        </SortableContext>
-      </DndContext>
+    <div className="flex shrink-0 items-center gap-2 border-b px-3 pt-2">
+      <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          modifiers={[restrictToHorizontalAxis]}
+          onDragEnd={handleDragEnd}
+        >
+          <SortableContext items={tabs.map((t) => t.key)} strategy={horizontalListSortingStrategy}>
+            {tabs.map((t, i) => (
+              <Fragment key={t.key}>
+                {i > 0 && t.group !== tabs[i - 1]?.group ? <GroupDivider /> : null}
+                <SortableTab tab={t} active={activeKey === t.key} onSelect={() => onSelect(t.key)} />
+              </Fragment>
+            ))}
+          </SortableContext>
+        </DndContext>
 
-      {pinnedTab && (
-        <>
-          {/* Ayrım çizgisi — Arşiv nadir kullanılır, ana sekmelerden ayrık dursun. */}
-          <GroupDivider />
-          <button
-            type="button"
-            onClick={() => onSelect(pinnedTab.key)}
-            className={cn(
-              "flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-1.5 text-xs font-medium transition-colors",
-              activeKey === pinnedTab.key
-                ? "border-b-primary text-foreground"
-                : "border-b-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <pinnedTab.Icon className="h-3.5 w-3.5" />
-            {pinnedTab.label}
-          </button>
-        </>
-      )}
-      {trailing && <div className="ml-auto flex shrink-0 items-center pb-1.5">{trailing}</div>}
+        {pinnedTab && (
+          <>
+            {/* Ayrım çizgisi — Arşiv nadir kullanılır, ana sekmelerden ayrık dursun. */}
+            <GroupDivider />
+            <button
+              type="button"
+              onClick={() => onSelect(pinnedTab.key)}
+              className={cn(
+                "flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-1.5 text-xs font-medium transition-colors",
+                activeKey === pinnedTab.key
+                  ? "border-b-primary text-foreground"
+                  : "border-b-transparent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <pinnedTab.Icon className="h-3.5 w-3.5" />
+              {pinnedTab.label}
+            </button>
+          </>
+        )}
+      </div>
+      {trailing && <div className="ml-auto flex shrink-0 items-center whitespace-nowrap pb-1.5">{trailing}</div>}
     </div>
   );
 }

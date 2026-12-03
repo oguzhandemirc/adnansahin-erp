@@ -146,7 +146,7 @@ const SACKS_KOLONLARI: ColumnDef<SackSearchRow>[] = [
     header: "Metraj",
     meta: { label: "Metraj", summable: true },
     cell: ({ row }) => (
-      <span className="tabular-nums text-xs">{fmtQty(row.original.totalQty)}</span>
+      <span className="whitespace-nowrap tabular-nums text-xs">{fmtQty(row.original.totalQty)}</span>
     ),
   },
   {

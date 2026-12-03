@@ -165,7 +165,7 @@ export function ItemFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cardTab === ITEM_SHIPMENTS_TAB ? "max-w-5xl" : "max-w-2xl"}>
+      <DialogContent className={cn("grid-cols-[minmax(0,1fr)]", cardTab === ITEM_SHIPMENTS_TAB ? "max-w-5xl" : "max-w-2xl")}>
         <DialogHeader>
           <div className="flex items-center gap-1.5">
             <DialogTitle>{isEdit ? "Ürünü Düzenle" : "Yeni Ürün"}</DialogTitle>

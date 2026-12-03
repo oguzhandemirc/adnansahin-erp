@@ -60,15 +60,27 @@ describe("onarım tablosu — tıklanabilir numaralar", () => {
 
   it("⭐ §2 id gelen sipariş numarası TIKLANABİLİR ve KENDİ id'sini gönderir", async () => {
     ciz(TEMEL);
-    await userEvent.click(screen.getByRole("button", { name: "TEST-SIP-2" }));
+    // Satırda yalnız ilk numara + "+1"; kalanlar "+N" listesinde (tek satır, 2026-12-03).
+    expect(screen.queryByRole("button", { name: "TEST-SIP-2" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Tüm siparişler (2)" }));
+    await userEvent.click(await screen.findByRole("button", { name: "TEST-SIP-2" }));
     // İkinci numara ikinci id'yi açmalı — sıra kayması sessizce yanlış siparişi açardı.
     expect(onOrder).toHaveBeenCalledWith("o2");
   });
 
+  it("§2 ilk numara satırda doğrudan tıklanır, tam liste title'da", async () => {
+    ciz(TEMEL);
+    expect(screen.getByTitle("TEST-SIP-1, TEST-SIP-2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "TEST-SIP-1" }));
+    expect(onOrder).toHaveBeenCalledWith("o1");
+  });
+
   it("⭐ §2 ESKİ SUNUCU (orders yok) → numara okunur ama tıklanamaz", () => {
     ciz({ ...TEMEL, orders: undefined });
-    expect(screen.getByText("TEST-SIP-1, TEST-SIP-2")).toBeInTheDocument();
+    expect(screen.getByText("TEST-SIP-1")).toBeInTheDocument();
+    expect(screen.getByTitle("TEST-SIP-1, TEST-SIP-2")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "TEST-SIP-1" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Tüm siparişler/ })).toBeNull();
     // Sevkiyat numarası ETKİLENMEZ — onun id'si eski sunucuda da vardı.
     expect(screen.getByRole("button", { name: "TEST-SVK-1" })).toBeInTheDocument();
   });

@@ -24,6 +24,14 @@ interface Props {
   max?: string;
 }
 
+/**
+ * Yan yana duran (filtre şeridi) tarih kutusunun genişliği — takvim düğmesi + "gg.aa.yyyy"
+ * (iç girdi `text-sm`, `px-3`) + temizle düğmesi sığar. REM: kullanıcının yazı boyutu
+ * (kök 16 → 19 px) büyüdükçe kutu da büyür; px genişlikte "Çok büyük"te tarih "04.09.2"
+ * diye kırpılıyordu (görsel tur 2026-12-03).
+ */
+export const DATE_INPUT_WIDTH = "w-[11rem]";
+
 /** Ham rakamları "DD.MM.YYYY" maskesine dönüştürür. */
 function applyMask(digits: string): string {
   const d = digits.slice(0, 8);

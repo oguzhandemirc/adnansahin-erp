@@ -1,4 +1,5 @@
-import { DatePickerInput } from "@/components/forms/DatePickerInput";
+import { DATE_INPUT_WIDTH, DatePickerInput } from "@/components/forms/DatePickerInput";
+import { cn } from "@/lib/utils";
 
 /** Bir ISO tarih, [from, to] (YYYY-MM-DD) gün aralığında mı? Uçlar dahil (bitiş gün-sonu).
  *  Aralık boşsa herkes geçer; aralık aktif ama satırda tarih yoksa (null) DIŞLANIR. */
@@ -30,9 +31,9 @@ export function DateRangeFilter({
   return (
     <div className="flex items-center gap-1">
       <span className="text-xs text-muted-foreground">{label}:</span>
-      <DatePickerInput value={from} onChange={onFrom} className="h-8 w-[150px]" />
+      <DatePickerInput value={from} onChange={onFrom} className={cn("h-8", DATE_INPUT_WIDTH)} />
       <span className="text-muted-foreground">–</span>
-      <DatePickerInput value={to} onChange={onTo} className="h-8 w-[150px]" />
+      <DatePickerInput value={to} onChange={onTo} className={cn("h-8", DATE_INPUT_WIDTH)} />
     </div>
   );
 }

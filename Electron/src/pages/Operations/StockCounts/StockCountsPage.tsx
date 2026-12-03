@@ -130,7 +130,7 @@ export function StockCountsPage() {
         </select>
 
         <div className="flex items-center gap-1 text-sm text-muted-foreground">
-          <DateRangeInput from={filters.from} to={filters.to} onFrom={(v) => set("from", v)} onTo={(v) => set("to", v)} inputClassName="h-9 w-[9.5rem]" />
+          <DateRangeInput from={filters.from} to={filters.to} onFrom={(v) => set("from", v)} onTo={(v) => set("to", v)} inputClassName="h-9" />
         </div>
 
         {isStockCountFilterDirty(filters) && (

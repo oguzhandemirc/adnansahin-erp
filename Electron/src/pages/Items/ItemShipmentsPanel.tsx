@@ -78,7 +78,7 @@ export function ItemShipmentsPanel({ item }: { item: { id: string; name: string 
         <p className="text-xs text-muted-foreground">
           <span className="font-medium text-foreground">{item.name}</span> kumaşının sevkleri
         </p>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
           <ReportExportBar disabled={!st} buildSpec={spec} />
           <Button type="button" variant="outline" size="sm" onClick={reportLink}>
             <ExternalLink className="mr-1 h-4 w-4" />
@@ -92,7 +92,7 @@ export function ItemShipmentsPanel({ item }: { item: { id: string; name: string 
           axes={axes}
           secenekler={secenekler}
           eksenler={TAB_AXES}
-          dateFilter={<ReportDateFilter reportKey={PRODUCT_SHIPMENT_KEY} value={range} onChange={setRange} bare />}
+          dateFilter={<ReportDateFilter reportKey={PRODUCT_SHIPMENT_KEY} value={range} onChange={setRange} bare stacked />}
         />
       </div>
       <ProductShipmentStatementBody query={query} notes={notes} onCustomerClick={(id) => axes.set("customerId", [id])} hideItemColumn />

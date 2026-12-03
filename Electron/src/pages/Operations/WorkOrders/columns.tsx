@@ -136,14 +136,14 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
       const firms = row.original.fasonFirms ?? [];
       if (firms.length === 0) return <span className="text-muted-foreground">—</span>;
       return (
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex items-center gap-1">
           {firms.map((f) => (
             // "Şu an orada" ile "gitmişti" AYNI renkte olsaydı planlamacı malın
             // hâlâ dışarıda olup olmadığını ayırt edemezdi.
             <Badge
               key={f.name}
               variant={f.current ? "secondary" : "muted"}
-              className="max-w-[9rem] truncate text-sm"
+              className="max-w-[9rem] truncate whitespace-nowrap text-xs"
               title={f.current ? `${f.name} — mal şu an burada` : `${f.name} — işi yapmıştı`}
             >
               {f.name}
@@ -160,8 +160,8 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
     cell: ({ row }) => {
       const p = progressOf(row.original);
       return (
-        <div className="flex items-center gap-2">
-          <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
+        <div className="flex items-center gap-2 whitespace-nowrap">
+          <div className="h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-muted">
             <div className="h-full bg-foreground/60 transition-all" style={{ width: `${p.pct}%` }} />
           </div>
           {p.hasFlow ? (
@@ -226,7 +226,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
     accessorKey: "createdAt",
     header: () => <SortableHeader field="createdAt" label="Oluşturma" />,
     meta: { label: "Oluşturma" },
-    cell: ({ row }) => <span className="text-sm">{safeFormat(row.original.createdAt, "dd.MM.yyyy")}</span>,
+    cell: ({ row }) => <span className="whitespace-nowrap text-sm">{safeFormat(row.original.createdAt, "dd.MM.yyyy")}</span>,
   },
   {
     accessorKey: "status",
@@ -237,16 +237,17 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
       return (
         // Yan yana (2. satıra taşıp satır yüksekliğini bozmasın); amber rozet + tooltip
         // zaten "fasonda" olduğunu belli ediyor → "Fasonda:" öneki gereksiz.
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1.5">
           <StatusBadge
             status={row.original.status}
             labels={workOrderStatusLabels}
             tones={workOrderStatusTones}
+            className="whitespace-nowrap"
           />
           {fason.length > 0 && (
             <Badge
               variant="outline"
-              className="border-amber-500/40 text-xs text-amber-700 dark:text-amber-400"
+              className="whitespace-nowrap border-amber-500/40 text-xs text-amber-700 dark:text-amber-400"
               title="Şu an mal bu fason istasyon(lar)ında"
             >
               {fason.join(", ")}

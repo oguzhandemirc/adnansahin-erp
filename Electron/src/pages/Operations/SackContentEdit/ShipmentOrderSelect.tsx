@@ -277,8 +277,10 @@ export function ShipmentOrderSelect({ customerId, branchId, selectedIds, onToggl
                     <td className="whitespace-nowrap px-2 py-1.5">
                       <span className="font-mono font-medium" data-order-no>{r.orderNumber}</span>
                       {pinned.has(r.id) && (
-                        <Badge variant="secondary" className="ml-1.5 gap-1 px-1.5 py-0 text-[10px] font-normal">
-                          <Factory className="h-3 w-3" /> Bu çuvallar için üretildi
+                        <Badge variant="secondary" className="ml-1.5 gap-1 px-1.5 py-0 text-xs font-normal" title="Bu çuvallar için üretildi">
+                          <Factory className="h-3 w-3" aria-hidden />
+                          <span aria-hidden>Üretildi</span>
+                          <span className="sr-only">Bu çuvallar için üretildi</span>
                         </Badge>
                       )}
                     </td>
@@ -291,9 +293,11 @@ export function ShipmentOrderSelect({ customerId, branchId, selectedIds, onToggl
                     >
                       {safeFormat(r.deadline, "dd.MM.yyyy")}
                     </td>
-                    <td className="max-w-[18rem] truncate px-2 py-1.5" title={r.firstLine}>
-                      {r.firstLine}
-                      {r.lineCount > 1 && <span className="ml-1 text-muted-foreground">+{r.lineCount - 1}</span>}
+                    <td className="px-2 py-1.5" title={r.firstLine}>
+                      <div className="flex max-w-[14rem] items-center">
+                        <span className="min-w-0 truncate">{r.firstLine}</span>
+                        {r.lineCount > 1 && <span className="ml-1 shrink-0 text-muted-foreground">+{r.lineCount - 1}</span>}
+                      </div>
                     </td>
                     <td className="px-2 py-1.5 text-right tabular-nums">{r.lineCount}</td>
                     <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{fmtM(r.openMeters)}</td>

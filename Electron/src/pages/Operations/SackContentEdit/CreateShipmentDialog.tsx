@@ -196,7 +196,16 @@ export function CreateShipmentDialog({ sacks, onOpenChange, onCreated }: Props) 
           DialogContent varsayılanıdır (`max-h-[90vh]`, sekmeye gömülüde
           `calc(100%-1.5rem)`) — burada `max-h` verilmez ki o ezilmesin. Gövde
           `min-h-0 flex-1` ile kayar, sipariş tablosu kendi `max-h`'ıyla; düğmeler altta. */}
-      <DialogContent className="flex max-w-6xl flex-col overflow-hidden">
+      {/* Açılış odağı pencerenin kendisi: müşteri çuvaldan kilitliyken ilk odaklanabilir öğe
+          "Çuval adedi ⓘ" idi — odak oraya düşüp balonu açıyor, X'i örtüyordu (görsel tur 2026-12-03).
+          Tab ilk öğeden devam eder. */}
+      <DialogContent
+        className="flex max-w-6xl flex-col overflow-hidden focus:outline-none"
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement | null)?.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Truck className="h-5 w-5 text-primary" /> Sevkiyat Kur — {rows.length} çuval

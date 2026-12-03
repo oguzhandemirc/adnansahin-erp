@@ -61,7 +61,7 @@ export function ProductShipmentStatementBody({ query, notes, onCustomerClick, hi
           </button>
         </div>
       ) : null}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-3">
         <MetricCard label="Toplam top" value={fmtInt(s?.rollCount)} icon={Package} isLoading={loading} />
         <MetricCard label="Toplam metre (brüt)" value={s ? `${fmtNum(s.qty)} m` : "—"} icon={Ruler} isLoading={loading} />
         <MetricCard
