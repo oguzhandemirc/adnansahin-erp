@@ -59,21 +59,20 @@ export interface DesktopPick {
 }
 
 /**
- * Hangi bildirimler köşede gösterilir?
- * - `seen === null` İLK yükleme: hiçbir şey gösterilmez, eldekiler "görüldü" sayılır (geçmiş yağmuru yok).
- * - Sonra: daha önce görülmemiş VE okunmamış teslimler yenidir; her teslim en fazla bir kez gösterilir.
- * - `enabled === false` (şalter kapalı): gösterilmez ama görüldü sayılır (açılınca eski yığın yağmasın).
- * - Eşiği aşan sayıda yeni → tek özet ("N yeni bildirim").
+ * Hangi teslimler YENİ (köşe bildirimi ya da uygulama içi baloncuk için tek kaynak)?
+ * - `seen === null` İLK yükleme: hiçbiri yeni değil, eldekiler "görüldü" sayılır (geçmiş yağmuru yok).
+ * - Sonra: daha önce görülmemiş VE okunmamış teslimler yenidir; her teslim en fazla bir kez yeni sayılır.
+ * - `enabled === false` (şalter kapalı): yeni sayılmaz ama görüldü sayılır (açılınca eski yığın yağmasın).
  */
-export function pickDesktopNotices(
+export function pickFreshDeliveries(
   seen: ReadonlySet<string> | null,
   items: readonly InboxItem[],
   enabled: boolean,
-): DesktopPick {
+): { fresh: InboxItem[]; seen: Set<string> } {
   const next = new Set(seen ?? []);
   const fresh: InboxItem[] = [];
   for (const it of items) {
-    if (seen && !seen.has(it.id) && it.readAt === null) fresh.push(it);
+    if (!seen?.has(it.id) && it.readAt === null) fresh.push(it);
     next.add(it.id);
   }
   if (next.size > SEEN_CAP) {
@@ -81,9 +80,40 @@ export function pickDesktopNotices(
     next.clear();
     for (const k of keep) next.add(k);
   }
-  if (!seen || !enabled || fresh.length === 0) return { notices: [], seen: next };
-  if (fresh.length > DESKTOP_SUMMARY_THRESHOLD) return { notices: [{ type: "summary", count: fresh.length }], seen: next };
-  return { notices: fresh.map((item) => ({ type: "single", item })), seen: next };
+  return { fresh: seen && enabled ? fresh : [], seen: next };
+}
+
+/** Köşe bildirimleri: eşiği aşan sayıda yeni → tek özet ("N yeni bildirim"). */
+export function desktopNoticesFor(fresh: readonly InboxItem[]): DesktopNotice[] {
+  if (fresh.length === 0) return [];
+  if (fresh.length > DESKTOP_SUMMARY_THRESHOLD) return [{ type: "summary", count: fresh.length }];
+  return fresh.map((item) => ({ type: "single", item }));
+}
+
+/** Köşede hangi bildirimler gösterilir (`pickFreshDeliveries` + `desktopNoticesFor`). */
+export function pickDesktopNotices(
+  seen: ReadonlySet<string> | null,
+  items: readonly InboxItem[],
+  enabled: boolean,
+): DesktopPick {
+  const { fresh, seen: next } = pickFreshDeliveries(seen, items, enabled);
+  return { notices: desktopNoticesFor(fresh), seen: next };
+}
+
+/** Pencere önde mi: görünür VE odakta. Arkada / simge durumunda → false. */
+export function isForeground(doc: Pick<Document, "visibilityState" | "hasFocus">): boolean {
+  return doc.visibilityState === "visible" && doc.hasFocus();
+}
+
+/**
+ * Yeni teslim NEREDE gösterilir: pencere önde → yalnız uygulama içi baloncuk; arkada → yalnız
+ * işletim sistemi köşe bildirimi. Aynı teslim asla iki yerde birden çıkmaz.
+ */
+export function routeNotices(
+  fresh: readonly InboxItem[],
+  foreground: boolean,
+): { inApp: InboxItem[]; desktop: DesktopNotice[] } {
+  return foreground ? { inApp: [...fresh], desktop: [] } : { inApp: [], desktop: desktopNoticesFor(fresh) };
 }
 
 /** Köşe bildiriminin tıklama anahtarı: tek bildirimde teslim kimliği, özette sabit. */
