@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import { colors, spacing, radius } from '../../../theme';
 import type { NewOrderState, SplitCreated } from './useNewOrder';
 import { splitNotice } from './orderSplit';
+import { InfoHint } from '../../../components/InfoHint';
 
 // =============================================================================
 // ③ ONAY — gönderilecek şeyin tamamı tek ekranda. Bu adımın varlık sebebi
@@ -122,9 +123,9 @@ export default function StepConfirm({ state, branchesEnabled, online, oneLinePer
       {oneLinePerOrder && state.lines.length > 1 && (
         <View style={styles.retryBox} testID="split-notice">
           <Icon source="call-split" size={18} color={colors.infoText} />
-          <Text style={styles.retryText}>
-            {splitNotice(state.lines.length)} Müşteri, sevk noktası ve termin her siparişe kopyalanır.
-          </Text>
+          <InfoHint hint="Müşteri, sevk noktası ve termin her siparişe kopyalanır." color={colors.infoText}>
+            <Text style={styles.retryText}>{splitNotice(state.lines.length)}</Text>
+          </InfoHint>
         </View>
       )}
 
@@ -138,35 +139,43 @@ export default function StepConfirm({ state, branchesEnabled, online, oneLinePer
       {state.splitFailed.length > 0 && (
         <View style={styles.offlineBox} testID="split-failed">
           <Icon source="alert-circle-outline" size={18} color={colors.dangerText} />
-          <Text style={styles.offlineText}>
-            Kaydedilemeyen kalemler ({state.splitFailed.length}) yukarıda taslakta kaldı:{'\n'}
-            {state.splitFailed
-              .map((f) => {
-                const l = state.lines.find((x) => x.clientId === f.clientId);
-                return `• ${l?.itemName ?? 'Kalem'}: ${f.message}${f.code ? ` (${f.code})` : ''}`;
-              })
-              .join('\n')}
-          </Text>
+          <View style={styles.failedBody}>
+            <InfoHint hint="Bu kalemler taslakta kaldı; düzeltip Tekrar Dene'ye basın." color={colors.dangerText}>
+              <Text style={styles.offlineTitle}>Kaydedilemeyen kalemler ({state.splitFailed.length})</Text>
+            </InfoHint>
+            <Text style={styles.offlineText}>
+              {state.splitFailed
+                .map((f) => {
+                  const l = state.lines.find((x) => x.clientId === f.clientId);
+                  return `• ${l?.itemName ?? 'Kalem'}: ${f.message}${f.code ? ` (${f.code})` : ''}`;
+                })
+                .join('\n')}
+            </Text>
+          </View>
         </View>
       )}
 
       {!online && (
         <View style={styles.offlineBox}>
           <Icon source="wifi-off" size={18} color={colors.dangerText} />
-          <Text style={styles.offlineText}>
-            Çevrimdışısınız. Sipariş numarasını sunucu ürettiği için bu ekran çevrimdışı
-            kaydedemez — bağlantı gelince tekrar deneyin.
-          </Text>
+          <InfoHint
+            hint="Sipariş numarasını sunucu ürettiği için bu ekran çevrimdışı kaydedemez — bağlantı gelince tekrar deneyin."
+            color={colors.dangerText}
+          >
+            <Text style={styles.offlineText}>Çevrimdışısınız — kaydedilemez.</Text>
+          </InfoHint>
         </View>
       )}
 
       {state.retrying && online && state.splitFailed.length === 0 && (
         <View style={styles.retryBox}>
           <Icon source="information-outline" size={18} color={colors.infoText} />
-          <Text style={styles.retryText}>
-            Önceki deneme sonuçsuz kaldı. Tekrar gönderim aynı anahtarla yapılır — sipariş
-            zaten açıldıysa ikinci bir kayıt oluşmaz.
-          </Text>
+          <InfoHint
+            hint="Tekrar gönderim aynı anahtarla yapılır — sipariş zaten açıldıysa ikinci bir kayıt oluşmaz."
+            color={colors.infoText}
+          >
+            <Text style={styles.retryText}>Önceki deneme sonuçsuz kaldı.</Text>
+          </InfoHint>
         </View>
       )}
     </ScrollView>
@@ -211,6 +220,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.dangerContainer,
   },
   offlineText: { flex: 1, minWidth: 0, fontSize: 12, color: colors.dangerText, lineHeight: 17 },
+  offlineTitle: { fontSize: 12, fontWeight: '700', color: colors.dangerText, lineHeight: 17 },
+  failedBody: { flex: 1, minWidth: 0, gap: spacing.xs },
   retryBox: {
     flexDirection: 'row',
     gap: spacing.xs,
