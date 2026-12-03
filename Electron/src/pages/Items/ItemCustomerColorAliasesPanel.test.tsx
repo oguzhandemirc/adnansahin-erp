@@ -131,6 +131,20 @@ describe("ItemCustomerColorAliasesPanel", () => {
     expect(screen.getByDisplayValue("KUM")).not.toHaveAttribute("readonly");
     expect(screen.getAllByRole("button", { name: "Sil" })).toHaveLength(2);
   });
+
+  it("⭐ liste yüklenemezse 'renk adı yok' DEMEZ, ekleme satırı kapalı; 'Tekrar dene' yeniden ister", async () => {
+    // Negatif sonda (kırmızı görüldü): `q.isError` dalı ya da AddRow'daki `q.isSuccess` kapısı kaldırılınca bu vaka ❌.
+    svc.listItemColorAliasesByItem.mockRejectedValueOnce(new Error("404"));
+    const user = userEvent.setup();
+    renderWithProviders(<ItemCustomerColorAliasesPanel item={ITEM} />);
+    expect(await screen.findByText("Yüklenemedi")).toBeInTheDocument();
+    expect(screen.queryByText(/müşteriye özel renk adı yok/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Ekle/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Tekrar dene" }));
+    expect(await screen.findByDisplayValue("ABC")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Ekle/ })).toBeInTheDocument();
+    expect(svc.listItemColorAliasesByItem).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("ItemCardTabs", () => {

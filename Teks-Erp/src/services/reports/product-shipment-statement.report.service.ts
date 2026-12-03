@@ -99,7 +99,7 @@ export interface ProductShipmentStatement extends WithSecenekler {
   summary: ProductShipmentStatementSummary;
   /** Metreye göre azalan. */
   byCustomer: ProductShipmentCustomerRow[];
-  /** Tarihe göre artan; en çok `PRODUCT_SHIPMENT_MAX_ROWS`. */
+  /** Tarihe göre artan; en çok `PRODUCT_SHIPMENT_MAX_ROWS` — tavanda EN YENİ satırlar kalır, eskiler `rowsOmitted`. */
   rows: ProductShipmentStatementRow[];
   /** Tavan yüzünden basılmayan satır sayısı (0 = tam liste). */
   rowsOmitted: number;
@@ -182,7 +182,24 @@ function widthOptions(rows: ProductShipmentStatementRow[]): SebepSecenek[] {
 const rowOrder = (a: ProductShipmentStatementRow, b: ProductShipmentStatementRow): number =>
   a.date.localeCompare(b.date) || tr(a.docNo, b.docNo) || tr(a.itemName, b.itemName) || tr(a.colorName, b.colorName) || tr(a.width, b.width);
 
-export async function getProductShipmentStatement(range: DateRange, f: ProductShipmentStatementFilter = {}): Promise<ProductShipmentStatement> {
+/**
+ * Satır tavanı: tarih ↑ sıralı diziden EN YENİ `max` satır (sondan kes) — görüntü sırası artan kalır.
+ * Baştan kesmek bugünü gizler; ekstreye bakan çoğu zaman son sevki arar.
+ */
+export function capNewest<T>(sortedAsc: T[], max: number): { rows: T[]; rowsOmitted: number } {
+  const rowsOmitted = Math.max(0, sortedAsc.length - max);
+  return { rows: sortedAsc.slice(rowsOmitted), rowsOmitted };
+}
+
+/** UUID'ler PG'den küçük harfle döner; elle yazılmış/kopyalanmış BÜYÜK harfli id süzgeçte sessizce "yok" sayılmasın. */
+const lowerIds = (ids: string[] | undefined): string[] | undefined => ids?.map((id) => id.toLowerCase());
+
+function normalizeFilter(f: ProductShipmentStatementFilter): ProductShipmentStatementFilter {
+  return { ...f, customerId: lowerIds(f.customerId), itemId: lowerIds(f.itemId), colorId: lowerIds(f.colorId) };
+}
+
+export async function getProductShipmentStatement(range: DateRange, filter: ProductShipmentStatementFilter = {}): Promise<ProductShipmentStatement> {
+  const f = normalizeFilter(filter);
   const all = (await collectShippedLines(range)).map(toRow);
   const filtered = hasFilters(f) ? all.filter((r) => matches(f, r)) : all;
   filtered.sort(rowOrder);
@@ -190,8 +207,7 @@ export async function getProductShipmentStatement(range: DateRange, f: ProductSh
   return {
     summary,
     byCustomer,
-    rows: filtered.slice(0, PRODUCT_SHIPMENT_MAX_ROWS),
-    rowsOmitted: Math.max(0, filtered.length - PRODUCT_SHIPMENT_MAX_ROWS),
+    ...capNewest(filtered, PRODUCT_SHIPMENT_MAX_ROWS),
     secenekler: {
       customerId: optionList(all.map((r) => ({ id: r.customerId, ad: r.customerName, kod: r.customerCode }))),
       itemId: optionList(all.map((r) => ({ id: r.itemId, ad: r.itemName, kod: r.itemCode }))),

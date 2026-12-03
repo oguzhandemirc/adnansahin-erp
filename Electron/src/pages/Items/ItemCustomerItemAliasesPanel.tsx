@@ -12,6 +12,7 @@ import { useRoleAccess } from "@/hooks/useRoleAccess";
 import { ITEM_LIFECYCLE_LABEL, type ItemLifecycleStatus } from "@/lib/item-lifecycle";
 import { customerAliasService, ITEM_CUSTOMER_ALIASES_QUERY_KEY, type ItemCustomerAlias } from "@/pages/Customers/aliasService";
 import { AliasEditRow } from "@/pages/Customers/AliasEditRow";
+import { AliasLoadError } from "./AliasLoadError";
 
 interface Props {
   item: { id: string; name: string; lifecycle: ItemLifecycleStatus };
@@ -104,7 +105,8 @@ export function ItemCustomerItemAliasesPanel({ item }: Props) {
       <p className="text-xs text-muted-foreground">
         Müşterinin bu kumaşa verdiği ad. Cari kartındaki “Müşterideki Kumaş Adları” ile aynı kayıttır; biri değişince öteki de değişir.
       </p>
-      {canWrite && itemOpen && <AddRow pending={mut.upsert.isPending} onAdd={(k) => mut.upsert.mutateAsync(k)} />}
+      {/* Liste GELMEDEN ekleme yok: hata/yükleniyor iken upsert mevcut adı görmeden ezebilir. */}
+      {canWrite && itemOpen && q.isSuccess && <AddRow pending={mut.upsert.isPending} onAdd={(k) => mut.upsert.mutateAsync(k)} />}
       {canWrite && !itemOpen && (
         <p className="rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
           Kumaş “{ITEM_LIFECYCLE_LABEL[item.lifecycle]}” durumunda: yeni ad eklenemez, mevcut adlar değiştirilemez, silinebilir.
@@ -112,6 +114,8 @@ export function ItemCustomerItemAliasesPanel({ item }: Props) {
       )}
       {q.isLoading ? (
         <Skeleton className="h-32 w-full" />
+      ) : q.isError ? (
+        <AliasLoadError onRetry={() => void q.refetch()} />
       ) : rows.length === 0 ? (
         <div className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">Bu kumaşa müşteriye özel ad verilmemiş.</div>
       ) : (

@@ -9,21 +9,24 @@
 // §2 ⭐ iade edilen top brütten DÜŞÜLMEZ, `returnedQty`de görünür.
 // §3 ⭐ Σ metre = Müşteri Karnesi sevk toplamı (süzgeçsiz genel · müşteri başına · kumaş süzgeçli);
 //    `collectShipped` hücre toplamı da aynı (ortak parça kümesi `_shipped` genişlemesinde bozulmadı).
-// §4 süzgeçler: itemId · colorId · width (normalize, Decimal) · customerId doğru satırları bırakır.
+// §4 süzgeçler: itemId · colorId · width (normalize, Decimal) · customerId doğru satırları bırakır; BÜYÜK harfli id de (§4g).
 // §5 doğrudan sevk dahil (bağlı top satırı + kumaşı bilinmeyen mutabakat farkı).
 // §6 stornolu (DISPATCHED olmayan) ve dönem dışı sevkiyat girmez.
-// §7 sıra/sözleşme: tarih ↑, byCustomer metre ↓, strict şema, en seçici sayısal sıralı, dusenSatir.
+// §7 sıra/sözleşme: tarih ↑, byCustomer metre ↓, strict şema, en seçici sayısal sıralı, dusenSatir; tavanda EN YENİ satırlar (§7h).
 // NEGATİF SONDALAR (B, 2026-12-03, her biri md5 ile birebir geri alındı → 25/0):
 //   ① servis satır `qty`sinden iadeyi düşer → 7 ❌ (§2a · §2b · §3a · §3b · §3c · §3d · §4c)
 //   ② `_shipped` doğrudan sevk dalı (3a+3b) kapatılır → 9 ❌ (§3b · §3c · §3d · §4b · §4c · §4e · §5a · §5b · §7c)
 //   ③ `normalizeWidth` ham metni döndürür → 4 ❌ (§1b · §4c · §4d · §7d)
+// NEGATİF SONDALAR (B, 2026-12-03 inceleme düzeltmesi, geri alındı → 27/0):
+//   ④ `normalizeFilter` atlanır (id küçük harfe çevrilmez) → §4g ❌
+//   ⑤ `capNewest` baştan keser (`slice(0, max)`) → §7h ❌
 // Gerekli mi: bugün ağaçta yakalanmış gerçek kusur YOK — gerekçe ÖLÇÜLMEMİŞ (yeni rapor, önleyici).
 // ⚠️ DB'ye YAZAR → `hedefDbEngeli()` ilk adım. Pencere 2099-07.
 // =============================================================================
 import prisma, { pool } from "../src/lib/prisma";
 import { hedefDbEngeli } from "./lib/hedef-db-kapisi";
 import { collectShipped } from "../src/services/reports/_shipped";
-import { getProductShipmentStatement, type ProductShipmentStatementRow } from "../src/services/reports/product-shipment-statement.report.service";
+import { capNewest, getProductShipmentStatement, type ProductShipmentStatementRow } from "../src/services/reports/product-shipment-statement.report.service";
 import { getCustomerScorecard } from "../src/services/reports/customer-scorecard.report.service";
 import { productShipmentStatementQuerySchema } from "../src/routes/reports/sales.routes";
 import { ensureTestAdmin } from "./fixture-test-user";
@@ -176,6 +179,11 @@ async function main(): Promise<void> {
     check("§4e customerId=B → 70 m (S2 45 + doğrudan 20 + mutabakat 5), A yok", approx(onlyB.summary.qty, 70) && onlyB.rows.every((r) => r.customerId === F.B) && onlyB.byCustomer.length === 1, `${onlyB.summary.qty}`);
     const nullW = docOf("S2").find((r) => r.width === null);
     check("§4f eni boş top süzgeçsizde görünür (width null, 5 m)", approx(nullW?.qty, 5));
+    // BÜYÜK harfli UUID (elle yazılmış / kopyalanmış bağlantı) süzgeçte sessizce "yok" sayılmaz.
+    const up = (ids: string[]) => ids.map((id) => id.toUpperCase());
+    const i2Up = await getProductShipmentStatement(RANGE, { customerId: up(mine.customerId), itemId: up([F.I2]) });
+    const c2Up = await ek({ colorId: up([F.C2]) });
+    check("§4g ⭐ büyük harfli id süzgeci küçük harfliyle aynı (itemId+customerId · colorId)", i2Up.rows.length === 1 && approx(qtyOf(i2Up.rows), 10) && approx(qtyOf(c2Up.rows), 40), `${i2Up.rows.length} · ${qtyOf(c2Up.rows)}`);
 
     console.log("── §5 doğrudan sevk dahil ──");
     const ds = docOf("DS");
@@ -198,6 +206,10 @@ async function main(): Promise<void> {
     const red = (q: object) => !productShipmentStatementQuerySchema.safeParse(q).success;
     check("§7f strict şema: geçersiz en / fazla anahtar / yön red; geçerli en geçer", red({ width: "abc" }) && red({ width: "1.2345" }) && red({ baska: "1" }) && red({ destination: "EXPORT" }) && !red({ width: "180" }));
     check("§7g satır tavanı: tam listede rowsOmitted 0", all.rowsOmitted === 0);
+    // Tavan saf yardımcıda (2000+ satırlık DB fikstürü gerekmesin): tarih ↑ diziden EN YENİ satırlar kalır.
+    const cap = capNewest([1, 2, 3, 4, 5], 3);
+    const capFull = capNewest([1, 2], 3);
+    check("§7h ⭐ tavanda EN YENİ satırlar kalır, sıra artan; rowsOmitted = kesilen eski satır", cap.rows.join(",") === "3,4,5" && cap.rowsOmitted === 2 && capFull.rows.join(",") === "1,2" && capFull.rowsOmitted === 0, `${cap.rows.join(",")} · ${cap.rowsOmitted}`);
   } finally {
     await cleanup();
   }

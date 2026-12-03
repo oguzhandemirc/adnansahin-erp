@@ -47,11 +47,35 @@ export function axisParams(
   return p;
 }
 
-/** Seçili id'lerin görünen adları — çıktı başlığındaki süzgeç satırı için. */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Ad bulunamayan değer için yer tutucu: ham UUID ekrana ve çıktı başlığına BASILMAZ. */
+export const UNKNOWN_AXIS_LABEL = "—";
+
+/**
+ * Seçili id'lerin görünen adları — çıktı başlığındaki süzgeç satırı için.
+ * Seçeneklerde olmayan değer: UUID ise "—" (seçenek listesi pencereye bağlıdır — dönemde hareketi
+ * olmayan kayıt listede yoktur, ya da veri henüz gelmemiştir); UUID değilse (en, sebep kodu) kendisi.
+ */
 export function labelsOf(options: Array<{ id?: string; code?: string; ad: string }> | undefined, ids: readonly string[]): string[] {
   if (ids.length === 0) return [];
   const byKey = new Map((options ?? []).map((o) => [o.id ?? o.code ?? "", o.ad]));
-  return ids.map((id) => byKey.get(id) ?? id);
+  return ids.map((id) => byKey.get(id) ?? (UUID_RE.test(id) ? UNKNOWN_AXIS_LABEL : id));
+}
+
+/** Sayfanın zaten bildiği adlar (örn. kumaş kartı kendi kumaşını) — sunucu seçeneklerine EK, onları ezmez. */
+export type KnownAxisLabels = Partial<Record<AxisKey, Array<{ id: string; ad: string }>>>;
+
+function withKnown(
+  secenekler: Partial<Record<AxisKey, Array<{ id?: string; code?: string; ad: string }>>> | undefined,
+  bilinen: KnownAxisLabels | undefined,
+): Partial<Record<AxisKey, Array<{ id?: string; code?: string; ad: string }>>> | undefined {
+  if (!bilinen) return secenekler;
+  const out: Partial<Record<AxisKey, Array<{ id?: string; code?: string; ad: string }>>> = { ...(secenekler ?? {}) };
+  for (const [k, list] of Object.entries(bilinen) as Array<[AxisKey, Array<{ id: string; ad: string }>]>) {
+    // Bilinen önce, sunucu sonra: Map'te son yazan kazanır → sunucunun adı varsa o geçer.
+    out[k] = [...list, ...(out[k] ?? [])];
+  }
+  return out;
 }
 
 /**
@@ -130,6 +154,8 @@ interface AxisNoteInput {
    * (yaşandı: istemci allowlist'i eksenleri düşürüyordu, d9 L4 2026-09-18). `undefined` = yankı hiç yok.
    */
   uygulanan?: object | null;
+  /** Sayfanın kendi bildiği eksen adları; sunucu seçeneklerinde yoksa bunlar kullanılır. */
+  bilinen?: KnownAxisLabels;
 }
 
 /** Sunucunun uygulamadığı seçili eksenler — yankı yoksa hepsi, varsa yankıda olmayanlar. */
@@ -141,10 +167,11 @@ export function unappliedAxes(sel: Record<string, string[] | string>, eksenler: 
 export const unappliedNote = (labels: string[]): string => `⚠️ Sunucu şu süzgeci UYGULAMADI: ${labels.join(" · ")} — rakamlar süzülmemiş olabilir; sayfayı yenileyin, sürerse bildirin.`;
 
 /** Sayfanın süzgeç satırları: ekrana basılan liste ile çıktı meta'sı AYNI dizidir. */
-export function axisNotes({ eksenler, destination, secenekler, sel, dusenSatir, ek = [], uygulanan }: AxisNoteInput): string[] {
+export function axisNotes({ eksenler, destination, secenekler, sel, dusenSatir, ek = [], uygulanan, bilinen }: AxisNoteInput): string[] {
+  const options = withKnown(secenekler, bilinen);
   const parts = eksenler.map((a) => ({
     eksen: AXIS_LABELS[a],
-    degerler: labelsOf(secenekler?.[a], sel[a]),
+    degerler: labelsOf(options?.[a], sel[a]),
     serh: AXIS_CAVEATS[a],
   }));
   if (destination) {

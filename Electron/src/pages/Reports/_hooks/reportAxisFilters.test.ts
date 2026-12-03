@@ -40,6 +40,16 @@ describe("eksen süzgeci — saf yarı", () => {
     expect(labelsOf(undefined, [])).toEqual([]);
   });
 
+  it("⭐ adı bulunamayan UUID ham basılmaz ('—'); sayfanın bildiği ad kullanılır, sunucunun adı onu ezer", () => {
+    const uuid = "3F2A1B4C-0000-4000-8000-00000000ABCD";
+    expect(labelsOf([], [uuid])).toEqual(["—"]);
+    expect(labelsOf(undefined, ["152.5"])).toEqual(["152.5"]);
+    const sel = { customerId: [], itemId: [uuid], colorId: [], width: [], subcontractorId: [], reasonCode: [], cariId: [], destination: "" as const };
+    expect(axisNotes({ eksenler: ["itemId"], secenekler: undefined, sel })).toEqual(["SÜZGEÇ — Kumaş: —."]);
+    expect(axisNotes({ eksenler: ["itemId"], secenekler: undefined, sel, bilinen: { itemId: [{ id: uuid, ad: "Poplin" }] } })).toEqual(["SÜZGEÇ — Kumaş: Poplin."]);
+    expect(axisNotes({ eksenler: ["itemId"], secenekler: { itemId: [{ id: uuid, ad: "Poplin (sunucu)" }] }, sel, bilinen: { itemId: [{ id: uuid, ad: "Poplin" }] } })).toEqual(["SÜZGEÇ — Kumaş: Poplin (sunucu)."]);
+  });
+
   it("⭐ süzgeç satırı NİTELEYİCİYİ taşır; seçim yoksa satır YOK", () => {
     const n = filterNotes([
       { eksen: "Müşteri", degerler: ["Acme"] },
