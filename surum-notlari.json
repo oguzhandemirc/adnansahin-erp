@@ -126,6 +126,16 @@
         },
         {
           "kapsam": "panel",
+          "tip": "yeni",
+          "metin": "İş emri iptal ve kapatma tek düğmede: \"İş emrini bitir\" adım adım sorar (bitti mi, toplar ne olacak, neden). Toplar fasonda, kurşunda ya da tamburda olsa da iş emri bitirilebilir; toplar ham stoğa döner, fire ya da hatalı kayıt olur."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "İş emri yan paneli sadeleşti: tek tabloda müşteri, sipariş, parti, miktarlar ve fasonda kaç gündür; eylemler altta, diğerleri \"Diğer işlemler\" menüsünde."
+        },
+        {
+          "kapsam": "panel",
           "tip": "iyilestirme",
           "metin": "Sipariş yan paneli sadeleşti: müşteri, kumaş, miktarlar (sipariş / sevk edilen / açık) ve tarihler tek tabloda sabit sırada; aynı bilgi iki kez yazılmıyor, açıklamalar ⓘ içinde."
         },
