@@ -203,6 +203,16 @@ export function useShippingWeighRequiredEnabled(): boolean {
 }
 
 /**
+ * `shipping.preferWorkOrderOrder` — sevkte top önce iş emri siparişine yazılsın mı.
+ * Panelde yalnız Sevkiyat Kur'un ÖN-SEÇİMİNİ açar; tahsis önceliğini sunucu uygular.
+ * Eski backend alanı göndermez → `false` (bugünkü davranış: ön-seçim yok).
+ */
+export function useShippingPreferWorkOrderOrder(): boolean {
+  const q = useFeatureFlags();
+  return q.data?.data?.shippingPreferWorkOrderOrder ?? false;
+}
+
+/**
  * `shipping.manualWeightRestrictedEnabled` — elle kg girişi yetkiyle sınırlı mı.
  *
  * ⚠️ FAIL-OPEN: istemci yalnız menü satırını gizler; reddi sunucu verir. Kapalı

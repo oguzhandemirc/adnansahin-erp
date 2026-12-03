@@ -457,6 +457,8 @@ export interface FeatureFlags {
   shippingAllocWidthToleranceCm: number;
   /** Tahsis sipariş miktarını aşabilir mi — fazla sevk deftere yazılır (default false). */
   shippingAllowOverAllocation: boolean;
+  /** Sevk tahsisinde top önce iş emri siparişine yazılsın mı (default false = FIFO). Eski backend göndermez → kapalı. */
+  shippingPreferWorkOrderOrder: boolean;
   /** Müşteri şubeleri (sevk noktaları) UI'da açık mı (true=default). Kapalıyken müşteri
    *  formundaki Şubeler sekmesi/taslağı ve sipariş formundaki şube seçimi gizlenir.
    *  Salt UI rehberi — mevcut kayıtlardaki branchId verisi korunur. */

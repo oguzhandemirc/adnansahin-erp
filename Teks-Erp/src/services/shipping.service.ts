@@ -85,6 +85,8 @@ import { loadShipmentCustomerNames } from "./helpers/shipment-customer-name.help
 import { loadCustomerNamePolicy } from "./helpers/quality-role.helper";
 import { batchLoadAliases, batchLoadAliasesMulti, colorScopeOf, resolveName } from "./helpers/customer-name.helper";
 import { specMatch } from "./helpers/allocation.helper";
+import { ROLL_WORK_ORDER_SELECT } from "./helpers/workorder-rolls.helper";
+import { loadRollProducedForOrders } from "./helpers/roll-produced-for.helper";
 import {
   resolveOrderCoverage,
   assertCoverageAllowed,
@@ -92,6 +94,7 @@ import {
 import {
   readShippingAllocWidthToleranceCm,
   readShippingAllowOverAllocation,
+  readShippingPreferWorkOrderOrder,
   readShippingDocItemNameMode,
   readShippingDocCekiNameMode,
   readShippingDocProductColorSplit,
@@ -334,7 +337,7 @@ interface AllocationAuditTrail {
 function onarimSatirlariniKur(
   orders: {
     order: {
-      orderNumber: string; branchId: string | null; createdAt: Date; deadline: Date | null;
+      id: string; orderNumber: string; branchId: string | null; createdAt: Date; deadline: Date | null;
       lines: {
         id: string; itemId: string; colorId: string | null; width: Prisma.Decimal | null;
         quantity: Prisma.Decimal; shippedQty: Prisma.Decimal; createdAt: Date;
@@ -358,7 +361,7 @@ function onarimSatirlariniKur(
         acikOnce: Math.round(acik * 1000) / 1000,
       });
       return {
-        id: l.id, itemId: l.itemId, colorId: l.colorId, width: l.width,
+        id: l.id, orderId: so.order.id, itemId: l.itemId, colorId: l.colorId, width: l.width,
         branchId: so.order.branchId,
         need: new Prisma.Decimal(Math.max(acik, 0)),
         deadline: so.order.deadline,
@@ -1175,7 +1178,7 @@ export class ShippingService {
             id: true, branchId: true,
             rolls: {
               where: { status: { notIn: SACK_ABSENT_STATUSES } },
-              select: { itemId: true, colorId: true, width: true, currentQty: true },
+              select: { id: true, itemId: true, colorId: true, width: true, currentQty: true },
             },
             allocations: { where: ACTIVE_SACK_ALLOCATION, select: { qty: true } },
           },
@@ -1204,17 +1207,26 @@ export class ShippingService {
     const enTolerans = await readShippingAllocWidthToleranceCm();
     const fazlaSevk = await readShippingAllowOverAllocation();
 
+    // İş emri önceliği onarımın YAZDIĞI motorla (`computeSackAllocations`) aynı kaynaktan.
+    const isEmriOnceligi = await readShippingPreferWorkOrderOrder();
+    const uretimSiparisi = isEmriOnceligi
+      ? await this.loadProducedForByRoll(prisma, sh.sacks.flatMap((sk) => sk.rolls.map((r) => r.id)))
+      : new Map<string, string[]>();
+
     const { bilgi, lines } = onarimSatirlariniKur(sh.orders);
 
     const dagitim = distributeSacksToLines(
       sh.sacks.map((sk) => ({
         sackId: sk.id,
         branchId: sk.branchId,
-        rolls: sk.rolls.map((r) => ({ itemId: r.itemId, colorId: r.colorId, width: r.width, currentQty: r.currentQty })),
+        rolls: sk.rolls.map((r) => ({
+          itemId: r.itemId, colorId: r.colorId, width: r.width, currentQty: r.currentQty,
+          ...(isEmriOnceligi ? { preferredOrderIds: uretimSiparisi.get(r.id) ?? [] } : {}),
+        })),
       })),
       lines,
       enTolerans,
-      fazlaSevk,
+      { fazlaSevk, isEmriOnceligi },
     );
 
     const kalemler = onarimKalemleriniKur(dagitim, bilgi);
@@ -2096,25 +2108,44 @@ export class ShippingService {
    * (distributeSacksToLines). Şube = sevkiyatın atanan şubesi (çuvalın depolanan null'ı değil)
    * → şubesiz depo çuvalı da doğru dağıtılır. need = quantity − shippedQty. DB-pure hesap.
    */
+  /**
+   * Top → üretildiği siparişler (iş emri bağından TÜRETİLİR, bağ kurulmaz). İki sabit
+   * sorgu: topların iş emri yolları (`select`, yalnız verilen kimlikler) + açık bağlar.
+   */
+  private async loadProducedForByRoll(db: Prisma.TransactionClient, rollIds: string[]): Promise<Map<string, string[]>> {
+    if (rollIds.length === 0) return new Map();
+    const rolls = await db.roll.findMany({ where: { id: { in: rollIds } }, select: { id: true, ...ROLL_WORK_ORDER_SELECT } });
+    return loadRollProducedForOrders(db, rolls);
+  }
+
   private async computeSackAllocations(
     db: Prisma.TransactionClient,
     params: { sackIds: string[]; orderIds: string[]; branchId: string | null }
   ): Promise<{ allocations: { sackId: string; orderLineId: string; qty: Prisma.Decimal }[]; lineNeeds: Map<string, Prisma.Decimal> }> {
+    // İŞ EMRİ SİPARİŞİ ÖNCELİĞİ (`shipping.preferWorkOrderOrder`, 2026-12-03) — kapalı =
+    // bugünkü FIFO; kapalıyken topun iş emri bağı OKUNMAZ (ek sorgu yok, çıktı aynı).
+    const isEmriOnceligi = await readShippingPreferWorkOrderOrder(db);
     const sacks = await db.sack.findMany({
       where: { id: { in: params.sackIds } },
       orderBy: { createdAt: "asc" },
-      select: { id: true, rolls: { select: { itemId: true, colorId: true, width: true, currentQty: true } } },
+      select: { id: true, rolls: { select: { id: true, itemId: true, colorId: true, width: true, currentQty: true } } },
     });
+    const uretimSiparisi = isEmriOnceligi
+      ? await this.loadProducedForByRoll(db, sacks.flatMap((s) => s.rolls.map((r) => r.id)))
+      : new Map<string, string[]>();
     const poolSacks: PoolSack[] = sacks.map((s) => ({
       sackId: s.id,
       branchId: params.branchId,
-      rolls: s.rolls.map((r) => ({ itemId: r.itemId, colorId: r.colorId, width: r.width, currentQty: r.currentQty })),
+      rolls: s.rolls.map((r) => ({
+        itemId: r.itemId, colorId: r.colorId, width: r.width, currentQty: r.currentQty,
+        ...(isEmriOnceligi ? { preferredOrderIds: uretimSiparisi.get(r.id) ?? [] } : {}),
+      })),
     }));
     const lines = params.orderIds.length
       ? await db.orderLine.findMany({
           // İptal edilmiş kaleme tahsis yapılmaz (2026-08-27) — tek kaynak.
           where: { orderId: { in: params.orderIds }, ...ACTIVE_LINE },
-          select: { id: true, itemId: true, colorId: true, width: true, quantity: true, shippedQty: true, createdAt: true, order: { select: { deadline: true, orderDate: true } } },
+          select: { id: true, orderId: true, itemId: true, colorId: true, width: true, quantity: true, shippedQty: true, createdAt: true, order: { select: { deadline: true, orderDate: true } } },
         })
       : [];
     // ── HENÜZ SEVK EDİLMEMİŞ AMA ZATEN AYRILMIŞ METRAJ (BULGU-T1-010) ────────
@@ -2154,7 +2185,7 @@ export class ShippingService {
       lineNeeds.set(l.id, need);
       if (need.greaterThan(0)) {
         allocLines.push({
-          id: l.id, itemId: l.itemId, colorId: l.colorId, width: l.width, branchId: params.branchId,
+          id: l.id, orderId: l.orderId, itemId: l.itemId, colorId: l.colorId, width: l.width, branchId: params.branchId,
           need, deadline: l.order.deadline, orderDate: l.order.orderDate, lineCreatedAt: l.createdAt,
         });
       }
@@ -2165,7 +2196,7 @@ export class ShippingService {
     const enTolerans = await readShippingAllocWidthToleranceCm();
     // FAZLA SEVK (`shipping.allowOverAllocation`) — kapalı = bugünkü davranış.
     const fazlaSevk = await readShippingAllowOverAllocation();
-    const allocations = distributeSacksToLines(poolSacks, allocLines, enTolerans, fazlaSevk);
+    const allocations = distributeSacksToLines(poolSacks, allocLines, enTolerans, { fazlaSevk, isEmriOnceligi });
     return { allocations, lineNeeds };
   }
 
@@ -2881,6 +2912,50 @@ export class ShippingService {
   }
 
   /**
+   * Seçili çuvallardaki topların ÜRETİLDİĞİ siparişler (iş emri bağından türetilir;
+   * `loadProducedForByRoll` — tahsis önceliğiyle aynı kaynak). İptal edilmiş sipariş
+   * dışarıda. Sipariş başına metre/top + topların kumaş·renk çiftleri (panel "aynı
+   * kumaş/renkte başka sipariş seçildi" uyarısını bundan kurar). Sabit sorgu sayısı.
+   */
+  private async loadProducedForOrdersSummary(sackIds: string[]): Promise<{
+    orderId: string; orderNumber: string; status: OrderStatus;
+    customerId: string; customerName: string; branchId: string | null;
+    meters: number; rollCount: number; specs: { itemId: string; colorId: string | null }[];
+  }[]> {
+    const rolls = await prisma.roll.findMany({
+      where: { sackId: { in: sackIds } },
+      select: { id: true, itemId: true, colorId: true, currentQty: true, ...ROLL_WORK_ORDER_SELECT },
+    });
+    if (rolls.length === 0) return [];
+    const byRoll = await loadRollProducedForOrders(prisma, rolls);
+    if (byRoll.size === 0) return [];
+    const agg = new Map<string, { meters: Prisma.Decimal; rollCount: number; specs: Map<string, { itemId: string; colorId: string | null }> }>();
+    for (const r of rolls) {
+      for (const orderId of byRoll.get(r.id) ?? []) {
+        const a = agg.get(orderId) ?? { meters: D0(), rollCount: 0, specs: new Map() };
+        a.meters = a.meters.plus(r.currentQty);
+        a.rollCount += 1;
+        a.specs.set(`${r.itemId}|${r.colorId ?? ""}`, { itemId: r.itemId, colorId: r.colorId });
+        agg.set(orderId, a);
+      }
+    }
+    const orders = await prisma.order.findMany({
+      where: { id: { in: [...agg.keys()] }, status: { not: OrderStatus.CANCELLED } },
+      select: { id: true, orderNumber: true, status: true, customerId: true, branchId: true, customer: { select: { name: true } } },
+    });
+    return orders
+      .map((o) => {
+        const a = agg.get(o.id)!;
+        return {
+          orderId: o.id, orderNumber: o.orderNumber, status: o.status,
+          customerId: o.customerId, customerName: o.customer.name, branchId: o.branchId,
+          meters: Number(a.meters.toFixed(3)), rollCount: a.rollCount, specs: [...a.specs.values()],
+        };
+      })
+      .sort((x, y) => y.meters - x.meters || x.orderNumber.localeCompare(y.orderNumber));
+  }
+
+  /**
    * Sevkiyat kurulum ÖNİZLEMESİ (salt-okunur): çuval içerik dökümü + seçili siparişlere
    * hesaplanan tahsis + fazla/eşleşmeyen/mükerrer UYARILARI. DB'ye hiçbir şey yazmaz.
    */
@@ -2889,7 +2964,7 @@ export class ShippingService {
   ): Promise<ApiResponse<unknown>> {
     const sackIds = [...new Set(data.sackIds)];
     if (sackIds.length === 0) {
-      return { success: true, data: { sacks: [], lines: [], warnings: [], totals: { totalMeters: 0, sackCount: 0, surplusMeters: 0 } } };
+      return { success: true, data: { sacks: [], lines: [], warnings: [], producedForOrders: [], totals: { totalMeters: 0, sackCount: 0, surplusMeters: 0 } } };
     }
     const branchId = data.branchId ?? null;
     const orderIds = [...new Set(data.orderIds ?? [])];
@@ -2971,6 +3046,12 @@ export class ShippingService {
         warnings,
         /** Sahiplik uyuşmazlığı (G3): `[{barcode, owner}]`; boş = sorun yok. Eski istemci alanı görmez, `warnings` metnini basar. */
         ownerMismatches,
+        /**
+         * Toplarının iş emri siparişleri (2026-12-03) — ÖNERİ, bağ değil. Bayraktan bağımsız
+         * döner (panel rozet/sıra/uyarı için); tahsise etkisi yalnız `shipping.preferWorkOrderOrder`
+         * açıkken. Eski istemci alanı yok sayar.
+         */
+        producedForOrders: await this.loadProducedForOrdersSummary(sackIds),
         totals: { totalMeters: Number(totalMeters), sackCount: sacks.length, surplusMeters: Math.max(0, surplusMeters) },
       },
     };
@@ -5438,7 +5519,9 @@ export class ShippingService {
     );
 
     const data = orders.map((o) => ({
-      order: { id: o.id, orderNumber: o.orderNumber, status: o.status, deadline: o.deadline, customer: o.customer, branch: o.branch },
+      // `orderDate` (2026-12-03): panel Sevkiyat Kur tablosu FIFO sırası ve
+      // "oluşturma tarihi" sütunu için — ek alan, eski istemciler yok sayar.
+      order: { id: o.id, orderNumber: o.orderNumber, status: o.status, deadline: o.deadline, orderDate: o.orderDate, customer: o.customer, branch: o.branch },
       lines: o.lines.map((l) => {
         const requested = new Prisma.Decimal(l.quantity);
         const shipped = new Prisma.Decimal(l.shippedQty);

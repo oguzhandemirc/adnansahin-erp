@@ -871,6 +871,15 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
         desc: "Açıkken siparişten fazla gönderilen metraj da siparişe “fazla sevk” olarak yazılır. Kapalıyken (varsayılan) tahsis sipariş miktarını aşamaz; fazlası hiçbir satıra işlenmez ve sipariş açık kalır.",
       },
       {
+        key: "shippingPreferWorkOrderOrder",
+        title: "Toplar önce üretildikleri siparişe yazılsın",
+        summary: "Sevkte top, iş emrinin bağlı olduğu siparişe en eski siparişten önce yazılır.",
+        defaultOn: false,
+        audience: ["Sevkiyat", "Planlamacı"],
+        group: "Sipariş eşleştirme",
+        desc: "Açıkken sevkiyatta seçili siparişler arasında top önce iş emrinin bağlı olduğu siparişe (kumaş ve renk aynıysa) yazılır; o sipariş dolunca kalan metre termin sırasıyla diğer seçili siparişlere gider. Sevkiyat Kur ekranında bu sipariş kendiliğinden seçili gelir. Kapalıyken (varsayılan) metre termin ve sipariş tarihi sırasıyla en eski siparişe yazılır. Top ile sipariş arasında kalıcı bağ kurulmaz.",
+      },
+      {
         key: "shippingAllocWidthToleranceEnabled",
         title: "Siparişe yazarken en farkını hoş gör",
         summary: "Topun eni sipariş satırındakinden az farklıysa yine o siparişe yazılsın.",

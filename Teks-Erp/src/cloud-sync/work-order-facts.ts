@@ -11,7 +11,7 @@ import { STEP_QUALITY_SELECT, stepCanApplyQuality } from "../services/helpers/qu
 import { OPEN_WORK_ORDER_STATUSES } from "../services/helpers/live-ref-where.helper";
 import { rollupWorkOrderCustomers, sortLinksByLinkedAt, type WorkOrderCustomerRef } from "../services/helpers/work-order-customers.helper";
 import { effectiveAllocatedQty, orderLineDisplayQty, plannedQtyOf, type ImplicitAllocation } from "../services/helpers/order-link-allocation.helper";
-import { whereRollsOfWorkOrders } from "../services/helpers/workorder-rolls.helper";
+import { ROLL_WORK_ORDER_SELECT, whereRollsOfWorkOrders, workOrdersOfRoll, type RollWoLinks } from "../services/helpers/workorder-rolls.helper";
 
 /** Aşama kırılımının SABİT sırası (tel sözleşmesi). */
 export const FLOW_STAGE_KEYS = ["fason", "kursun", "tambur", "depo", "sevkEdildi", "diger"] as const;
@@ -24,20 +24,8 @@ export const isOpenWorkOrderStatus = (s: WorkOrderStatus): boolean => OPEN_WORK_
 /** Metre teli: 3 haneye yuvarlanmış sayı (Decimal toplamından). */
 export const metreNumber = (d: Prisma.Decimal): number => Number(d.toFixed(3));
 
-/** Topun iş emri bağları — `whereRollsOfWorkOrders`ın üç yolu (üretildiği adım · durduğu adım · parti). */
-export const ROLL_WORK_ORDER_SELECT = {
-  producedInStep: { select: { workOrderId: true } },
-  currentStep: { select: { workOrderId: true } },
-  batch: { select: { workOrderId: true } },
-} as const;
-type RollWoLinks = {
-  producedInStep: { workOrderId: string } | null;
-  currentStep: { workOrderId: string } | null;
-  batch: { workOrderId: string } | null;
-};
-export function workOrdersOfRoll(r: RollWoLinks): string[] {
-  return [...new Set([r.currentStep?.workOrderId, r.batch?.workOrderId, r.producedInStep?.workOrderId].filter((x): x is string => !!x))];
-}
+/** Topun iş emri bağları — tek tanım `workorder-rolls.helper` (sevk tahsisi de oradan okur). */
+export { ROLL_WORK_ORDER_SELECT, workOrdersOfRoll };
 /** Topun TEK iş emri (müşteri atfı için): durduğu adım → parti → üretildiği adım. */
 export function primaryWorkOrderOfRoll(r: RollWoLinks): string | null {
   return r.currentStep?.workOrderId ?? r.batch?.workOrderId ?? r.producedInStep?.workOrderId ?? null;

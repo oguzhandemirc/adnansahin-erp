@@ -1,4 +1,15 @@
+import { Info } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useShipmentManualSackCountEnabled } from "@/hooks/usePricingEnabled";
+
+/** Tooltip metni — dışa açık: bekçi DOM'da paragraf OLMADIĞINI ölçer. */
+export function sackCountHelpText(systemCount: number): string {
+  return (
+    `Araca yüklenen gerçek çuval adedi (sistem ${systemCount} çuval kaydı sayıyor). ` +
+    "Mal tek çuval kaydına yazılıp birden çok çuvalla gönderiliyorsa fiili sayıyı yazın — irsaliyeye basılır. " +
+    "Boş bırakırsanız belgede sistemin saydığı rakam çıkar. Sonradan sevkiyat detayından da düzeltebilirsiniz."
+  );
+}
 
 /**
  * ARACA YÜKLENEN GERÇEK ÇUVAL ADEDİ — sevk KURULUM anındaki beyan.
@@ -6,15 +17,14 @@ import { useShipmentManualSackCountEnabled } from "@/hooks/usePricingEnabled";
  * ⚠️ NEDEN KURULUM ANINDA (2026-09-07 saha açıklaması): yurtiçi sevkte mal
  * çuvallara AYRILMIYOR — tartı gerekmediği için 100 top tek çuval kaydına
  * yazılıp gönderiliyor. Sistem "1 çuval" sayıyor, araca 10 çuval çıkıyor ve bu
- * fark ne ekranda ne İRSALİYEDE görünüyordu. Çuvallara ayırma + tartı yalnız
- * ihracatta yapılıyor.
+ * fark ne ekranda ne İRSALİYEDE görünüyordu. Kamyon yüklenirken sayı bilinir,
+ * üç ekran sonra hatırlanmaz.
  *
- * Alan sevkiyat DETAYINDA zaten vardı (`ManualSackCountEditor`); eksik olan
- * giriş ANIydı — kamyon yüklenirken sayı bilinir, üç ekran sonra hatırlanmaz.
+ * Kompakt (2026-12-03 kullanıcı isteği): Müşteri alanının yanında küçük input;
+ * açıklama ⓘ tooltip'inde, sistem sayısı placeholder'da.
  *
  * ⚠️ BURASI YAZMAZ: değeri çağırana verir, kayıt sevkiyat kurulduktan SONRA
- * `setManualSackCount` ile yazılır. Alan bir ANNOTATION'dır (donmuş belge
- * çekirdeğine girmez, sürüm doğurmaz), o yüzden ayrı yazım meşrudur.
+ * `setManualSackCount` ile yazılır (ANNOTATION — belge çekirdeğine girmez).
  *
  * Bayrak kapalıysa hiç çizilmez (`shipping.manualSackCountEnabled`).
  */
@@ -32,14 +42,26 @@ export function ShipmentSackCountField({
 }) {
   const enabled = useShipmentManualSackCountEnabled();
   if (!enabled) return null;
+  const help = sackCountHelpText(systemCount);
 
   return (
-    <div className="rounded-md border p-3">
-      <div className="mb-1.5 flex items-center gap-2">
-        <span className="text-sm font-medium">Araca yüklenen çuval adedi</span>
-        <span className="text-xs text-muted-foreground">
-          · sistem {systemCount} çuval kaydı sayıyor
-        </span>
+    <div className="w-32 shrink-0">
+      <div className="mb-1 flex items-center gap-1">
+        <span className="text-xs font-medium text-muted-foreground">Çuval adedi</span>
+        <TooltipProvider delayDuration={150}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label={help}
+                className="inline-flex text-muted-foreground hover:text-foreground"
+              >
+                <Info className="h-3.5 w-3.5" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-xs whitespace-normal leading-snug">{help}</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
       </div>
       <input
         type="number"
@@ -47,16 +69,12 @@ export function ShipmentSackCountField({
         max={9999}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="boş = beyan yok"
+        placeholder={`sistem: ${systemCount}`}
         aria-label="Araca yüklenen çuval adedi"
-        className="h-9 w-40 rounded-md border bg-background px-2 text-sm"
+        aria-invalid={invalid || undefined}
+        className="h-9 w-full rounded-md border bg-background px-2 text-sm"
       />
-      <p className="mt-1.5 text-xs text-muted-foreground">
-        Mal tek çuval kaydına yazılıp birden çok çuvalla gönderiliyorsa fiili sayıyı buraya yazın —{" "}
-        <strong>irsaliyeye basılır</strong>. Boş bırakırsanız belgede yalnız sistemin saydığı rakam
-        çıkar. Sonradan sevkiyat detayından da düzeltebilirsiniz.
-      </p>
-      {invalid && <p className="mt-1 text-xs text-destructive">1 ile 9999 arasında bir sayı girin.</p>}
+      {invalid && <p className="mt-1 text-xs text-destructive">1–9999 arası girin.</p>}
     </div>
   );
 }

@@ -99,12 +99,26 @@ async function run(): Promise<void> {
     /const search = params\.search\?\.trim\(\);[\s\S]{0,1500}where\.OR = or;/.test(svcSrc),
   );
 
+  // Panel Sevkiyat Kur tablosu "oluşturma tarihi" sütununu ve FIFO sırasını
+  // `order.orderDate`ten kurar (2026-12-03). Alan yanıttaki `order` nesnesinden
+  // düşerse sütun sessizce "—" olur; metin + DB (§2) iki uçtan ölçülür.
+  check(
+    "yanıttaki `order` nesnesi `orderDate` taşır",
+    /order: \{ id: o\.id, orderNumber: o\.orderNumber,[^}]*orderDate: o\.orderDate/.test(svcSrc),
+  );
+
   await setup();
 
   // ── §2 SİPARİŞ NO ────────────────────────────────────────────────────────
   console.log("\n§2 sipariş numarasıyla arama");
   const all = await shippingService.listOpenOrdersWithCoverage({ customerId: ids.customerId });
   check("süzgeçsiz iki sipariş de gelir", nums(all).length === 2, nums(all).join(","));
+  const firstOrder = (all.data as Array<{ order: { orderDate?: unknown } }>)[0]?.order;
+  check(
+    "yanıtta `order.orderDate` dolu (Date)",
+    firstOrder?.orderDate instanceof Date,
+    String(firstOrder?.orderDate),
+  );
 
   const byNo = await shippingService.listOpenOrdersWithCoverage({ customerId: ids.customerId, search: `${TAG}-BBB` });
   check("tam sipariş no yalnız o siparişi getirir", nums(byNo).join(",") === `${TAG}-BBB`, nums(byNo).join(","));

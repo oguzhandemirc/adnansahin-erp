@@ -480,6 +480,8 @@ export interface OpenOrder {
     orderNumber: string;
     status: string;
     deadline: string | null;
+    /** Sipariş (oluşturma) tarihi — FIFO sırası. Eski backend (≤ 2.12.x) göndermez → "—". */
+    orderDate?: string | null;
     customer: { id: string; code?: string; name: string };
     branch: { id: string; code: string | null; name: string } | null;
   };
@@ -566,11 +568,30 @@ export interface PreviewLine {
   allocated: number;
 }
 
+/**
+ * Seçili çuvallardaki topların ÜRETİLDİĞİ sipariş (iş emri bağından sunucuda türetilir;
+ * top↔sipariş bağı değil). İptal edilmiş sipariş gelmez.
+ */
+export interface ProducedForOrder {
+  orderId: string;
+  orderNumber: string;
+  status: string;
+  customerId: string;
+  customerName: string;
+  branchId: string | null;
+  meters: number;
+  rollCount: number;
+  /** Topların kumaş · renk çiftleri — "aynı kumaş/renkte başka sipariş" uyarısı için. */
+  specs: { itemId: string; colorId: string | null }[];
+}
+
 export interface CreateShipmentPreview {
   sacks: PreviewSack[];
   lines: PreviewLine[];
   /** Fazla mal / mükerrer / siparişsiz uyarıları — DİKKAT çekilecek. */
   warnings: string[];
+  /** Eski backend (≤ 2.14.x) göndermez → yok sayılır, ekran bugünkü gibi. */
+  producedForOrders?: ProducedForOrder[];
   totals: { totalMeters: number; sackCount: number; surplusMeters: number };
 }
 

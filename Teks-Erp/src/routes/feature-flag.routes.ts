@@ -417,6 +417,8 @@ export const updateSchema = z.strictObject({
   shippingAllocWidthToleranceCm: z.number().positive().max(10).nullable().optional(),
   // shipping.allowOverAllocation — fazla sevk deftere yazilsin mi (default false).
   shippingAllowOverAllocation: z.boolean().optional(),
+  // shipping.preferWorkOrderOrder — top önce iş emri siparişine yazılsın mı (default false = FIFO).
+  shippingPreferWorkOrderOrder: z.boolean().optional(),
   // customers.branchesEnabled — müşteri şubeleri (sevk noktaları) UI'da açık mı (default true, UI rehberi).
   customerBranchesEnabled: z.boolean().optional(),
   // tambur.overQuantityEnabled — çıkan top metresi giriş metresini aşabilsin mi (ENFORCE).
