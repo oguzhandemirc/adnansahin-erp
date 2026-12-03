@@ -1264,6 +1264,16 @@ export const systemLogListQuerySchema = z.object({
   action: z.string().min(1).max(40).optional(),
   dateFrom: z.string().datetime().optional(),
   dateTo: z.string().datetime().optional(),
+  // AKTİVİTE OKUNURLUĞU (2026-12-03) — yukarıdaki uyarı burada da geçerli:
+  // buraya yazılmayan parametre servise HİÇ ulaşmaz (bekçi: test_aktivite_okunur).
+  // q: numara/barkod araması; boşluk kırpılır, boş metin "arama yok" sayılır.
+  q: z
+    .string()
+    .max(64, "Arama metni en fazla 64 karakter olabilir")
+    .optional()
+    .transform((v) => (v && v.trim() ? v.trim() : undefined)),
+  deviceId: z.string().trim().min(1).max(64, "Cihaz kimliği en fazla 64 karakter olabilir").optional(),
+  sort: z.enum(["newest", "oldest"], { message: "Sıralama 'newest' ya da 'oldest' olmalıdır" }).optional(),
 })
   // FAIL-CLOSED KAPI (2026-09-05 perf turu): `recordId` composite index'in İKİNCİ
   // kolonudur; ilk kolon (`tableName`) boş gelirse plan "Index Scan" YAZAR ama
@@ -1279,6 +1289,16 @@ export const systemLogListQuerySchema = z.object({
         message: "Kayıt geçmişi için 'tableName' de gönderilmelidir (yalnız 'recordId' yetmez).",
       });
     }
+    // `deviceId` index'siz (migration YOK kararı, 2026-12-03): pencere olmadan
+    // sorgu tam tarama olur — Adnan verisinde 109 bin satırda 41,5 ms ve büyüyor.
+    // Pencere ile (bir hafta) 16,9 ms. Panel varsayılanı "Bu hafta".
+    if (v.deviceId && !v.dateFrom) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["dateFrom"],
+        message: "Cihaz filtresi için başlangıç tarihi de seçilmelidir.",
+      });
+    }
   });
 
 /**
@@ -1286,7 +1306,7 @@ export const systemLogListQuerySchema = z.object({
  * /api/admin/system-logs:
  *   get:
  *     tags: [Admin]
- *     summary: Sistem log listesi (cursor pagination, JSON payload listede yok)
+ *     summary: Sistem log listesi (cursor pagination, ham JSON payload listede yok; satırda recordLabel/deviceName/ozet/changes; q · deviceId · sort=newest|oldest; q varsa kökte `arama`)
  *     security: [{ bearerAuth: [] }]
  */
 router.get(
@@ -1341,6 +1361,28 @@ router.get(
   async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const data = await SystemLogService.listActiveTables();
+      res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+/**
+ * @openapi
+ * /api/admin/system-logs/devices:
+ *   get:
+ *     tags: [Admin]
+ *     summary: Filter dropdown — kayıtlı cihazlar (deviceId + ad); `/:id` rotasından ÖNCE tanımlı
+ *     security: [{ bearerAuth: [] }]
+ */
+router.get(
+  "/system-logs/devices",
+  verifyToken,
+  requireAnyPermission("admin:settings", "system:activity"),
+  async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const data = await SystemLogService.listDevices();
       res.status(200).json({ success: true, data });
     } catch (error) {
       next(error);

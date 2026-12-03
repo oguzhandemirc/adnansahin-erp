@@ -2166,6 +2166,9 @@ export class LabelService {
         variantId: routing.variant?.id ?? null,
         variantMatch: routing.variantMatch,
         language: routing.language,
+        // Yazıcı adı (2026-12-03): Aktivite ekranı "hangi yazıcıdan" sorusunu
+        // cevaplasın diye yalnız audit yüküne yazılır; baskı davranışı değişmez.
+        peripheralName: routing.peripheralName,
       };
     } catch {
       /* best-effort — audit izi zenginleştirmesi baskı kaydını engellemez */

@@ -3392,7 +3392,10 @@ export class ShippingService {
       }
     }
 
-    await AuditService.log({ userId, action: "UPDATE", tableName: "SACK", recordId: sackId, newData: { kind: "SACK_NOTES", notes: value, labelDirty } });
+    // `oldData.notes` (2026-12-03): Aktivite ekranı "eski → yeni" cümlesini kurabilsin
+    // diye; yalnız audit yükü, iş mantığı değişmez. Bu tarihten önceki satırlarda
+    // eski not YOKTUR ve uydurulmaz.
+    await AuditService.log({ userId, action: "UPDATE", tableName: "SACK", recordId: sackId, oldData: { notes: before.notes }, newData: { kind: "SACK_NOTES", notes: value, labelDirty } });
     return { success: true, data: { sackId, notes: value, labelDirty }, message: value ? "Çuval notu kaydedildi" : "Çuval notu temizlendi" };
   }
 

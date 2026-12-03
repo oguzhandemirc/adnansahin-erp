@@ -64,6 +64,22 @@ export function cursorWhere(cursor: Cursor): {
 }
 
 /**
+ * `createdAt ASC, id ASC` sıralaması için cursor koşulu ("en eski önce" listesi):
+ *   (createdAt > c.createdAt) OR (createdAt = c.createdAt AND id > c.id)
+ * `cursorWhere`in ayna yönü; sıralama ile cursor yönü AYNI kaynaktan seçilmelidir.
+ */
+export function cursorWhereAsc(cursor: Cursor): {
+  OR: Array<{ createdAt: { gt: Date } } | { createdAt: Date; id: { gt: string } }>;
+} {
+  return {
+    OR: [
+      { createdAt: { gt: cursor.createdAt } },
+      { createdAt: cursor.createdAt, id: { gt: cursor.id } },
+    ],
+  };
+}
+
+/**
  * Sayfanın sonundaki kaydın cursor'ını üret. Daha fazla kayıt yoksa null.
  *
  * Kullanım deseni:

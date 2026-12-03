@@ -47,12 +47,12 @@ export interface AuditOkumaBorcu {
 
 // ── BACKEND (Teks-Erp/src) ────────────────────────────────────────────────────
 export const AYAK_IZI_OKUYUCULARI: readonly AyakIziBeyani[] = [
-  { yer: "src/services/system-log.service.ts#SystemLogService.list", adet: 1, sinif: "DENETIM_EKRANI",
-    gerekce: "Sistem › Aktivite listesi ve son aktivite zili: satırı olduğu gibi gösterir" },
+  { yer: "src/services/system-log.service.ts#SystemLogService.list", adet: 2, sinif: "DENETIM_EKRANI",
+    gerekce: "Sistem › Aktivite listesi ve son aktivite zili: satırı gösterir; 2. okuma (PK, kullanıcı onayı 2026-12-03) aynı sayfanın özet + değişiklik alanlarını tek cümle için getirir" },
   { yer: "src/services/system-log.service.ts#SystemLogService.findById", adet: 1, sinif: "DENETIM_EKRANI",
     gerekce: "aktivite ayrıntı paneli: tek satırın eski/yeni verisi" },
-  { yer: "src/services/system-log.service.ts#SystemLogService.listArchive", adet: 1, sinif: "DENETIM_EKRANI",
-    gerekce: "arşiv araması: arşive taşınmış satırları gösterir" },
+  { yer: "src/services/system-log.service.ts#SystemLogService.listArchive", adet: 2, sinif: "DENETIM_EKRANI",
+    gerekce: "arşiv araması: arşive taşınmış satırları gösterir; 2. okuma (PK) sıcak listeyle aynı özet paritesi (2026-12-03)" },
   { yer: "src/services/system-log.service.ts#SystemLogService.findArchiveById", adet: 1, sinif: "DENETIM_EKRANI",
     gerekce: "arşiv ayrıntı paneli" },
   { yer: "src/services/system-log.service.ts#SystemLogService.listActiveUsers", adet: 1, sinif: "DENETIM_EKRANI",
