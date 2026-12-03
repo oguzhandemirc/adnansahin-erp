@@ -1,14 +1,16 @@
 // SİPARİŞ "NEREDE?" — YÜKLEYİCİ (liste sayfası). Saf türetme `order-nerede.helper.ts`te;
 // sorgu bütçesi sayfa başına SABİT (İE/sipariş sayısından bağımsız).
-import { Prisma, RollStatus, StationKind, WorkOrderStatus } from "@prisma/client";
+import { Prisma, RollForm, RollStatus, StationKind, WorkOrderStatus } from "@prisma/client";
 import prisma from "../../lib/prisma";
 import { outstandingItemOfOpenDispatch } from "./fason-open-dispatch.helper";
+import { LIVE_ROLL } from "./live-ref-where.helper";
 import { STEP_QUALITY_SELECT } from "./quality-station.helper";
+import { loadReadyPolicy, readyRollWhere, type ReadyPolicy } from "./ready-roll.helper";
 import { whereRollsOfWorkOrders, workOrderHasRollWhere } from "./workorder-rolls.helper";
 import {
   NEREDE_ACTIVE_WO,
-  NEREDE_LIVE,
   NEREDE_READY,
+  NEREDE_WORKING,
   deriveOrderNerede,
   deriveOrderSevk,
   factoryDaysBetween,
@@ -37,6 +39,8 @@ export interface LiveRoll {
   id: string;
   status: RollStatus;
   qty: number;
+  /** Açık form (`RollForm.ACIK`) — sahada "dökme"; değilse top (rulo). */
+  open: boolean;
   stepId: string | null;
   stepWoId: string | null;
   sequence: number;
@@ -56,6 +60,12 @@ export interface NeredeLoad {
   rollsByWo: Map<string, LiveRoll[]>;
   woWithAnyRoll: Set<string>;
   /**
+   * Canlı yeri olmayan (yükleyicinin getirmediği) İE'lerden elinde hâlâ CANLI topu (`LIVE_ROLL`: gönderilmemiş,
+   * tüketilmemiş, fire/iptal değil) olanlar — sayılmayan 2. kalite ya da fire kaliteli top depoda duruyor
+   * (2026-12-03). Böyle İE "Üretilen toplar gönderildi" demez, "Üretim bitti" der.
+   */
+  woWithHeldRoll: Set<string>;
+  /**
    * Canlı topu olmayan İE id → sevk edilmiş (SHIPPED) toplarının gittiği müşteriler (sevkiyat ya da fasondan
    * doğrudan sevk). Yalnız `shipCustomers` istenince dolar; patron bulutu `uretim` bunu okumaz.
    */
@@ -65,6 +75,11 @@ export interface NeredeLoad {
 export interface NeredeLoadOptions {
   /** Sevk edilmiş topların müşterilerini de yükle (panel "Nerede?" listesi + yan panel). Sayfa başına +1 sorgu. */
   shipCustomers?: boolean;
+  /**
+   * "Sevke hazır" politikası (ayar + kalite kataloğu). Verilmezse yükleyici kendisi okur (+2 sorgu). Liste
+   * süzgeci ile aynı anlık görüntüyü paylaşmak için çağıran önceden yükleyip verebilir.
+   */
+  readyPolicy?: ReadyPolicy;
 }
 
 function activeWoIdsOf(row: NeredeLoadRow): string[] {
@@ -77,7 +92,12 @@ function activeWoIdsOf(row: NeredeLoadRow): string[] {
   return [...set];
 }
 
-/** Sayfadaki bütün siparişler için SABİT sayıda sorgu (en çok 3; `shipCustomers` ile en çok 4). */
+/**
+ * Sayfadaki bütün siparişler için SABİT sayıda sorgu (en çok 4 + politika 2; `shipCustomers` ile +1).
+ * Getirilen toplar: işi süren (üretimde · fasonda) + `readyRollWhere`e uyan sevke hazır. Sayılmayan hazır top
+ * (ayar kapalıyken 2. kalite, fire) hiç getirilmez → ne sayılır ne "yer" olur; İE'nin "topu oldu mu" bilgisi
+ * yine de `woWithAnyRoll` sorgusundan gelir.
+ */
 export async function loadNeredeContext(rows: readonly NeredeLoadRow[], opts: NeredeLoadOptions = {}): Promise<NeredeLoad> {
   const woIdsByOrder = new Map<string, string[]>();
   const allWo = new Set<string>();
@@ -89,14 +109,19 @@ export async function loadNeredeContext(rows: readonly NeredeLoadRow[], opts: Ne
   const woIds = [...allWo];
   const rollsByWo = new Map<string, LiveRoll[]>();
   const woWithAnyRoll = new Set<string>();
+  const woWithHeldRoll = new Set<string>();
   const shipCustomersByWo = new Map<string, Set<string>>();
-  if (woIds.length === 0) return { woIdsByOrder, liveRolls: [], rollsByWo, woWithAnyRoll, shipCustomersByWo };
+  if (woIds.length === 0) return { woIdsByOrder, liveRolls: [], rollsByWo, woWithAnyRoll, woWithHeldRoll, shipCustomersByWo };
 
+  const policy = opts.readyPolicy ?? (await loadReadyPolicy());
   const raw = await prisma.roll.findMany({
-    where: { AND: [{ status: { in: NEREDE_LIVE } }, whereRollsOfWorkOrders(woIds)] },
+    where: {
+      AND: [{ OR: [{ status: { in: NEREDE_WORKING } }, readyRollWhere(policy)] }, whereRollsOfWorkOrders(woIds)],
+    },
     select: {
       id: true,
       status: true,
+      form: true,
       currentQty: true,
       currentStepId: true,
       producedInStep: { select: { workOrderId: true } },
@@ -141,6 +166,7 @@ export async function loadNeredeContext(rows: readonly NeredeLoadRow[], opts: Ne
       id: r.id,
       status: r.status,
       qty: new Prisma.Decimal(r.currentQty).toNumber(),
+      open: r.form === RollForm.ACIK,
       stepId: r.currentStepId,
       stepWoId: r.currentStep?.workOrderId ?? null,
       sequence: r.currentStep?.stepSequence ?? 0,
@@ -162,14 +188,22 @@ export async function loadNeredeContext(rows: readonly NeredeLoadRow[], opts: Ne
 
   const noLive = woIds.filter((w) => !woWithAnyRoll.has(w));
   if (noLive.length > 0) {
-    const had = await prisma.workOrder.findMany({
-      where: { AND: [{ id: { in: noLive } }, workOrderHasRollWhere({})] },
-      select: { id: true },
-    });
-    had.forEach((w) => woWithAnyRoll.add(w.id));
+    const had = await woIdsHavingRoll(noLive, {});
+    had.forEach((id) => woWithAnyRoll.add(id));
+    // Topu olmuş ama yeri olmayan İE'den elinde hâlâ canlı top (sayılmayan 2. kalite / fire depoda) kalan.
+    if (had.length > 0) (await woIdsHavingRoll(had, LIVE_ROLL)).forEach((id) => woWithHeldRoll.add(id));
     if (opts.shipCustomers) await loadShipCustomers(noLive, shipCustomersByWo);
   }
-  return { woIdsByOrder, liveRolls, rollsByWo, woWithAnyRoll, shipCustomersByWo };
+  return { woIdsByOrder, liveRolls, rollsByWo, woWithAnyRoll, woWithHeldRoll, shipCustomersByWo };
+}
+
+/** Verilen İE'lerden `rollWhere`e uyan en az bir topu (üç yolun herhangi biriyle) olanlar — TEK sorgu. */
+async function woIdsHavingRoll(woIds: string[], rollWhere: Prisma.RollWhereInput): Promise<string[]> {
+  const rows = await prisma.workOrder.findMany({
+    where: { AND: [{ id: { in: woIds } }, workOrderHasRollWhere(rollWhere)] },
+    select: { id: true },
+  });
+  return rows.map((w) => w.id);
 }
 
 /**
@@ -242,8 +276,9 @@ export function placesOf(
     } else {
       kind = "STEP"; name = stepName(r); key = `STEP:${name}`;
     }
-    const p = m.get(key) ?? { kind, key, name, rollCount: 0, sequence: kind === "READY" ? Number.MAX_SAFE_INTEGER : 0, days: null };
+    const p = m.get(key) ?? { kind, key, name, rollCount: 0, openCount: 0, sequence: kind === "READY" ? Number.MAX_SAFE_INTEGER : 0, days: null };
     p.rollCount += 1;
+    if (r.open) p.openCount += 1;
     if (kind !== "READY") p.sequence = Math.max(p.sequence, r.sequence);
     if (kind === "FASON" && r.dispatchedAt) {
       p.days = Math.max(p.days ?? 0, factoryDaysBetween(r.dispatchedAt, now));
@@ -270,6 +305,7 @@ export function neredeOfRow(row: NeredeOrderRow, ctx: NeredeLoad, now: Date = ne
       activeWoCount: wos.length,
       places: placesOf(rollsOfOrder(ctx, row.id), now),
       anyRoll: wos.some((w) => ctx.woWithAnyRoll.has(w)),
+      anyHeld: wos.some((w) => ctx.woWithHeldRoll.has(w)),
       shippedElsewhere: shippedElsewhereOf(ctx, row.id, row.customerId),
     },
     now,
@@ -278,8 +314,8 @@ export function neredeOfRow(row: NeredeOrderRow, ctx: NeredeLoad, now: Date = ne
 }
 
 /** Liste sayfasını zenginleştirir (offset + cursor). Satır başına sorgu YOK. */
-export async function attachNerede<T>(rows: T[], now: Date = new Date()): Promise<T[]> {
+export async function attachNerede<T>(rows: T[], now: Date = new Date(), readyPolicy?: ReadyPolicy): Promise<T[]> {
   const typed = rows as unknown as NeredeOrderRow[];
-  const ctx = await loadNeredeContext(typed, { shipCustomers: true });
+  const ctx = await loadNeredeContext(typed, { shipCustomers: true, readyPolicy });
   return typed.map((r) => ({ ...r, ...neredeOfRow(r, ctx, now) })) as unknown as T[];
 }

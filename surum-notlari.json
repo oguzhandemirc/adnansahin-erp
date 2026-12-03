@@ -126,6 +126,36 @@
         },
         {
           "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Sipariş detayındaki \"Nerede?\" kartı sadeleşti: yalnız bitmemiş iş görünür (fasonda / aşamada); iş bittiyse \"Üretim bitti\" yazar. Tambura girmemiş açık kumaş \"dökme\" olarak sayılır."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "\"Sevke hazır\", iş emri kapsama \"Depo\", Açık Sipariş Karşılanma, Ürün Dengesi \"Depo\" ve patron telefonundaki depo sayıları artık yalnız 1. kaliteyi sayar; 2. kaliteyi de saymak için Ayarlar › Siparişler. Bu yüzden bu sayılar güncellemeden sonra biraz düşebilir."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "duzeltme",
+          "metin": "Sipariş listesinde üretimi bitmiş ama depoda 2. kalite ya da fire kalan sipariş artık \"Üretim bitti\" der."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "duzeltme",
+          "metin": "Sipariş formunda kaydedilmemiş değişiklik varken Esc, İptal, çarpı ya da dışarı tıklama formu hemen kapatmaz; önce sorulur, girilenler kaybolmaz."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "yeni",
+          "metin": "İş emri detayında \"Çıkan Toplar\" listesi: her topun çıkıştaki partisi, tarihi, kalitesi, metresi ve şu an nerede olduğu (depoda, çuvalda, sevk edildi, kesildi, düşüldü); sonradan değişen toplar işaretli; süzgeç, barkod araması ve sıralama var."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "duzeltme",
+          "metin": "Parti şeridinde sevk edilen, 2. kalite ya da fire topların konumu artık \"—\" yerine doğru görünür."
+        },
+        {
+          "kapsam": "panel",
           "tip": "yeni",
           "metin": "Yeni bildirim gelince zilin altında bir baloncuk açılır; tıklarsanız ilgili kayda gider ve okundu olur, çarpı yalnız kapatır."
         },

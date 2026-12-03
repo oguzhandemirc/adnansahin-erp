@@ -132,6 +132,8 @@ export type OrderNeredeKind =
   | "NO_WORK_ORDER"
   | "NOT_STARTED"
   | "PRODUCED_SHIPPED"
+  /** Elde yer yok ama İE'lerin canlı topu var (sayılmayan 2. kalite / fire depoda) — "Üretim bitti", gri (2026-12-03). */
+  | "PRODUCTION_DONE"
   /** Elde top yok; İE topları yalnız BAŞKA müşteriye sevk edilmiş ("Toplar başka müşteriye gitti", gri). */
   | "SHIPPED_ELSEWHERE"
   | "STEP"
@@ -196,10 +198,40 @@ export interface OrderNeredeWorkOrder {
   lastMovementText: string | null;
 }
 
+/** Kartın "bitmemiş iş" satırı — cümleyi sunucu kurar ("Fasonda – X · 12 top · 3 gündür"). */
+export interface OrderNeredeProgressLine {
+  kind: "FASON" | "STEP" | "NOT_STARTED";
+  text: string;
+  rollCount: number;
+  /** Açık kumaş ("dökme") sayısı. */
+  openCount: number;
+  days: number | null;
+}
+
+export interface OrderNeredeProgressWo {
+  id: string;
+  workOrderNumber: string;
+  itemName: string | null;
+  colorName: string | null;
+  lines: OrderNeredeProgressLine[];
+  lastMovementText: string | null;
+}
+
+/** Yalnız bitmemiş iş (backend 2026-12-03 sadeleştirmesi). Depodaki hazır top burada YOK. */
+export interface OrderNeredeProgress {
+  kind: "RUNNING" | "DONE" | "NOT_STARTED" | "NO_WORK_ORDER" | "SHIPPED_ELSEWHERE" | "CLOSED";
+  /** Bitmemiş iş yoksa üst cümle ("Üretim bitti" …); iş sürerken null. */
+  text: string | null;
+  workOrders: OrderNeredeProgressWo[];
+}
+
 /** `GET /api/orders/:id/nerede` cevabı. */
 export interface OrderNeredeDetail {
   orderId: string;
   nerede: OrderNerede;
   sevk: OrderSevk;
+  /** Eski kart şekli — yeni panel okumaz; eski panel için sunucu göndermeye devam eder. */
   workOrders: OrderNeredeWorkOrder[];
+  /** Yeni kart; eski sunucuda YOK → kart yalnız "Nerede?" rozeti + sevk satırını çizer. */
+  progress?: OrderNeredeProgress;
 }

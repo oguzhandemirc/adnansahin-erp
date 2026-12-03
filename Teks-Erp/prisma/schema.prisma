@@ -2882,6 +2882,22 @@ model Roll {
   qualityGradeId String?     @db.Uuid
   width          Decimal?    @db.Decimal(12, 3) // En (cm) — KK1 girişinde ölçülen kumaş eni
 
+  /// ÇIKIŞ ANI DONMUŞ KALİTE + EN (2026-12-03, iş emri "Çıkan Toplar"). Top üretimden
+  /// çıktığı an (Tambur kesim çocuğu doğarken · rotanın son adımı finalize ederken ·
+  /// son adım fason dönüşü doğarken) `qualityGrade`/`width`in kopyası BİR KEZ yazılır;
+  /// sonraki kalite/en düzeltmeleri bu iki kolona DOKUNMAZ (soru: "çıkarken neydi").
+  /// Yeni bir üretim çıkışı (depo topu başka iş emrinde yeniden finalize) yeniden yazar —
+  /// o, yeni iş emrinin çıkışıdır (`finalizedAt` ile aynı olay).
+  /// İŞARET: `exitQualityGrade` NULL = donmamış (kolon öncesi kayıt; okuyucu kapanış
+  /// künyesine, o da yoksa güncel kaliteye düşer). '' = çıkışta kalitesizdi (1. kalite
+  /// sayılır, `qualityRolesWhere` ile aynı kural). `exitWidth` NULL tek başına bir şey
+  /// söylemez (çıkışta en yazılmamış olabilir). Tip `qualityGrade` ile aynı (sınırsız
+  /// metin): eski serbest kod kırpılıp üretimi düşürmesin. Index yok — okuyan tek ekran
+  /// iş emri kümesini (`producedInStepId`) zaten index'le daraltır.
+  /// Eski toplar: `scripts/backfill_roll_exit_quality.ts` (elle, dry-run varsayılan).
+  exitQualityGrade String?
+  exitWidth        Decimal? @db.Decimal(12, 3)
+
   // Top'un sisteme nasıl girdiği — raporlama ayrımı için.
   // itemType "ne olduğunu", entrySource "nereden geldiğini" söyler.
   entrySource RollEntrySource @default(SUPPLIER_RECEIPT)

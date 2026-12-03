@@ -23,6 +23,7 @@ import { V3Section } from "./detail-v3/V3Section";
 import { KunyeCard } from "./detail-v3/KunyeCard";
 import { RouteStepline } from "./detail-v3/RouteStepline";
 import { ProducedV3 } from "./detail-v3/ProducedV3";
+import { OutputRollsTeaser } from "./detail-v3/OutputRollsTeaser";
 import { SheetKpis } from "./detail-v3/SheetKpis";
 import { OrderLinksV3 } from "./detail-v3/OrderLinksV3";
 import { PlanningNoteCard } from "./detail-v3/PlanningNoteCard";
@@ -261,6 +262,7 @@ export function WorkOrderDetailSheet({ workOrder, open, onOpenChange, onEdit }: 
                 {hasProduced && (
                   <V3Section title="Üretilen Toplar">
                     <ProducedV3 wo={wo} />
+                    <OutputRollsTeaser workOrderId={wo.id} onBeforeOpen={() => onOpenChange(false)} />
                   </V3Section>
                 )}
 

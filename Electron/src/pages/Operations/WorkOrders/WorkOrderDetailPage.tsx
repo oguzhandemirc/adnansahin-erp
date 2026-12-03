@@ -19,6 +19,7 @@ import { RouteStepline } from "./detail-v3/RouteStepline";
 import { ProducedV3 } from "./detail-v3/ProducedV3";
 import { OrderLinksV3 } from "./detail-v3/OrderLinksV3";
 import { PlanningNoteCard } from "./detail-v3/PlanningNoteCard";
+import { OutputRollsSection, useOutputRollsFocus } from "./detail-v3/OutputRollsSection";
 import "./detail-v3/work-order-detail-v3.css";
 
 const LIST_PATH = "/operations/work-orders";
@@ -45,6 +46,7 @@ export function WorkOrderDetailPage() {
     staleTime: 60_000,
   });
   const wo = detail.data?.data ?? null;
+  const { focus, focusBatch } = useOutputRollsFocus(Boolean(wo), location.state);
 
   useEffect(() => {
     if (!wo?.workOrderNumber || !id) return;
@@ -129,7 +131,11 @@ export function WorkOrderDetailPage() {
                 <V3Section id="partiler" title="Partiler (Fason & Redye)" active={wipSteps.some((s) => s.station?.type === "EXTERNAL")}>
                   <div className="space-y-3">
                     <BranchGantt workOrderId={wo.id} steps={sortedSteps} />
-                    <BranchLanes workOrderId={wo.id} steps={sortedSteps} />
+                    <BranchLanes
+                      workOrderId={wo.id}
+                      steps={sortedSteps}
+                      onShowRolls={focusBatch}
+                    />
                   </div>
                 </V3Section>
               )}
@@ -137,6 +143,9 @@ export function WorkOrderDetailPage() {
               <V3Section title="Üretilen Nihai Toplar">
                 <ProducedV3 wo={wo} holdingText={holdingStep ? `${holdingStep.station?.name} adımında` : undefined} />
               </V3Section>
+
+              <OutputRollsSection workOrderId={wo.id} focus={focus} />
+
 
               {showOrders && (
                 <V3Section title="Bağlı Sipariş(ler)">

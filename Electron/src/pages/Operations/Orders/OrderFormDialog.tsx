@@ -32,6 +32,7 @@ import {
   type OrderFormValues,
 } from "./schema";
 import { useUnsavedChanges } from "@/components/layout/tabs/unsaved-changes";
+import { askUnsaved } from "@/components/layout/tabs/unsaved-prompt";
 
 interface Props {
   open: boolean;
@@ -103,20 +104,40 @@ export function OrderFormDialog({ open, onOpenChange, order, onSubmit, isSubmitt
     resolver: zodResolver(orderFormSchema as any) as unknown as Resolver<OrderFormValues>,
     defaultValues: orderFormDefaults,
   });
-  // Yerinde gezinme / sekme kapatma bu formu sormadan ezmesin (`unsaved-guard.ts`).
-  useUnsavedChanges(open && form.formState.isDirty, "Sipariş formu");
-
   // "Her kalem ayrı sipariş" (yalnız YENİ siparişte bölünür; düzenlemede yalnız yeni kalem eklenmez).
   const splitMode = !isEdit && oneLinePerOrder;
   const [splitReport, setSplitReport] = useState<SplitReportState | null>(null);
-  const lineCount = form.watch("lines")?.length ?? 0;
+  const watchedLines = form.watch("lines");
+  const lineCount = watchedLines?.length ?? 0;
+
+  // Kirlilik: RHF `isDirty` ya da kalem listesi açılıştakinden (JSON tabanı) farklı.
+  const [initialLinesJson, setInitialLinesJson] = useState("[]");
+  const dirty = form.formState.isDirty || JSON.stringify(watchedLines ?? []) !== initialLinesJson;
+  // Yerinde gezinme / sekme kapatma bu formu sormadan ezmesin (`unsaved-guard.ts`).
+  useUnsavedChanges(open && dirty, "Sipariş formu");
 
   useEffect(() => {
     if (!open) return;
-    form.reset(order ? orderToFormValues(order) : orderFormDefaults);
+    const initial = order ? orderToFormValues(order) : orderFormDefaults;
+    form.reset(initial);
+    setInitialLinesJson(JSON.stringify(initial.lines ?? []));
     setSplitReport(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, order?.id]);
+
+  // Kapatma isteği — X, Esc, karartılmış arka plana tık, İptal — HEPSİ bu tek
+  // noktadan geçer. Kirliyse sekme kapatma uyarısının AYNI diyaloğu sorar
+  // (`UnsavedChangesDialog`, tür "dismiss": "Formda kal" odaklı). Başarılı kayıt
+  // kapanışı üst bileşenin kendi `setFormOpen(false)`'ıyla olur, buradan geçmez.
+  const requestClose = (next: boolean) => {
+    if (next || !dirty) {
+      onOpenChange(next);
+      return;
+    }
+    void askUnsaved({ kind: "dismiss", labels: ["Sipariş formu"] }).then((choice) => {
+      if (choice === "discard") onOpenChange(false);
+    });
+  };
 
   /** Bölme sonucu: kaydedilenler özete, kaydedilemeyenler formda kalır (yeniden deneme yalnız onlar için). */
   const applySplitResults = (v: OrderFormValues, results: SplitResult[]) => {
@@ -150,7 +171,7 @@ export function OrderFormDialog({ open, onOpenChange, order, onSubmit, isSubmitt
   }, [order]);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={requestClose}>
       {/* ⑤ Boyut SABİT (h-[88vh], max-w-6xl): başlık + üst alanlar sabit, kalem listesi kendi kaydırıcısında,
           alt düğmeler sabit — kalem sayısı değişince modal büyüyüp küçülmez. */}
       <DialogContent className="flex h-[88vh] max-w-6xl flex-col">
@@ -320,7 +341,7 @@ export function OrderFormDialog({ open, onOpenChange, order, onSubmit, isSubmitt
           )}
 
           <DialogFooter className="shrink-0 border-t pt-3">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive">
+            <Button type="button" variant="outline" onClick={() => requestClose(false)} className="border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive">
               İptal
             </Button>
             <Button type="submit" disabled={isSubmitting} className="bg-emerald-600 text-white shadow-sm hover:bg-emerald-500 hover:shadow-emerald-500/40 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-150">

@@ -729,10 +729,11 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     id: "orders",
     label: "Siparişler",
     icon: Banknote,
-    description: "Sipariş ekranlarındaki fiyat alanları, her kalemin ayrı sipariş olması, varsayılan termin ve 'tamamlandı' sayma toleransı.",
+    description: "Sipariş ekranlarındaki fiyat alanları, her kalemin ayrı sipariş olması, sevke hazır sayımına giren kalite, varsayılan termin ve 'tamamlandı' sayma toleransı.",
     keywords:
       "fiyat para birimi birim fiyat tutar döviz kur pricing sipariş termin deadline gün süre varsayılan vade teslim tarih " +
-      "tolerans eksik sevk tamamlandı kapanma metre karşılanma kalem ayrı sipariş tek kalem böl",
+      "tolerans eksik sevk tamamlandı kapanma metre karşılanma kalem ayrı sipariş tek kalem böl " +
+      "sevke hazır kalite a1 ikinci kalite depo kapsama",
     kind: "flags",
     section: "sales",
     permissionAny: [SETTINGS_ADMIN_PERMISSION, "settings:orders"],
@@ -756,6 +757,17 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
           "ama kaydedince her kalem müşteri, şube ve termin bilgisi kopyalanarak AYRI bir sipariş olur ve kendi sipariş numarasını alır. " +
           "Biri kaydedilemezse ötekiler kalır; ekran hangisinin neden kaydedilmediğini gösterir. Mevcut siparişe yeni kalem eklenmez. " +
           "Eski çok kalemli siparişlere dokunulmaz. Kapalıyken (varsayılan) bir sipariş birden çok kalem taşır.",
+      },
+      {
+        key: "orderReadyIncludesSecondQuality",
+        title: "Sevke hazır sayımına 2. kalite de girsin",
+        summary: "Depodaki 2. kalite (ör. A1) toplar “Sevke hazır” ve kapsama “Depo” sayısına eklenir.",
+        defaultOn: false,
+        audience: ["Planlamacı", "Sevkiyat"],
+        desc:
+          "Kapalıyken (varsayılan) sipariş listesindeki “Nerede?” sütunu, “Sevke hazır” sekmesi, patron telefonundaki üretim sütunu ve " +
+          "iş emri formundaki kapsama tablosunun “Depo” sütunu, Ürün Dengesi ve Açık Sipariş Karşılanma raporunun “Depo” sayısı yalnız 1. kalite topları sayar (kalitesi yazılmamış eski toplar 1. kalite sayılır). " +
+          "Açıkken 2. kalite toplar da sayılır. Fire hiçbir durumda sayılmaz. Toplara ve sevkiyata dokunulmaz; değişen yalnız sayımdır.",
       },
       {
         key: "itemPhaseOutNewPlan",

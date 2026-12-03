@@ -80,8 +80,11 @@ const STATUS_META: Record<BatchDispatchStatus, { label: string; cls: string }> =
 export function BranchLanes({
   workOrderId,
   steps,
+  onShowRolls,
 }: {
   workOrderId: string;
+  /** Parti şeridindeki "Çıkan Toplar'da gör" (verilmezse düğme yok). */
+  onShowRolls?: (batchId: string) => void;
   /** WO rotası (getById'den) — parti menüsündeki "Sonraki Fasona Aktar" gating'i
    *  için (partinin fasondaki topları + sıradaki adım fason mu). Verilmezse madde
    *  hiç görünmez. */
@@ -204,6 +207,7 @@ export function BranchLanes({
       selectable={selectable}
       selected={prunedSelected.has(b.batchId)}
       onToggleSelect={() => toggleSelect(b.batchId)}
+      onShowRolls={onShowRolls}
       onTransferFason={(ctx) => setTransferTarget({ ...ctx, batchNumber: b.batchNumber })}
       onCorrect={() =>
         setCorrectTarget({ batchId: b.batchId, batchNumber: b.batchNumber, locked: b.locked })
@@ -389,8 +393,11 @@ function BatchLaneCard({
   onUndoTransfer,
   onPrintDispatch,
   onTransferFason,
+  onShowRolls,
 }: {
   batch: BatchLane;
+  /** Partinin toplarını detay sayfasındaki Çıkan Toplar listesinde (parti süzgeciyle) göster. */
+  onShowRolls?: (batchId: string) => void;
   workOrderId: string;
   steps?: WorkOrderStepLite[];
   ordinal: number;
@@ -566,55 +573,24 @@ function BatchLaneCard({
 
         {expanded && (
           <>
-        {/* Partinin topları — barkod · kumaş · renk · konum · metraj (açınca doğrudan). */}
+        {/* Partinin topları — yalnız özet (sayı · metre · konum dağılımı). Topların
+            ayrıntısı (çıkış kaydı + şu an) ortak "Çıkan Toplar" listesinde (2026-12-03). */}
         {batch.rolls.length > 0 ? (
-          <div className="overflow-x-auto rounded-md border border-border/40">
-            <table className="w-full text-[11px]">
-              <thead className="bg-muted/30 text-left text-muted-foreground">
-                <tr>
-                  <th className="px-2 py-1 font-medium">Barkod</th>
-                  <th className="px-2 py-1 font-medium">Kumaş</th>
-                  <th className="px-2 py-1 font-medium">Renk</th>
-                  <th className="px-2 py-1 font-medium">Konum</th>
-                  <th className="px-2 py-1 text-right font-medium">Metraj</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/40">
-                {batch.rolls.map((r) => (
-                  <tr key={r.id}>
-                    <td className="px-2 py-1 font-mono">
-                      {r.barcode ?? (
-                        <span className="italic text-muted-foreground">Açık kumaş</span>
-                      )}
-                    </td>
-                    <td className="px-2 py-1 font-medium">{r.item?.name ?? "—"}</td>
-                    <td className="px-2 py-1">
-                      {r.color ? (
-                        <span className="inline-flex items-center gap-1">
-                          {r.color.hex && (
-                            <span
-                              className="h-2 w-2 rounded-full border border-black/10"
-                              style={{ backgroundColor: r.color.hex }}
-                            />
-                          )}
-                          {r.color.name}
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </td>
-                    <td className="px-2 py-1">
-                      <span className="rounded bg-primary/10 px-1.5 py-0.5 text-primary">
-                        {r.positionLabel}
-                      </span>
-                    </td>
-                    <td className="px-2 py-1 text-right font-medium tabular-nums">
-                      {formatNumber(r.currentQty, 0)} m
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="flex flex-wrap items-center gap-2 rounded-md border border-border/40 px-2 py-1.5 text-[11px]">
+            <span className="font-medium tabular-nums">
+              {batch.rolls.length} top ·{" "}
+              {formatNumber(batch.rolls.reduce((s, r) => s + Number(r.currentQty ?? 0), 0), 0)} m
+            </span>
+            {onShowRolls && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="ml-auto h-6 px-2 text-[11px]"
+                onClick={() => onShowRolls(batch.batchId)}
+              >
+                Çıkan Toplar'da gör →
+              </Button>
+            )}
           </div>
         ) : (
           <div className="rounded-md border border-dashed p-2 text-center text-[11px] italic text-muted-foreground">

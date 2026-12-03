@@ -11,6 +11,10 @@ import { verifyToken } from "../middlewares/auth.middleware";
 import { requireProductionEnabled } from "../middlewares/module.middleware";
 import { requirePermission, requireAnyPermission } from "../middlewares/rbac.middleware";
 import { workOrderTravelerRouter } from "./traveler-card.routes";
+import { assertNoBareFilterParams, readFilterList } from "../utils/query-parser";
+import { OUTPUT_SORT_KEYS, workOrderOutputRollsService } from "../services/workorder-output-rolls.service";
+import { OUTPUT_QUALITY_KEYS } from "../services/helpers/output-roll-exit.helper";
+import { OUTPUT_NOW_KEYS } from "../services/helpers/output-roll-now.helper";
 
 const controller = new WorkOrderController();
 const router = Router();
@@ -208,6 +212,72 @@ router.get("/:id", verifyToken, requireAnyPermission("workorder:read", "mobile:f
  *         description: İş emri bulunamadı
  */
 router.get("/:id/branches", verifyToken, requireAnyPermission("workorder:read", "mobile:hizli-is-emri"), controller.getBranches);
+
+/**
+ * @openapi
+ * /api/work-orders/{id}/output-rolls:
+ *   get:
+ *     tags: [WorkOrders]
+ *     summary: Çıkan Toplar — donmuş çıkış kaydı (parti · tarih · kalite · metre) + canlı "şu an"
+ *     description: >
+ *       Küme `producedOutputWhere` (detay başlığı ve künyeyle aynı). Süzme/arama/sıralama/sayfalama ve
+ *       özet sunucuda, tek where'den. Kalite süzgeci verilmezse `order.readyIncludesSecondQuality`
+ *       ayarına göre 1. kalite (ya da 1.+2. kalite). Çoklu değer CSV.
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+ *       - { in: query, name: "filter[batchId]", schema: { type: string }, description: "parti kimliği CSV; partisiz için none" }
+ *       - { in: query, name: "filter[quality]", schema: { type: string }, description: "FIRST,SECOND,SCRAP,OTHER (CSV)" }
+ *       - { in: query, name: "filter[now]", schema: { type: string }, description: "DEPODA,SEVKIYATTA,SEVK_EDILDI,IADE,FASONDA,KESILDI,DUSULDU,FIRE,KARTELA,DIGER (CSV)" }
+ *       - { in: query, name: search, schema: { type: string }, description: barkod araması }
+ *       - { in: query, name: sortBy, schema: { type: string, enum: [exitAt, barcode, batch, exitQty, now] } }
+ *       - { in: query, name: sortOrder, schema: { type: string, enum: [asc, desc] } }
+ *       - { in: query, name: cursor, schema: { type: string } }
+ *       - { in: query, name: pageSize, schema: { type: integer, maximum: 200 } }
+ *     responses:
+ *       200: { description: "{ items, nextCursor, total, summary, options, applied }" }
+ *       400: { description: Tanınmayan parametre / değer, çıplak süzgeç (BARE_FILTER_PARAM) }
+ *       404: { description: İş emri bulunamadı }
+ */
+// Express 5 basit ayrıştırıcı: anahtar düz `filter[x]`; CSV ya da tekrarlı anahtar. Boş liste = süzgeç yok.
+const csvList = z
+  .union([z.string(), z.array(z.string())])
+  .transform((v) => readFilterList(v))
+  .transform((l) => (l.length > 0 ? l : undefined));
+const csvOf = <T extends readonly [string, ...string[]]>(values: T) => csvList.pipe(z.array(z.enum(values)).optional());
+const outputRollsQuery = z
+  .object({
+    "filter[batchId]": csvList.optional(),
+    "filter[quality]": csvOf(OUTPUT_QUALITY_KEYS).optional(),
+    "filter[now]": csvOf(OUTPUT_NOW_KEYS).optional(),
+    search: z.string().max(64).optional(),
+    sortBy: z.enum(OUTPUT_SORT_KEYS).optional(),
+    sortOrder: z.enum(["asc", "desc"]).optional(),
+    cursor: z.string().regex(/^\d+$/).optional(),
+    pageSize: z.coerce.number().int().min(1).max(200).optional(),
+  })
+  .strict();
+router.get(
+  "/:id/output-rolls",
+  verifyToken,
+  requirePermission("workorder:read"),
+  async (req, res) => {
+    assertNoBareFilterParams(req, ["batchId", "quality", "now"]);
+    const q = outputRollsQuery.parse(req.query);
+    res.json(
+      await workOrderOutputRollsService.list(req.params.id as string, {
+        batchIds: q["filter[batchId]"],
+        quality: q["filter[quality]"],
+        now: q["filter[now]"],
+        search: q.search,
+        sortBy: q.sortBy,
+        sortOrder: q.sortOrder,
+        cursor: q.cursor,
+        pageSize: q.pageSize,
+      }),
+    );
+  },
+);
 // Parti rota-zaman çizelgesi (birleşik hareket+operasyon geçmişi, adıma göre).
 router.get("/:id/batches/:batchId/timeline", verifyToken, requireAnyPermission("workorder:read", "mobile:hizli-is-emri"), controller.getBatchTimeline);
 

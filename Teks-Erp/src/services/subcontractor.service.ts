@@ -105,6 +105,7 @@ import { allocate, specMatch, type RollSpec, type LineForAlloc } from "./helpers
 // Kabulde ölçülen eni iş emrine yansıtmak için (2026-08-17, madde 12).
 import { workOrderLinkService } from "./workorder-link.service";
 import { recordVarianceTx } from "./helpers/roll-variance.helper";
+import { frozenExitData } from "./helpers/roll-exit-freeze.helper";
 import {
   recordPlanDeviationTx,
   revokePlanDeviationsTx,
@@ -3439,6 +3440,9 @@ export class SubcontractorService {
             form: RollForm.ACIK,
             qualityGrade: null,
             qualityGradeId: null,
+            // ÇIKIŞ ANI — yalnız son adım fasonsa (top burada üretimden çıkar); ara adımda
+            // doğan top çıkışını rotanın son adımında (`finalizeRollsAtLastStep`) yapar.
+            ...(bornStatus === RollStatus.WAREHOUSE ? frozenExitData(null, bornWidth) : {}),
             entrySource: "SUBCONTRACTOR_RETURN",
             parentReceiptId: receipt.id,
             batchId: bornBatchId,

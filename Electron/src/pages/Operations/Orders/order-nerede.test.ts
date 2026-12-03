@@ -12,7 +12,7 @@ import type { OrderNerede } from "./types";
 const n = (p: Partial<OrderNerede>): OrderNerede => ({
   kind: "STEP",
   tone: "blue",
-  text: "Ham kontrol aşamasında · 12 top",
+  text: "Ham kontrol: 12 top",
   extraPlaces: 0,
   overdue: false,
   overdueText: null,
@@ -29,9 +29,9 @@ describe("Nerede? — panel saf katmanı", () => {
   });
 
   it("dışa aktarım metni sunucunun cümlesidir; panel cümle kurmaz", () => {
-    expect(neredeExportText({ nerede: n({}) })).toBe("Ham kontrol aşamasında · 12 top");
+    expect(neredeExportText({ nerede: n({}) })).toBe("Ham kontrol: 12 top");
     expect(neredeExportText({ nerede: n({ overdue: true, overdueText: "Termini geçti" }) })).toBe(
-      "Ham kontrol aşamasında · 12 top · Termini geçti",
+      "Ham kontrol: 12 top · Termini geçti",
     );
     expect(neredeExportText({})).toBe("—");
   });

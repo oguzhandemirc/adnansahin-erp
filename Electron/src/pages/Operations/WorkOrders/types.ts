@@ -114,6 +114,13 @@ export interface WorkOrderTargetPropertyLink {
   property: { id: string; code: string; name: string };
 }
 
+/** Detay başlığı (sunucu sayar): sevke hazır kalite kapsamında top sayısı + metre. */
+export interface OutputHeadline {
+  includeSecond: boolean;
+  count: number;
+  meters: number;
+}
+
 export interface WorkOrder {
   id: string;
   /** İş Emri No (İE + GGAAYY + NNNN). Parti (P…) AYRI nesnedir — bkz. Batch/BatchLane. */
@@ -210,6 +217,9 @@ export interface WorkOrder {
    *  qualityGrade (1.KALITE/A1/FIRE) üzerinden. (Kartela artık WO'dan üretilmez —
    *  bitmiş top → kartela fasonu; bu yüzden swatch alanı yok.) */
   producedRolls?: {
+    /** Başlığın kalite kapsamı (2026-12-03, ek alan): varsayılan yalnız 1. kalite, ayar açıksa
+     *  1.+2. Eski sunucuda yok → eski başlık (`count`/`totalMeters`). */
+    headline?: OutputHeadline;
     count: number;
     totalMeters: number;
     warehouse: { count: number; totalMeters: number };
@@ -232,6 +242,8 @@ export interface WorkOrder {
    * donan üretim çıktısı). Hiç kapanmadıysa null. Canlı `producedRolls` ile yan yana.
    */
   closeSnapshot?: {
+    /** Künye kalemlerinden, canlı `producedRolls.headline` ile AYNI kalite kapsamında (ek alan). */
+    headline?: OutputHeadline | null;
     version: number;
     versionCount: number;
     closedAt: string;

@@ -13,10 +13,18 @@
 //
 // İKİNCİ İDDİA: dağıtım ACİLİYET sırasına göre — termini yakın olan havuzu
 // önce alır, terminsiz olan EN SONA düşer.
+//
+// ÜÇÜNCÜ İDDİA (2026-12-03): "Depo" yalnız sevke hazır kaliteyi sayar — tek koşul
+// `ready-roll.helper` `readyRollWhere` (motor `production-balance.service`): ayar kapalıyken
+// 2. kalite (WAREHOUSE ya da A1_STOCK) ve fire sayılmaz; açıkken 2. kalite sayılır, fire asla.
 // =============================================================================
 
 import prisma from "../src/lib/prisma";
 import { getOpenOrderCoverage } from "../src/services/reports/open-order-coverage.report.service";
+import { loadQualityRoles } from "../src/services/helpers/quality-role.helper";
+import { SETTING_KEYS } from "../src/services/system-setting.service";
+
+const READY_KEY = SETTING_KEYS.ORDER_READY_INCLUDES_SECOND_QUALITY;
 
 let pass = 0;
 let fail = 0;
@@ -160,6 +168,39 @@ async function main(): Promise<void> {
       JSON.stringify(rep2.lines.map((l) => l.orderNumber)) ===
         JSON.stringify(rep.lines.map((l) => l.orderNumber)),
     );
+
+    console.log("\n── 7) Depo yalnız sevke hazır kalite (`ready-roll.helper`, ayar order.readyIncludesSecondQuality) ──");
+    const roles = await loadQualityRoles(prisma);
+    const second = roles.find("SECOND");
+    const scrap = roles.find("SCRAP");
+    if (!second || !scrap) throw new Error("Fikstür eksik: kalite kataloğunda SECOND/SCRAP rolü yok");
+    const mkRoll = (suffix: string, qty: number, status: "WAREHOUSE" | "A1_STOCK", grade: { id: string; code: string }) =>
+      prisma.roll.create({
+        data: {
+          barcode: `${TAG}-${suffix}`, itemId: item.id, colorId: color.id, width: WIDTH, initialQty: qty, currentQty: qty, status,
+          qualityGradeId: grade.id, qualityGrade: grade.code,
+        },
+      });
+    await mkRoll("A1W", 50, "WAREHOUSE", second); // 2. kalite, WAREHOUSE durumunda (bu fabrikada A1'in kovası)
+    await mkRoll("A1S", 40, "A1_STOCK", second);
+    await mkRoll("FIRE", 30, "WAREHOUSE", scrap);
+    const depoOf = async (): Promise<number> =>
+      (await getOpenOrderCoverage()).lines.filter((l) => l.orderNumber.startsWith(TAG)).reduce((s, l) => s + l.fromWarehouseQty, 0);
+    const prevSetting = await prisma.systemSetting.findUnique({ where: { key: READY_KEY }, select: { value: true } });
+    try {
+      await prisma.systemSetting.deleteMany({ where: { key: READY_KEY } });
+      const off = await depoOf();
+      check("ayar kapalı (varsayılan): 2. kalite (WAREHOUSE · A1_STOCK) ve fire depoya SAYILMAZ (120)", off === 120, `${off}`);
+      await prisma.systemSetting.upsert({ where: { key: READY_KEY }, update: { value: true }, create: { key: READY_KEY, value: true } });
+      const on = await depoOf();
+      check("ayar açık: 2. kalite sayılır, fire yine sayılmaz (120 + 50 + 40 = 210)", on === 210, `${on}`);
+    } finally {
+      if (prevSetting) {
+        await prisma.systemSetting.update({ where: { key: READY_KEY }, data: { value: prevSetting.value ?? false } });
+      } else {
+        await prisma.systemSetting.deleteMany({ where: { key: READY_KEY } });
+      }
+    }
   } finally {
     await prisma.roll.deleteMany({ where: { barcode: { startsWith: TAG } } });
     await prisma.order.deleteMany({ where: { orderNumber: { startsWith: TAG } } });
