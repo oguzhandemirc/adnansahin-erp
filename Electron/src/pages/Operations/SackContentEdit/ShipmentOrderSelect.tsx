@@ -1,17 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { EyeOff, Loader2, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, EyeOff, Loader2, Search, X } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { safeFormat } from "@/lib/format";
 import { sackHubService } from "./service";
+import { DEFAULT_SORT, nextSort, sortOrderRows, toOrderRow, type SortKey, type SortState } from "./shipmentOrderRows";
 
-const fmtM = (n: number) => `${Math.round(Number(n))}m`;
+const fmtM = (n: number) => `${Math.round(Number(n))} m`;
 
 /** ReferenceSelect ile aynı gecikme — iki picker aynı ritimde yazılsın. */
 const DEBOUNCE_MS = 200;
+/** Uç `take: 300` ile keser (`listOpenOrdersWithCoverage`). */
+const SERVER_CAP = 300;
 
 interface Props {
   customerId: string;
@@ -21,28 +24,38 @@ interface Props {
 }
 
 /**
- * Sevkiyata sayılacak açık siparişleri seç (çoklu). Boş bırakılırsa siparişsiz sevk.
+ * Sevkiyata sayılacak açık siparişleri seç (çoklu) — kompakt tablo, her sipariş
+ * TEK satır; varsayılan sıra oluşturma tarihi eski → yeni (FIFO, 2026-12-03).
+ * Boş bırakılırsa siparişsiz sevk.
  *
  * ⚠️ ARAMA SUNUCUDA (2026-09-04 saha isteği: *"sevkiyat kur modalında filtreleme
  * yok, bir müşterinin siparişini ararken zorlanıyoruz"*). `GET /open-orders`
- * `take: 300` ile keser; elde kalan diziyi istemcide süzmek, 300'ü aşan bir
- * cariye ait siparişi ararken "sonuç yok" YALANI üretir ve operatörü sipariş
- * gerçekten dururken siparişsiz sevke iter (2026-08-12 top listesi dersi).
+ * `take: 300` ile keser; elde kalan diziyi istemcide metinle süzmek, 300'ü aşan
+ * bir cariye ait siparişi ararken "sonuç yok" YALANI üretir (2026-08-12 dersi).
+ * İstemcideki tek süzgeç "Termini geçmiş"tir — gerekçe `shipmentOrderRows.ts`.
+ *
+ * ⚠️ DataTable KULLANILMAZ: seçici modalı kalıbı (`docs/kurallar/raporlar.md`)
+ * modal içinde DataTable'ı yasaklar; aynı görsel dilde hafif tablo.
  */
 export function ShipmentOrderSelect({ customerId, branchId, selectedIds, onToggle }: Props) {
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
+  const [onlyOverdue, setOnlyOverdue] = useState(false);
+  const [onlySelected, setOnlySelected] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [searchInput]);
 
-  // Müşteri değişince arama SIFIRLANIR: eski cariye yazılmış terim yeni carinin
-  // listesini boş gösterir ve operatör "bu müşterinin siparişi yok" sanır.
+  // Müşteri değişince arama ve süzgeçler SIFIRLANIR: eski cariye yazılmış terim
+  // yeni carinin listesini boş gösterir ve operatör "bu müşterinin siparişi yok" sanır.
   useEffect(() => {
     setSearchInput("");
     setDebouncedSearch("");
+    setOnlyOverdue(false);
+    setOnlySelected(false);
   }, [customerId, branchId]);
 
   const q = useQuery({
@@ -58,106 +71,198 @@ export function ShipmentOrderSelect({ customerId, branchId, selectedIds, onToggl
     staleTime: 15_000,
   });
   const orders = useMemo(() => q.data?.data ?? [], [q.data]);
+  const allRows = useMemo(() => orders.map((o) => toOrderRow(o)), [orders]);
+  const overdueCount = allRows.filter((r) => r.overdue).length;
 
-  // ⚠️ SEÇİM ARAMADAN BAĞIMSIZ YAŞAR. Süzgeç listeyi daraltır, seçimi DEĞİL —
-  // ve seçili bir sipariş süzgecin dışında kalırsa ekranda hiçbir izi kalmazdı:
-  // operatör "seçmedim" sanıp sevkiyatı yanlış siparişe yazardı. Bu yüzden
-  // gizlenen seçim SAYIYLA ve temizleme yoluyla söylenir.
-  const visibleIds = useMemo(() => new Set(orders.map((o) => o.order.id)), [orders]);
+  const rows = useMemo(() => {
+    const filtered = allRows.filter(
+      (r) => (!onlyOverdue || r.overdue) && (!onlySelected || selectedIds.has(r.id)),
+    );
+    return sortOrderRows(filtered, sort);
+  }, [allRows, onlyOverdue, onlySelected, selectedIds, sort]);
+
+  // ⚠️ SEÇİM ARAMADAN VE SÜZGEÇTEN BAĞIMSIZ YAŞAR. Seçili bir sipariş görünür
+  // listenin dışında kalırsa ekranda hiçbir izi kalmazdı: operatör "seçmedim"
+  // sanıp sevkiyatı yanlış siparişe yazardı. Gizlenen seçim SAYIYLA söylenir.
+  const visibleIds = useMemo(() => new Set(rows.map((r) => r.id)), [rows]);
   const hiddenSelected = useMemo(
     () => [...selectedIds].filter((id) => !visibleIds.has(id)),
     [selectedIds, visibleIds],
   );
 
-  const searchBox = (
-    <div className="relative mb-2">
-      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-      <Input
-        value={searchInput}
-        onChange={(e) => setSearchInput(e.target.value)}
-        placeholder="Sipariş no, kumaş veya renk ara…"
-        className="h-8 pl-8 pr-8 text-sm"
-      />
-      {searchInput && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="absolute right-0.5 top-1/2 h-7 w-7 -translate-y-1/2"
-          aria-label="Aramayı temizle"
-          onClick={() => setSearchInput("")}
-        >
-          <X className="h-3.5 w-3.5" />
-        </Button>
+  const chip = (active: boolean, label: string, onClick: () => void) => (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "h-8 shrink-0 rounded-md border px-2.5 text-xs transition-colors",
+        active ? "border-primary bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-muted/50",
       )}
+    >
+      {label}
+    </button>
+  );
+
+  const toolbar = (
+    <div className="mb-2 flex flex-wrap items-center gap-2">
+      <div className="relative min-w-[14rem] flex-1">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          placeholder="Sipariş no, kumaş veya renk ara…"
+          className="h-8 pl-8 pr-8 text-sm"
+        />
+        {searchInput && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="absolute right-0.5 top-1/2 h-7 w-7 -translate-y-1/2"
+            aria-label="Aramayı temizle"
+            onClick={() => setSearchInput("")}
+          >
+            <X className="h-3.5 w-3.5" />
+          </Button>
+        )}
+      </div>
+      {chip(onlyOverdue, `Termini geçmiş (${overdueCount})`, () => setOnlyOverdue((v) => !v))}
+      {chip(onlySelected, `Yalnız seçili (${selectedIds.size})`, () => setOnlySelected((v) => !v))}
     </div>
   );
 
-  /** Gizli seçim şeridi — arama sonucu ne olursa olsun görünür. */
-  const hiddenNote = hiddenSelected.length > 0 && (
-    <p className="mt-2 flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-500">
-      <EyeOff className="h-3.5 w-3.5 shrink-0" />
-      {hiddenSelected.length} seçili sipariş aramanın dışında kaldı — seçim duruyor ve
-      sevkiyata yazılacak.
-    </p>
-  );
+  const th = (key: SortKey | null, label: string, align: "left" | "right" = "left") => {
+    const active = key != null && sort.key === key;
+    const Icon = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
+    return (
+      <th
+        scope="col"
+        aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
+        className={cn("px-2 py-1.5 font-medium", align === "right" && "text-right")}
+      >
+        {key ? (
+          <button
+            type="button"
+            onClick={() => setSort((s) => nextSort(s, key))}
+            className={cn(
+              "inline-flex items-center gap-1 uppercase tracking-wide hover:text-foreground",
+              active && "text-foreground",
+            )}
+          >
+            {label}
+            <Icon className={cn("h-3 w-3", !active && "opacity-40")} />
+          </button>
+        ) : (
+          <span className="uppercase tracking-wide">{label}</span>
+        )}
+      </th>
+    );
+  };
+
+  let body: ReactNode;
+  if (q.isLoading) {
+    body = (
+      <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" /> Açık siparişler yükleniyor…
+      </div>
+    );
+  } else if (orders.length === 0) {
+    // "Aramada yok" ile "hiç yok" AYRI cümleler: ikisini tek metne toplamak
+    // operatöre olmayan bir gerçeği ("siparişi yok") söyler.
+    body = (
+      <p className="py-3 text-center text-xs text-muted-foreground">
+        {debouncedSearch
+          ? `"${debouncedSearch}" ile eşleşen açık sipariş yok — aramayı temizleyin.`
+          : "Bu müşterinin açık siparişi yok — siparişsiz devam edin."}
+      </p>
+    );
+  } else {
+    body = (
+      <div className="max-h-[40vh] overflow-auto rounded-md border">
+        <table className="w-full text-xs">
+          <thead className="sticky top-0 z-10 bg-muted">
+            <tr className="border-b text-left text-[11px] text-muted-foreground">
+              <th scope="col" className="w-8 px-2 py-1.5">
+                <span className="sr-only">Seç</span>
+              </th>
+              {th("orderNumber", "Sipariş no")}
+              {th("orderDate", "Oluşturma")}
+              {th("deadline", "Termin")}
+              {th(null, "Kumaş / renk")}
+              {th("lineCount", "Kalem", "right")}
+              {th("openMeters", "Açık", "right")}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="py-3 text-center text-muted-foreground">
+                  Süzgece uyan sipariş yok.
+                </td>
+              </tr>
+            ) : (
+              rows.map((r) => {
+                const checked = selectedIds.has(r.id);
+                return (
+                  <tr
+                    key={r.id}
+                    data-state={checked ? "selected" : undefined}
+                    onClick={() => onToggle(r.id)}
+                    className={cn(
+                      "cursor-pointer border-b transition-colors last:border-0",
+                      checked ? "bg-primary/5" : "hover:bg-muted/40",
+                    )}
+                  >
+                    <td className="px-2 py-1.5" onClick={(e) => e.stopPropagation()}>
+                      <Checkbox
+                        checked={checked}
+                        onCheckedChange={() => onToggle(r.id)}
+                        aria-label={`${r.orderNumber} seç`}
+                      />
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-1.5 font-mono font-medium">{r.orderNumber}</td>
+                    <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{safeFormat(r.orderDate, "dd.MM.yyyy")}</td>
+                    <td
+                      className={cn(
+                        "whitespace-nowrap px-2 py-1.5 tabular-nums",
+                        r.overdue ? "font-medium text-destructive" : "text-muted-foreground",
+                      )}
+                    >
+                      {safeFormat(r.deadline, "dd.MM.yyyy")}
+                    </td>
+                    <td className="max-w-[18rem] truncate px-2 py-1.5" title={r.firstLine}>
+                      {r.firstLine}
+                      {r.lineCount > 1 && <span className="ml-1 text-muted-foreground">+{r.lineCount - 1}</span>}
+                    </td>
+                    <td className="px-2 py-1.5 text-right tabular-nums">{r.lineCount}</td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{fmtM(r.openMeters)}</td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
 
   return (
     <div>
-      {searchBox}
-
-      {q.isLoading ? (
-        <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Açık siparişler yükleniyor…
-        </div>
-      ) : orders.length === 0 ? (
-        // "Aramada yok" ile "hiç yok" AYRI cümleler: ikisini tek metne
-        // toplamak operatöre olmayan bir gerçeği ("siparişi yok") söyler.
-        <p className="py-3 text-center text-xs text-muted-foreground">
-          {debouncedSearch
-            ? `"${debouncedSearch}" ile eşleşen açık sipariş yok — aramayı temizleyin.`
-            : "Bu müşterinin açık siparişi yok — siparişsiz devam edin."}
+      {toolbar}
+      {body}
+      {orders.length >= SERVER_CAP && (
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          İlk {SERVER_CAP} açık sipariş gösteriliyor — aradığınız yoksa arama kutusunu kullanın.
         </p>
-      ) : (
-        <ul className="max-h-52 space-y-1 overflow-auto">
-          {orders.map((o) => {
-            const checked = selectedIds.has(o.order.id);
-            const openSum = o.lines.reduce((s, l) => s + Math.max(0, Number(l.openQty)), 0);
-            return (
-              <li key={o.order.id}>
-                <label
-                  className={cn(
-                    "flex cursor-pointer items-start gap-2.5 rounded-md border px-3 py-2 text-sm transition-colors",
-                    checked ? "border-primary/60 bg-primary/5" : "hover:bg-muted/50",
-                  )}
-                >
-                  <Checkbox checked={checked} onCheckedChange={() => onToggle(o.order.id)} className="mt-0.5" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-2">
-                      <span className="font-mono font-medium">{o.order.orderNumber}</span>
-                      <span className="text-xs text-muted-foreground">{o.lines.length} kalem · {fmtM(openSum)} açık</span>
-                      {o.order.deadline && (
-                        <span className="text-xs text-muted-foreground">termin {safeFormat(o.order.deadline, "dd.MM.yyyy")}</span>
-                      )}
-                    </div>
-                    {/* Bizdeki ad — sevk kurma akışının geri kalanı (çuval/top listeleri)
-                        bizdeki adı bastığından müşteri override'ı burada kullanılmaz. */}
-                    <div className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {o.lines
-                        .slice(0, 2)
-                        .map((l) => `${l.item.name}${l.color ? ` · ${l.color.name}` : ""}`)
-                        .join(" · ")}
-                      {o.lines.length > 2 ? ` +${o.lines.length - 2}` : ""}
-                    </div>
-                  </div>
-                </label>
-              </li>
-            );
-          })}
-        </ul>
       )}
-
-      {hiddenNote}
+      {hiddenSelected.length > 0 && (
+        <p className="mt-1.5 flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-500">
+          <EyeOff className="h-3.5 w-3.5 shrink-0" />
+          {hiddenSelected.length} seçili sipariş süzgecin ya da aramanın dışında kaldı — seçim duruyor ve
+          sevkiyata yazılacak.
+        </p>
+      )}
     </div>
   );
 }

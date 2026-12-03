@@ -480,6 +480,8 @@ export interface OpenOrder {
     orderNumber: string;
     status: string;
     deadline: string | null;
+    /** Sipariş (oluşturma) tarihi — FIFO sırası. Eski backend (≤ 2.12.x) göndermez → "—". */
+    orderDate?: string | null;
     customer: { id: string; code?: string; name: string };
     branch: { id: string; code: string | null; name: string } | null;
   };
