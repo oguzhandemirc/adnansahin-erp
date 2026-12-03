@@ -43,12 +43,12 @@ export function LinkedWorkOrdersCard({ lines, onNavigate }: Props) {
             </span>
           )}
         </div>
-        <ul className="space-y-1.5">
+        <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
           {workOrders.map((wo) => (
             <li key={wo.id}>
               <button
                 type="button"
-                className="flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left transition-colors hover:bg-muted/50"
+                className="flex w-full items-center justify-between gap-2 rounded-md border px-3 py-1.5 text-left transition-colors hover:bg-muted/50"
                 title="Sol tık: bu sekmede · Shift/Ctrl+tık: yeni sekmede"
                 onClick={(e) => {
                   onNavigate?.();
@@ -61,7 +61,7 @@ export function LinkedWorkOrdersCard({ lines, onNavigate }: Props) {
                   openTarget(`/operations/work-orders/${wo.id}`, e);
                 }}
               >
-                <span className="font-mono text-sm">{wo.workOrderNumber}</span>
+                <span className="whitespace-nowrap font-mono text-sm">{wo.workOrderNumber}</span>
                 <StatusBadge
                   status={wo.status}
                   labels={workOrderStatusLabels}

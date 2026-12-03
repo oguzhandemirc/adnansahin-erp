@@ -55,14 +55,21 @@ describe("OrderShipmentsCard", () => {
     expect(screen.getByText("Sevk Edildi")).toBeInTheDocument();
     expect(screen.getByText("Planlı")).toBeInTheDocument();
     expect(screen.getByText("Fason direkt sevk")).toBeInTheDocument();
-    // Totaller + satır qty'leri. "90 m" (dispatchedTotal) benzersiz; "40 m" hem
-    // PLANNED satırında hem "Bekleyen" totalinde → iki kez.
-    expect(screen.getByText(/Sevk edilen:/)).toBeInTheDocument();
+    // Sevk edilen toplam (90) kartta YOK — yan panelin künyesinde yazılı (1.3.27, tekrar yok).
+    // "40 m" hem PLANNED satırında hem "Bekleyen" toplamında → iki kez.
+    expect(screen.queryByText(/Sevk edilen:/)).toBeNull();
+    expect(screen.queryByText("90 m")).toBeNull();
     expect(screen.getByText(/Bekleyen:/)).toBeInTheDocument();
-    expect(screen.getByText("90 m")).toBeInTheDocument();
     expect(screen.getByText("60 m")).toBeInTheDocument();
     expect(screen.getByText("30 m")).toBeInTheDocument();
     expect(screen.getAllByText("40 m")).toHaveLength(2);
+  });
+
+  it("bekleyen yoksa başlıkta toplam yazılmaz; miktar künyeyle aynı biçim (yuvarlanmaz)", async () => {
+    resolve([{ ...ROWS[1]!, qty: 4461.5 }], 4461.5, 0);
+    renderWithProviders(<OrderShipmentsCard orderId="o1" open />);
+    expect(await screen.findByText("4.461,5 m")).toBeInTheDocument();
+    expect(screen.queryByText(/Bekleyen:/)).toBeNull();
   });
 
   it("shipping:read varsa satır tıklanabilir → doğru route + onNavigate", async () => {

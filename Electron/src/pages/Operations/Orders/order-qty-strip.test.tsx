@@ -93,4 +93,13 @@ describe("sipariş miktarı tek biçim", () => {
     expect(screen.getByText("1.200")).toBeTruthy();
     expect(screen.queryByText("668")).toBeNull();
   });
+
+  it("sipariş yan paneli (hideOrderTotals): İstenen + Sevk sütunu yok, üretim/net açık durur", async () => {
+    withQuery(<CoveragePanel lineIds={["l1"]} hideOrderTotals />);
+    expect(await screen.findByText("100,25")).toBeTruthy();
+    expect(screen.queryByText("İstenen")).toBeNull();
+    expect(screen.queryByText("668,3")).toBeNull();
+    expect(screen.queryByText("1.200")).toBeNull();
+    expect(screen.getByText("Net açık")).toBeTruthy();
+  });
 });

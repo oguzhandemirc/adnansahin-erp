@@ -155,6 +155,14 @@ export function orderSevkText(o: Pick<Order, "status" | "sevk">): string {
   return orderStatusLabels[o.status] ?? o.status;
 }
 
+/**
+ * Yan panel başlık rozeti: sevk cümlesi, miktar parantezi OLMADAN ("Bir kısmı gönderildi").
+ * Miktar panelin künyesinde (Sevk edilen satırı) bir kez yazılır; rozette ikinci kez basılmaz.
+ */
+export function orderStatusBadgeText(o: Pick<Order, "status" | "sevk">): string {
+  return orderSevkText(o).replace(/\s*\([^()]*\)\s*$/, "");
+}
+
 /** Türkçe ilk harf küçültme (İ→i, I→ı); `toLocale*Case("tr")` kullanılmaz. */
 function lowerFirstTr(s: string): string {
   const c = s.charAt(0);

@@ -99,6 +99,9 @@ export interface Order {
   completedAt: string | null;
   manualClosedById: string | null;
   manualCloseReason: string | null;
+  /** Sipariş iptal izi — liste ve detay yanıtında gelir; eski yanıtta yoksa yan panel satırı çizilmez. */
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
   customer?: { id: string; code: string; name: string };
   branch?: {
     id: string;

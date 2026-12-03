@@ -8,6 +8,11 @@ import { workOrderService, type CoverageLine } from "./service";
 interface Props {
   lineIds: string[];
   excludeWorkOrderId?: string;
+  /**
+   * İstenen + Sevk sütunlarını gizle — sipariş yan paneli bu iki sayıyı künyede zaten yazar
+   * (aynı bilgi iki kez basılmaz). Varsayılan: göster (iş emri formu bugünkü gibi).
+   */
+  hideOrderTotals?: boolean;
 }
 
 function fmt(n: number): string {
@@ -91,7 +96,7 @@ function QtyCell({ value, tone }: { value: number; tone: string }) {
   );
 }
 
-function CoverageRow({ s }: { s: SpecRow }) {
+function CoverageRow({ s, hideOrderTotals }: { s: SpecRow; hideOrderTotals?: boolean }) {
   const surplus = s.netGap <= 0;
   return (
     <tr className="border-t [&>td]:px-1.5 [&>td]:py-1">
@@ -99,15 +104,19 @@ function CoverageRow({ s }: { s: SpecRow }) {
         <span className="text-sm font-bold text-foreground">{s.label}</span>
         {s.count > 1 && <span className="text-muted-foreground"> · {s.count} kalem</span>}
       </td>
-      <td className="text-right">
-        <AnimatedNumber
-          value={s.requested}
-          flash
-          format={qtyFmt}
-          className="text-sm font-bold text-foreground"
-        />
-      </td>
-      <QtyCell value={s.shipped} tone="text-info" />
+      {!hideOrderTotals && (
+        <>
+          <td className="text-right">
+            <AnimatedNumber
+              value={s.requested}
+              flash
+              format={qtyFmt}
+              className="text-sm font-bold text-foreground"
+            />
+          </td>
+          <QtyCell value={s.shipped} tone="text-info" />
+        </>
+      )}
       <QtyCell value={s.inProduction} tone="text-station-process" />
       <QtyCell value={s.freeWarehouse} tone="text-success" />
       <QtyCell value={s.freeStock} tone="text-station-depo" />
@@ -131,7 +140,7 @@ function CoverageRow({ s }: { s: SpecRow }) {
   );
 }
 
-export function CoveragePanel({ lineIds, excludeWorkOrderId }: Props) {
+export function CoveragePanel({ lineIds, excludeWorkOrderId, hideOrderTotals }: Props) {
   const sortedKey = [...lineIds].sort();
   const q = useQuery({
     queryKey: ["wo-coverage", sortedKey, excludeWorkOrderId ?? null],
@@ -158,8 +167,12 @@ export function CoveragePanel({ lineIds, excludeWorkOrderId }: Props) {
               <thead>
                 <tr className="text-muted-foreground [&>th]:px-1.5 [&>th]:py-1 [&>th]:font-medium">
                   <th className="text-left">Kumaş</th>
-                  <th className="text-right">İstenen</th>
-                  <th className="text-right" title="Sevk edilen">Sevk</th>
+                  {!hideOrderTotals && (
+                    <>
+                      <th className="text-right">İstenen</th>
+                      <th className="text-right" title="Sevk edilen">Sevk</th>
+                    </>
+                  )}
                   <th className="text-right" title="Üretimde — canlı iş emirleri">Üretim</th>
                   <th className="text-right" title="Depoda hazır — eşleşen serbest stok">Depo</th>
                   <th className="text-right" title="Ham stok — işlenmemiş kumaş (bilgi; net açığa girmez)">Ham</th>
@@ -168,7 +181,7 @@ export function CoveragePanel({ lineIds, excludeWorkOrderId }: Props) {
               </thead>
               <tbody>
                 {specs.map((s) => (
-                  <CoverageRow key={s.key} s={s} />
+                  <CoverageRow key={s.key} s={s} hideOrderTotals={hideOrderTotals} />
                 ))}
               </tbody>
             </table>

@@ -11,6 +11,7 @@ import {
   shipmentStatusTones,
 } from "@/pages/Operations/Shipments/types";
 import { orderService, type OrderShipmentRow } from "./service";
+import { orderQtyText } from "./order-cell-text";
 
 interface Props {
   orderId: string;
@@ -19,9 +20,8 @@ interface Props {
   onNavigate?: () => void;
 }
 
-function fmtM(n: number): string {
-  return Math.round(n).toLocaleString("tr-TR", { useGrouping: true });
-}
+/** Künyedeki sevk satırıyla aynı biçim (4.461,5 m) — yuvarlanmış "4.462 m" ikinci bir sayı gibi okunuyordu. */
+const fmtM = (n: number): string => orderQtyText(n, "MT");
 
 /**
  * Sipariş detayında "Sevkiyatlar" — bu siparişin hangi sevkiyatlarla (çuval +
@@ -58,16 +58,12 @@ export function OrderShipmentsCard({ orderId, open, onNavigate }: Props) {
           <span className="flex items-center gap-1.5 text-muted-foreground">
             <Truck className="h-3.5 w-3.5" /> Sevkiyatlar
           </span>
-          <span className="text-xs tabular-nums text-muted-foreground">
-            Sevk edilen:{" "}
-            <span className="font-medium text-foreground">{fmtM(data.dispatchedTotal)} m</span>
-            {data.plannedTotal > 0 && (
-              <>
-                {" · "}Bekleyen:{" "}
-                <span className="font-medium text-foreground">{fmtM(data.plannedTotal)} m</span>
-              </>
-            )}
-          </span>
+          {/* Sevk edilen toplam künyede ("Sevk edilen" satırı); burada yalnız henüz çıkmamış olan. */}
+          {data.plannedTotal > 0 && (
+            <span className="text-xs tabular-nums text-muted-foreground">
+              Bekleyen: <span className="font-medium text-foreground">{fmtM(data.plannedTotal)}</span>
+            </span>
+          )}
         </div>
         <ul className="space-y-1.5">
           {data.shipments.map((r, i) => {
@@ -77,13 +73,13 @@ export function OrderShipmentsCard({ orderId, open, onNavigate }: Props) {
             const tone = r.kind === "DIRECT" ? "success" : shipmentStatusTones[r.status];
             const body = (
               <>
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="truncate font-mono text-sm">{r.shipmentNo}</span>
+                <span className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="whitespace-nowrap font-mono text-sm">{r.shipmentNo}</span>
                   <StatusBadge status={label} labels={{ [label]: label }} tones={{ [label]: tone }} />
                 </span>
                 <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
                   {r.date && <span className="tabular-nums">{safeFormat(r.date, "dd.MM.yyyy")}</span>}
-                  <span className="font-medium tabular-nums text-foreground">{fmtM(r.qty)} m</span>
+                  <span className="font-medium tabular-nums text-foreground">{fmtM(r.qty)}</span>
                 </span>
               </>
             );
