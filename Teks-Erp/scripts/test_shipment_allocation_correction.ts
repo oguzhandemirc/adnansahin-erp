@@ -265,7 +265,10 @@ async function main(): Promise<void> {
   const s7 = await mkSack(c1, 100, await mkWoBatch([Q.line]));
   const SH6 = await mkShipment(c1, [s7], [P.id]);
   // Sevk anında donan v1'i sil → sevk-anı dondurmasından ÖNCEKİ dönemin sevkiyatı (fikstür).
-  await prisma.printedDocument.deleteMany({ where: { docType: "SHIPMENT_DISPATCH", sourceId: SH6 } });
+  // Yüklem yalnız bu koşumun sevkiyat kimliğine bağlı (literal/öneke değil); taze SH6'nın
+  // başka belgesi doğduysa o da gider — §9 yalnız SHIPMENT_DISPATCH sürümlerini okur.
+  // @silme-baglami: SINANAN_SILME — MİRAS sevkiyat kuruluyor: donmuş v1'i olmayan eski sevkiyatta tembel v1 sınanıyor
+  await prisma.printedDocument.deleteMany({ where: { sourceId: SH6 } });
   await applyMisallocationCorrection({ moves: [{ allocationId: (await allocOf(s7)).id, toOrderLineId: Q.line }], reason: `${STAMP} tembel v1 sondası`, clientToken: randomUUID() }, ADMIN);
   const d6 = await docs(SH6);
   const j = (s: unknown) => JSON.stringify(s);
@@ -339,8 +342,9 @@ async function cleanup(): Promise<void> {
   const shipments = [...new Set([...T.shipment, ...ids(await prisma.shipment.findMany({ where: { customerId: { in: customers } }, select: { id: true } }))])];
   const wos = [...new Set([...T.wo, ...ids(await prisma.workOrder.findMany({ where: { workOrderNumber: { startsWith: P } }, select: { id: true } }))])];
   const items = [...new Set([...T.item, ...ids(await prisma.item.findMany({ where: { code: { startsWith: P } }, select: { id: true } }))])];
+  const corrections = ids(await prisma.sackAllocationCorrection.findMany({ where: { reason: { startsWith: P } }, select: { id: true } }));
 
-  await q(() => prisma.sackAllocationCorrection.deleteMany({ where: { reason: { startsWith: P } } }));
+  await q(() => prisma.sackAllocationCorrection.deleteMany({ where: { id: { in: corrections } } }));
   await q(() => prisma.sackAllocation.deleteMany({ where: { sackId: { in: sacks } } }));
   await q(() => prisma.printedDocument.deleteMany({ where: { sourceId: { in: shipments } } }));
   await q(() => prisma.shipmentOrder.deleteMany({ where: { shipmentId: { in: shipments } } }));

@@ -163,6 +163,13 @@ describe("WorkOrderBulkCancelDialog", () => {
     expect(result).toHaveTextContent("İş emri bu arada tamamlandı");
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
   });
+});
+
+describe("WorkOrderBulkCancelDialog — satır ayrıntısı ve sonuç", () => {
+  beforeEach(() => {
+    getCancelImpact.mockReset();
+    cancelWithDecisions.mockReset();
+  });
 
   it("her iş emri satırı açılır: etkilenen HER top (barkod, metre, gideceği yer); varsayılan kapalı, üstte toplam", async () => {
     getCancelImpact.mockImplementation((id: string) =>

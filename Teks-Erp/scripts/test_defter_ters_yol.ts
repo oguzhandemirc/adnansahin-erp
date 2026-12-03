@@ -592,7 +592,9 @@ if (bagOlculemedi.length > 0) {
 // Taşınamayan silmeler (kurulum · sınanan silme · pivot replace) KAYBOLMAZ: sınıflanır ve
 // her sınıf kendi cırcırını taşır. Beyan yine yalnız "bağlam" sorusunu cevaplar.
 {
-  const TABAN: Record<string, number> = { FIKSTUR_KURULUMU: 5, SINANAN_SILME: 8, PIVOT_REPLACE: 2 };
+  // SINANAN_SILME 8 → 9 (2026-12-03): test_shipment_allocation_correction §9 tembel v1 —
+  // donmuş v1'i olmayan miras sevkiyat ancak v1 silinerek kurulabilir (kartela emsali).
+  const TABAN: Record<string, number> = { FIKSTUR_KURULUMU: 5, SINANAN_SILME: 9, PIVOT_REPLACE: 2 };
   const baglamli = scriptSilme.filter((x) => x.teardown?.startsWith(SILME_BAGLAMI_ISARETI));
   const sinifi = (x: { teardown: string | null }): string => x.teardown!.slice(SILME_BAGLAMI_ISARETI.length);
   // FAIL-CLOSED: tanınmayan sınıf değeri kırmızıdır — kapalı küme ancak reddedebiliyorsa kapalıdır.
