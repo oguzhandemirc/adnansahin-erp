@@ -62,7 +62,7 @@
         {
           "kapsam": "panel",
           "tip": "yeni",
-          "metin": "Yanlış siparişe sayılmış sevk metresi doğru siparişe taşınabilir (Tahsis Onarımı → yeni sekme). Önizleme etkilenen her kaydı gösterir, gerekçe sorulur."
+          "metin": "Yanlış siparişe sayılmış sevk metresi doğru siparişe taşınabilir (Operasyon → Sevk Tahsis Onarımı). Önizleme etkilenen her kaydı gösterir, gerekçe sorulur."
         },
         {
           "kapsam": "panel",
