@@ -1,7 +1,7 @@
 // Ürün Sevk Ekstresi — "bu kumaştan (desen, renk, en) kime ne kadar gönderdik?".
 // Gövde (`ProductShipmentStatementBody`) TEK yerde: rapor sayfası URL süzgeciyle, kumaş kartının
 // "Sevkler" sekmesi (`Items/ItemShipmentsPanel`) yerel süzgeçle aynı gövdeyi çizer.
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { AlertTriangle, Info, Package, Ruler, Truck, Undo2, Users } from "lucide-react";
 import { DetailTable, MetricCard, ReportAxisBar, ReportExportBar, ReportFilterNotes, ReportPageLayout } from "../_components";
@@ -17,7 +17,9 @@ import {
   useProductShipmentStatement,
   type ProductShipmentStatement,
 } from "./productShipmentStatement";
-import { customerColumns, customerTotalRow, rowColumns, rowTotalRow } from "./productShipmentStatementColumns";
+import { customerColumnsWithSummary, customerTotalRow, rowColumns, rowTotalRow } from "./productShipmentStatementColumns";
+import { CustomerSummaryDialog, type CustomerSummaryTarget } from "./CustomerSummaryDialog";
+import { codeName } from "./productShipmentStatement";
 
 /** Sunucu sözleşmesi (`productShipmentStatementQuerySchema`): müşteri + kumaş + renk + en; yön ekseni YOK. */
 const AXIS_KEYS = ["itemId", "colorId", "width", "customerId"] as readonly AxisKey[];
@@ -34,6 +36,11 @@ interface BodyProps {
 /** Özet şeridi + müşteri kırılımı + ekstre. Sayfa ve kumaş kartı sekmesi bunu çizer. */
 export function ProductShipmentStatementBody({ query, notes, onCustomerClick, hideItemColumn = false }: BodyProps) {
   const columns = useMemo(() => (hideItemColumn ? rowColumns.filter((c) => c.id !== "item") : rowColumns), [hideItemColumn]);
+  const [summaryTarget, setSummaryTarget] = useState<CustomerSummaryTarget | null>(null);
+  const custColumns = useMemo(
+    () => customerColumnsWithSummary((r) => setSummaryTarget({ customerId: r.customerId, label: codeName(r.customerCode, r.customerName) })),
+    [],
+  );
   const st = query.data?.data;
   const s = st?.summary;
   const loading = query.isLoading;
@@ -70,13 +77,13 @@ export function ProductShipmentStatementBody({ query, notes, onCustomerClick, hi
       </div>
       <DetailTable
         title="Müşteri bazında"
-        description="Metreye göre azalan. Satıra tıklayınca o müşteriye süzülür."
+        description="Metreye göre azalan. Satıra tıklayınca o müşteriye süzülür; “Özet” cari özetini açar."
         data={st?.byCustomer ?? []}
-        columns={customerColumns}
+        columns={custColumns}
         isLoading={loading}
         emptyLabel="Bu aralıkta sevk yok"
         maxHeight={320}
-        totalRow={s ? customerTotalRow(s) : undefined}
+        totalRow={s ? customerTotalRow(s, true) : undefined}
         onRowClick={(r) => onCustomerClick(r.customerId)}
       />
       {omitted ? (
@@ -94,6 +101,7 @@ export function ProductShipmentStatementBody({ query, notes, onCustomerClick, hi
         emptyLabel="Bu aralıkta sevk yok"
         totalRow={s ? rowTotalRow(s, st?.rowsOmitted ?? 0, hideItemColumn) : undefined}
       />
+      <CustomerSummaryDialog target={summaryTarget} onClose={() => setSummaryTarget(null)} />
     </div>
   );
 }

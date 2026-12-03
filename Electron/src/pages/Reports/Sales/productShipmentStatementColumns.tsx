@@ -20,12 +20,42 @@ export const customerColumns: ColumnDef<ProductShipmentCustomerRow, unknown>[] =
   { accessorKey: "returnedQty", header: head("İade (m)"), cell: ({ row }) => <Num>{row.original.returnedQty > 0 ? fmtNum(row.original.returnedQty) : "—"}</Num> },
 ];
 
-export const customerTotalRow = (s: ProductShipmentSummary): ReactNode[] => [
+/**
+ * Müşteri kolonları + satır sonunda "Özet" düğmesi (cari özeti penceresi). Düğme tıklaması
+ * satıra yayılmaz: satır tıklaması "o müşteriye süz" olarak kalır.
+ */
+export const customerColumnsWithSummary = (
+  onOpenSummary: (r: ProductShipmentCustomerRow) => void,
+): ColumnDef<ProductShipmentCustomerRow, unknown>[] => [
+  ...customerColumns,
+  {
+    id: "summary",
+    header: () => <span className="sr-only">Cari özeti</span>,
+    cell: ({ row }) => (
+      <div className="text-right">
+        <button
+          type="button"
+          className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+          aria-label={`${row.original.customerName} cari özetini aç`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenSummary(row.original);
+          }}
+        >
+          Özet
+        </button>
+      </div>
+    ),
+  },
+];
+
+export const customerTotalRow = (s: ProductShipmentSummary, withSummaryColumn = false): ReactNode[] => [
   "TOPLAM",
   <Num key="s">{fmtInt(s.shipmentCount)}</Num>,
   <Num key="r">{fmtInt(s.rollCount)}</Num>,
   <Num key="q">{fmtNum(s.qty)}</Num>,
   <Num key="i">{fmtNum(s.returnedQty)}</Num>,
+  ...(withSummaryColumn ? [""] : []),
 ];
 
 export const rowColumns: ColumnDef<ProductShipmentRow, unknown>[] = [

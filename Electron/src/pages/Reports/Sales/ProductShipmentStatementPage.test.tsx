@@ -47,6 +47,8 @@ vi.mock("@/store/tabs", () => ({ useTabsStore: (sel: (s: { openTab: typeof openT
 // Ad sekmeleri kendi uçlarına gider; bu bekçinin konusu değil.
 vi.mock("@/pages/Items/ItemCustomerItemAliasesPanel", () => ({ ItemCustomerItemAliasesPanel: () => null }));
 vi.mock("@/pages/Items/ItemCustomerColorAliasesPanel", () => ({ ItemCustomerColorAliasesPanel: () => null }));
+// Cari özeti kendi uçlarına gider; burada yalnız hangi cariyle açıldığı sınanır.
+vi.mock("@/pages/Customers/summary/CustomerSummaryTab", () => ({ CustomerSummaryTab: ({ customerId }: { customerId: string }) => <div data-testid="cari-ozet">özet:{customerId}</div> }));
 import { ProductShipmentStatementPage } from "./ProductShipmentStatementPage";
 import { ItemShipmentsPanel } from "@/pages/Items/ItemShipmentsPanel";
 import { ItemCardTabs } from "@/pages/Items/ItemCardTabs";
@@ -96,6 +98,18 @@ describe("ProductShipmentStatementPage", () => {
     renderAt(<ProductShipmentStatementPage />);
     expect(await screen.findByText(/Ekstrede ilk 2000 satır gösteriliyor; 345 satır daha var/)).toBeInTheDocument();
     expect(screen.getByText("TOPLAM (tüm küme)")).toBeInTheDocument();
+  });
+
+  it("⭐ §6 'Özet' o carinin özetini pencerede açar ve raporu süzmez", async () => {
+    const user = userEvent.setup();
+    renderAt(<ProductShipmentStatementPage />);
+    await screen.findByText("SVK-0001");
+    const cagriSayisi = reportCalls().length;
+    await user.click(screen.getByRole("button", { name: "Beta Konfeksiyon cari özetini aç" }));
+    expect(await screen.findByTestId("cari-ozet")).toHaveTextContent("özet:c2");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Beta Konfeksiyon");
+    expect(reportCalls().length).toBe(cagriSayisi);
+    expect(lastQuery().get("customerId")).toBeNull();
   });
 });
 
