@@ -122,7 +122,8 @@ export interface PreviewNote {
 const ORDERLESS_NOISE = [/^Sipariş seçilmedi/u, /^Bu kurulumda sevkiyat siparişe bağlanmalı/u];
 
 /**
- * Önizleme uyarıları TEK blok, kısa: sunucu uyarıları + tartısız + notlu + içerik uyuşmazlığı.
+ * Önizleme uyarıları TEK blok, kısa: sunucu uyarıları + tartısız + notlu. İçerik uyuşmazlığı
+ * burada DEĞİL — kendi tek satırlık, dokununca açılan şeridinde (`MismatchStrip`, 2026-12-03).
  * En çok `max` satır; artan sayı `more` ile söylenir. `tone`: mükerrer/tartısız kırmızı.
  */
 export function previewNotes(
@@ -131,7 +132,6 @@ export function previewNotes(
     hasOrders: boolean;
     unweighed: string | null;
     noted: readonly { id: string; sackNo: string; notes: string | null }[];
-    mismatch: { title: string; lines: readonly { key: string; barcode: string; message: string }[] } | null;
   },
   max = 6,
 ): { notes: PreviewNote[]; more: number } {
@@ -142,10 +142,6 @@ export function previewNotes(
     all.push({ key: `w${n}`, tone: /mükerrer/iu.test(w) ? 'danger' : 'warning', text: w });
   });
   for (const s of i.noted) all.push({ key: `n${s.id}`, tone: 'warning', text: `${s.sackNo} notu: ${s.notes ?? ''}` });
-  if (i.mismatch) {
-    all.push({ key: 'mm', tone: 'warning', text: i.mismatch.title });
-    for (const l of i.mismatch.lines) all.push({ key: `mm${l.key}`, tone: 'warning', text: `${l.barcode} — ${l.message}` });
-  }
   return { notes: all.slice(0, max), more: Math.max(0, all.length - max) };
 }
 

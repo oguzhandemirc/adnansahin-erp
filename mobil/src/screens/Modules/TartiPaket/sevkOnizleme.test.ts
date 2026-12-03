@@ -51,7 +51,7 @@ describe('önizleme modeli — 300 çuval', () => {
 });
 
 describe('önizleme uyarıları — tek blok, kısa', () => {
-  const base = { serverWarnings: [] as string[], hasOrders: false, unweighed: null, noted: [], mismatch: null };
+  const base = { serverWarnings: [] as string[], hasOrders: false, unweighed: null, noted: [] };
 
   it('⭐ sipariş seçilmediyse sunucunun "sipariş seçilmedi" uyarısı gösterilmez (orderless beyan ediliyor)', () => {
     const r = previewNotes({ ...base, serverWarnings: ['Sipariş seçilmedi — mal hiçbir siparişten düşülmeden sevk edilecek.', 'Sahiplik uyuşmuyor'] });

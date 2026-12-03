@@ -16,6 +16,7 @@ import {
   kurCustomerLock,
   lotSubtitle,
   mismatchSummary,
+  type MismatchSummary,
   notedSacks,
   parseManualSackCount,
   poolToKurSacks,
@@ -166,12 +167,17 @@ function useCreateShipment(o: {
  * Önizleme adımının modeli: satırlar + toplam TEK geçişte, yalnız sunucu yanıtı değişince;
  * uyarı bloğu (kısa liste) sunucu uyarıları + eldeki çuval sinyallerinden.
  */
-function usePreviewModel(data: ShipmentPreview | undefined, extra: Omit<Parameters<typeof previewNotes>[0], 'serverWarnings'>) {
+function usePreviewModel(
+  data: ShipmentPreview | undefined,
+  extra: Omit<Parameters<typeof previewNotes>[0], 'serverWarnings'>,
+  mismatch: MismatchSummary | null,
+) {
   const base = useMemo(() => {
     const rows = previewSackRows(data?.sacks);
     return { rows, totals: previewTotals(rows, data?.totals), lines: data?.lines ?? [], warnings: data?.warnings ?? [] };
   }, [data]);
-  return { ...base, notes: previewNotes({ serverWarnings: base.warnings, ...extra }) };
+  // İçerik uyuşmazlığı uyarı bloğuna girmez; kendi tek satırlık şeridinde (`MismatchStrip`).
+  return { ...base, notes: previewNotes({ serverWarnings: base.warnings, ...extra }), mismatch };
 }
 
 /** Sevk yönü kilidi (şube → cari zinciri sunucuda). */
@@ -219,8 +225,7 @@ export function useSevkKur() {
     hasOrders: orderIds.size > 0,
     unweighed: unweighedWarning({ destination, weighRequired, sacks }),
     noted: notedSacks(sacks),
-    mismatch,
-  });
+  }, mismatch);
   // Sabit kimlik: sanal listedeki memo'lu sipariş satırları her dokunuşta yeniden çizilmesin.
   const toggleOrder = useCallback((id: string) => setOrderIds((prev) => toggleId(prev, id)), []);
 

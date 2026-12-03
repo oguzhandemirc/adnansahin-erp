@@ -6,6 +6,9 @@ import ModuleSheet from '../../../components/ModuleSheet';
 import { packingService, type PoolSack, type ShipmentPreviewLine } from '../../../services/packing.service';
 import { colors, radius, spacing, typography } from '../../../theme';
 import { Notice } from './SevkKurParts';
+import { MismatchStrip } from './MismatchStrip';
+import { MISMATCH_FOOT } from './sackOps';
+import type { MismatchSummary } from './sevkKur';
 import { orderAllocLines, sackContentLines, type PreviewNote, type PreviewSackRow, type PreviewTotals } from './sevkOnizleme';
 
 // =============================================================================
@@ -52,7 +55,13 @@ function NotesBlock({ notes, more }: { notes: readonly PreviewNote[]; more: numb
 }
 
 /** Listenin üstü: büyük özet → sipariş (ya da "Siparişsiz gidiyor") → tek uyarı bloğu. */
-export function PreviewHeader(p: { totals: PreviewTotals; lines: readonly ShipmentPreviewLine[]; notes: readonly PreviewNote[]; more: number }) {
+export function PreviewHeader(p: {
+  totals: PreviewTotals;
+  lines: readonly ShipmentPreviewLine[];
+  notes: readonly PreviewNote[];
+  more: number;
+  mismatch?: MismatchSummary | null;
+}) {
   return (
     <View style={styles.header}>
       <View style={styles.summary} testID="sevk-onizleme-summary">
@@ -65,6 +74,7 @@ export function PreviewHeader(p: { totals: PreviewTotals; lines: readonly Shipme
       </View>
       <OrderBlock lines={p.lines} />
       <NotesBlock notes={p.notes} more={p.more} />
+      {p.mismatch ? <MismatchStrip title={p.mismatch.title} lines={p.mismatch.lines} foot={MISMATCH_FOOT} testID="sevk-onizleme-mismatch" /> : null}
       <Text style={styles.listTitle}>Çuvallar — içeriği görmek için dokunun</Text>
     </View>
   );
