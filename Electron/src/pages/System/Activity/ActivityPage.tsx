@@ -1,5 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell, PageBody } from "@/components/layout/PageShell";
 import { AutoLoadMore } from "@/components/data-table/AutoLoadMore";
@@ -8,58 +7,32 @@ import { RefreshButton } from "@/components/RefreshButton";
 import { ListExportMenu } from "@/components/data-table/ListExportMenu";
 import type { ExportColumn } from "@/lib/list-export";
 import { safeFormat } from "@/lib/format";
-import { systemLogService } from "@/services/systemLogService";
+import { ACTION_NAMES, activitySummaryText, moduleName } from "@/lib/activity-summary";
 import type { SystemLogListItem } from "@/types/systemLog";
 import { ActivityFilters, type ActivityFilterState } from "./ActivityFilters";
-import { ActivityFeed } from "./ActivityFeed";
+import { ActivityFeed, activityDeviceName, activityUserName } from "./ActivityFeed";
 import { ActivityDetailSheet } from "./ActivityDetailSheet";
-import { actionLabel, tableLabel } from "./labels";
+import { SearchResultBanner, emptyTextFor } from "./SearchResultBanner";
+import { useActivityList } from "./useActivityList";
 
 const QUERY_KEY = "system-logs";
-const PAGE_SIZE = 50;
 
-/** Akıştaki kullanıcı adı — kayıt sistem tarafından yazıldıysa "Sistem" (satırla aynı). */
-const activityUser = (i: SystemLogListItem): string =>
-  i.user ? i.user.fullName || i.user.username : "Sistem";
-
-// Dışa aktarım sütunları — akış satırının düz tablo karşılığı. "Özet" satırda
-// okunan cümlenin AYNISI (kullanıcı → modül → fiil); ekranda başka bir açıklama
-// alanı yok (eski/yeni değerler yalnız detay panelinde).
+// Dışa aktarım sütunları — ekrandaki satırın düz tablo karşılığı. "Özet" satırda
+// okunan cümlenin AYNISI; "Kayıt" numaradır (barkod / çuval / belge no), kimlik değil.
 const ACTIVITY_EXPORT_COLUMNS: ExportColumn<SystemLogListItem>[] = [
   { label: "Tarih / Saat", value: (i) => safeFormat(i.createdAt, "dd.MM.yyyy HH:mm:ss") },
-  { label: "Kullanıcı", value: activityUser },
-  { label: "İşlem", value: (i) => actionLabel(i.action) },
-  { label: "Modül", value: (i) => tableLabel(i.tableName) },
-  { label: "Tablo (teknik)", value: (i) => i.tableName },
-  { label: "Kayıt", value: (i) => i.recordId },
-  {
-    label: "Özet",
-    value: (i) => `${activityUser(i)} → ${tableLabel(i.tableName)} kaydını ${actionLabel(i.action)}`,
-  },
+  { label: "Kullanıcı", value: activityUserName },
+  { label: "Tablet", value: (i) => activityDeviceName(i) ?? "" },
+  { label: "Modül", value: (i) => moduleName(i.tableName) },
+  { label: "İşlem", value: (i) => ACTION_NAMES[i.action] ?? i.action },
+  { label: "Kayıt", value: (i) => i.recordLabel ?? "" },
+  { label: "Özet", value: (i) => activitySummaryText(i) },
 ];
 
 export function ActivityPage() {
   const [filters, setFilters] = useState<ActivityFilterState>({});
   const [detailId, setDetailId] = useState<string | null>(null);
-
-  const query = useInfiniteQuery({
-    queryKey: [QUERY_KEY, filters],
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) =>
-      systemLogService.list({
-        ...filters,
-        category: "DOMAIN", // AUTH/SYSTEM event'leri Sistem Kayıtları sayfasında
-        cursor: pageParam,
-        limit: PAGE_SIZE,
-      }),
-    getNextPageParam: (last) => last.pagination.nextCursor ?? undefined,
-    staleTime: 30_000,
-  });
-
-  const items = useMemo<SystemLogListItem[]>(
-    () => query.data?.pages.flatMap((p) => p.data) ?? [],
-    [query.data],
-  );
+  const { query, items, search } = useActivityList("active", filters);
 
   // Perf: ActivityFeed'in React.memo'lu satırları için stabil referans.
   const handleSelect = useCallback((item: SystemLogListItem) => setDetailId(item.id), []);
@@ -84,18 +57,19 @@ export function ActivityPage() {
               notes={[
                 // ⚠️ Akış TEMBEL yüklenir (sonsuz kaydırma). Bunu yazmazsak indirilen
                 // dosya "hepsi buymuş" gibi okunur — sessiz kırpma en tehlikeli hatadır.
-                `Yalnız ekrana yüklenen ${items.length} kayıt — daha fazlası için "Daha fazla yükle" ile listeyi genişletin.`,
-                "Filtreler (kullanıcı / modül / işlem / tarih) dosyaya birebir yansır.",
-                "Eski/yeni değer dökümü dosyaya girmez — satırın detay panelinde görülür.",
+                `Yalnız ekrana yüklenen ${items.length} kayıt — daha fazlası için listeyi aşağı kaydırarak genişletin.`,
+                "Arama ve filtreler (tarih / kullanıcı / tablet / modül / işlem) dosyaya birebir yansır.",
+                "Eski/yeni değerlerin tam dökümü dosyaya girmez — satırın detay panelinde görülür.",
               ]}
             />
           </>
         }
       />
       <ActivityFilters value={filters} onChange={setFilters} />
+      <SearchResultBanner state={search} />
 
       <PageBody ref={rootRef}>
-        <ActivityFeed items={items} loading={query.isLoading} onSelect={handleSelect} />
+        <ActivityFeed items={items} loading={query.isLoading} onSelect={handleSelect} emptyText={emptyTextFor(search)} />
         {items.length > 0 && (
           <AutoLoadMore
             ref={sentinelRef}

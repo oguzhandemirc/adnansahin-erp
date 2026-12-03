@@ -1,3 +1,5 @@
+import type { CursorPaginatedResponse } from "./api";
+
 // DOMAIN = CUD audit (Activity Page'in beslendiği kanal)
 // AUTH   = login_success / login_failed
 // SYSTEM = backend startup / unhandled error
@@ -29,8 +31,8 @@ export interface SystemLogListItem {
   createdAt: string;
   user: SystemLogUserOption | null;
   /**
-   * ⚠️ YALNIZ kayıt-bazlı geçmişte (`recordId` filtresiyle) dolu — genel
-   * listede backend bunları SEÇMEZ (perf kuralı: listede JSON çekme).
+   * Etiketli değişiklikler (2026-12-03 sonrası genel listede de gelir; ham
+   * `newData`/`oldData` listede yine SEÇİLMEZ).
    */
   changes?: AuditChange[] | null;
   deviceId?: string | null;
@@ -42,12 +44,41 @@ export interface SystemLogListItem {
    * (null filtre yanlış davranır).
    */
   requestId?: string | null;
+  /**
+   * OKUNUR SATIR (backend f0df3dbe, 2026-12-03) — eski sunucuda gelmez.
+   * `recordLabel`: barkod / çuval no / belge no / ad; bulunamazsa null.
+   */
+  recordLabel?: string | null;
+  deviceName?: string | null;
+  /** `newData`'dan sabit anahtar alt kümesi (yalnız dolu anahtarlar; `notes` null olabilir). */
+  ozet?: Record<string, unknown> | null;
 }
 
 export interface SystemLogDetail extends SystemLogListItem {
   oldData: Record<string, unknown> | null;
   newData: Record<string, unknown> | null;
   updatedAt: string;
+  /** Yükteki üst seviye kimliklerin adları: `{ "<uuid>": "<ad>" }`. */
+  refLabels?: Record<string, string>;
+}
+
+export type SystemLogSort = "newest" | "oldest";
+
+/** `q` gönderilince yanıt kökünde gelir; yoksa sunucu eskidir. */
+export interface SystemLogSearchResult {
+  q: string;
+  eslesen: Array<{ tableName: string | null; recordId: string; label: string | null }>;
+}
+
+export interface SystemLogListResponse extends CursorPaginatedResponse<SystemLogListItem> {
+  arama?: SystemLogSearchResult;
+}
+
+export interface SystemLogDevice {
+  deviceId: string;
+  name: string;
+  kind: string;
+  isActive: boolean;
 }
 
 export interface SystemLogListParams {
@@ -63,6 +94,11 @@ export interface SystemLogListParams {
   dateTo?: string;
   /** TEK İŞLEMİN tüm satırları. Geçersiz UUID backend'de boş sonuca çevrilir. */
   requestId?: string;
+  /** Numara araması (barkod/çuval/sevkiyat/iş emri/sipariş…) ya da kayıt kimliği. */
+  q?: string;
+  /** Cihaz filtresi — `dateFrom` OLMADAN backend 400 verir. */
+  deviceId?: string;
+  sort?: SystemLogSort;
 }
 
 export interface SystemLogStats {

@@ -35,6 +35,8 @@ export interface LabelRouting {
   rasterMode: boolean;
   /** Çözülen cihaz id (yoksa null) — native gönderim hedefi için. */
   peripheralId: string | null;
+  /** Çözülen cihazın adı (yoksa null) — yalnız baskı audit izine yazılır (2026-12-03). */
+  peripheralName: string | null;
   /** F179: native gönderim hedef adresi (IP/host) — çözülen cihazdan taşınır. */
   peripheralAddress: string | null;
   /** F179: hedef port (null → çağıran 9100 varsayar). */
@@ -153,6 +155,7 @@ export async function resolveLabelRouting(opts: LabelRoutingOpts): Promise<Label
     language,
     rasterMode: peripheral?.rasterMode ?? false,
     peripheralId: peripheral?.id ?? null,
+    peripheralName: peripheral?.name ?? null,
     peripheralAddress: peripheral?.address ?? null,
     peripheralPort: peripheral?.port ?? null,
   };

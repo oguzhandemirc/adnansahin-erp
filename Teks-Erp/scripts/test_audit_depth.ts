@@ -348,10 +348,17 @@ async function bolum3veSonrasi(): Promise<void> {
     );
 
     const general = await SystemLogService.list({ tableName: "COLOR", limit: 5 });
-    const generalRows = ((general as { data?: unknown[] }).data ?? []) as Array<{ changes?: unknown }>;
+    // 2026-12-03 (Aktivite okunurluk, kullanıcı onayı): genel liste de `changes`i
+    // ikinci PK okumasından taşır — Adnan verisinde en büyük `changes` 1,2 KB,
+    // p99 84 bayt. Şişme kapısı artık HAM yük üzerindedir: `oldData`/`newData`
+    // listede yine DÖNMEZ (yalnız sabit anahtarlı `ozet`).
+    const generalRows = ((general as { data?: unknown[] }).data ?? []) as Array<{
+      changes?: unknown; oldData?: unknown; newData?: unknown;
+    }>;
     check(
-      "genel liste `changes` DÖNDÜRMEZ (payload şişmesin)",
-      generalRows.every((r) => r.changes === undefined),
+      "genel liste ham `oldData`/`newData` DÖNDÜRMEZ (payload şişmesin)",
+      generalRows.length > 0 && generalRows.every((r) => r.oldData === undefined && r.newData === undefined),
+      `${generalRows.length} satır`,
     );
   } finally {
     if (fixtureId) {
