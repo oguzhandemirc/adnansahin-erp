@@ -106,6 +106,7 @@ import {
   recomputeStepStatus,
 } from "./helpers/roll-step.helper";
 import { producedOutputWhere } from "./helpers/produced-output.helper";
+import { nowShortLabel } from "./helpers/output-roll-now.helper";
 import { freezeCloseSnapshotTx, loadCloseSnapshotView } from "./helpers/workorder-close-snapshot.helper";
 import {
   claimWorkOrderStatusTx,
@@ -175,7 +176,10 @@ import { TravelerCardService } from "./traveler-card.service";
 import {
   readWorkOrderDefaultPlanDurationDays,
   readQualityGradeRequiredEnabled,
+  readOrderReadyIncludesSecondQuality,
 } from "./system-setting.service";
+import { loadQualityRoles } from "./helpers/quality-role.helper";
+import { readyScopeTotals } from "./helpers/ready-roll.helper";
 import { withBarcodeRetry } from "../utils/barcode-retry";
 import { nextManifestNo } from "./helpers/manifest-number.helper";
 import { isClientTokenP2002, p2002Mentions } from "../utils/p2002";
@@ -2620,6 +2624,19 @@ export class WorkOrderService {
     const closeSnapshot = await loadCloseSnapshotView(prisma, id);
     // Sipariş paylaştırması (2026-11-16) — sunucu hesaplar: tavan · toplam · kalan.
     const allocation = await summarizeAllocation(prisma, id);
+    // Başlığın KALİTE KAPSAMI (2026-12-03): yalnız sevke hazır roller (ayar `order.readyIncludesSecondQuality`).
+    // Canlı ve künye aynı fonksiyonla sayılır — "kapanışta ↔ bugün" farkı aynı kapsamda kalır. Ek alan;
+    // eski panel `headline`ı tanımaz, mevcut alanlar aynen durur.
+    const scopeRoles = await loadQualityRoles(prisma);
+    const includeSecond = await readOrderReadyIncludesSecondQuality();
+    const headline = readyScopeTotals(
+      producedRolls.items.map((i) => ({ qualityGrade: i.qualityGrade || null, qtyM: Number(i.currentQty) })),
+      includeSecond,
+      scopeRoles,
+    );
+    const closeHeadline = closeSnapshot
+      ? readyScopeTotals(closeSnapshot.lines.map((l) => ({ qualityGrade: l.qualityGrade, qtyM: l.producedQtyM })), includeSecond, scopeRoles)
+      : null;
 
     return {
       success: true,
@@ -2627,10 +2644,10 @@ export class WorkOrderService {
         ...wo,
         steps: stepsWithRollSummary,
         dispatchedTotalQty,
-        producedRolls,
+        producedRolls: { ...producedRolls, headline },
         inputRolls,
         locks,
-        closeSnapshot,
+        closeSnapshot: closeSnapshot ? { ...closeSnapshot, headline: closeHeadline } : null,
         allocation,
       },
     };
@@ -2707,6 +2724,8 @@ export class WorkOrderService {
             barcode: true,
             currentQty: true,
             status: true,
+            shipmentId: true,
+            returns: { where: { cancelledAt: null }, select: { id: true }, take: 1 },
             currentStep: { select: { station: { select: { name: true, type: true } } } },
             item: { select: { name: true } },
             color: { select: { name: true, hex: true } },
@@ -2791,8 +2810,10 @@ export class WorkOrderService {
       dsByDispatch.map((g) => [g.dispatchId, Number(g._sum.totalQty ?? 0)]),
     );
 
-    const statusLabel = (s: string): string =>
-      s === "WAREHOUSE" ? "Depo" : s === "STOCK" ? "Stok" : "—";
+    // İstasyonda durmayan topun konumu GÜNCEL durumundan (tek kaynak `nowShortLabel`) — eski
+    // yerel eşleme yalnız WAREHOUSE/STOCK tanıyordu, sevk edilen top "—" görünüyordu.
+    const placeLabel = (r: { status: RollStatus; shipmentId: string | null; returns: unknown[]; currentStep: { station: { name: string } | null } | null }): string =>
+      r.currentStep?.station?.name ?? nowShortLabel({ status: r.status, shipmentId: r.shipmentId, hasActiveReturn: r.returns.length > 0 });
 
     const lanes = batches.map((b) => {
       // Konum dağılımı: istasyon adı yoksa statü etiketi.
@@ -2801,7 +2822,7 @@ export class WorkOrderService {
         { label: string; count: number; totalMeters: number }
       >();
       for (const r of b.rolls) {
-        const label = r.currentStep?.station?.name ?? statusLabel(r.status);
+        const label = placeLabel(r);
         const cur = positions.get(label) ?? { label, count: 0, totalMeters: 0 };
         cur.count += 1;
         cur.totalMeters += Number(r.currentQty);
@@ -2916,7 +2937,7 @@ export class WorkOrderService {
           barcode: r.barcode,
           status: r.status,
           currentQty: Number(r.currentQty),
-          positionLabel: r.currentStep?.station?.name ?? statusLabel(r.status),
+          positionLabel: placeLabel(r),
           item: r.item,
           color: r.color,
         })),
