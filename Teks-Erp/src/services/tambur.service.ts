@@ -92,6 +92,7 @@ import { SWATCH_IN_STOCK_WHERE } from "./helpers/swatch-event.helper";
 import { buildIntentSnapshot } from "./label.service";
 import { resolveLabelIntent, labelCustomerIdOf } from "./helpers/label-intent.helper";
 import { generateRollBarcodeTx, reserveRollBarcodesInOrderTx } from "./helpers/roll-barcode.helper";
+import { frozenExitData } from "./helpers/roll-exit-freeze.helper";
 import { workOrderBoundOnly } from "./helpers/dispatch-header.helper";
 import { uyari } from "../lib/logger";
 // ⚠️ TEK YÖNLÜ BAĞIMLILIK: tambur.service → kursun-bypass.service.
@@ -1138,6 +1139,8 @@ export class TamburService {
               seg.qualityGrade != null
                 ? qualityGradeIdByCode.get(seg.qualityGrade) ?? null
                 : null,
+            // ÇIKIŞ ANI donmuş kalite + en (sonraki düzeltme dokunmaz).
+            ...frozenExitData(seg.qualityGrade, wo?.width ?? roll.width),
             // Çocuk, İŞLEMİN YAPILDIĞI Tambur adımını damgalar (cutOpenFabric
             // paritesi) — parent kalıtımı değil: parent producedInStepId=null
             // olabilir (Top Kesme çocuğu) ve üretim atfı/istatistik çocuğun
@@ -2332,6 +2335,7 @@ export class TamburService {
         status: childStatus,
         qualityGrade: resolvedQualityGrade,
         qualityGradeId: resolvedQualityGradeId,
+        ...frozenExitData(resolvedQualityGrade, parent.width), // ÇIKIŞ ANI donmuş kalite + en
         parentRollId: parent.id,
         // Parti (batch) kimliğini parent'tan kalıt → bölünen top depoya gitse bile partisi lane'de izlenir.
         batchId: parent.batchId,
@@ -2808,6 +2812,7 @@ export class TamburService {
             status: childStatus,
             qualityGrade: childQualityGrade,
             qualityGradeId: childQualityGradeId,
+            ...frozenExitData(childQualityGrade, parent.width), // ÇIKIŞ ANI donmuş kalite + en
             parentRollId: parent.id,
             // Parti (batch) kimliğini parent'tan kalıt → bölünen top depoya gitse bile partisi lane'de izlenir.
             batchId: parent.batchId,
@@ -3212,6 +3217,7 @@ export class TamburService {
         status: childStatus,
         qualityGrade: resolvedQualityGrade,
         qualityGradeId: resolvedQualityGradeId,
+        ...frozenExitData(resolvedQualityGrade, parent.width), // ÇIKIŞ ANI donmuş kalite + en
         producedInStepId: tamburStepId,
         parentRollId: parent.id,
         // Parti (batch) kimliğini parent'tan kalıt → bölünen top depoya gitse bile partisi lane'de izlenir.
@@ -3633,6 +3639,7 @@ export class TamburService {
             status: RollStatus.WAREHOUSE,
             qualityGrade: childQualityGrade,
             qualityGradeId: childQualityGradeId,
+            ...frozenExitData(childQualityGrade, parent.width), // ÇIKIŞ ANI donmuş kalite + en
             producedInStepId: tamburStepId,
             parentRollId: parent.id,
             // Parti (batch) kimliğini parent'tan kalıt → bölünen top depoya gitse bile partisi lane'de izlenir.

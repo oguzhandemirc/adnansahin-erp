@@ -196,7 +196,7 @@ export interface OutputNow {
 
 /**
  * Şu an cümlesi. `exit` = donmuş çıkış kaydı (metre + kalite etiketi); kalite etiketi
- * yalnız DONMUŞ kaynak varsa (künye) verilir — yoksa kalite değişikliği söylenmez (izi yok).
+ * yalnız DONMUŞ kaynak varsa (çıkış kolonu / künye) verilir — yoksa kalite değişikliği söylenmez (izi yok).
  */
 export function describeNow(
   r: NowRow,

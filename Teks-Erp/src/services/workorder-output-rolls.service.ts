@@ -19,7 +19,7 @@ import { loadQualityRoles, type QualityRoles } from "./helpers/quality-role.help
 import { readyRoles } from "./helpers/ready-roll.helper";
 import { readOrderReadyIncludesSecondQuality } from "./system-setting.service";
 import {
-  OUTPUT_QUALITY_KEYS, exitQualityWhere, loadExitLedgerRows, loadFirstCloseLines, qualityKeyOf, qualityLabelOf,
+  OUTPUT_QUALITY_KEYS, exitQualityCodeOf, exitQualityWhere, loadExitLedgerRows, loadFirstCloseLines, qualityKeyOf, qualityLabelOf,
   resolveExit, type ExitQtySource, type ExitQualitySource, type FrozenLine, type OutputQualityKey,
 } from "./helpers/output-roll-exit.helper";
 import { OUTPUT_NOW_KEYS, describeNow, nowKeyOf, nowKeyWhere, type OutputNow, type OutputNowKey } from "./helpers/output-roll-now.helper";
@@ -82,6 +82,7 @@ const ROW_SELECT = {
   ...NOW_SELECT,
   id: true, barcode: true, form: true, batchId: true, width: true,
   initialQty: true, qualityGrade: true, entrySource: true, createdAt: true, finalizedAt: true,
+  exitQualityGrade: true, exitWidth: true,
   batch: { select: { batchNumber: true, createdAt: true } },
   // Kesim çocukları ALT SATIRDIR: çıkan top sayılmaz, başlık metresine eklenmez
   // (`producedOutputWhere` onları zaten dışarıda tutar — çift sayım yok). Burada yalnız
@@ -114,8 +115,8 @@ function toItem(r: Row, ctx: Ctx, ledger: Awaited<ReturnType<typeof loadExitLedg
     nowRowOf(r, r.children.map((c) => c.barcode)),
     {
       qtyM: exit.qtyM,
-      // Kalite ve en değişikliği yalnız donmuş kaynak (künye) varsa söylenir — yoksa izi yok.
-      qualityLabel: exit.qualitySource === "KUNYE" ? qualityLabelOf(exit.qualityCode, ctx.roles) : null,
+      // Kalite ve en değişikliği yalnız donmuş kaynak (çıkış kolonu / künye) varsa söylenir — yoksa izi yok.
+      qualityLabel: exit.qualitySource !== "CANLI" ? qualityLabelOf(exit.qualityCode, ctx.roles) : null,
       currentQualityLabel: qualityLabelOf(r.qualityGrade, ctx.roles),
       width: exit.frozenWidth,
       currentWidth: r.width != null ? Number(r.width) : null,
@@ -153,10 +154,10 @@ async function facets(ctx: Ctx, q: Parameters<typeof buildWhere>[1]): Promise<Ou
   const batches: OutputRollsResult["options"]["batches"] = batchRows.map((b) => ({ id: b.id, batchNumber: b.batchNumber, count: countOf.get(b.id) ?? 0 }));
   if (countOf.has(null)) batches.push({ id: null, batchNumber: null, count: countOf.get(null)! });
 
-  const qRows = await prisma.roll.findMany({ where: buildWhere(ctx, q, "quality"), select: { id: true, qualityGrade: true } });
+  const qRows = await prisma.roll.findMany({ where: buildWhere(ctx, q, "quality"), select: { id: true, qualityGrade: true, exitQualityGrade: true } });
   const qCount = new Map<OutputQualityKey, number>();
   for (const r of qRows) {
-    const code = ctx.frozen.has(r.id) ? ctx.frozen.get(r.id)!.qualityGrade : r.qualityGrade;
+    const { code } = exitQualityCodeOf(r, ctx.frozen);
     const k = qualityKeyOf(code, ctx.roles);
     qCount.set(k, (qCount.get(k) ?? 0) + 1);
   }

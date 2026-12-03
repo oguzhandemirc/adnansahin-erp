@@ -21,6 +21,11 @@
 //       (kalite · en "En: 330 → 320" künyeden · metre)
 //   §8  stoktan düşürülen top: "Stoktan düşüldü · tarih · gerekçe"
 //   §9  çuval (Roll.sackId): "Çuvalda · CV · müşteri" / müşterisiz; torunların kendi şu an'ı
+//   §0b ⭐ Tambur çıkışı `Roll.exitQualityGrade`/`exitWidth` kolonlarını doğuşta yazar
+//   §10 ⭐ AÇIK iş emri (künye yok): kalite/en düzeltmesi kolona dokunmaz → "Kalite: 1.K → A1"
+//       + "En: 330 → 320" (kaynak CIKIS); son adım finalize (`finalizeRollsAtLastStep`) de yazar
+//   §11 ⭐ doldurma betiği çekirdeği: dry-run yazmaz · --apply yalnız boşları doldurur (künye →
+//       bugünkü değer) · ikinci koşu 0
 //
 // NEGATİF SONDA (elle, 2026-12-03): `output-roll-exit.helper.ts` `resolveExit`te metre
 // kaynağı `led?.qty` yerine `r.initialQty` yapıldı → §7a + §7b kırmızı (çıkış metresi 110'a
@@ -28,6 +33,9 @@
 // geri kondu → §4b + §4h kırmızı. Çuval cümlesi "Depoda"ya döndürülünce §4e/§9a, soy
 // derinliği 1'e indirilince §5d/§9b, künye eni yok sayılınca §7b/§7d kırmızı. Hepsi md5
 // ile geri alındı, bekçi yeşil.
+// İŞ 3 SONDALARI (2026-12-03): `exitQualityCodeOf` donmuş kolonu yok sayınca §6@/§7a/§10b,
+// Tambur `finalize` çocuğuna `frozenExitData` yazılmayınca §0b/§6@/§7a/§10a/§10b/§10c
+// kırmızı. İkisi de md5 ile geri alındı, bekçi yeşil.
 // =============================================================================
 import crypto from "node:crypto";
 import { RollStatus, StepStatus } from "@prisma/client";
@@ -38,6 +46,8 @@ import { WorkOrderService } from "../src/services/workorder.service";
 import { shippingService } from "../src/services/shipping.service";
 import { workOrderOutputRollsService, type OutputRollsQuery, type OutputRollsResult } from "../src/services/workorder-output-rolls.service";
 import { completeWorkOrderIfStepsDone } from "../src/services/helpers/roll-step.helper";
+import { finalizeRollsAtLastStep } from "../src/services/helpers/roll-finalize.helper";
+import { runExitBackfill } from "./lib/roll-exit-backfill";
 import { SETTING_KEYS } from "../src/services/system-setting.service";
 import { roleGrade } from "./fixture-quality-grade";
 import { ensureTestAdmin } from "./fixture-test-user";
@@ -59,11 +69,13 @@ const rollIds: string[] = [];
 const shipmentIds: string[] = [];
 let woId = "";
 let stepId = "";
+let wo2Id = "";
+let step2Id = "";
 let itemId = "";
 let customerId = "";
 let prevSetting: { value: unknown } | null = null;
 
-const list = async (q: OutputRollsQuery = {}): Promise<OutputRollsResult> => (await workOrderOutputRollsService.list(woId, q)).data;
+const list = async (q: OutputRollsQuery = {}, wo = woId): Promise<OutputRollsResult> => (await workOrderOutputRollsService.list(wo, q)).data;
 const ALL_Q: OutputRollsQuery["quality"] = ["FIRST", "SECOND", "SCRAP", "OTHER"];
 const setSecond = async (on: boolean | null): Promise<void> => {
   if (on === null) await prisma.systemSetting.deleteMany({ where: { key: KEY } });
@@ -75,16 +87,16 @@ const laneLabel = async (id: string): Promise<string | undefined> => {
   return d.batches.flatMap((b) => b.rolls).find((r) => r.id === id)?.positionLabel;
 };
 
-async function parentRoll(batchId: string, qty: number, warehouseId: string, width: number | null = null): Promise<string> {
+async function parentRoll(batchId: string, qty: number, warehouseId: string, width: number | null = null, step = stepId): Promise<string> {
   const p = await prisma.roll.create({
     data: {
       barcode: `${TAG}-P${rollIds.length}`, itemId, initialQty: qty, currentQty: qty, batchId, width,
-      status: RollStatus.IN_PRODUCTION, currentStepId: stepId, warehouseId, entrySource: "SUPPLIER_RECEIPT",
+      status: RollStatus.IN_PRODUCTION, currentStepId: step, warehouseId, entrySource: "SUPPLIER_RECEIPT",
     },
     select: { id: true },
   });
   rollIds.push(p.id);
-  await prisma.rollMovement.create({ data: { rollId: p.id, workOrderStepId: stepId, qtyIn: qty } });
+  await prisma.rollMovement.create({ data: { rollId: p.id, workOrderStepId: step, qtyIn: qty } });
   return p.id;
 }
 
@@ -129,6 +141,14 @@ async function main(): Promise<void> {
   // d1 en 330 cm ile doğar (çocuk parent enini devralır) — §7 en değişikliği için.
   const [d1] = await finalize(await parentRoll(b2, 120, warehouse.id, 330), [{ length: 120, qualityGrade: g1.code }]);
   check("§0 kurulum: 5 çıkan top doğdu", !!(c1 && c2 && c3 && c4 && d1));
+  {
+    const born = await prisma.roll.findMany({ where: { id: { in: [c1!.id, c3!.id, d1!.id] } }, select: { id: true, exitQualityGrade: true, exitWidth: true } });
+    const by = new Map(born.map((r) => [r.id, r]));
+    check("§0b ⭐ Tambur çıkışı donmuş kolonları yazar (kalite kodu + en)",
+      by.get(c1!.id)?.exitQualityGrade === g1.code && by.get(c3!.id)?.exitQualityGrade === gF.code
+        && by.get(d1!.id)?.exitQualityGrade === g1.code && Number(by.get(d1!.id)?.exitWidth) === 330,
+      JSON.stringify(born));
+  }
 
   // §1 ayar kapalı
   const l1 = await list();
@@ -218,7 +238,7 @@ async function main(): Promise<void> {
   check("§5f çocuk barkoduyla arama ana satırı bulur", (await list({ search: kids[0]!.barcode ?? "" })).items.map((i) => i.id).join() === c4!.id);
 
   // §6 kapanış künyesi ↔ liste
-  check("§6@ kapanış öncesi kalite kaynağı CANLI (künye yok — izi yok)", (await list()).items.every((i) => i.exitSource.quality === "CANLI"));
+  check("§6@ kapanış öncesi kalite kaynağı CIKIS (Tambur doğuşta dondurdu — künye beklenmez)", (await list()).items.every((i) => i.exitSource.quality === "CIKIS"));
   const [e1] = await finalize(p3, [{ length: 50, qualityGrade: g1.code }]);
   await prisma.workOrderStep.updateMany({ where: { workOrderId: woId }, data: { status: StepStatus.COMPLETED } });
   await prisma.$transaction((tx) => completeWorkOrderIfStepsDone(tx, woId, { trigger: "TAMBUR_FINALIZE", userId: admin.id }));
@@ -231,7 +251,7 @@ async function main(): Promise<void> {
   // §7 düzeltme sonrası donmuş çıkış
   await inventory.applyManualProperties(d1!.id, { colorId: null, currentQty: 110, qualityGrade: g2.code, width: 320, reason: "TEST ölçüm + kalite + en" }, admin.id);
   const fixed = await itemOf(d1!.id);
-  check("§7a çıkış metresi DONMUŞ (120), kalite künyeden DONMUŞ (1.K)", fixed?.exitQtyM === 120 && fixed?.exitQualityLabel === "1.K" && fixed.exitSource.quality === "KUNYE", JSON.stringify(fixed && { m: fixed.exitQtyM, q: fixed.exitQualityLabel }));
+  check("§7a çıkış metresi DONMUŞ (120), kalite çıkış kolonundan DONMUŞ (1.K)", fixed?.exitQtyM === 120 && fixed?.exitQualityLabel === "1.K" && fixed.exitSource.quality === "CIKIS", JSON.stringify(fixed && { m: fixed.exitQtyM, q: fixed.exitQualityLabel }));
   check("§7b şu an değişikliği söyler: kalite + en + metre, '+2 değişiklik'",
     fixed?.now.label === `Kalite: 1.K → ${g2.code}` && fixed.now.more === 2 && fixed.now.details.includes("Metre: 110 m (çıkışta 120 m)"),
     JSON.stringify(fixed?.now));
@@ -269,12 +289,64 @@ async function main(): Promise<void> {
     if (sub.total !== o.count || sub.items.some((i) => i.now.key !== o.key)) twinOk = false;
   }
   check("§3f ⭐ 'şu an' süzgeci ↔ satır anahtarı ikiz, seçenek sayısı = süzülmüş toplam", twinOk && sum === all.total, `toplam ${all.total}, Σ ${sum}`);
+
+  // §10 AÇIK iş emri (ikinci İE, künye YOK): kalite + en düzeltmesi çıkış kolonuna dokunmaz
+  wo2Id = (await prisma.workOrder.create({ data: { workOrderNumber: `${TAG}-WO2`, status: "IN_PROGRESS", targetItemId: itemId }, select: { id: true } })).id;
+  step2Id = (await prisma.workOrderStep.create({ data: { workOrderId: wo2Id, stationId: station.id, stepSequence: 1, status: "ACTIVE" }, select: { id: true } })).id;
+  const b3 = (await prisma.batch.create({ data: { workOrderId: wo2Id, batchNumber: `${TAG}-B3` }, select: { id: true } })).id;
+  await parentRoll(b3, 30, warehouse.id, null, step2Id); // İE açık kalsın (otomatik kapanış + künye olmasın)
+  const [o1] = await finalize(await parentRoll(b3, 90, warehouse.id, 330, step2Id), [{ length: 90, qualityGrade: g1.code }]);
+  await inventory.applyManualProperties(o1!.id, { colorId: null, qualityGrade: g2.code, width: 320, reason: "TEST açık İE kalite + en" }, admin.id);
+  const col = await prisma.roll.findUniqueOrThrow({ where: { id: o1!.id }, select: { exitQualityGrade: true, exitWidth: true, qualityGrade: true, width: true } });
+  check("§10a ⭐ kalite/en düzeltmesi çıkış kolonuna DOKUNMAZ (canlı kolon değişti)",
+    col.exitQualityGrade === g1.code && Number(col.exitWidth) === 330 && col.qualityGrade === g2.code && Number(col.width) === 320, JSON.stringify(col));
+  const snaps2 = await prisma.workOrderCloseSnapshot.count({ where: { workOrderId: wo2Id } });
+  const o = (await list({ quality: ALL_Q, pageSize: 200 }, wo2Id)).items.find((i) => i.id === o1!.id);
+  check("§10b ⭐ açık İE (künye yok): 'Kalite: 1.K → A1' + 'En: 330 → 320', kaynak CIKIS",
+    snaps2 === 0 && o?.exitSource.quality === "CIKIS" && o.exitQualityLabel === "1.K"
+      && o.now.label === `Kalite: 1.K → ${g2.code}` && o.now.details.includes("En: 330 → 320"),
+    JSON.stringify(o && { src: o.exitSource, now: o.now }));
+  check("§10c varsayılan (1. kalite) liste düzeltilen topu ÇIKIŞ kalitesiyle tutar", (await list({}, wo2Id)).items.some((i) => i.id === o1!.id));
+  // Rotanın son adımı finalize (Kurşun/KK2 yolu): kalite + en o an donar.
+  const k = await prisma.roll.create({
+    data: {
+      barcode: `${TAG}-K`, itemId, initialQty: 40, currentQty: 40, batchId: b3, width: 250, qualityGrade: g2.code,
+      status: RollStatus.IN_PRODUCTION, currentStepId: step2Id, producedInStepId: step2Id, warehouseId: warehouse.id, entrySource: "SUPPLIER_RECEIPT",
+    },
+    select: { id: true },
+  });
+  rollIds.push(k.id);
+  await prisma.$transaction((tx) => finalizeRollsAtLastStep(tx, [k.id], { workOrderStepId: step2Id }));
+  const kc = await prisma.roll.findUniqueOrThrow({ where: { id: k.id }, select: { exitQualityGrade: true, exitWidth: true, status: true } });
+  check("§10d son adım finalize çıkış kolonlarını yazar (A1 · 250)", kc.exitQualityGrade === g2.code && Number(kc.exitWidth) === 250, JSON.stringify(kc));
+
+  // §11 doldurma betiği (`scripts/backfill_roll_exit_quality.ts` çekirdeği) — kapsam bu bekçinin topları
+  const w1Ids = (await list({ quality: ALL_Q, pageSize: 200 })).items.map((i) => i.id);
+  const scopeIds = [...w1Ids, o1!.id, k.id];
+  // Kolon öncesi eski kayıt benzeri: hepsini boşalt, c1 DOLU kalsın (dokunulmamalı).
+  await prisma.roll.updateMany({ where: { id: { in: scopeIds.filter((id) => id !== c1!.id) } }, data: { exitQualityGrade: null, exitWidth: null } });
+  await prisma.roll.update({ where: { id: c1!.id }, data: { exitQualityGrade: "ZZ-KORU" } });
+  const empty = scopeIds.length - 1;
+  const dry = await runExitBackfill(prisma, { apply: false, scopeIds });
+  const nullAfterDry = await prisma.roll.count({ where: { id: { in: scopeIds }, exitQualityGrade: null } });
+  check("§11a ⭐ dry-run HİÇBİR şey yazmaz (plan = boş kolon sayısı)", dry.planned === empty && dry.written === 0 && nullAfterDry === empty, `plan ${dry.planned} · boş ${nullAfterDry}/${empty}`);
+  const app = await runExitBackfill(prisma, { apply: true, scopeIds, batchSize: 2 }); // küçük parti: keyset sırası sınanır
+  const filled = new Map((await prisma.roll.findMany({ where: { id: { in: scopeIds } }, select: { id: true, exitQualityGrade: true, exitWidth: true } })).map((r) => [r.id, r]));
+  check("§11b ⭐ --apply yalnız boşları doldurur, dolu kolon (c1) korunur", app.written === empty && filled.get(c1!.id)?.exitQualityGrade === "ZZ-KORU"
+    && [...filled.values()].every((r) => r.exitQualityGrade !== null), `yazılan ${app.written}/${empty}`);
+  check("§11c kaynak: kapanmış İE topu künyeden (d1 1.K · 330 — düzeltme kapanıştan sonra), künyesiz top bugünkü değerden (o1 A1 · 320)",
+    filled.get(d1!.id)?.exitQualityGrade === g1.code && Number(filled.get(d1!.id)?.exitWidth) === 330
+      && filled.get(o1!.id)?.exitQualityGrade === g2.code && Number(filled.get(o1!.id)?.exitWidth) === 320
+      && app.bySource.TOP === 2 && app.bySource.KUNYE === empty - 2,
+    JSON.stringify(app.bySource));
+  const again = await runExitBackfill(prisma, { apply: true, scopeIds });
+  check("§11d ⭐ ikinci koşu 0 (idempotent)", again.planned === 0 && again.written === 0, JSON.stringify(again.bySource));
 }
 
 async function cleanup(): Promise<void> {
   try {
     await setSecond(prevSetting ? (prevSetting.value as boolean) : null);
-    const steps = stepId ? [stepId] : [];
+    const steps = [stepId, step2Id].filter(Boolean);
     const extra = await prisma.roll.findMany({
       where: { OR: [{ producedInStepId: { in: steps } }, { parentRollId: { in: rollIds } }, { id: { in: rollIds } }] },
       select: { id: true },
@@ -292,7 +364,7 @@ async function cleanup(): Promise<void> {
     await prisma.rollOperation.deleteMany({ where: { rollId: { in: ids } } });
     await prisma.rollMovement.deleteMany({ where: { rollId: { in: ids } } });
     await prisma.rollProperty.deleteMany({ where: { rollId: { in: ids } } });
-    await prisma.systemLog.deleteMany({ where: { recordId: { in: [...ids, woId, ...shipmentIds] } } });
+    await prisma.systemLog.deleteMany({ where: { recordId: { in: [...ids, woId, wo2Id, ...shipmentIds].filter(Boolean) } } });
     await prisma.roll.deleteMany({ where: { id: { in: ids } } });
     if (shipmentIds.length > 0) await prisma.shipment.deleteMany({ where: { id: { in: shipmentIds } } });
     const sackIds = sacks.map((s) => s.sackId!).filter(Boolean);
@@ -302,6 +374,11 @@ async function cleanup(): Promise<void> {
       await prisma.batch.deleteMany({ where: { workOrderId: woId } });
       await prisma.workOrderStep.deleteMany({ where: { workOrderId: woId } });
       await prisma.workOrder.deleteMany({ where: { id: woId } });
+    }
+    if (wo2Id) {
+      await prisma.batch.deleteMany({ where: { workOrderId: wo2Id } });
+      await prisma.workOrderStep.deleteMany({ where: { workOrderId: wo2Id } });
+      await prisma.workOrder.deleteMany({ where: { id: wo2Id } });
     }
     if (customerId) await prisma.customer.deleteMany({ where: { id: customerId } });
     if (itemId) await prisma.item.deleteMany({ where: { id: itemId } });
