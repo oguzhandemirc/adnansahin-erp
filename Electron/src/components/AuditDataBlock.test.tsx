@@ -41,6 +41,27 @@ describe("ham veri bloğu", () => {
     expect(screen.getByText("(boş)")).toBeTruthy();
   });
 
+  it("refLabels ile kimlik ADA çevrilir; labelDirty ve çözülemeyen kimlik teknik katta", () => {
+    const tpl = "3f1c2a9e-1b2c-4d5e-8f90-a1b2c3d4e5f6";
+    const ghost = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+    const { container } = render(
+      <AuditDataBlock
+        title="Yeni"
+        data={{ templateId: tpl, rollId: ghost, labelDirty: true, notes: "x" }}
+        refLabels={{ [tpl]: "Şablon A" }}
+      />,
+    );
+    expect(screen.getByText("Şablon A")).toBeTruthy();
+    const fold = container.querySelector("details");
+    expect(fold).toBeTruthy();
+    expect(fold!.textContent).toContain(ghost);
+    expect(fold!.textContent).toContain("Evet"); // labelDirty: true
+    // Katın DIŞINDA kimlik metni yok.
+    const outside = (container.textContent ?? "").replace(fold!.textContent ?? "", "");
+    expect(outside).not.toContain(ghost);
+    expect(outside).not.toContain(tpl);
+  });
+
   it("çok derin yükte HAM JSON'a düşer (adli inceleme kaybolmasın)", () => {
     render(<AuditDataBlock title="Yeni Değer" data={{ config: { a: { b: { c: 1 } } } }} />);
     expect(screen.getByText("Ayarlar")).toBeTruthy();

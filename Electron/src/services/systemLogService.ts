@@ -1,12 +1,13 @@
 import apiClient from "./apiClient";
-import type { ApiResponse, CursorPaginatedResponse } from "@/types/api";
+import type { ApiResponse } from "@/types/api";
 import type {
-  SystemLogListItem,
   SystemLogDetail,
   SystemLogListParams,
   SystemLogUserOption,
   SystemLogStats,
   SystemLogArchiveResult,
+  SystemLogDevice,
+  SystemLogListResponse,
 } from "@/types/systemLog";
 
 const BASE = "/api/admin/system-logs";
@@ -14,7 +15,7 @@ const BASE = "/api/admin/system-logs";
 export const systemLogService = {
   list: (params: SystemLogListParams) =>
     apiClient
-      .get<CursorPaginatedResponse<SystemLogListItem>>(BASE, { params })
+      .get<SystemLogListResponse>(BASE, { params })
       .then((r) => r.data),
 
   findById: (id: string) =>
@@ -24,6 +25,10 @@ export const systemLogService = {
     apiClient
       .get<ApiResponse<SystemLogUserOption[]>>(`${BASE}/users`)
       .then((r) => r.data),
+
+  /** Cihaz (tablet) seçeneği — audit tablosu okunmaz, cihaz kayıtlarından. */
+  devices: () =>
+    apiClient.get<ApiResponse<SystemLogDevice[]>>(`${BASE}/devices`).then((r) => r.data),
 
   tables: () =>
     apiClient.get<ApiResponse<string[]>>(`${BASE}/tables`).then((r) => r.data),
@@ -38,7 +43,7 @@ export const systemLogService = {
 
   listArchive: (params: SystemLogListParams) =>
     apiClient
-      .get<CursorPaginatedResponse<SystemLogListItem>>(`${BASE}/archive`, { params })
+      .get<SystemLogListResponse>(`${BASE}/archive`, { params })
       .then((r) => r.data),
 
   findArchiveById: (id: string) =>

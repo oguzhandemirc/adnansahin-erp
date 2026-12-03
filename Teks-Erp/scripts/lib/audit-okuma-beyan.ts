@@ -132,10 +132,9 @@ export const AUDIT_ISTEMCI_MODULLERI: readonly string[] = [
 
 export const ISTEMCI_AYAK_IZI: readonly AyakIziBeyani[] = [
   { yer: "Electron/src/services/systemLogService.ts", adet: 1, sinif: "DENETIM_EKRANI", gerekce: "/api/admin/system-logs istemcisi" },
-  { yer: "Electron/src/pages/System/Activity/ActivityPage.tsx", adet: 1, sinif: "DENETIM_EKRANI", gerekce: "Sistem › Aktivite" },
+  { yer: "Electron/src/pages/System/Activity/useActivityList.ts", adet: 1, sinif: "DENETIM_EKRANI", gerekce: "Sistem › Aktivite ve arşiv araması ortak liste sorgusu" },
   { yer: "Electron/src/pages/System/Activity/ActivityFilters.tsx", adet: 1, sinif: "DENETIM_EKRANI", gerekce: "aktivite süzgeç seçenekleri" },
   { yer: "Electron/src/pages/System/Activity/ActivityDetailSheet.tsx", adet: 1, sinif: "DENETIM_EKRANI", gerekce: "aktivite ayrıntısı" },
-  { yer: "Electron/src/pages/System/Archive/ArchiveSearchPage.tsx", adet: 1, sinif: "DENETIM_EKRANI", gerekce: "arşiv araması" },
   { yer: "Electron/src/pages/System/Archive/ActivityArchivePage.tsx", adet: 1, sinif: "DENETIM_EKRANI", gerekce: "arşive taşıma ekranı" },
   { yer: "Electron/src/pages/System/Events/SystemEventsPage.tsx", adet: 1, sinif: "DENETIM_EKRANI", gerekce: "sistem olayları listesi" },
   { yer: "Electron/src/pages/System/Events/SystemEventDetailSheet.tsx", adet: 1, sinif: "DENETIM_EKRANI", gerekce: "sistem olayı ayrıntısı" },
