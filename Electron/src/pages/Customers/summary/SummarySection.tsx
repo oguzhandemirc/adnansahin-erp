@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -31,7 +31,7 @@ interface Props {
 export function SummarySection({ title, note, query, empty, seeAllPath, children }: Props) {
   const openTab = useTabsStore((s) => s.openTab);
   return (
-    <section className="space-y-1" aria-label={title}>
+    <section className="@container space-y-1" aria-label={title}>
       <div className="flex items-center gap-2">
         <h4 className="text-sm font-semibold">{title}</h4>
         {note && <span className="text-xs text-muted-foreground">{note}</span>}
@@ -75,8 +75,21 @@ export interface Column<T> {
   className?: string;
 }
 
-/** Sıkı, tek satırlık, tam genişlik tablo. */
-export function SummaryTable<T>({ rows, columns, rowKey }: { rows: T[]; columns: Column<T>[]; rowKey: (r: T) => string }) {
+/** Satırdan kayda gidiş; olay, yeni sekme tuşlarını (`useOpenTarget`) taşımak için verilir. */
+export type RowOpen<T> = (row: T, e: MouseEvent) => void;
+
+/** Sıkı, tek satırlık, tam genişlik tablo. `onRowClick` verilirse satır tıklanır. */
+export function SummaryTable<T>({
+  rows,
+  columns,
+  rowKey,
+  onRowClick,
+}: {
+  rows: T[];
+  columns: Column<T>[];
+  rowKey: (r: T) => string;
+  onRowClick?: RowOpen<T>;
+}) {
   return (
     <Table className="text-xs" containerClassName="rounded-md border">
       <TableHeader>
@@ -90,7 +103,11 @@ export function SummaryTable<T>({ rows, columns, rowKey }: { rows: T[]; columns:
       </TableHeader>
       <TableBody>
         {rows.map((r) => (
-          <TableRow key={rowKey(r)}>
+          <TableRow
+            key={rowKey(r)}
+            className={onRowClick ? "cursor-pointer" : undefined}
+            onClick={onRowClick ? (e) => onRowClick(r, e) : undefined}
+          >
             {columns.map((c) => (
               <TableCell
                 key={c.header}

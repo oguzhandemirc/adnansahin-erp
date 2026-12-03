@@ -4,6 +4,7 @@ import { useCustomerFinanceAccess } from "./CustomerFinanceSection";
 import { customerColumns } from "./columns";
 import { customerService } from "./service";
 import { CustomerFormDialog } from "./CustomerFormDialog";
+import { CustomerOverviewDialog } from "./summary/CustomerOverviewDialog";
 import type { Customer } from "./types";
 import { branchDraftHasContent, customerCardPayload, type CustomerFormValues } from "./schema";
 
@@ -77,6 +78,9 @@ export function CustomersPage() {
       glowWhenEmpty
       keepFormOpenAfterSave
       searchPlaceholder="Kod, ad veya vergi no ara..."
+      // Satır tıklaması ve 👁 → Cari özeti; düzenleme kalemde ve özetin "Düzenle" düğmesinde.
+      viewLabel="Cari özeti"
+      renderView={({ row, onOpenChange, onEdit }) => <CustomerOverviewDialog customer={row} onOpenChange={onOpenChange} onEdit={onEdit} />}
       renderForm={({ open, onOpenChange, initial, onSubmit, isSubmitting }) => (
         <CustomerFormDialog
           open={open}

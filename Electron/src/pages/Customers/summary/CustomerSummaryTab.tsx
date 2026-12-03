@@ -16,6 +16,11 @@ export function summaryPaths(customerId: string) {
   };
 }
 
+/** Özet satırından kayda gidiş yolları (sipariş listesi `?focus=` derin bağı, sevkiyat detayı). */
+export const orderFocusPath = (orderId: string) => `/operations/orders?focus=${encodeURIComponent(orderId)}`;
+export const shipmentDetailPath = (kind: "SHIPMENT" | "DIRECT", id: string) =>
+  kind === "DIRECT" ? `/operations/shipments/direct/${id}` : `/operations/shipments/${id}`;
+
 /**
  * Cari kartı "Özet" sekmesi — yalnız kayıtlı caride, sekme ilk açıldığında çeker
  * (Radix `TabsContent` pasif sekmeyi bağlamaz). İzni olmayan bölüm hiç çizilmez.
