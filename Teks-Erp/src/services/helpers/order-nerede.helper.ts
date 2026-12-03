@@ -8,7 +8,9 @@
 //
 // Sorgu bütçesi: sayfa başına SABİT (İE/sipariş sayısından bağımsız) — canlı
 // toplar · fasondaki topların açık sevki · canlı topu olmayan İE'lerin top
-// varlığı. Bekçi: scripts/test_order_nerede.ts (sorgu sayısı sayfa boyundan bağımsız).
+// varlığı · aynı İE'lerin sevk edilmiş toplarının sevkiyat müşterileri (2026-12-03:
+// "Toplar başka müşteriye gitti"). Bekçi: scripts/test_order_nerede.ts (sorgu sayısı
+// sayfa boyundan bağımsız).
 // =============================================================================
 import { ItemUnit, OrderStatus, Prisma, RollStatus, StationType, StepStatus, WorkOrderStatus } from "@prisma/client";
 import prisma from "../../lib/prisma";
@@ -40,7 +42,7 @@ const DAY_MS = 86_400_000;
 // ── Tipler (sözleşme §1, §3) ──────────────────────────────────────────────────
 export type NeredeKind =
   | "CANCELLED" | "ALL_SHIPPED" | "CLOSED" | "NO_WORK_ORDER" | "NOT_STARTED"
-  | "PRODUCED_SHIPPED" | "STEP" | "FASON" | "READY";
+  | "PRODUCED_SHIPPED" | "SHIPPED_ELSEWHERE" | "STEP" | "FASON" | "READY";
 export type NeredeTone = "gray" | "blue" | "orange" | "green";
 export interface Nerede {
   kind: NeredeKind;
@@ -109,10 +111,14 @@ export interface NeredeOrderInput {
   deadline: Date | null;
 }
 
-/** "Nerede?" cümlesi — öncelik sırası sözleşme §1 tablosundadır. */
+/**
+ * "Nerede?" cümlesi — öncelik sırası sözleşme §1 tablosundadır. `shippedElsewhere`: elde top yokken İE'lerin
+ * sevk edilmiş toplarından HİÇBİRİ siparişin müşterisine gitmemiş, en az biri başka müşteriye gitmiş
+ * (yükleyici `shippedElsewhereOf`). O zaman "Üretilen toplar gönderildi" yanıltır; müşteri hâlâ mal bekler.
+ */
 export function deriveOrderNerede(
   order: NeredeOrderInput,
-  ctx: { activeWoCount: number; places: NeredePlace[]; anyRoll: boolean },
+  ctx: { activeWoCount: number; places: NeredePlace[]; anyRoll: boolean; shippedElsewhere?: boolean },
   now: Date = new Date(),
 ): Nerede {
   const open = order.status !== OrderStatus.COMPLETED && order.status !== OrderStatus.CANCELLED;
@@ -141,6 +147,7 @@ export function deriveOrderNerede(
       overdueText: base.overdueText,
     };
   }
+  if (ctx.shippedElsewhere) return gray("SHIPPED_ELSEWHERE", "Toplar başka müşteriye gitti");
   return ctx.anyRoll
     ? gray("PRODUCED_SHIPPED", "Üretilen toplar gönderildi")
     : gray("NOT_STARTED", "İşe başlanmadı");

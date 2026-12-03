@@ -16,6 +16,7 @@ export async function loadOrderNeredeDetail(orderId: string, now: Date = new Dat
       id: true,
       status: true,
       manualClosedById: true,
+      customerId: true,
       deadline: true,
       lines: {
         select: {
@@ -48,7 +49,7 @@ export async function loadOrderNeredeDetail(orderId: string, now: Date = new Dat
   });
   if (!order) throw AppError.notFound("Sipariş bulunamadı.");
 
-  const ctx = await loadNeredeContext([order]);
+  const ctx = await loadNeredeContext([order], { shipCustomers: true });
   const head = neredeOfRow(order, ctx, now);
 
   const woMap = new Map<string, (typeof order.lines)[number]["workOrderLinks"][number]["workOrder"]>();

@@ -132,6 +132,8 @@ export type OrderNeredeKind =
   | "NO_WORK_ORDER"
   | "NOT_STARTED"
   | "PRODUCED_SHIPPED"
+  /** Elde top yok; İE topları yalnız BAŞKA müşteriye sevk edilmiş ("Toplar başka müşteriye gitti", gri). */
+  | "SHIPPED_ELSEWHERE"
   | "STEP"
   | "FASON"
   | "READY";
