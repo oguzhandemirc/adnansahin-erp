@@ -5,6 +5,7 @@
 import { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import { WorkOrderService } from "../services/workorder.service";
+import { WorkOrderFinishService } from "../services/workorder-finish.service";
 import { workOrderLinkService } from "../services/workorder-link.service";
 import { workOrderRollDetachService } from "../services/workorder-roll-detach.service";
 import { addBatch } from "../services/workorder-batch-add.service";
@@ -224,6 +225,38 @@ const completeSchema = z.object({
   transferOrderMode: z.enum(["stock", "keep"]).optional(),
 });
 
+// İŞ EMRİNİ BİTİR (2026-12-03) — tek pencere, iki yol (iptal | kapatma). Karar grup
+// başına (`${place}:${stepId}`, önizlemeden aynen geri gönderilir); `rolls` top top ezer.
+// Yetki YALNIZ `workorder:write` (kullanıcı kararı: bitir akışında roll:manual-adjust aranmaz).
+const finishActionEnum = z.enum(["STOCK", "WAREHOUSE", "A1_STOCK", "SCRAP", "CANCELLED", "TRANSFER"]);
+const finishDecisionShape = {
+  action: finishActionEnum,
+  scrapParty: z.enum(["SUBCONTRACTOR", "FACTORY"]).optional(),
+  qualityGradeId: z.string().uuid().optional().nullable(),
+};
+const finishSchema = z.object({
+  mode: z.enum(["CANCEL", "CLOSE"]),
+  reason: z.string().trim().min(3, "Sebep en az 3 karakter olmalı").max(500),
+  reasonCode: z.string().trim().max(64).optional().nullable(),
+  scrapReasonCode: z.string().trim().max(64).optional().nullable(),
+  scrapReasonText: z.string().trim().max(500).optional().nullable(),
+  groups: z
+    .array(
+      z.object({
+        key: z.string().max(80),
+        rollIds: z.array(z.string().uuid("Geçersiz top ID")).max(500),
+        ...finishDecisionShape,
+      }),
+    )
+    .max(100),
+  rolls: z
+    .array(z.object({ rollId: z.string().uuid("Geçersiz top ID"), ...finishDecisionShape }))
+    .max(200)
+    .optional(),
+  transferOrderMode: z.enum(["stock", "keep"]).optional(),
+});
+const workOrderFinishService = new WorkOrderFinishService();
+
 const updateStepPlanningSchema = z.object({
   requiredCategoryId: z.string().uuid().nullable().optional(),
   plannedSubcontractorId: z.string().uuid().nullable().optional(),
@@ -435,6 +468,8 @@ export class WorkOrderController {
     this.listManifests = this.listManifests.bind(this);
     this.getManifestById = this.getManifestById.bind(this);
     this.cancelImpact = this.cancelImpact.bind(this);
+    this.finishPreview = this.finishPreview.bind(this);
+    this.finish = this.finish.bind(this);
     this.softDelete = this.softDelete.bind(this);
     this.cancelWorkOrder = this.cancelWorkOrder.bind(this);
     this.batchDropPreview = this.batchDropPreview.bind(this);
@@ -1040,6 +1075,34 @@ export class WorkOrderController {
   async cancelImpact(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const result = await this.service.getCancelImpact(req.params.id as string);
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * GET /api/work-orders/:id/finish-preview
+   * İş emrini bitir önizlemesi: karar grupları + dokunulmaz sayım (yan etkisiz).
+   */
+  async finishPreview(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await workOrderFinishService.getFinishPreview(req.params.id as string);
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * POST /api/work-orders/:id/finish
+   * İş emrini bitir (iptal | kapatma). Yetki route'ta `workorder:write`; burada
+   * `roll:manual-adjust` ARANMAZ (kullanıcı kararı 2026-12-03).
+   */
+  async finish(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const body = finishSchema.parse(req.body ?? {});
+      const result = await workOrderFinishService.finish(req.params.id as string, body, req.user?.userId);
       res.status(200).json(result);
     } catch (error) {
       next(error);

@@ -428,10 +428,37 @@ export interface CancelWorkOrderInput {
    * seçim yapmaz. Tek tek karar gerekiyorsa `dispositions` zaten var.
    */
   fasonAction?: "RETURN_TO_STOCK" | "SCRAP";
+  /** İş emrini bitir motoru — YALNIZ `workorder-finish.service` geçirir, HTTP gövdesinden gelmez (Zod düşürür). */
+  finish?: FinishEngineOptions;
+}
+
+/**
+ * İŞ EMRİNİ BİTİR (2026-12-03) — fason ön adımı (`workorder-finish.service`) bittikten
+ * sonra iptal/kapatma tx'ine geçen bilgiler. Verilmezse iki motor bugünkü gibi çalışır.
+ */
+export interface FinishEngineOptions {
+  /**
+   * Tx İÇİNDE claim'li olarak `IN_PRODUCTION`@adım'a çekilecek toplar: sevk iptaliyle
+   * `STOCK`a dönmüş (açık üretime alma satırı duran), açık sevki olmayan
+   * `AT_SUBCONTRACTOR` ve eski model `RETURNED_FROM_SUBCONTRACTOR`. Böylece kararı
+   * TEK motor (`applyRollDispositionsTx` / `returnRawRollsOnCancelTx`) uygular.
+   */
+  flipBack: Array<{ rollId: string; stepId: string; from: RollStatus }>;
+  /** Tx sonunda işlemde (IN_PRODUCTION@adım) olması beklenen toplar — birebir; aksi 409. */
+  expectedRollIds: string[];
+  /** İptalde ham stoğa MOTORLA dönecek toplar (STOCK + giriş satırı + barkod): boyalı (fason dönüşü) top ve
+   *  içeri alınmış fason kalanı — ikisinin de açık üretime alma satırı yok; toplu geri çekme satırsız bırakırdı. */
+  motorStockRollIds: string[];
+  /** Fire izinin ROLL_SCRAP kodu (tx dışında doğrulandı). */
+  scrapReasonCode: string | null;
+  /** Ön adımda fason kalanı kapatıldı mı (tek adımlı WO kendiliğinden COMPLETED olabilir). */
+  remainderClosed: boolean;
 }
 
 /** Manuel kapatma payload'ı. */
 export interface CompleteWorkOrderInput {
+  /** İş emrini bitir motoru — YALNIZ `workorder-finish.service` geçirir. */
+  finish?: FinishEngineOptions;
   /** Dispozisyon varsa zorunlu (min 3 karakter) — audit'e yazılır. */
   reason?: string;
   /** Sebebin KATALOG KODU — yalnız CANCELLED dispozisyonunda anlamlı (`CancelWorkOrderInput`). */
@@ -3850,6 +3877,64 @@ export class WorkOrderService {
     }
   }
 
+  /**
+   * İş emrini bitir: fason ön adımının dışarıda bıraktığı topları tx İÇİNDE işlemdeki
+   * kümeye geri koyar. Her grup ATOMİK CLAIM'dir (beklenen statü + adım); arada biri
+   * değiştiyse 409 ve tüm bitirme geri sarılır. Defter etkisi yok: `STOCK`a sevk
+   * iptaliyle dönen topun açık üretime alma satırı durur (giriş satırı yazılmadı),
+   * yani kayden zaten üretimdeydi — ters satır kararın kendi yolunda yazılır.
+   */
+  private async applyFinishFlipBackTx(tx: Prisma.TransactionClient, finish: FinishEngineOptions): Promise<void> {
+    const groups = new Map<string, { from: RollStatus; stepId: string; ids: string[] }>();
+    for (const f of finish.flipBack) {
+      const key = `${f.from}|${f.stepId}`;
+      const g = groups.get(key) ?? { from: f.from, stepId: f.stepId, ids: [] };
+      g.ids.push(f.rollId);
+      groups.set(key, g);
+    }
+    for (const g of groups.values()) {
+      const claim = await tx.roll.updateMany({
+        where: {
+          id: { in: g.ids },
+          status: g.from,
+          currentStepId: g.from === RollStatus.STOCK ? null : g.stepId,
+          sackId: null,
+          shipmentId: null,
+        },
+        data: { status: RollStatus.IN_PRODUCTION, currentStepId: g.stepId },
+      });
+      if (claim.count !== g.ids.length) {
+        throw AppError.conflict("Toplardan biri bu sırada başka bir işleme girdi — yenileyip tekrar deneyin.", {
+          code: "FINISH_SCOPE_CHANGED",
+        });
+      }
+    }
+  }
+
+  /** İş emrini bitir: işlemdeki küme beklenenle BİREBİR mi (fazla/eksik → 409, yarım iş yok). */
+  private async assertFinishScopeTx(
+    tx: Prisma.TransactionClient,
+    stepIds: string[],
+    finish: FinishEngineOptions,
+  ): Promise<void> {
+    const now = stepIds.length
+      ? await tx.roll.findMany({
+          where: { currentStepId: { in: stepIds }, status: { in: CLOSE_IN_FLIGHT_STATUSES } },
+          select: { id: true, status: true },
+        })
+      : [];
+    const expected = new Set(finish.expectedRollIds);
+    const same =
+      now.length === expected.size &&
+      now.every((r) => r.status === RollStatus.IN_PRODUCTION && expected.has(r.id));
+    if (!same) {
+      throw AppError.conflict(
+        "İş emrindeki toplar bu sırada değişti (yeni sevk/okutma olabilir). Pencereyi kapatıp yeniden açın.",
+        { code: "FINISH_SCOPE_CHANGED" },
+      );
+    }
+  }
+
   async softDelete(
     id: string,
     userId?: string,
@@ -3873,7 +3958,9 @@ export class WorkOrderService {
     if (existing.status === WorkOrderStatus.SUPERSEDED) {
       throw AppError.badRequest("Devredilmiş iş emri iptal edilemez (malzemesi yeni iş emrine taşındı)");
     }
-    if (existing.status === WorkOrderStatus.COMPLETED) {
+    // Bitir yolunda fasoncu firesi (`closeRemainder`) tek adımlı iş emrini bu istekte
+    // kendiliğinden COMPLETED'a çekmiş olabilir; aşağıdaki claim muafiyetiyle AYNI dar istisna.
+    if (existing.status === WorkOrderStatus.COMPLETED && !input.finish?.remainderClosed) {
       throw AppError.conflict("Tamamlanmış iş emri iptal edilemez");
     }
     if (input.untouchedOnly) await assertWorkOrderUntouched(existing.id, existing.status);
@@ -3923,7 +4010,11 @@ export class WorkOrderService {
     // Sevk iptali topları geri getirdiği için, buradan sonra normal iptal yolu
     // (aşağıdaki tx) onları sıradan "işlemdeki top" gibi görür — FİRE kararı da
     // oradaki dispozisyon motoruna devredilir.
-    const fasonPlan = await this.prepareFasonCancelDecision(id, stepIds, input, userId, reason);
+    // İş emrini bitir: fason ön adımı `workorder-finish.service`te zaten koştu.
+    const finish = input.finish;
+    const fasonPlan = finish
+      ? { scrapRollIds: [] as string[], residualRollIds: [] as string[], remainderClosed: finish.remainderClosed }
+      : await this.prepareFasonCancelDecision(id, stepIds, input, userId, reason);
     // FİRE seçilen fason topları normal dispozisyon listesine katılır — karar
     // motoru TEK yerde kalsın (hareket notu, sapma defteri, audit hepsi orada).
     const decidedWithFason = [
@@ -3932,7 +4023,8 @@ export class WorkOrderService {
         .filter((rid) => !decided.some((d) => d.rollId === rid))
         .map((rid) => ({ rollId: rid, action: "SCRAP" as CancelDisposition })),
     ];
-    const { updated, applied } = await prisma.$transaction(async (tx) => {
+    // Boyalı topun ham stok kararı barkod üretebilir → P2002'de tx yeniden denenir.
+    const { updated, applied } = await withBarcodeRetry(() => prisma.$transaction(async (tx) => {
       // ATOMİK CLAIM ÖNCE (F57): WO satırını status-koşullu updateMany ile
       // kilitle. Fason in-flight guard'ı BUNDAN SONRA çalışır — böylece guard,
       // WO satır kilidini tutarken okur ve eşzamanlı bir fason sevkinin (dispatch
@@ -3966,7 +4058,7 @@ export class WorkOrderService {
           cancelledById: userId ?? null,
           cancelReason: reason || null,
         },
-        ctx: { trigger: input.trigger ?? "WO_CANCEL", userId, reason: reason || null },
+        ctx: { trigger: input.trigger ?? "WO_CANCEL", userId, reason: reason || null, reasonCode: cancelReasonCode },
       });
       if (!cancelFrom) {
         const fresh = await tx.workOrder.findUnique({
@@ -4012,6 +4104,14 @@ export class WorkOrderService {
         });
       }
 
+      // İŞ EMRİNİ BİTİR (2026-12-03): fasondan içeri alınan toplar işlemdeki kümeye
+      // claim'li döner, sonra küme beklenenle birebir doğrulanır. Boyalı (fason dönüşü)
+      // top artık ENGEL DEĞİL — kullanıcı kararı 5: iptalde ham stoğa da dönebilir.
+      if (finish) {
+        await this.applyFinishFlipBackTx(tx, finish);
+        await this.assertFinishScopeTx(tx, stepIds, finish);
+      }
+
       // GUARD (claim'den SONRA — F57): Fasonda (boyahanede) işlem gören/görmüş
       // in-flight top varsa iptal edilemez. Fason malı asla ham stoğa dönemez —
       // sipariş kopsa bile bu mal stok için üretilmeye devam eder. Guard triplerse
@@ -4019,7 +4119,8 @@ export class WorkOrderService {
       //   - AT_SUBCONTRACTOR                     → halen boyahanede
       //   - RETURNED_FROM_SUBCONTRACTOR          → fason dönüşü (eski model)
       //   - IN_PRODUCTION + SUBCONTRACTOR_RETURN → boyanmış açık kumaş, KK2'de
-      if (stepIds.length > 0) {
+      // Bitir yolunda kapsam yukarıda birebir doğrulandı (fasonda top kalamaz).
+      if (stepIds.length > 0 && !finish) {
         const fasonInFlight = await tx.roll.count({
           where: {
             AND: [
@@ -4101,6 +4202,38 @@ export class WorkOrderService {
             clearBatchId: () => false,
             // Üç aksiyonun hiçbiri satılabilir değil → barkod üretimi gereksiz.
             generateBarcodes: false,
+            // Bitir yolunda fire de iz kolonlarını (sebep + ROLL_SCRAP kodu) taşır.
+            ...(finish ? { scrapTrail: { reasonCode: finish.scrapReasonCode } } : {}),
+          })),
+        );
+      }
+
+      // BOYALI TOP HAM STOĞA (kullanıcı kararı 5, 2026-12-03 — yalnız iptal yolu):
+      // aşağıdaki toplu geri çekme fason dönüşünü bilerek DIŞLAR (üretime alma satırı
+      // yok, ham değil). Motorun STOCK dalı depo damgası + üretimden depoya giriş
+      // satırı yazar, barkodsuz topa barkod verir; renk kolonuna dokunulmaz.
+      if (finish && finish.motorStockRollIds.length > 0) {
+        const dyed = await tx.roll.findMany({
+          where: { id: { in: finish.motorStockRollIds }, currentStepId: { in: stepIds }, status: RollStatus.IN_PRODUCTION },
+          select: { id: true, barcode: true, status: true, currentQty: true, weightKg: true },
+        });
+        if (dyed.length !== finish.motorStockRollIds.length) {
+          throw AppError.conflict("Boyalı toplardan biri bu sırada değişti — yenileyip tekrar deneyin.", {
+            code: "FINISH_SCOPE_CHANGED",
+          });
+        }
+        applied.push(
+          ...(await applyRollDispositionsTx(tx, {
+            origin: "WO_CANCEL",
+            reason,
+            reasonCode: cancelReasonCode,
+            userId,
+            rolls: dyed,
+            dispositions: dyed.map((r) => ({ rollId: r.id, action: "STOCK" as const })),
+            stepIds,
+            clearBatchId: () => false,
+            generateBarcodes: true,
+            barcodeTargets: [RollStatus.STOCK],
           })),
         );
       }
@@ -4159,7 +4292,7 @@ export class WorkOrderService {
 
       const cancelledWO = await tx.workOrder.findUnique({ where: { id } });
       return { updated: cancelledWO!, applied };
-    });
+    }));
 
     await AuditService.log({
       userId,
@@ -4188,6 +4321,8 @@ export class WorkOrderService {
           event: "WO_CANCEL_DISPOSITION",
           action: a.action,
           reason,
+          reasonCode: a.action === "SCRAP" ? (finish?.scrapReasonCode ?? null) : cancelReasonCode,
+          ...(a.barcodeGenerated ? { barcodeGenerated: a.barcode } : {}),
           workOrderNumber: existing.workOrderNumber,
         },
       });
@@ -4478,7 +4613,7 @@ export class WorkOrderService {
         const claimed = await claimWorkOrderStatusTx(tx, id, {
           from: [WorkOrderStatus.IN_PROGRESS],
           to: WorkOrderStatus.COMPLETED,
-          ctx: { trigger: "MANUAL_COMPLETE", userId, reason: reason || null },
+          ctx: { trigger: "MANUAL_COMPLETE", userId, reason: reason || null, reasonCode: cancelReasonCode },
         });
         if (!claimed) {
           const fresh = await tx.workOrder.findUnique({ where: { id }, select: { status: true } });
@@ -4495,6 +4630,9 @@ export class WorkOrderService {
         let transferredBypassRepointed = 0;
 
         if (stepIds.length > 0) {
+          // İŞ EMRİNİ BİTİR (2026-12-03): fasondan içeri alınan toplar işlemdeki kümeye
+          // claim'li döner; aşağıdaki GUARD 2 kapsamı birebir doğrular.
+          if (data.finish) await this.applyFinishFlipBackTx(tx, data.finish);
           // Guard'lar claim'den SONRA (cancel deseni): tripleyince tüm tx (claim dahil)
           // geri sarılır → WO IN_PROGRESS kalır, mal "kapalı WO'da takılı" limbosuna
           // düşmez.
@@ -4527,11 +4665,16 @@ export class WorkOrderService {
           // GUARD 1b — statüsü IN_PRODUCTION olsa da açık fason sevkine bağlı toplar
           // fason izindedir (rescueStuckRoll'un guard'ıyla aynı).
           if (inFlight.length > 0) {
+            // Bitir yolunda süzgeç TEK KAYNAKTAN (`outstandingItemOfOpenDispatch`): içeri
+            // alınan kalanın kalemi `remainderClosedAt` ile kapandı, sevk iptal değil —
+            // eski dar yüklem onu "açık sevkte" sayıp kapatmayı yine kilitlerdi.
             const openDispatchCount = await tx.subcontractorDispatchItem.count({
-              where: {
-                rollId: { in: inFlight.map((r) => r.id) },
-                dispatch: { cancelledAt: null },
-              },
+              where: data.finish
+                ? { AND: [outstandingItemOfOpenDispatch(), { rollId: { in: inFlight.map((r) => r.id) } }] }
+                : {
+                    rollId: { in: inFlight.map((r) => r.id) },
+                    dispatch: { cancelledAt: null },
+                  },
             });
             if (openDispatchCount > 0) {
               throw AppError.conflict(
@@ -4642,6 +4785,7 @@ export class WorkOrderService {
                 })),
                 qualityById,
                 generateBarcodes: true,
+                ...(data.finish ? { scrapTrail: { reasonCode: data.finish.scrapReasonCode } } : {}),
               })),
             );
           }
@@ -4732,6 +4876,9 @@ export class WorkOrderService {
             ? { transferredTo: transferredWorkOrderNumber }
             : {}),
           reason,
+          ...(data.finish
+            ? { reasonCode: a.action === "SCRAP" ? data.finish.scrapReasonCode : cancelReasonCode }
+            : {}),
         },
       });
     }

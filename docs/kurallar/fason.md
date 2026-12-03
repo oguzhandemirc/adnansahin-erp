@@ -25,7 +25,7 @@ Topun rotasındaki dış istasyon adımı: fasoncuya sevk, kabul (tam/kısmi), k
 - Kabul iptali stok defterine TERS satır yazar (`FASON_RECEIPT` → `FASON_RECEIPT_CANCEL`, `reverseLatestScopedStockMove`); doğan topun güvenli statüleri `BORN_ROLL_SAFE_STATUSES`, engeller `computeBornRollBlockingReasons` ↔ `blockingCondition` ikizidir — çuvala girmiş ya da başka canlı hareketi olan doğan top iptali bloklar. [bekçi: test_stock_ledger_fason]
 - "Kalan gelmeyecek" yalnız elle kapanır (`POST /api/subcontractor/close-remainder`, sebep zorunlu, zaman aşımı yok): top `SUBCONTRACTOR_CONSUMED`, kalan `RollVariance` SCRAP `SUBCONTRACTOR_REMAINDER`, kaleme `remainderClosedAt`. [bekçi: test_fason_partial_receive]
 - Kalan kapaması geri alma kapısını topun geçmişinden kur: bu adımda `remainderClosedAt` kalemi yoksa 409 `REMAINDER_NOT_CLOSED_AT_STEP`, top doğrudan sevk edilmişse 409 `ROLL_DIRECT_SHIPPED`, iş emri terminalse 409 `WORK_ORDER_TERMINAL`; damga kaldırma atomik claim, WO kilidi tx'in ilk ifadesi. [bekçi: test_fason_reopen_remainder_guard]
-- İş emri manuel kapatma fasondaki ya da açık fason sevkine bağlı top varken 409 verir; fason dönüşü top STOCK'a çekilemez. [bekçi: test_wo_manual_complete]
+- Eski `/complete` ucu fasondaki ya da açık fason sevkine bağlı top varken 409 verir; "İş emrini bitir" (`POST /work-orders/:id/finish`) bu engeli kaldırır: fasondaki top için Ham stok = sevk iptali (ters satır), Fire-Fasoncu = `closeRemainder` (sevk gerçek, karneye girer), Fire-Fabrika = sevk iptali + iç fire; kısmi kabul kalanı içeri `returnRemainderInside` ile alınır. Fason dönüşü (boyalı) top kapatmada STOCK'a çekilemez, İPTAL yolunda rengiyle ham stoğa döner (barkodsuzsa barkod alır). [bekçi: test_wo_manual_complete · test_wo_finish]
 
 ### Doğrudan sevk ve karne
 

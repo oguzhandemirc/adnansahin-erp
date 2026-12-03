@@ -1179,6 +1179,64 @@ router.get("/:id/cancel-impact", verifyToken, requireAnyPermission("workorder:wr
 
 /**
  * @openapi
+ * /api/work-orders/{id}/finish-preview:
+ *   get:
+ *     tags: [WorkOrders]
+ *     summary: İş emrini bitir önizlemesi (karar grupları + dokunulmaz toplar)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200:
+ *         description: Bitirme önizlemesi
+ */
+router.get("/:id/finish-preview", verifyToken, requirePermission("workorder:write"), controller.finishPreview);
+
+/**
+ * @openapi
+ * /api/work-orders/{id}/finish:
+ *   post:
+ *     tags: [WorkOrders]
+ *     summary: İş emrini bitir (iptal | kapatma) — toplar nerede olursa olsun
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [mode, reason, groups]
+ *             properties:
+ *               mode: { type: string, enum: [CANCEL, CLOSE] }
+ *               reason: { type: string, minLength: 3 }
+ *               reasonCode: { type: string, nullable: true }
+ *               scrapReasonCode: { type: string, nullable: true }
+ *               scrapReasonText: { type: string, nullable: true }
+ *               groups: { type: array, items: { type: object } }
+ *               rolls: { type: array, items: { type: object } }
+ *               transferOrderMode: { type: string, enum: [stock, keep] }
+ *     responses:
+ *       200:
+ *         description: İş emri bitirildi
+ *       400:
+ *         description: Geçersiz karar / sebep eksik
+ *       409:
+ *         description: Toplar değişti (FINISH_SCOPE_CHANGED) ya da durum uygun değil
+ */
+router.post("/:id/finish", verifyToken, requirePermission("workorder:write"), controller.finish);
+
+/**
+ * @openapi
  * /api/work-orders/{id}/complete-preview:
  *   get:
  *     tags: [WorkOrders]
