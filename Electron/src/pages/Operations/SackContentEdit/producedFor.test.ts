@@ -11,7 +11,9 @@ import type { OpenOrder, ProducedForOrder } from "./types";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // BEKÇİ — Sevkiyat Kur "Bu çuvallar için üretildi" saf mantığı (2026-12-03)
-//   §1 ön-seçim: aynı cari + şube uyumlu + açık statü; başka cari / kapalı / farklı şube seçilmez
+//   §1 ön-seçim: aynı cari + şube TAM eşit (şubeli sevkiyatta) + açık statü + listede dönen;
+//      §1b şubesiz İE siparişi şubeli sevkiyatta görünmez → ön-seçilmez (negatif sonda)
+//   §2b liste yüklenmeden ön-seçim beklenir
 //   §2 bayrak AÇIK → ön-seçim bir kez uygulanır, kullanıcı kaldırınca geri gelmez;
 //      cari değişince yeni cari için bir kez daha
 //   §3 bayrak KAPALI → ön-seçim YOK (bugünkü davranış)
@@ -33,6 +35,8 @@ const openOrder = (id: string, itemId: string, colorId: string | null): OpenOrde
   }],
 });
 
+const ALL = new Set(["a", "b", "c", "d", "e", "x"]);
+
 describe("producedFor — ön-seçim", () => {
   it("§1 yalnız aynı cari + şube uyumlu + açık statü", () => {
     const list = [
@@ -42,16 +46,38 @@ describe("producedFor — ön-seçim", () => {
       pf({ orderId: "d", branchId: "s2" }),
       pf({ orderId: "e", branchId: "s1" }),
     ];
-    expect(preselectIds(list, "c1", "s1")).toEqual(["a", "e"]);
+    // Şubeli sevkiyat: yalnız TAM aynı şube — şubesiz "a" açık sipariş listesinde çıkmaz (§1b).
+    expect(preselectIds(list, "c1", "s1")).toEqual(["e"]);
     expect(preselectIds(list, "c1", null)).toEqual(["a", "d", "e"]);
     expect(preselectIds(list, undefined, null)).toEqual([]);
+  });
+
+  it("§1b görünmeyen sipariş ön-seçilmez: şubesiz İE siparişi + şubeli sevkiyat; listede dönmeyen", () => {
+    // NEGATİF SONDA: eski gevşek şube kuralı (şubesiz sipariş şubeli sevkiyata uyar) "a"yı seçerdi.
+    expect(preselectIds([pf({ orderId: "a", branchId: null })], "c1", "s1")).toEqual([]);
+    // Listede (300 kesmesi / sunucu süzgeci) dönmeyen sipariş de seçilmez.
+    const list = [pf({ orderId: "a" }), pf({ orderId: "b" })];
+    expect(preselectIds(list, "c1", null, new Set(["b"]))).toEqual(["b"]);
+  });
+
+  it("§2b liste yüklenmeden ön-seçim beklenir; gelince yalnız listedekiler", () => {
+    const apply = vi.fn();
+    const list = [pf({ orderId: "a" }), pf({ orderId: "b" })];
+    const { rerender } = renderHook((p: { returnedIds: Set<string> | undefined }) =>
+      useProducedForPreselect({ enabled: true, open: true, list, sackKey: "s", customerId: "c1", branchId: null, returnedIds: p.returnedIds, apply }),
+      { initialProps: { returnedIds: undefined as Set<string> | undefined } },
+    );
+    expect(apply).not.toHaveBeenCalled();
+    rerender({ returnedIds: new Set(["b"]) });
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(apply).toHaveBeenLastCalledWith(["b"]);
   });
 
   it("§2 bayrak açık: bir kez uygulanır; kaldırılınca geri gelmez; cari değişince yeniden", () => {
     const apply = vi.fn();
     const list = [pf({ orderId: "a" }), pf({ orderId: "x", customerId: "c2" })];
     const { rerender } = renderHook((p: { customerId: string; list: ProducedForOrder[] }) =>
-      useProducedForPreselect({ enabled: true, open: true, list: p.list, sackKey: "s1,s2", customerId: p.customerId, branchId: null, apply }),
+      useProducedForPreselect({ enabled: true, open: true, list: p.list, sackKey: "s1,s2", customerId: p.customerId, branchId: null, returnedIds: ALL, apply }),
       { initialProps: { customerId: "c1", list } },
     );
     expect(apply).toHaveBeenCalledTimes(1);
@@ -67,7 +93,7 @@ describe("producedFor — ön-seçim", () => {
   it("§3 bayrak kapalı: ön-seçim yok", () => {
     const apply = vi.fn();
     renderHook(() =>
-      useProducedForPreselect({ enabled: false, open: true, list: [pf({ orderId: "a" })], sackKey: "s", customerId: "c1", branchId: null, apply }),
+      useProducedForPreselect({ enabled: false, open: true, list: [pf({ orderId: "a" })], sackKey: "s", customerId: "c1", branchId: null, returnedIds: ALL, apply }),
     );
     expect(apply).not.toHaveBeenCalled();
   });

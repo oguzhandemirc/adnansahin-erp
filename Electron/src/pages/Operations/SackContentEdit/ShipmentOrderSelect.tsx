@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, EyeOff, Factory, Loader2, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { InfoHint } from "@/components/ui/info-hint";
 import { cn } from "@/lib/utils";
 import { safeFormat } from "@/lib/format";
-import { sackHubService } from "./service";
+import { openOrdersQuery } from "./openOrdersQuery";
 import { DEFAULT_SORT, nextSort, sortOrderRows, toOrderRow, type SortKey, type SortState } from "./shipmentOrderRows";
 import { notSelectedWarnings, producedForIds } from "./producedFor";
 import type { ProducedForOrder } from "./types";
@@ -31,6 +31,49 @@ interface Props {
    * seçilirse uyarı. Yoksa (eski backend) tablo bugünkü gibi.
    */
   producedFor?: readonly ProducedForOrder[];
+}
+
+/**
+ * Seçili ama tabloda GÖRÜNMEYEN siparişler — kaldırılabilir çipler (inceleme 2026-12-03):
+ * yalnız sayı söylemek operatörün göremediği seçimi kaldırma yolunu kapatıyordu.
+ */
+function HiddenSelectedChips({
+  ids,
+  labelOf,
+  onRemove,
+}: {
+  ids: string[];
+  labelOf: (id: string) => string;
+  onRemove: (id: string) => void;
+}) {
+  return (
+    <div className="mb-2 flex flex-wrap items-center gap-1.5" aria-label="Görünmeyen seçili siparişler">
+      <span className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-500">
+        <EyeOff className="h-3.5 w-3.5 shrink-0" /> Listede görünmeyen seçim
+        <InfoHint text="Süzgeç, arama ya da şube yüzünden tabloda görünmüyor; seçim duruyor ve sevkiyata yazılacak. Kaldırmak için ×." />
+      </span>
+      {ids.map((id) => {
+        const no = labelOf(id);
+        return (
+          <span
+            key={id}
+            data-hidden-selected
+            className="inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 pl-2 pr-0.5 text-xs"
+          >
+            <span className="font-mono">{no}</span>
+            <button
+              type="button"
+              aria-label={`${no} seçimini kaldır`}
+              onClick={() => onRemove(id)}
+              className="flex h-5 w-5 items-center justify-center rounded hover:bg-amber-500/20"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </span>
+        );
+      })}
+    </div>
+  );
 }
 
 /**
@@ -68,19 +111,14 @@ export function ShipmentOrderSelect({ customerId, branchId, selectedIds, onToggl
     setOnlySelected(false);
   }, [customerId, branchId]);
 
-  const q = useQuery({
-    // ⚠️ `debouncedSearch` ANAHTARA girer — girmezse iki farklı terimin sonucu
-    // aynı cache satırını paylaşır ve liste "bazen aramalı, bazen değil" olur.
-    queryKey: ["packing", "open-orders", customerId, branchId ?? null, debouncedSearch],
-    queryFn: () =>
-      sackHubService.listOpenOrders({
-        customerId,
-        branchId: branchId ?? undefined,
-        search: debouncedSearch || undefined,
-      }),
-    staleTime: 15_000,
-  });
+  // Anahtar ve sorgu tek tanımdan — ön-seçim (`useProducedForOrders`) aynısını okur.
+  const q = useQuery(openOrdersQuery(customerId, branchId, debouncedSearch));
   const orders = useMemo(() => q.data?.data ?? [], [q.data]);
+  // Görünmeyen seçimin çipine sipariş no yazabilmek için: bu açılışta görülen her
+  // sipariş + iş emri siparişleri. Yalnız etiket içindir; seçim mantığına girmez.
+  const seenNumbers = useRef(new Map<string, string>());
+  for (const o of orders) seenNumbers.current.set(o.order.id, o.order.orderNumber);
+  for (const p of producedFor ?? []) if (!seenNumbers.current.has(p.orderId)) seenNumbers.current.set(p.orderId, p.orderNumber);
   const allRows = useMemo(() => orders.map((o) => toOrderRow(o)), [orders]);
   const pinned = useMemo(() => producedForIds(producedFor), [producedFor]);
   const overdueCount = allRows.filter((r) => r.overdue).length;
@@ -272,6 +310,9 @@ export function ShipmentOrderSelect({ customerId, branchId, selectedIds, onToggl
   return (
     <div>
       {toolbar}
+      {hiddenSelected.length > 0 && (
+        <HiddenSelectedChips ids={hiddenSelected} labelOf={(id) => seenNumbers.current.get(id) ?? "Sipariş"} onRemove={onToggle} />
+      )}
       {body}
       {orders.length >= SERVER_CAP && (
         <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -288,13 +329,6 @@ export function ShipmentOrderSelect({ customerId, branchId, selectedIds, onToggl
             </li>
           ))}
         </ul>
-      )}
-      {hiddenSelected.length > 0 && (
-        <p className="mt-1.5 flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-500">
-          <EyeOff className="h-3.5 w-3.5 shrink-0" />
-          {hiddenSelected.length} seçili sipariş aramanın dışında kaldı
-          <InfoHint text="Süzgeç ya da arama yüzünden görünmüyor; seçim duruyor ve sevkiyata yazılacak." />
-        </p>
       )}
     </div>
   );

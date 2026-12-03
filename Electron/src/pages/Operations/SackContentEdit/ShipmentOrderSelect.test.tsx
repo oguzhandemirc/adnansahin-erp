@@ -11,8 +11,8 @@ import { renderWithProviders } from "@/test/render";
 //       istemcide süzmek "sonuç yok" YALANI üretir (2026-08-12 dersi).
 //   §2  Sunucu boş dönerse mesaj "bu müşterinin siparişi yok" DEMEZ — arama
 //       terimini söyler (olmayan bir gerçeği bildirmek yasak).
-//   §3  Aramanın dışında kalan SEÇİLİ sipariş sessizce kaybolmaz; şerit sayıyı
-//       söyler ve seçimin durduğunu yazar.
+//   §3  Görünmeyen SEÇİLİ sipariş sessizce kaybolmaz; sipariş no + × çipi ile
+//       gösterilir ve × ile kaldırılabilir (inceleme 2026-12-03).
 //   §4  Müşteri değişince arama SIFIRLANIR (eski terim yeni cariyi boş gösterir).
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -88,15 +88,37 @@ describe("ShipmentOrderSelect — sipariş arama", () => {
     expect(screen.queryByText(/Bu müşterinin açık siparişi yok/i)).toBeNull();
   });
 
-  it("§3 aramanın dışında kalan SEÇİLİ sipariş şeritle söylenir", async () => {
-    // Sunucu yalnız o2'yi döndürüyor; o1 seçili ama listede YOK.
+  it("§3 listede görünmeyen SEÇİLİ sipariş kaldırılabilir çip olarak çıkar; × kaldırır", async () => {
+    // Sunucu yalnız o2'yi döndürüyor; o1 seçili ama listede YOK (ör. şubesiz İE siparişi).
     listOpenOrders.mockResolvedValue({ success: true, data: [order("o2", "SIP-002")] });
+    const onToggle = vi.fn();
     renderWithProviders(
-      <ShipmentOrderSelect customerId="c1" branchId={null} selectedIds={new Set(["o1", "o2"])} onToggle={vi.fn()} />,
+      <ShipmentOrderSelect
+        customerId="c1"
+        branchId="s1"
+        selectedIds={new Set(["o1", "o2"])}
+        onToggle={onToggle}
+        producedFor={[{ orderId: "o1", orderNumber: "SIP-WO", status: "OPEN", customerId: "c1", customerName: "ACME", branchId: null, meters: 10, rollCount: 1, specs: [] }]}
+      />,
     );
     await screen.findByText("SIP-002");
-    const note = await screen.findByText(/aramanın dışında kaldı/i);
-    expect(note.textContent).toMatch(/^1 seçili sipariş/);
+    const chips = document.querySelectorAll("[data-hidden-selected]");
+    // Görünen seçili (o2) çip olmaz; yalnız görünmeyen o1, sipariş no'suyla.
+    expect(chips).toHaveLength(1);
+    expect(chips[0]!.textContent).toContain("SIP-WO");
+    await userEvent.click(screen.getByRole("button", { name: "SIP-WO seçimini kaldır" }));
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(onToggle).toHaveBeenCalledWith("o1");
+  });
+
+  it("§3b her seçim görünürse çip yok (negatif sonda)", async () => {
+    listOpenOrders.mockResolvedValue({ success: true, data: [order("o2", "SIP-002")] });
+    renderWithProviders(
+      <ShipmentOrderSelect customerId="c1" branchId={null} selectedIds={new Set(["o2"])} onToggle={vi.fn()} />,
+    );
+    await screen.findByText("SIP-002");
+    expect(document.querySelectorAll("[data-hidden-selected]")).toHaveLength(0);
+    expect(screen.queryByText(/Listede görünmeyen seçim/)).toBeNull();
   });
 
   it("§4 müşteri değişince arama sıfırlanır", async () => {
@@ -184,14 +206,14 @@ describe("ShipmentOrderSelect — sipariş tablosu", () => {
     expect(cells[2]!.textContent).toBe("—");
   });
 
-  it("§9 'Termini geçmiş' süzgeci; gizlenen seçim şeritle söylenir", async () => {
+  it("§9 'Termini geçmiş' süzgeci; gizlenen seçim çip olarak çıkar", async () => {
     listOpenOrders.mockResolvedValue({ success: true, data });
     renderWithProviders(<ShipmentOrderSelect customerId="c1" branchId={null} selectedIds={new Set(["o1"])} onToggle={vi.fn()} />);
     await screen.findByText("SIP-001");
     await userEvent.click(screen.getByRole("button", { name: /Termini geçmiş \(1\)/ }));
     expect(shownOrderNos()).toEqual(["SIP-002"]);
-    const note = await screen.findByText(/aramanın dışında kaldı/i);
-    expect(note.textContent).toMatch(/^1 seçili sipariş/);
+    const chips = document.querySelectorAll("[data-hidden-selected]");
+    expect([...chips].map((c) => c.textContent)).toEqual(["SIP-001"]);
   });
 
   it("§10 satıra tık seçer; kutuya tık tek kez tetikler", async () => {

@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  clearExportSelection,
   loadExportSelection,
   resolveExportSelection,
   saveExportSelection,
@@ -35,8 +36,12 @@ export interface ExportColumnChoice {
   visibleIds?: string[];
   /** Bugün geçerli seçim (hatırlanan → ekrandakiler). */
   selectedIds: string[];
+  /** Kayıtlı özel seçim var mı? Yoksa seçim ekranı İZLER (ekranda açılan sütun dosyaya girer). */
+  hasSaved: boolean;
   /** Seçimi hatırlar (localStorage). */
   save: (ids: string[]) => void;
+  /** Kayıtlı seçimi siler → ekranı izle kipi. */
+  clear: () => void;
 }
 
 /** Tablo başına hatırlanan seçim. `storageKey` null ise hatırlanmaz (her açılışta ekrandakiler). */
@@ -48,17 +53,22 @@ export function useExportColumnChoice(
   const [version, setVersion] = useState(0);
   const optionsSig = options.map((o) => `${o.id}\u0001${o.label}`).join("\u0002");
   const visibleSig = visibleIds?.join("\u0002") ?? "";
-  const selectedIds = useMemo(
-    () => resolveExportSelection(options, visibleIds, loadExportSelection(storageKey)),
+  const { selectedIds, hasSaved } = useMemo(() => {
+    const stored = loadExportSelection(storageKey);
+    return { selectedIds: resolveExportSelection(options, visibleIds, stored), hasSaved: stored != null };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- imza dizeleri dizilerin içeriğini temsil eder
-    [storageKey, optionsSig, visibleSig, version],
-  );
+  }, [storageKey, optionsSig, visibleSig, version]);
   return {
     options,
     visibleIds,
     selectedIds,
+    hasSaved,
     save: (ids) => {
       saveExportSelection(storageKey, ids);
+      setVersion((v) => v + 1);
+    },
+    clear: () => {
+      clearExportSelection(storageKey);
       setVersion((v) => v + 1);
     },
   };
@@ -73,7 +83,7 @@ export function useTableExportChoice<T>(table: Table<T>, fallbackName?: string):
   );
 }
 
-/** Menü maddesi: "Sütunları seç… (8 / 12)". */
+/** Menü maddesi: "Sütunları seç…" — sayaç "(8 / 12)" YALNIZ kayıtlı özel seçim varken. */
 export function ExportColumnsMenuItem({
   choice,
   onOpen,
@@ -88,9 +98,11 @@ export function ExportColumnsMenuItem({
       onSelect={onOpen}
     >
       <Columns3 className="h-4 w-4 text-muted-foreground" /> Sütunları seç…
-      <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">
-        {choice.selectedIds.length} / {choice.options.length}
-      </span>
+      {choice.hasSaved && (
+        <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">
+          {choice.selectedIds.length} / {choice.options.length}
+        </span>
+      )}
     </DropdownMenuItem>
   );
 }
@@ -149,24 +161,36 @@ export function ExportColumnsDialog({
   onExport: (kind: ExportKind, columnIds: string[]) => unknown;
 }) {
   const [picked, setPicked] = useState<Set<string>>(() => new Set(choice.selectedIds));
+  /**
+   * "Ekranı izle" kipi: Aktar KAYDETMEZ, kayıtlı seçimi SİLER — sonraki indirmeler ekranda
+   * o an ne varsa onu alır (sonradan açılan / kodda eklenen sütun dahil). "Ekrandakiler"e
+   * basınca ya da hiç kayıt yokken açılınca başlar; elle işaret/Tümü özel seçime geçirir.
+   */
+  const [followScreen, setFollowScreen] = useState(!choice.hasSaved && choice.visibleIds != null);
   const [kind, setKind] = useState<ExportKind>(formats[0] ?? "xlsx");
   // Her açılışta hatırlanan seçimden başla (vazgeçilen değişiklik bir sonrakine taşınmaz).
   useEffect(() => {
-    if (open) setPicked(new Set(choice.selectedIds));
+    if (open) {
+      setPicked(new Set(choice.selectedIds));
+      setFollowScreen(!choice.hasSaved && choice.visibleIds != null);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnız açılış anı
   }, [open]);
 
-  const toggle = (id: string, on: boolean) =>
+  const toggle = (id: string, on: boolean) => {
+    setFollowScreen(false);
     setPicked((prev) => {
       const next = new Set(prev);
       if (on) next.add(id);
       else next.delete(id);
       return next;
     });
+  };
   const ordered = choice.options.filter((o) => picked.has(o.id)).map((o) => o.id);
   const submit = () => {
     if (ordered.length === 0) return;
-    choice.save(ordered);
+    if (followScreen) choice.clear();
+    else choice.save(ordered);
     onOpenChange(false);
     void onExport(kind, ordered);
   };
@@ -189,7 +213,10 @@ export function ExportColumnsDialog({
             size="sm"
             variant="outline"
             className="h-7"
-            onClick={() => setPicked(new Set(choice.options.map((o) => o.id)))}
+            onClick={() => {
+              setFollowScreen(false);
+              setPicked(new Set(choice.options.map((o) => o.id)));
+            }}
           >
             Tümü
           </Button>
@@ -197,12 +224,19 @@ export function ExportColumnsDialog({
             <Button
               type="button"
               size="sm"
-              variant="outline"
-              className="h-7"
-              onClick={() => setPicked(new Set(choice.visibleIds))}
+              variant={followScreen ? "secondary" : "outline"}
+              aria-pressed={followScreen}
+              className={cn("h-7", followScreen && "ring-1 ring-border")}
+              onClick={() => {
+                setFollowScreen(true);
+                setPicked(new Set(choice.visibleIds));
+              }}
             >
               Ekrandakiler
             </Button>
+          )}
+          {choice.visibleIds && (
+            <InfoHint text="Ekrandakiler seçiliyken seçim kaydedilmez; dosya her seferinde ekranda görünen sütunları alır." />
           )}
           <span className="ml-auto text-xs tabular-nums text-muted-foreground">
             {ordered.length} / {choice.options.length} sütun

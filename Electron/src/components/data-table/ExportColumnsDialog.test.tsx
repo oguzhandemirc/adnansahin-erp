@@ -113,6 +113,52 @@ describe("Dışa aktarılacak sütunlar", () => {
     expect(idsOf(xlsx)).toEqual(["code", "name"]);
   });
 
+  it("özel seçim kaydedilir; 'Ekrandakiler' + Aktar kaydı SİLER, sonraki Excel ekranı izler (yeni açılan sütun dahil)", async () => {
+    const KEY = "tekserp.exportColumns:t:test-liste";
+    function Harness({ noteVisible }: { noteVisible: boolean }) {
+      const table = useReactTable<Row>({
+        data: [{ id: "1", code: "K", name: "Saten", note: "n" }],
+        columns: COLS,
+        state: { columnVisibility: { note: noteVisible } },
+        meta: { exportKey: "test-liste" },
+        getCoreRowModel: getCoreRowModel(),
+      });
+      return <DataTableExportMenu table={table} exportName="Liste" />;
+    }
+    const user = userEvent.setup();
+    const { rerender } = render(<MemoryRouter><Harness noteVisible={false} /></MemoryRouter>);
+
+    // Kayıt yokken sayaç YOK.
+    await user.click(screen.getByRole("button", { name: /Dışa aktar/ }));
+    expect(screen.getByRole("menuitem", { name: /Sütunları seç/ }).textContent).not.toMatch(/\//);
+    await user.click(screen.getByRole("menuitem", { name: /Sütunları seç/ }));
+    await screen.findByRole("dialog");
+    // Özel seçim: yalnız Kod → kaydedilir, sayaç görünür.
+    await user.click(screen.getByRole("checkbox", { name: "Ad" }));
+    await user.click(screen.getByRole("button", { name: "Aktar" }));
+    await waitFor(() => expect(xlsx).toHaveBeenCalledOnce());
+    expect(JSON.parse(window.localStorage.getItem(KEY) ?? "null")).toEqual(["code"]);
+    await user.click(screen.getByRole("button", { name: /Dışa aktar/ }));
+    expect(screen.getByRole("menuitem", { name: /Sütunları seç/ })).toHaveTextContent("1 / 3");
+
+    // "Ekrandakiler" → Aktar: kayıt silinir, sayaç kalkar.
+    await user.click(screen.getByRole("menuitem", { name: /Sütunları seç/ }));
+    await screen.findByRole("dialog");
+    await user.click(screen.getByRole("button", { name: "Ekrandakiler" }));
+    await user.click(screen.getByRole("button", { name: "Aktar" }));
+    await waitFor(() => expect(xlsx).toHaveBeenCalledTimes(2));
+    expect(idsOf(xlsx)).toEqual(["code", "name"]);
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+
+    // Ekranda "Not" açılır → düz Excel onu da alır (sabit kayıt olsaydı ["code","name"] kalırdı).
+    rerender(<MemoryRouter><Harness noteVisible /></MemoryRouter>);
+    await user.click(screen.getByRole("button", { name: /Dışa aktar/ }));
+    expect(screen.getByRole("menuitem", { name: /Sütunları seç/ }).textContent).not.toMatch(/\//);
+    await user.click(screen.getByRole("menuitem", { name: /^Excel$/ }));
+    await waitFor(() => expect(xlsx).toHaveBeenCalledTimes(3));
+    expect(idsOf(xlsx)).toEqual(["code", "name", "note"]);
+  });
+
   it("0 sütunla Aktar kapalı; Ekrandakiler kısayolu geri getirir", async () => {
     const user = userEvent.setup();
     renderMenu();

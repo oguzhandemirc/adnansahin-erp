@@ -15,10 +15,17 @@ import type { OpenOrder, ProducedForOrder } from "./types";
 
 const CLOSED = new Set(["COMPLETED", "CANCELLED"]);
 
-/** Seçilebilir mi: aynı cari, şube uyumlu (sunucu `assertOrdersBelong` ile aynı kural), açık statü. */
+/**
+ * Sipariş tablosunda GÖRÜNÜR (dolayısıyla operatörce kaldırılabilir) mi: aynı cari,
+ * açık statü, şube açık sipariş ucunun süzgeciyle AYNI — sevkiyat şubeliyse sipariş
+ * şubesi TAM eşit olmalı (uç `branchId` tam eşleşmeyle süzer; şubesiz sipariş o
+ * listede çıkmaz). ⚠️ Sunucunun `assertOrdersBelong` gevşek kuralı (şubesiz sipariş
+ * şubeli sevkiyata girer) burada KULLANILMAZ: görünmeyen siparişi ön-seçmek operatörün
+ * göremediği ve kaldıramadığı bir seçim doğurur (inceleme 2026-12-03).
+ */
 function selectable(p: ProducedForOrder, customerId: string, branchId: string | null): boolean {
   if (p.customerId !== customerId) return false;
-  if (branchId != null && p.branchId != null && p.branchId !== branchId) return false;
+  if (branchId != null && p.branchId !== branchId) return false;
   return !CLOSED.has(p.status);
 }
 
@@ -27,14 +34,20 @@ export function producedForIds(list: readonly ProducedForOrder[] | undefined): S
   return new Set((list ?? []).map((p) => p.orderId));
 }
 
-/** Bayrak açıkken ön-seçilecek siparişler. */
+/**
+ * Bayrak açıkken ön-seçilecek siparişler. `returnedIds` verilirse yalnız açık sipariş
+ * listesinde GERÇEKTEN dönenler (300 kesmesi / sunucu süzgeci) — görünmeyen seçim doğmaz.
+ */
 export function preselectIds(
   list: readonly ProducedForOrder[] | undefined,
   customerId: string | undefined,
   branchId: string | null,
+  returnedIds?: ReadonlySet<string>,
 ): string[] {
   if (!customerId) return [];
-  return (list ?? []).filter((p) => selectable(p, customerId, branchId)).map((p) => p.orderId);
+  return (list ?? [])
+    .filter((p) => selectable(p, customerId, branchId) && (!returnedIds || returnedIds.has(p.orderId)))
+    .map((p) => p.orderId);
 }
 
 /** Toplar BAŞKA müşterinin siparişi için üretildiyse o siparişler (iptal sunucuda zaten dışarıda). */
@@ -85,22 +98,27 @@ export function useProducedForPreselect(args: {
   sackKey: string;
   customerId: string | undefined;
   branchId: string | null;
+  /**
+   * Açık sipariş listesinde dönen kimlikler; `undefined` = liste henüz yüklenmedi →
+   * ön-seçim BEKLER (listeyi görmeden seçmek görünmez seçim doğurabilir).
+   */
+  returnedIds: ReadonlySet<string> | undefined;
   apply: (ids: string[]) => void;
 }): void {
-  const { enabled, open, list, sackKey, customerId, branchId, apply } = args;
+  const { enabled, open, list, sackKey, customerId, branchId, returnedIds, apply } = args;
   const applied = useRef<string | null>(null);
   useEffect(() => {
     if (!open) {
       applied.current = null;
       return;
     }
-    if (!enabled || !list || !customerId) return;
+    if (!enabled || !list || !customerId || !returnedIds) return;
     const key = `${sackKey}|${customerId}|${branchId ?? ""}`;
     if (applied.current === key) return;
     applied.current = key;
-    const ids = preselectIds(list, customerId, branchId);
+    const ids = preselectIds(list, customerId, branchId, returnedIds);
     if (ids.length > 0) apply(ids);
     // `apply` kararlı olmayabilir; anahtar değişmedikçe yeniden uygulanmaz.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, open, list, sackKey, customerId, branchId]);
+  }, [enabled, open, list, sackKey, customerId, branchId, returnedIds]);
 }

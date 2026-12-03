@@ -97,6 +97,28 @@ describe("CreateShipmentDialog — iş emri siparişi", () => {
     expect(checkbox("SIP0109260029").getAttribute("data-state")).toBe("unchecked");
   });
 
+  it("§5 şubesiz İE siparişi + şubeli sevkiyat → ön-seçim YOK, görünmez seçim/çip yok", async () => {
+    prefer.mockReturnValue(true);
+    // Açık sipariş ucu şubeyi TAM eşleşmeyle süzer: şubesiz "wo" listede dönmez.
+    listOpenOrders.mockImplementation((p: { branchId?: string }) =>
+      Promise.resolve({ success: true, data: p.branchId ? [openOrder("old", "SIP0109260029", "2026-09-01T09:00:00.000Z")] : [] }),
+    );
+    previewShipment.mockResolvedValue(preview([pf("wo", "SIP2610260001")]));
+    renderWithProviders(
+      <CreateShipmentDialog
+        sacks={[{ ...sack, branch: { id: "b1", name: "Şube 1", code: null } }]}
+        onOpenChange={vi.fn()}
+        onCreated={vi.fn()}
+      />,
+    );
+    await screen.findByText("SIP0109260029");
+    // Ön-seçim uygulanmış olsaydı "wo" görünmez seçim olarak çipte çıkardı (negatif sonda).
+    await new Promise((r) => setTimeout(r, 50));
+    expect(document.querySelectorAll("[data-hidden-selected]")).toHaveLength(0);
+    expect(screen.queryByText(/Listede görünmeyen seçim/)).toBeNull();
+    expect(checkbox("SIP0109260029").getAttribute("data-state")).toBe("unchecked");
+  });
+
   it("§4 eski backend (alan yok) → bugünkü davranış", async () => {
     prefer.mockReturnValue(true);
     previewShipment.mockResolvedValue(preview());

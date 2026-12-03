@@ -1,9 +1,10 @@
-import type { Dispatch, SetStateAction } from "react";
+import { useMemo, type Dispatch, type SetStateAction } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Factory } from "lucide-react";
 import { Callout } from "@/components/ui/callout";
 import { useShippingPreferWorkOrderOrder } from "@/hooks/usePricingEnabled";
 import { sackHubService } from "./service";
+import { openOrdersQuery } from "./openOrdersQuery";
 import { otherCustomerProducedFor, useProducedForPreselect } from "./producedFor";
 import type { ProducedForOrder } from "./types";
 
@@ -33,7 +34,16 @@ export function useProducedForOrders(args: {
     staleTime: 30_000,
   });
   const list = q.data?.data?.producedForOrders;
-  useProducedForPreselect({ enabled: preferWorkOrderOrder, open, list, sackKey, customerId, branchId, apply: (ids) => setOrderIds((prev) => new Set([...prev, ...ids])) });
+  // Ön-seçim tablonun AYNI (aramasız) açık sipariş listesine bakar — görünmeyen sipariş seçilmez.
+  const listQ = useQuery({
+    ...openOrdersQuery(customerId ?? "", branchId, ""),
+    enabled: open && preferWorkOrderOrder && !!customerId && !!list && list.length > 0,
+  });
+  const returnedIds = useMemo(
+    () => (listQ.data ? new Set((listQ.data.data ?? []).map((o) => o.order.id)) : undefined),
+    [listQ.data],
+  );
+  useProducedForPreselect({ enabled: preferWorkOrderOrder, open, list, sackKey, customerId, branchId, returnedIds, apply: (ids) => setOrderIds((prev) => new Set([...prev, ...ids])) });
   return list;
 }
 

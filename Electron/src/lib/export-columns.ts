@@ -37,6 +37,20 @@ export function saveExportSelection(key: string | null | undefined, ids: string[
 }
 
 /**
+ * Hatırlanan seçimi siler → "ekranı izle" kipine dönülür (inceleme 2026-12-03): sabit
+ * kaydedilen "ekrandakiler" listesi sonradan ekranda açılan / kodda eklenen sütunu
+ * dosyaya almıyordu. Silinemezse sessizce geçer.
+ */
+export function clearExportSelection(key: string | null | undefined): void {
+  if (!key) return;
+  try {
+    window.localStorage.removeItem(STORAGE_PREFIX + key);
+  } catch {
+    /* tercih silinemedi — bir sonraki açılışta eski seçim görünür, indirme düşmez */
+  }
+}
+
+/**
  * Bu indirmede hangi sütunlar? Hatırlanan seçimden bugün hâlâ var olanlar; hiçbiri
  * kalmadıysa ya da seçim yoksa ekrandakiler (`visibleIds`; verilmezse tümü).
  * Sonuç HEP `options` (ekran) sırasındadır — saklanan sıra değil.

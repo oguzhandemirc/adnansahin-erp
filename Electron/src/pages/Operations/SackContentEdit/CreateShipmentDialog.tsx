@@ -191,10 +191,12 @@ export function CreateShipmentDialog({ sacks, onOpenChange, onCreated }: Props) 
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !createMut.isPending && onOpenChange(false)}>
-      {/* Geniş + ekranı dolduran gövde (2026-12-03 kullanıcı isteği): sipariş
-          tablosu 7 sütun taşır. `max-h` verilmez → sekmeye gömülü (scoped)
-          modalın kendi sınırı (`calc(100%-1.5rem)`) ezilmez. */}
-      <DialogContent className="flex h-[90vh] max-w-6xl flex-col overflow-hidden">
+      {/* Geniş (sipariş tablosu 7 sütun) ama yükseklik İÇERİK KADAR: sabit `h-[90vh]`
+          az siparişte altta boşluk bırakıyordu (inceleme 2026-12-03). Üst sınır
+          DialogContent varsayılanıdır (`max-h-[90vh]`, sekmeye gömülüde
+          `calc(100%-1.5rem)`) — burada `max-h` verilmez ki o ezilmesin. Gövde
+          `min-h-0 flex-1` ile kayar, sipariş tablosu kendi `max-h`'ıyla; düğmeler altta. */}
+      <DialogContent className="flex max-w-6xl flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Truck className="h-5 w-5 text-primary" /> Sevkiyat Kur — {rows.length} çuval
