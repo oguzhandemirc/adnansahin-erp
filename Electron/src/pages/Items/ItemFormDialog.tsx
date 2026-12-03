@@ -35,7 +35,7 @@ import { warpSpecService } from "@/pages/WarpSpecs/service";
 import type { WarpSpec } from "@/pages/WarpSpecs/types";
 import { useDevereEnabled } from "@/hooks/usePricingEnabled";
 import { AllowedPropertiesDialog } from "./AllowedPropertiesDialog";
-import { ItemCardTabs } from "./ItemCardTabs";
+import { ITEM_SHIPMENTS_TAB, ItemCardTabs } from "./ItemCardTabs";
 
 import { RecordInfoButton } from "@/components/RecordInfoButton";
 import { SimilarNamesWarning } from "@/components/forms/SimilarNamesWarning";
@@ -59,6 +59,12 @@ export function ItemFormDialog({
   const isEdit = Boolean(initial);
   const [colorsOpen, setColorsOpen] = useState(false);
   const [propsOpen, setPropsOpen] = useState(false);
+  // "Sevkler" sekmesinde ekstre (8 sütun) dar kartta yatay kayıyordu → yalnız o sekmede geniş.
+  // Kart her açılışta "Bilgiler"den başlar (Tabs defaultValue), genişlik de onunla sıfırlanır.
+  const [cardTab, setCardTab] = useState("info");
+  useEffect(() => {
+    if (open) setCardTab("info");
+  }, [open, initial?.id]);
   /** Stok kodunu elle yazma modu — varsayılan KAPALI, kutu hiç çizilmez. */
   const [manualCode, setManualCode] = useState(false);
 
@@ -159,7 +165,7 @@ export function ItemFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className={cardTab === ITEM_SHIPMENTS_TAB ? "max-w-5xl" : "max-w-2xl"}>
         <DialogHeader>
           <div className="flex items-center gap-1.5">
             <DialogTitle>{isEdit ? "Ürünü Düzenle" : "Yeni Ürün"}</DialogTitle>
@@ -191,7 +197,7 @@ export function ItemFormDialog({
           </div>
         )}
 
-        <ItemCardTabs item={initial}>
+        <ItemCardTabs item={initial} onTabChange={setCardTab}>
         <form onSubmit={handleSubmit} className="space-y-3">
           {/* Sıra bilinçli: ÖNCE ad. Stok kodu forma EN ALTA, kapalı bir satır
               olarak alındı (2026-08-17 saha geri bildirimi) — ilk alan olduğu

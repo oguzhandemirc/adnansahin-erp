@@ -51,7 +51,7 @@ vi.mock("@/pages/Items/ItemCustomerColorAliasesPanel", () => ({ ItemCustomerColo
 vi.mock("@/pages/Customers/summary/CustomerSummaryTab", () => ({ CustomerSummaryTab: ({ customerId }: { customerId: string }) => <div data-testid="cari-ozet">özet:{customerId}</div> }));
 import { ProductShipmentStatementPage } from "./ProductShipmentStatementPage";
 import { ItemShipmentsPanel } from "@/pages/Items/ItemShipmentsPanel";
-import { ItemCardTabs } from "@/pages/Items/ItemCardTabs";
+import { ITEM_SHIPMENTS_TAB, ItemCardTabs } from "@/pages/Items/ItemCardTabs";
 import type { Item } from "@/pages/Items/types";
 
 function renderAt(ui: ReactElement, url = "/reports/sales/product-shipment-statement") {
@@ -144,5 +144,16 @@ describe("Kumaş kartı — Sevkler sekmesi", () => {
     renderAt(<ItemCardTabs item={fabric}><div>form</div></ItemCardTabs>, "/items");
     expect(screen.queryByRole("tab", { name: "Sevkler" })).toBeNull();
     expect(screen.getByRole("tab", { name: "Müşteri Kumaş Adları" })).toBeInTheDocument();
+  });
+
+  it("⭐ §7 'Sevkler' sekmesine geçiş diyaloğa bildirilir (kart o sekmede genişler)", async () => {
+    const user = userEvent.setup();
+    const onTabChange = vi.fn();
+    const fabric = { id: "x", name: "Poplin", itemType: "FABRIC", isActive: true, allowedColors: [] } as unknown as Item;
+    renderAt(<ItemCardTabs item={fabric} onTabChange={onTabChange}><div>form</div></ItemCardTabs>, "/items");
+    await user.click(screen.getByRole("tab", { name: "Sevkler" }));
+    expect(onTabChange).toHaveBeenLastCalledWith(ITEM_SHIPMENTS_TAB);
+    await user.click(screen.getByRole("tab", { name: "Bilgiler" }));
+    expect(onTabChange).toHaveBeenLastCalledWith("info");
   });
 });
