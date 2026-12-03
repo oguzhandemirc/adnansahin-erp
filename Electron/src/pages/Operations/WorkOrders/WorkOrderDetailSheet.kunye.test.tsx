@@ -135,12 +135,20 @@ describe("WorkOrderDetailSheet — tekrar yok", () => {
   });
 });
 
+// 2026-12-04 negatif sonda (kırmızı görüldü): Paylaştır satırına eski `open &&` şartı geri konunca Tamamlandı vakası ❌.
 describe("sheetMenuItems — duruma uymayan işlem çizilmez", () => {
   const perms = { has: () => true, hasAny: () => true };
-  it("Tamamlandı: fason kabul, paylaştır, renk/en, parti ekle yok", () => {
+  it("Tamamlandı: fason kabul, renk/en, parti ekle yok; Paylaştır + Sipariş bağla VAR (tam sayfa başlıkla aynı)", () => {
     const items = sheetMenuItems({ ...WO, status: "COMPLETED" } as WorkOrder, false, perms);
-    for (const k of ["fason", "allocate", "color", "width", "batch", "edit"]) expect(items).not.toContain(k);
+    for (const k of ["fason", "color", "width", "batch", "edit"]) expect(items).not.toContain(k);
+    expect(WO.orderLinks?.length ?? 0).toBeGreaterThan(0);
+    expect(items).toContain("allocate");
+    expect(items).toContain("link");
     expect(items).toContain("events");
+  });
+  it.each(["CANCELLED", "SUPERSEDED"])("%s: Sipariş bağla, Fason kabul, Paylaştır yok", (status) => {
+    const items = sheetMenuItems({ ...WO, status } as WorkOrder, false, perms);
+    for (const k of ["link", "fason", "allocate"]) expect(items).not.toContain(k);
   });
   it("Üretimde: fason adımı varsa fason kabul var, yoksa yok", () => {
     expect(sheetMenuItems(WO, true, perms)).toContain("fason");

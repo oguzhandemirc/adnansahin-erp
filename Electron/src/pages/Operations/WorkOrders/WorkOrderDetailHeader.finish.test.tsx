@@ -52,3 +52,29 @@ describe("WorkOrderDetailHeader — tek bitir düğmesi", () => {
     expect(screen.queryByRole("button", { name: /İş emrini bitir/ })).toBeNull();
   });
 });
+
+// 2026-12-04: Sipariş Bağla / Fason Kabul görünürlüğü `work-order-actions` tek kaynağından.
+// Negatif sonda (kırmızı görüldü): başlıkta `showLinkOrder` / `showFasonReceive` koşulu
+// kaldırılınca iptal/devredilmiş vakası ❌.
+describe("WorkOrderDetailHeader — Sipariş Bağla / Fason Kabul", () => {
+  const withFason = (status: WorkOrder["status"]) =>
+    ({ ...wo(status), steps: [{ id: "s1", station: { type: "EXTERNAL" } }] }) as unknown as WorkOrder;
+
+  it.each(["CANCELLED", "SUPERSEDED"] as const)("%s: iki düğme de yok", (status) => {
+    renderWithProviders(<WorkOrderDetailHeader wo={withFason(status)} onBack={() => {}} />);
+    expect(screen.queryByRole("button", { name: /Sipariş Bağla/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Fason Kabul/ })).toBeNull();
+  });
+
+  it("Tamamlandı: Sipariş Bağla BİLEREK açık, Fason Kabul yok (backend açık fason adımı ister)", () => {
+    renderWithProviders(<WorkOrderDetailHeader wo={withFason("COMPLETED")} onBack={() => {}} />);
+    expect(screen.getByRole("button", { name: /Sipariş Bağla/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Fason Kabul/ })).toBeNull();
+  });
+
+  it("Üretimde + fason adımı: ikisi de var", () => {
+    renderWithProviders(<WorkOrderDetailHeader wo={withFason("IN_PROGRESS")} onBack={() => {}} />);
+    expect(screen.getByRole("button", { name: /Sipariş Bağla/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Fason Kabul/ })).toBeInTheDocument();
+  });
+});
