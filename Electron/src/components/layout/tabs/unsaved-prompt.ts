@@ -11,6 +11,7 @@ import { isTabUnsaved, unsavedLabels } from "./unsaved-changes";
  * Soru türleri ve seçenekleri `UnsavedChangesDialog` çizer:
  *  navigate → Yeni sekmede aç (birincil) · Değişiklikleri at ve geç · Vazgeç
  *  leave    → Değişiklikleri at ve geç · Vazgeç   (geri tuşu: yeni sekme anlamsız)
+ *  dismiss  → Değişiklikleri at ve kapat · Formda kal (odaklı)   (form diyaloğunun Esc/İptal/X/dış tık)
  *  close    → Kapat · Vazgeç
  *  logout   → Çıkış yap · Vazgeç
  *  install  → Güncellemeyi şimdi kur · Sonra
@@ -26,7 +27,7 @@ export interface UnsavedTabInfo {
 
 export type UnsavedRequest =
   | { kind: "navigate"; labels: string[] }
-  | { kind: "leave"; labels: string[] }
+  | { kind: "leave" | "dismiss"; labels: string[] }
   | { kind: "close" | "logout" | "install"; tabs: UnsavedTabInfo[] };
 
 interface Pending {

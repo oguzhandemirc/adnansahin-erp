@@ -12,6 +12,7 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@/test/render";
 import { OrderFormDialog } from "./OrderFormDialog";
 import { ORDER_NUMBER_AUTO_PLACEHOLDER } from "./OrderNumberField";
+import { UnsavedChangesDialog } from "@/components/layout/tabs/UnsavedChangesDialog";
 
 vi.mock("@/hooks/usePricingEnabled", () => ({ usePricingEnabled: () => false, useCustomerBranchesEnabled: () => false }));
 vi.mock("@/hooks/usePulseSync", () => ({ usePulseSync: () => false }));
@@ -175,6 +176,63 @@ describe("OrderFormDialog — her kalem ayrı sipariş", () => {
     unmount();
     renderSplit(vi.fn());
     expect(screen.queryByTestId("stub-add-blocked")).toBeNull();
+  });
+});
+
+// Negatif sonda (kırmızı görüldü): `<Dialog onOpenChange={requestClose}>` → `onOpenChange` yapılınca
+// "kirli + Esc" ❌ (onay çıkmadan kapandı); İptal `requestClose(false)` → `onOpenChange(false)` yapılınca "kirli + İptal" ❌.
+describe("OrderFormDialog — kirli formu sormadan kapatmaz", () => {
+  const renderGuard = () => {
+    const onOpenChange = vi.fn();
+    // Sekme kapatma uyarısının tek diyaloğu (TabHost'ta mount) — form kapatma da onu kullanır.
+    renderWithProviders(
+      <>
+        <OrderFormDialog open onOpenChange={onOpenChange} onSubmit={vi.fn() as never} />
+        <UnsavedChangesDialog />
+      </>,
+    );
+    return onOpenChange;
+  };
+  const confirmDialog = () => screen.queryAllByRole("dialog").find((d) => within(d).queryByText("Kaydedilmemiş değişiklikler var")) ?? null;
+
+  it("⭐ temiz form + Esc → onaysız kapanır", async () => {
+    const onOpenChange = renderGuard();
+    await userEvent.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(confirmDialog()).toBeNull();
+  });
+
+  it("⭐ kalem girildi + Esc → onay çıkar, odak 'Formda kal'da; 'Formda kal' → form açık, kapanma çağrısı yok", async () => {
+    const onOpenChange = renderGuard();
+    await userEvent.click(screen.getByRole("button", { name: "stub-satır-gir" }));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(confirmDialog()).not.toBeNull());
+    expect(onOpenChange).not.toHaveBeenCalled();
+    const stay = within(confirmDialog()!).getByRole("button", { name: "Formda kal" });
+    await waitFor(() => expect(stay).toHaveFocus());
+    await userEvent.click(stay);
+    await waitFor(() => expect(confirmDialog()).toBeNull());
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByText("Yeni Sipariş")).toBeInTheDocument();
+    expect(screen.getByTestId("stub-lines")).toHaveTextContent("l1");
+  });
+
+  it("⭐ kirli + İptal → onay; 'Değişiklikleri at ve kapat' → kapanır", async () => {
+    const onOpenChange = renderGuard();
+    await userEvent.click(screen.getByRole("button", { name: "stub-satır-gir" }));
+    await userEvent.click(screen.getByRole("button", { name: "İptal" }));
+    await waitFor(() => expect(confirmDialog()).not.toBeNull());
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await userEvent.click(within(confirmDialog()!).getByRole("button", { name: "Değişiklikleri at ve kapat" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("⭐ kirli + X (Close) → onay çıkar", async () => {
+    const onOpenChange = renderGuard();
+    await userEvent.click(screen.getByRole("button", { name: "stub-satır-gir" }));
+    await userEvent.click(screen.getByRole("button", { name: /close|kapat/i }));
+    await waitFor(() => expect(confirmDialog()).not.toBeNull());
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 });
 

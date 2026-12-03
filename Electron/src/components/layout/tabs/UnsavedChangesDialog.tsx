@@ -33,6 +33,11 @@ function describe(request: UnsavedRequest): { text: string; confirm: string; lis
         text: `${quoted(request.labels)} kaydedilmedi. Geri giderseniz değişiklikler kaybolur.`,
         confirm: "Değişiklikleri at ve geç",
       };
+    case "dismiss":
+      return {
+        text: `${quoted(request.labels)} kaydedilmedi. Formu kapatırsanız değişiklikler kaybolur.`,
+        confirm: "Değişiklikleri at ve kapat",
+      };
     case "close": {
       if (request.tabs.length === 1) {
         const t = request.tabs[0]!;
@@ -112,7 +117,7 @@ export function UnsavedChangesDialog() {
           )}
           <DialogFooter>
             <Button ref={cancelRef} variant="outline" onClick={() => answerUnsavedRequest("cancel")}>
-              {request.kind === "install" ? "Sonra" : "Vazgeç"}
+              {request.kind === "install" ? "Sonra" : request.kind === "dismiss" ? "Formda kal" : "Vazgeç"}
             </Button>
             <Button variant="destructive" onClick={() => answerUnsavedRequest("discard")}>
               {d.confirm}
