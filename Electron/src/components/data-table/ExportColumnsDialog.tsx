@@ -224,9 +224,9 @@ export function ExportColumnsDialog({
             <Button
               type="button"
               size="sm"
-              variant={followScreen ? "secondary" : "outline"}
+              variant="outline"
               aria-pressed={followScreen}
-              className={cn("h-7", followScreen && "ring-1 ring-border")}
+              className={cn("h-7", followScreen && "border-primary bg-primary/10 font-medium text-primary hover:bg-primary/15")}
               onClick={() => {
                 setFollowScreen(true);
                 setPicked(new Set(choice.visibleIds));
