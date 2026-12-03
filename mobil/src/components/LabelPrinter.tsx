@@ -34,6 +34,11 @@ interface Props {
   /** FİRE KAPISI açık geçişi — operatör "fire ama yine de bas" onayını verdi.
    *  Sunucu onaysız fire baskısını 409 SCRAP_LABEL_BLOCKED ile reddeder. */
   confirmScrap?: boolean;
+  /** Kopya adedi — YALNIZ operatörün elle seçtiği "Tekrar bas" adedi (Tambur,
+   *  yazıcı tuşuna basılı tut). Verilmezse `copies` parametresi HİÇ GİTMEZ ve
+   *  backend sistem ayarını (`labelCopies`) basar — kesim/otomatik baskı yolu
+   *  bunu bilerek vermez. Değer işe tetiklendiği an dondurulur. */
+  copies?: number;
   /** Print akışı bittiğinde (başarılı / hatalı) parent state'ini temizler.
    *  `printed` = biten işin topu — parent yalnız HÂLÂ güncel olan slotu
    *  temizlemeli (`cur?.id === printed.id`); baskı uçuştayken slot yeni topa
@@ -59,7 +64,15 @@ interface Props {
  * "Mobil ile Electron'daki etiket farklı" sorunu yapısal olarak çözülür —
  * Electron LabelPreview de iframe ile aynı HTML'i tüketir.
  */
-export function LabelPrinter({ roll, kind, labelContext, confirmScrap, onDone, onResult }: Props) {
+export function LabelPrinter({
+  roll,
+  kind,
+  labelContext,
+  confirmScrap,
+  copies,
+  onDone,
+  onResult,
+}: Props) {
   // SERİ BASKI KUYRUĞU (2026-07-27): eski tek-slot `firedRef` modeli, baskı
   // uçuştayken parent `roll`u A→B değiştirirse B'yi SESSİZCE atlıyordu (bayrak
   // yalnız roll===null'da sıfırlanıyordu) — seri kesim + BT yazıcı akışında
@@ -118,9 +131,10 @@ export function LabelPrinter({ roll, kind, labelContext, confirmScrap, onDone, o
       roll,
       kind,
       labelContext: confirmScrap ? { ...(labelContext ?? {}), confirmScrap: true } : labelContext,
+      copies,
     };
     chainRef.current = chainRef.current.then(async () => {
-      const { roll: jobRoll, kind: jobKind, labelContext: jobContext } = job;
+      const { roll: jobRoll, kind: jobKind, labelContext: jobContext, copies: jobCopies } = job;
       if (!jobRoll.barcode) {
         if (mountedRef.current) {
           Toast.show({
@@ -182,7 +196,7 @@ export function LabelPrinter({ roll, kind, labelContext, confirmScrap, onDone, o
           const native = await labelService.getRollNative(
             jobRoll.id,
             jobKind,
-            jobContext,
+            jobCopies != null ? { ...(jobContext ?? {}), copies: jobCopies } : jobContext,
             rasterEnabledRef.current,
           );
           phase = 'prep'; // fetch bitti — dil doğrulaması ağ hatası DEĞİLDİR
@@ -215,6 +229,7 @@ export function LabelPrinter({ roll, kind, labelContext, confirmScrap, onDone, o
               ...(jobContext?.orderLineId ? { orderLineId: jobContext.orderLineId } : {}),
               ...(jobContext?.customerId ? { customerId: jobContext.customerId } : {}),
               ...(jobContext?.stock ? { stock: "1" } : {}),
+              ...(jobCopies != null ? { copies: String(jobCopies) } : {}),
             },
             responseType: 'text',
             transformResponse: [(d) => d],
@@ -282,7 +297,7 @@ export function LabelPrinter({ roll, kind, labelContext, confirmScrap, onDone, o
         onDoneRef.current(jobRoll); // unmount'ta da — aktif iş kilidi çözülsün
       }
     });
-  }, [roll, kind, labelContext, confirmScrap]);
+  }, [roll, kind, labelContext, confirmScrap, copies]);
 
   return null;
 }

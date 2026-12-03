@@ -216,6 +216,11 @@ export function useMobileRasterEnabled(): boolean {
   return useFeatureFlags().data?.mobileRasterEnabled ?? false;
 }
 
+/** Etiket kopya adedi sistem ayarı (ham; kıskaç `reprintCopies.defaultReprintCopies`). */
+export function useLabelCopiesSetting(): number | undefined {
+  return useFeatureFlags().data?.labelCopies;
+}
+
 /**
  * Fire ("etiketsiz" işaretli) kalitede de OTOMATİK etiket basılsın mı?
  * Default FALSE — bayrak yüklenemese de kapalı kabul edilir, yani fire topa

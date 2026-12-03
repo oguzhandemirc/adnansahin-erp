@@ -535,10 +535,14 @@ export default function TamburScreen() {
   const [scrapPrintConfirm, setScrapPrintConfirm] = useState<{
     roll: Roll;
     kind: 'ROLL_RAW' | 'ROLL_FINISHED' | null;
+    copies?: number;
   } | null>(null);
   /** Aktif baskı işi fire onayı taşıyor mu — sunucu kapısının açık geçişi.
    *  Onaysız gönderilirse backend 409 SCRAP_LABEL_BLOCKED döner (ikinci hat). */
   const [printConfirmScrap, setPrintConfirmScrap] = useState(false);
+  /** Aktif baskı işinin kopya adedi — YALNIZ "tekrar bas" kullanıcı tercihi
+   *  doldurur (WorkOrderOutputPanel); undefined = backend sistem ayarı. */
+  const [printCopies, setPrintCopies] = useState<number | undefined>(undefined);
   /**
    * Tek giriş kapısı: baskı slotunu ve (varsa) tür sabitlemesini birlikte yazar.
    *
@@ -557,7 +561,7 @@ export default function TamburScreen() {
   const startPrint = (
     roll: Roll,
     kind: 'ROLL_RAW' | 'ROLL_FINISHED' | null = null,
-    opts?: { auto?: boolean },
+    opts?: { auto?: boolean; copies?: number },
   ) => {
     if (isSkipLabelRoll(roll)) {
       if (opts?.auto) {
@@ -569,10 +573,15 @@ export default function TamburScreen() {
         });
         return;
       }
-      setScrapPrintConfirm({ roll, kind });
+      setScrapPrintConfirm({ roll, kind, copies: opts?.copies });
       return;
     }
     setPrintKind(kind);
+    // Adet HER slot atamasında yazılır: verilmezse undefined → backend sistem
+    // ayarını basar. Yalnız "tekrar bas" kullanıcı tercihi bunu doldurur; kesim
+    // (mor düğme) ve diğer otomatik yollar `copies` VERMEZ. Önceki işin adedi
+    // yeni bir topa asla sızmaz.
+    setPrintCopies(opts?.copies);
     setActivePrintRoll(roll);
   };
 
@@ -3215,11 +3224,13 @@ export default function TamburScreen() {
         <WorkOrderOutputPanel
           workOrderId={activeJob.stepSummary.workOrderId}
           grades={qualityGrades}
-          onPrint={(r: Roll) => {
+          onPrint={(r: Roll, copies?: number) => {
             // Kayıtlı etiket niyetiyle bas — "Kime?" TEKRAR SORULMAZ (kesim
             // akışlarındaki kuralın aynısı; hedef zaten topun üstünde).
+            // `copies` = kullanıcının tekrar basma tercihi (yoksa undefined →
+            // sistem ayarı, bugünkü davranış).
             setLabelContext(undefined);
-            startPrint(r, printKindForRoll(r));
+            startPrint(r, printKindForRoll(r), { copies });
           }}
           onUndo={(r: Roll) => setPanelUndoTarget(r)}
         />
@@ -4827,6 +4838,7 @@ export default function TamburScreen() {
                   // onaysız fire baskısını 409 ile reddeder.
                   setPrintConfirmScrap(true);
                   setPrintKind(job.kind);
+                  setPrintCopies(job.copies);
                   setActivePrintRoll(job.roll);
                 }}
               >
@@ -4909,6 +4921,7 @@ export default function TamburScreen() {
         }
         labelContext={labelContext}
         confirmScrap={printConfirmScrap}
+        copies={printCopies}
         onDone={(printed) => {
           // Yalnız HÂLÂ güncel slotu temizle: baskı uçuştayken slota yeni top
           // (B) atandıysa onun işi kuyruktadır — A'nın bitişi B'yi ezmesin.
@@ -4917,6 +4930,7 @@ export default function TamburScreen() {
             setPrintKind(null);
             setLabelContext(undefined);
             setPrintConfirmScrap(false);
+            setPrintCopies(undefined);
           }
         }}
       />
