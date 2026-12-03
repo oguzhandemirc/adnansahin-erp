@@ -120,6 +120,7 @@ import {
   SACK_ABSENT_STATUSES,
   sackBlockMessage,
 } from "./helpers/sack-invariants.helper";
+import { PRESENT_ROLL_WHERE } from "./helpers/sack-content-totals.helper";
 import {
   clearSackTagsOnDispatchTx,
   restoreSackTagsOnUndoDispatchTx,
@@ -2925,8 +2926,11 @@ export class ShippingService {
     customerId: string; customerName: string; branchId: string | null;
     meters: number; rollCount: number; specs: { itemId: string; colorId: string | null }[];
   }[]> {
+    // Yalnız fiziksel olarak çuvalda duran top (hayalet — kartela/tambur/fason/fire/iptal —
+    // rozet metresine girmez; çuval listesi ve irsaliyeyle aynı yüklem `PRESENT_ROLL_WHERE`).
+    // `select` iş emri bağının üç yolu + rozetin bastığı spec/metreyle sınırlı.
     const rolls = await prisma.roll.findMany({
-      where: { sackId: { in: sackIds } },
+      where: { sackId: { in: sackIds }, ...PRESENT_ROLL_WHERE },
       select: { id: true, itemId: true, colorId: true, currentQty: true, ...ROLL_WORK_ORDER_SELECT },
     });
     if (rolls.length === 0) return [];
@@ -2961,9 +2965,13 @@ export class ShippingService {
   /**
    * Sevkiyat kurulum ÖNİZLEMESİ (salt-okunur): çuval içerik dökümü + seçili siparişlere
    * hesaplanan tahsis + fazla/eşleşmeyen/mükerrer UYARILARI. DB'ye hiçbir şey yazmaz.
+   *
+   * `includeProducedFor` (2026-12-03): `false` → `producedForOrders` hesaplanmaz, `[]` döner
+   * (iki sorgu + üç ilişki birleşimi atlanır; tablet alanı hiç okumuyor). Varsayılan `true`
+   * = bugünkü davranış — sahadaki panel (≤ 1.3.26) alanı göndermeden rozet bekliyor.
    */
   async previewCreateShipment(
-    data: { sackIds: string[]; customerId?: string | null; branchId?: string | null; orderIds?: string[] }
+    data: { sackIds: string[]; customerId?: string | null; branchId?: string | null; orderIds?: string[]; includeProducedFor?: boolean }
   ): Promise<ApiResponse<unknown>> {
     const sackIds = [...new Set(data.sackIds)];
     if (sackIds.length === 0) {
@@ -3054,7 +3062,7 @@ export class ShippingService {
          * döner (panel rozet/sıra/uyarı için); tahsise etkisi yalnız `shipping.preferWorkOrderOrder`
          * açıkken. Eski istemci alanı yok sayar.
          */
-        producedForOrders: await this.loadProducedForOrdersSummary(sackIds),
+        producedForOrders: data.includeProducedFor === false ? [] : await this.loadProducedForOrdersSummary(sackIds),
         totals: { totalMeters: Number(totalMeters), sackCount: sacks.length, surplusMeters: Math.max(0, surplusMeters) },
       },
     };

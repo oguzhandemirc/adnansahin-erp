@@ -218,6 +218,8 @@ const previewShipmentSchema = z.object({
   customerId: z.string().uuid("Geçersiz müşteri ID").nullable().optional(),
   branchId: z.string().uuid("Geçersiz şube ID").nullable().optional(),
   orderIds: z.array(z.string().uuid("Geçersiz sipariş ID")).optional(),
+  // Opsiyonel (2026-12-03): `false` → `producedForOrders` hesaplanmaz (tablet). Yok = true (eski panel).
+  includeProducedFor: z.boolean().optional(),
 });
 const sackIdsSchema = z.object({ sackIds: z.array(z.string().uuid("Geçersiz çuval ID")).min(1, "Çuval seçilmeli").max(500) });
 const removeShipmentSackSchema = z.object({ sackId: z.string().uuid("Geçersiz çuval ID") });
@@ -651,7 +653,7 @@ export class ShippingController {
   previewCreateShipment = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const body = previewShipmentSchema.parse(req.body);
-      const result = await this.service.previewCreateShipment({ sackIds: body.sackIds, customerId: body.customerId ?? null, branchId: body.branchId ?? null, orderIds: body.orderIds });
+      const result = await this.service.previewCreateShipment({ sackIds: body.sackIds, customerId: body.customerId ?? null, branchId: body.branchId ?? null, orderIds: body.orderIds, includeProducedFor: body.includeProducedFor });
       res.status(200).json(result);
     } catch (e) { next(e); }
   };
