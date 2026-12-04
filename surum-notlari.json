@@ -17,6 +17,30 @@
   ],
   "yayinlar": [
     {
+      "id": "2026-12-04d",
+      "baslik": "Bildirim sesi; Windows bildirimine tıklayınca kayıt açılır",
+      "surumler": {
+        "panel": "1.3.31"
+      },
+      "maddeler": [
+        {
+          "kapsam": "panel",
+          "tip": "yeni",
+          "metin": "Yeni bildirim geldiğinde kısa bir ses çalar. Genel Ayarlar → Bu Bilgisayar → Bildirim Sesi'nden kapatılabilir."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "duzeltme",
+          "metin": "Windows'un köşesindeki bildirime (Eylem Merkezi'nden de) tıklayınca ilgili kayıt açılır; eskiden yalnız kapanıyordu."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Açılacak kaydı olmayan bildirime tıklayınca pencere kapanmaz, bildirim yalnız okundu olur."
+        }
+      ]
+    },
+    {
       "id": "2026-12-04c",
       "baslik": "Siparişler sipariş tarihine göre süzülür",
       "surumler": {
