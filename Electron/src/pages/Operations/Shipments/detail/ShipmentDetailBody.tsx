@@ -4,6 +4,7 @@ import { Package, SearchX } from "lucide-react";
 import type { ShipmentDetail } from "../types";
 import { ShipmentDetailMeta } from "./ShipmentDetailMeta";
 import { ShipmentDetailToolbar } from "./ShipmentDetailToolbar";
+import { ShipmentDetailTotalsBar } from "./ShipmentDetailTotalsBar";
 import { SackRow } from "./SackRow";
 import { useShipmentDetailFilter } from "./useShipmentDetailFilter";
 
@@ -46,7 +47,8 @@ export function ShipmentDetailBody({ d }: { d: ShipmentDetail }) {
   const noSacks = d.sacks.length === 0;
 
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col px-6 py-4">
+    // Tam genişlik (eski `max-w-6xl` geniş ekranda iki yanda boşluk bırakıyordu).
+    <div className="flex min-h-0 w-full flex-1 flex-col px-4 py-3">
       <ShipmentDetailMeta d={d} />
 
       {noSacks ? (
@@ -92,6 +94,7 @@ export function ShipmentDetailBody({ d }: { d: ShipmentDetail }) {
               </div>
             </div>
           )}
+          <ShipmentDetailTotalsBar totals={f.totals} all={f.allTotals} isFiltering={f.isFiltering} />
         </div>
       )}
     </div>

@@ -6,6 +6,7 @@ import { compareRolls, type RollSortField } from "../roll-search";
 import type { RollSort } from "./useShipmentDetailFilter";
 import type { ShipmentDetailRoll, ShipmentDetailSack, SackProductSummary } from "../types";
 import { ReturnedRollBadge } from "../ReturnedRollBadge";
+import { summarizeSacks } from "./filteredTotals";
 
 const num = (v: number | null | undefined) => formatNumber(v, 1);
 
@@ -90,6 +91,8 @@ export function SackRow({
     [rolls, sortField, sortDir],
   );
   const hint = summaryHint(sack.productSummary);
+  // Görünen (filtreden geçen) topların brüt metresi — top sayısıyla aynı küme.
+  const meters = useMemo(() => summarizeSacks([{ sack, rolls }]).meters, [sack, rolls]);
 
   return (
     <div className="rounded-md border bg-card">
@@ -108,7 +111,8 @@ export function SackRow({
         <span className="shrink-0 font-semibold">{sack.seqLabel ?? `Çuval #${sack.seq}`}</span>
         <span className="shrink-0 font-mono text-sm text-muted-foreground">{sack.sackNo}</span>
         <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-          {sack.weightKg != null ? `${num(sack.weightKg)} kg` : "tartılmadı"} · {rolls.length} top
+          {sack.weightKg != null ? `${num(sack.weightKg)} kg` : "tartılmadı"} · {rolls.length} top ·{" "}
+          {num(meters)} m
           {sack.returnedCount > 0 && (
             <span className="text-amber-700 dark:text-amber-400"> · {sack.returnedCount} iade</span>
           )}

@@ -5,6 +5,7 @@ import { Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PermissionGate } from "@/components/PermissionGate";
+import { cn } from "@/lib/utils";
 import { useShipmentManualSackCountEnabled } from "@/hooks/usePricingEnabled";
 import { shipmentService } from "./service";
 
@@ -30,6 +31,7 @@ export function ManualSackCountEditor({
   systemCount,
   value,
   onSaved,
+  compact = false,
 }: {
   shipmentId: string;
   /** Sistemin saydığı çuval KAYDI adedi — karşılaştırma için gösterilir. */
@@ -37,6 +39,8 @@ export function ManualSackCountEditor({
   /** Kayıtlı beyan (null = beyan yok). */
   value: number | null;
   onSaved?: () => void;
+  /** Tek satır (sevkiyat detayının kompakt künyesi): açıklama metni baloncuğa iner. */
+  compact?: boolean;
 }) {
   const enabled = useShipmentManualSackCountEnabled();
   const qc = useQueryClient();
@@ -55,12 +59,20 @@ export function ManualSackCountEditor({
     onSuccess: () => {
       toast.success(parsed == null ? "Çuval adedi beyanı kaldırıldı." : "Çuval adedi kaydedildi.");
       void qc.invalidateQueries({ queryKey: ["shipment", shipmentId] });
+      // Tam-sayfa detay ve irsaliye modalı bu anahtardan okur; tazelenmezse kayıttan
+      // sonra `value` eski kalır ve "Kaydet" etkin görünmeye devam ederdi.
+      void qc.invalidateQueries({ queryKey: ["shipment-detail", shipmentId] });
       void qc.invalidateQueries({ queryKey: ["shipments"] });
       onSaved?.();
     },
   });
 
   if (!enabled) return null;
+
+  const onSave = () => mut.mutate();
+  if (compact) {
+    return <CompactSackCount {...{ text, onText: setText, systemCount, invalid: gecersiz, dirty, onSave }} pending={mut.isPending} />;
+  }
 
   return (
     <div className="space-y-1.5">
@@ -98,6 +110,62 @@ export function ManualSackCountEditor({
           Boş bırakılırsa belgede yalnız sistemin saydığı rakam çıkar.
         </p>
       )}
+    </div>
+  );
+}
+
+/** Tek satırlık hâl (sevkiyat detayının kompakt özeti); açıklama metni baloncukta. */
+function CompactSackCount({
+  text,
+  onText,
+  systemCount,
+  invalid,
+  dirty,
+  pending,
+  onSave,
+}: {
+  text: string;
+  onText: (v: string) => void;
+  systemCount: number;
+  invalid: boolean;
+  dirty: boolean;
+  pending: boolean;
+  onSave: () => void;
+}) {
+  return (
+    <div
+      className="flex shrink-0 items-center gap-1.5 text-xs"
+      title="Araca fiilen yüklenen çuval adedi. Boş bırakılırsa belgede yalnız sistemin saydığı rakam çıkar."
+    >
+      <Package className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+      <span className="text-muted-foreground">Araca yüklenen çuval</span>
+      <Input
+        value={text}
+        onChange={(e) => onText(e.target.value.replace(/[^\d]/g, ""))}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && dirty && !pending) onSave();
+        }}
+        placeholder={String(systemCount)}
+        inputMode="numeric"
+        className={cn("h-8 w-16 text-xs", invalid && "border-destructive")}
+        aria-label="Araca yüklenen çuval adedi"
+        aria-invalid={invalid || undefined}
+      />
+      <span className="text-muted-foreground">
+        sistemde <b className="font-mono">{systemCount}</b>
+      </span>
+      <PermissionGate permission="shipping:write">
+        <Button
+          size="sm"
+          variant={dirty ? "default" : "outline"}
+          className="h-8 px-2.5 text-xs"
+          disabled={!dirty || pending}
+          onClick={onSave}
+        >
+          Kaydet
+        </Button>
+      </PermissionGate>
+      {invalid && <span className="text-destructive">1–9999 arası</span>}
     </div>
   );
 }

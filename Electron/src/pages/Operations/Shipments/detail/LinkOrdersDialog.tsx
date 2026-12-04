@@ -44,7 +44,7 @@ export function LinkOrdersAction({ d }: { d: ShipmentDetail }) {
   if (!canLinkOrders(d)) return null;
   return (
     <PermissionGate permission="shipping:write">
-      <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => setOpen(true)}>
+      <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 px-2 text-xs" onClick={() => setOpen(true)}>
         <Link2 className="h-3.5 w-3.5" /> Siparişe bağla
       </Button>
       {open && <LinkOrdersDialog d={d} open={open} onOpenChange={setOpen} />}
