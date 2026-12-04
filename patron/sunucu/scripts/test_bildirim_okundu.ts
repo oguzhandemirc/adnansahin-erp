@@ -6,12 +6,16 @@
 //   §2 tümü: yalnız kendi okunmamışları (atlanan hariç) · tekrar 0 · başka hesabınki okunmamış kalır.
 //   §3 köprü: telefonda okunan fabrika teslimi köprü yanıtında fabrikaya döner (`okunanlar`) · panelde (fabrikada)
 //      okunan teslim telefonda okunmuş görünür (liste `okunma` dolu, sayaç düşer).
+//   §4 push rozeti (2026-12-04): gönderimde Expo `badge` = alıcının okunmamış sayısı, liste sayacıyla AYNI koşul.
 // NEGATİF SONDA (2026-11-17, dosya DIŞI, geri alındı, md5 aynı): tek okundu claim'inden `readAt: null` kaldırıldı → 1 ❌ (§1c);
 // claim'den `accountId` kaldırıldı → 3 ❌ (§1e/§1f); okunmamış koşulundan `ATLANDI` hariç kaldırıldı → 2 ❌ (§2a/§2b).
 // Koşum: npx tsx scripts/run-all-tests.ts bildirim_okundu   (kendi *_test DB'si)
 // =============================================================================
 import { randomUUID } from "node:crypto";
 import { withTesis } from "../src/lib/tenant";
+import { RecordingTransport } from "../src/push/transports";
+import { deliverDue } from "../src/services/notification-sender";
+import { ayar, ayarYaz, cihazKaydet } from "./lib/bildirim-fikstur";
 import { api, hesapKur, imzali, kontrol, ortamKur, sonuc, temizleTesis, tesisKur, type Ortam, type TestHesabi, type TestKurulumu } from "./lib/test-ortam";
 
 interface Liste { kayitlar: { id: string; okunma?: string | null }[]; okunmamis?: number }
@@ -93,6 +97,31 @@ async function kopru(o: Ortam, k: TestKurulumu, a: TestHesabi): Promise<void> {
   kontrol("§3c panelde okunan → telefonda okunmuş (an korunur, sayaç düşer)", l.kayitlar.find((x) => x.id === n2)?.okunma === panel && l.okunmamis === once - 1, JSON.stringify(l.okunmamis));
 }
 
+async function rozet(o: Ortam, tesisId: string): Promise<void> {
+  console.log("\n§4 push rozeti = okunmamış sayısı (liste sayacıyla aynı koşul)");
+  const h = await hesapKur(o, tesisId, ["bulut:ozet:oku", "bulut:siparis:oku"]);
+  await ayarYaz(o, h, ayar());
+  await cihazKaydet(o, h);
+  const okunan = await satirEkle(o, h);
+  await oku(o, h, okunan);
+  await satirEkle(o, h, { status: "ATLANDI" });
+  await satirEkle(o, h);
+  const kuyruk = async (key: string) =>
+    withTesis(o.goc, { tesisId }, (tx) => tx.notification.create({ data: { tesisId, accountId: h.accountId, kind: "geciken-siparis", dedupKey: key, title: "Bekçi", body: "Bekçi", nextAttemptAt: new Date(o.saat.simdi()) } }));
+  await kuyruk(`rozet:${randomUUID()}`);
+  const t = new RecordingTransport();
+  await deliverDue(o.ctx, t, tesisId, o.saat.simdi());
+  const gonderilen = t.sent.map((s) => s.msg.badge);
+  const sayac = (await liste(o, h)).okunmamis;
+  // Okunmamış: elle eklenen 1 GONDERILDI + gönderilen satırın kendisi = 2 (okunan ve atlanan sayılmaz).
+  kontrol("§4a ⭐ gönderimde `badge` = okunmamış (okunan + atlanan hariç, gönderilen dahil) = liste sayacı", gonderilen.length === 1 && gonderilen[0] === 2 && sayac === 2, `${JSON.stringify(gonderilen)} sayac=${sayac}`);
+  await tumu(o, h);
+  await kuyruk(`rozet:${randomUUID()}`);
+  const t2 = new RecordingTransport();
+  await deliverDue(o.ctx, t2, tesisId, o.saat.simdi());
+  kontrol("§4b hepsi okununca sonraki gönderimde rozet yalnız yeni satır (1)", t2.sent.length === 1 && t2.sent[0]!.msg.badge === 1, JSON.stringify(t2.sent.map((s) => s.msg.badge)));
+}
+
 async function main(): Promise<void> {
   const o = await ortamKur({ BILDIRIM_KIPI: "sahte" });
   const k = await tesisKur(o, { ad: "Bekçi Bildirim Okundu" });
@@ -102,6 +131,7 @@ async function main(): Promise<void> {
     await tek(o, a, b);
     await hepsi(o, a, b);
     await kopru(o, k, a);
+    await rozet(o, k.tesisId);
   } finally {
     await temizleTesis(o, k.tesisId);
     await o.kapat();

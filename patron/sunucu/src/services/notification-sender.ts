@@ -12,7 +12,7 @@ import type { PushOutcome, PushTransport } from "../push/transports";
 import type { CloudContext } from "./context";
 import { ruleVerdict } from "./notification-events";
 import { RECEIPT_DELAY_MS } from "./notification-receipts";
-import { loadFacilitySettings, resolveSettings } from "./notification-settings.service";
+import { loadFacilitySettings, resolveSettings, unreadWhereFor } from "./notification-settings.service";
 
 export const MAX_ATTEMPTS = 5;
 /** Gönderim anında okunmuş satırın son durumu: `ATLANDI` + bu neden ("okundu — gönderilmedi"). */
@@ -44,7 +44,7 @@ export interface DeliveryTotals {
 type Decision =
   | { readonly kind: "ATLA"; readonly reason: string }
   | { readonly kind: "ERTELE"; readonly until: Date }
-  | { readonly kind: "GONDER"; readonly devices: readonly { id: string; platform: DevicePlatform; token: string }[] };
+  | { readonly kind: "GONDER"; readonly devices: readonly { id: string; platform: DevicePlatform; token: string }[]; readonly badge: number };
 
 async function claim(ctx: CloudContext, tesisId: string, nowMs: number, until: Date): Promise<Claimed[]> {
   const now = new Date(nowMs);
@@ -82,7 +82,9 @@ async function decide(ctx: CloudContext, tesisId: string, n: Claimed, nowMs: num
     if (quiet !== null) return { kind: "ERTELE", until: new Date(quiet) };
     const devices = await tx.pushDevice.findMany({ where: { tesisId, accountId: n.account_id, active: true }, select: { id: true, platform: true, token: true }, orderBy: { id: "asc" } });
     if (devices.length === 0) return { kind: "ATLA", reason: "CIHAZ_YOK" };
-    return { kind: "GONDER", devices };
+    // Simge rozeti: alıcının o anki okunmamış sayısı (bu satır dahil) — liste sayacıyla AYNI koşul.
+    const badge = await tx.notification.count({ where: unreadWhereFor(tesisId, n.account_id) });
+    return { kind: "GONDER", devices, badge };
   });
 }
 
@@ -93,12 +95,12 @@ async function finish(ctx: CloudContext, claimOf: { tesisId: string; id: string;
   return r.count === 1;
 }
 
-async function sendAll(transport: PushTransport, tesisId: string, n: Claimed, devices: readonly { id: string; platform: DevicePlatform; token: string }[]) {
+async function sendAll(transport: PushTransport, tesisId: string, n: Claimed, { devices, badge }: Extract<Decision, { kind: "GONDER" }>) {
   const results: { id: string; outcome: PushOutcome }[] = [];
   for (const d of devices) {
     let outcome: PushOutcome;
     try {
-      outcome = await transport.send({ platform: d.platform, token: d.token }, { id: n.id, title: n.title, body: n.body, route: n.route, tesisId, kind: n.kind });
+      outcome = await transport.send({ platform: d.platform, token: d.token }, { id: n.id, title: n.title, body: n.body, route: n.route, tesisId, kind: n.kind, badge });
     } catch {
       outcome = { kind: "GECICI", code: "TASIYICI_HATASI" };
     }
@@ -122,7 +124,7 @@ export async function deliverDue(ctx: CloudContext, transport: PushTransport, te
       if (await finish(ctx, mine, { status: "BEKLIYOR", nextAttemptAt: d.until, attempts: Math.max(0, n.attempts - 1) })) t.deferred++;
       continue;
     }
-    const results = await sendAll(transport, tesisId, n, d.devices);
+    const results = await sendAll(transport, tesisId, n, d);
     const invalid = results.filter((r) => r.outcome.kind === "GECERSIZ_CIHAZ").map((r) => r.id);
     if (invalid.length > 0) await withTesis(ctx.app, { tesisId }, (tx) => tx.pushDevice.updateMany({ where: { tesisId, id: { in: invalid }, active: true }, data: { active: false } }));
     const deliveries = results.map((r) => ({ cihazId: r.id, sonuc: r.outcome.kind === "OK" ? "OK" : `${r.outcome.kind}:${r.outcome.code}`, ...(r.outcome.kind === "OK" && r.outcome.ticket ? { bilet: r.outcome.ticket } : {}) }));
