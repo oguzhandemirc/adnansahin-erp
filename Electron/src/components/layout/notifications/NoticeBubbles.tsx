@@ -31,20 +31,22 @@ function useAnchorPosition(anchorRef: RefObject<HTMLElement | null>, active: boo
   return pos;
 }
 
-function BubbleFrame({ onGone, onClose, children }: { onGone: () => void; onClose: () => void; children: ReactNode }) {
+function BubbleFrame({ onGone, onClose, read = false, children }: { onGone: () => void; onClose: () => void; read?: boolean; children: ReactNode }) {
   const { leaving, onMouseEnter, onMouseLeave } = useAutoDismiss(onGone);
   return (
     <div
       data-testid="bildirim-baloncugu"
       data-leaving={leaving || undefined}
+      data-read={read || undefined}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       className={cn(
-        "notice-bubble pointer-events-auto relative overflow-hidden rounded-lg border border-primary/30 bg-popover text-popover-foreground shadow-lg",
+        "notice-bubble pointer-events-auto relative overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg",
+        read ? "border-border" : "border-primary/30",
         leaving && "notice-bubble-leaving",
       )}
     >
-      <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-primary" />
+      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", read ? "bg-muted-foreground/30" : "bg-primary")} />
       {children}
       <button
         type="button"
@@ -63,14 +65,20 @@ const BODY_BUTTON =
   "flex w-full gap-2.5 py-2.5 pl-3.5 pr-9 text-left transition-colors hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none";
 
 function ItemBubble({ item, onOpen, onDismiss }: { item: InboxItem; onOpen: (i: InboxItem) => void; onDismiss: (id: string) => void }) {
+  const read = item.readAt !== null;
   return (
-    <BubbleFrame onGone={() => onDismiss(item.id)} onClose={() => onDismiss(item.id)}>
+    <BubbleFrame onGone={() => onDismiss(item.id)} onClose={() => onDismiss(item.id)} read={read}>
       <button type="button" className={BODY_BUTTON} onClick={() => onOpen(item)}>
-        <span className="notice-bubble-icon mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+        <span
+          className={cn(
+            "notice-bubble-icon mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full",
+            read ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary",
+          )}
+        >
           <Bell className="h-3.5 w-3.5" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold">{item.title}</span>
+          <span className={cn("block truncate text-sm", read ? "font-medium text-foreground/90" : "font-semibold")}>{item.title}</span>
           <span className="mt-0.5 line-clamp-2 break-words text-xs text-muted-foreground">{item.body}</span>
         </span>
       </button>

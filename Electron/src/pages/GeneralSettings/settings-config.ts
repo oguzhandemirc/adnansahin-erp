@@ -12,6 +12,7 @@ import {
   Scale,
   ScanLine,
   Server,
+  Volume2,
   Clock,
   Tags,
   Layers,
@@ -267,6 +268,7 @@ export type CategoryKind =
   | "printer"
   | "scale"
   | "scanner"
+  | "notice-sound"
   | "server"
   | "company"
   | "session"
@@ -1759,7 +1761,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     permissionAny: [SETTINGS_ADMIN_PERMISSION, "settings:devices"],
   },
   // ═══════════════════════════════════════════════════════════════════════════
-  // BU BİLGİSAYAR — dört YEREL kategori (2026-09-04: alt sekmeler raya taşındı)
+  // BU BİLGİSAYAR — YEREL kategoriler (2026-09-04: alt sekmeler raya taşındı; 2026-12-04: + Bildirim Sesi)
   // ═══════════════════════════════════════════════════════════════════════════
   // Dördünün ORTAK ölçütü: sunucuya HİÇBİR ŞEY yazmazlar. Yazıcı/kantar/tabanca
   // `machine-config` taslağına (`useDeviceDraft`), sunucu adresi `localStorage`a
@@ -1807,6 +1809,17 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
       "barkod qr tabanca okuyucu scanner wedge klavye usb bluetooth her yerde okut terminator enter tab " +
       "hassasiyet burst test bu bilgisayar yerel workstation",
     kind: "scanner",
+    section: "workstation",
+    permissionAny: [SETTINGS_ADMIN_PERMISSION, WORKSTATION_PERMISSION],
+  },
+  {
+    // 2026-12-04: hoparlör makineye ait → ses kullanıcıya değil bu bilgisayara bağlı (`machine-config`).
+    id: "notice-sound",
+    label: "Bildirim Sesi",
+    icon: Volume2,
+    description: "Yeni bildirim baloncuğu çıktığında kısa ses — bu bilgisayara özeldir.",
+    keywords: "bildirim ses sesi zil uyarı ding baloncuk hoparlör sessiz aç kapa bu bilgisayar yerel workstation",
+    kind: "notice-sound",
     section: "workstation",
     permissionAny: [SETTINGS_ADMIN_PERMISSION, WORKSTATION_PERMISSION],
   },

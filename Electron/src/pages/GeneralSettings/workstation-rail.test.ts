@@ -70,20 +70,20 @@ const ALL = () => true;
 
 describe("§0 körlük zemini", () => {
   it("bölüm DOLU ve kategoriler okunabildi", () => {
-    expect(local().length).toBe(4);
+    expect(local().length).toBe(5);
     expect(SHELL_SRC.length).toBeGreaterThan(2000);
     expect(HUB_SRC.length).toBeGreaterThan(2000);
   });
 });
 
 describe("§1 yerleşim — dört kategori, iç içe sekme yok", () => {
-  it("⭐ 'Bu Bilgisayar' bölümü tam olarak dört yerel kategori", () => {
-    expect(local().map((c) => c.id)).toEqual(["printer", "scale", "scanner", "server"]);
+  it("⭐ 'Bu Bilgisayar' bölümü tam olarak beş yerel kategori (2026-12-04: + Bildirim Sesi)", () => {
+    expect(local().map((c) => c.id)).toEqual(["printer", "scale", "scanner", "notice-sound", "server"]);
   });
 
   it("⭐ her kategorinin KENDİ `kind`i var (tek gövde + alt sekme değil)", () => {
     const kinds = local().map((c) => c.kind);
-    expect(kinds).toEqual(["printer", "scale", "scanner", "server"]);
+    expect(kinds).toEqual(["printer", "scale", "scanner", "notice-sound", "server"]);
     expect(new Set(kinds).size).toBe(kinds.length);
   });
 
@@ -110,6 +110,7 @@ describe("§1 yerleşim — dört kategori, iç içe sekme yok", () => {
       "printer",
       "scale",
       "scanner",
+      "notice-sound",
       "server",
     ]);
   });
@@ -131,7 +132,7 @@ describe("§2 izin hizası — dar izin bölümün İÇİNDE kalır", () => {
 
   it("⭐ dar izinli personel sistem-geneli HİÇBİR kategoriyi görmüyor", () => {
     const ids = visibleSettingsCategories(NARROW, undefined, true).map((c) => c.id);
-    expect(ids).toEqual(["printer", "scale", "scanner", "server"]);
+    expect(ids).toEqual(["printer", "scale", "scanner", "notice-sound", "server"]);
   });
 
   it("`admin:settings` dördünü DE görmeye devam ediyor (daralma yok)", () => {
@@ -211,11 +212,12 @@ describe("§5 çizim dalı — katalogdaki her `kind` kabukta çiziliyor", () =>
     }
   });
 
-  it("⭐ dört yerel bölüm bileşeni kabuğa DOĞRUDAN bağlı", () => {
+  it("⭐ beş yerel bölüm bileşeni kabuğa DOĞRUDAN bağlı", () => {
     for (const comp of [
       "LabelPrinterDeviceSettings",
       "ScaleDeviceSettings",
       "ScannerSettingsSection",
+      "NoticeSoundSettings",
       "ApiEndpointSection",
     ]) {
       expect(SHELL_SRC.includes(`<${comp} />`), comp).toBe(true);

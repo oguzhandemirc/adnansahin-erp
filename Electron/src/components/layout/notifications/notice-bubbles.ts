@@ -27,6 +27,23 @@ export function pushBubbles(stack: BubbleStack, fresh: readonly InboxItem[]): Bu
   return { items: all.slice(0, MAX_BUBBLES), overflow: stack.overflow + Math.max(0, all.length - MAX_BUBBLES) };
 }
 
+/**
+ * Baloncuk geliş anının kopyasını taşır; okundu durumu listedeki güncel satırdan okunur (baloncuğa tıklanıp
+ * gidilecek kayıt yoksa baloncuk açık kalır ve okundu görünümüne geçer). Listede yoksa kopya aynen kalır.
+ */
+export function withLiveReadState(stack: BubbleStack, live: readonly InboxItem[]): BubbleStack {
+  if (stack.items.length === 0) return stack;
+  const byId = new Map(live.map((i) => [i.id, i]));
+  let changed = false;
+  const items = stack.items.map((it) => {
+    const cur = byId.get(it.id);
+    if (!cur || cur.readAt === it.readAt) return it;
+    changed = true;
+    return { ...it, readAt: cur.readAt };
+  });
+  return changed ? { ...stack, items } : stack;
+}
+
 export function dropBubble(stack: BubbleStack, id: string): BubbleStack {
   return { ...stack, items: stack.items.filter((i) => i.id !== id) };
 }

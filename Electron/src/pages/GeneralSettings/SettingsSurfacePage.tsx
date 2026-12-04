@@ -34,6 +34,7 @@ import { LabelSettingsSection } from "./LabelSettingsSection";
 import { LabelPrinterDeviceSettings } from "./LabelPrinterDeviceSettings";
 import { ScaleDeviceSettings } from "./ScaleDeviceSettings";
 import { ScannerSettingsSection } from "./ScannerSettingsSection";
+import { NoticeSoundSettings } from "./NoticeSoundSettings";
 import { ApiEndpointSection } from "./ApiEndpointSection";
 import { SettingsDirtyProvider } from "./settings-dirty";
 
@@ -303,6 +304,7 @@ export function SettingsSurfacePage({
                 {cat.kind === "printer" && <LabelPrinterDeviceSettings />}
                 {cat.kind === "scale" && <ScaleDeviceSettings />}
                 {cat.kind === "scanner" && <ScannerSettingsSection />}
+                {cat.kind === "notice-sound" && <NoticeSoundSettings />}
                 {cat.kind === "server" && <ApiEndpointSection />}
                 {cat.kind === "company" && <CompanySettingsSection writePermissions={cat.permissionAny} />}
                 {cat.kind === "session" && <SessionSettingsSection writePermissions={cat.permissionAny} />}

@@ -8,13 +8,34 @@ import type { DesktopNotificationOpts } from "@shared/ipc-contract";
  * `tag` aynen geri döner (`desktop-notification:clicked`). Hangi kaydın açılacağına
  * renderer karar verir — main'de rota/URL yorumu yok.
  *
- * ⚠️ Gösterilen `Notification` nesnesi kapanana kadar REFERANSLA tutulur: Windows'ta
- * çöp toplanan bildirimin `click` dinleyicisi sessizce düşer (Electron bilinen sorunu).
+ * ⚠️ Gösterilen `Notification` nesnesi REFERANSLA tutulur: Windows'ta çöp toplanan
+ * bildirimin `click` dinleyicisi sessizce düşer (Electron bilinen sorunu).
+ * ⚠️ `close`ta BIRAKILMAZ (2026-12-04 kök neden: "bastığımda yalnız kapanıyordu"):
+ * Windows köşe bildirimi süre dolunca `close` yayar ama bildirim Eylem Merkezi'nde
+ * durmaya devam eder; referans o anda bırakılınca nesne toplanıyor ve oradan yapılan
+ * tık hiçbir şey açmıyordu. Referans yalnız tık / hata ile ya da tavan aşılınca
+ * (en eski) bırakılır.
  */
 const MAX_TITLE = 120;
 const MAX_BODY = 300;
 const MAX_TAG = 200;
+/** Aynı anda tutulan bildirim tavanı (uzun oturumda sınırsız büyümesin; en eski bırakılır). */
+export const MAX_LIVE_NOTIFICATIONS = 30;
 const live = new Set<Notification>();
+
+/** Test içindir: şu an referansla tutulan bildirim sayısı. */
+export function liveNotificationCount(): number {
+  return live.size;
+}
+
+function retain(n: Notification): void {
+  live.add(n);
+  while (live.size > MAX_LIVE_NOTIFICATIONS) {
+    const oldest = live.values().next().value;
+    if (!oldest) break;
+    live.delete(oldest);
+  }
+}
 
 function clip(s: string, max: number): string {
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
@@ -42,7 +63,7 @@ export function registerDesktopNotificationIpc(): void {
     if (!opts || !Notification.isSupported()) return false;
     const win = BrowserWindow.fromWebContents(event.sender);
     const n = new Notification({ title: opts.title, body: opts.body, silent: false });
-    live.add(n);
+    retain(n);
     const release = () => live.delete(n);
     n.on("click", () => {
       release();
@@ -50,7 +71,7 @@ export function registerDesktopNotificationIpc(): void {
       bringToFront(win);
       win.webContents.send("desktop-notification:clicked", opts.tag);
     });
-    n.on("close", release);
+    // `close`ta bırakma YOK — yukarıdaki not (Eylem Merkezi'nden tık).
     n.on("failed", release);
     n.show();
     return true;
