@@ -123,7 +123,7 @@ import {
   ensureWorkOrderInProgress,
   recomputeStepStatus,
 } from "./helpers/roll-step.helper";
-import { notFireGradeWhere, producedOutputWhere, summarizeProducedOutput } from "./helpers/produced-output.helper";
+import { producedOutputByStep, producedOutputWhere, summarizeProducedOutput } from "./helpers/produced-output.helper";
 import { nowShortLabel } from "./helpers/output-roll-now.helper";
 import { freezeCloseSnapshotTx, loadCloseSnapshotView } from "./helpers/workorder-close-snapshot.helper";
 import {
@@ -2266,21 +2266,12 @@ export class WorkOrderService {
     //      sessizce sağlam üretim sayardı (schema.prisma QualityGrade notu).
     const buckets = await loadProducedBuckets(prisma);
     const excludedGradeCodes = buckets.fireCodes;
-    const producedRows = await prisma.roll.groupBy({
-      by: ["producedInStepId"],
-      where: {
-        AND: [
-          producedOutputWhere(stepIds),
-          // Fire hariç (null kalite sağlam sayılır) — liste altı özetiyle TEK yüklem.
-          ...notFireGradeWhere(excludedGradeCodes),
-        ],
-      },
-      _sum: { initialQty: true },
-    });
+    // ③ (2026-12-04) Sayı SAYFADAN BAĞIMSIZ: ebeveyni aynı sayfadaki başka iş
+    //    emrinde doğmuş re-cut çocuğu artık düşmez — iş emri başına küme, detay ve
+    //    liste altı özetiyle aynı helper'dan (`producedOutputByStep`).
+    const producedOut = await producedOutputByStep(prisma, stepIds, excludedGradeCodes);
     const producedByStep = new Map<string, number>();
-    for (const r of producedRows) {
-      if (r.producedInStepId) producedByStep.set(r.producedInStepId, Number(r._sum.initialQty ?? 0));
-    }
+    for (const [stepId, v] of producedOut) producedByStep.set(stepId, Number(v.meters));
 
     // GİREN (üretime giren) — SPLIT (tebdil) WO dahil doğru; computeWoInput tek
     // kaynak (detay inputRolls + committed ile AYNI tanım). Girdi kökü = W dışından

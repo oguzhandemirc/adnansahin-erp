@@ -103,27 +103,79 @@ export async function summarizeProducedOutput(
       _sum: { initialQty: true },
       _count: { _all: true },
     }),
-    db.roll.findMany({
-      where: {
-        AND: [
-          inScope,
-          { entrySource: RollEntrySource.TAMBUR_SPLIT, parent: { is: { entrySource: RollEntrySource.TAMBUR_SPLIT, ...inScope } } },
-          ...sound,
-        ],
-      },
-      select: {
-        initialQty: true,
-        producedInStep: { select: { workOrderId: true } },
-        parent: { select: { producedInStep: { select: { workOrderId: true } } } },
-      },
-    }),
+    db.roll.findMany({ where: { AND: [recutCandidatesWhere(inScope), ...sound] }, select: RECUT_SELECT }),
   ]);
   let meters = base._sum.initialQty ?? new Prisma.Decimal(0);
   let rolls = base._count._all;
   for (const r of recut) {
-    if (r.producedInStep?.workOrderId === r.parent?.producedInStep?.workOrderId) continue;
+    if (!isCrossWorkOrderRecut(r)) continue;
     meters = meters.plus(r.initialQty);
     rolls += 1;
   }
   return { meters, rolls };
+}
+
+/**
+ * Ana kümenin (`producedOutputWhereIn`) KAPSAM yüzünden düşürdüğü adaylar:
+ * kapsamda doğmuş ve ebeveyni de kapsamda doğmuş TAMBUR_SPLIT çocukları. Kapsam
+ * birden çok iş emrini kapsıyorsa bunların bir kısmı meşru çıktıdır (ebeveyn
+ * BAŞKA iş emrinde doğmuş) — `isCrossWorkOrderRecut` ile geri eklenir.
+ */
+function recutCandidatesWhere(inScope: Prisma.RollWhereInput): Prisma.RollWhereInput {
+  return {
+    AND: [
+      inScope,
+      { entrySource: RollEntrySource.TAMBUR_SPLIT, parent: { is: { entrySource: RollEntrySource.TAMBUR_SPLIT, ...inScope } } },
+    ],
+  };
+}
+
+const RECUT_SELECT = {
+  initialQty: true,
+  producedInStepId: true,
+  producedInStep: { select: { workOrderId: true } },
+  parent: { select: { producedInStep: { select: { workOrderId: true } } } },
+} as const;
+
+/** Re-cut çocuğu iş emri BAŞINA çıktı mı? Ebeveyn aynı iş emrinde doğduysa çift sayımdır (düşer). */
+function isCrossWorkOrderRecut(r: {
+  producedInStep: { workOrderId: string } | null;
+  parent: { producedInStep: { workOrderId: string } | null } | null;
+}): boolean {
+  return r.producedInStep?.workOrderId !== r.parent?.producedInStep?.workOrderId;
+}
+
+/**
+ * Adım BAŞINA fire hariç çıkan metre + top — İş Emirleri liste "İlerleme" sütunu.
+ *
+ * Tanım iş emri başına kümedir (detay `producedRolls` ve liste altı özetiyle aynı):
+ * sayfadaki adımların hepsi tek kapsama verildiğinde, ebeveyni AYNI SAYFADAKİ
+ * başka iş emrinde doğmuş re-cut çocuğu ana kümeden düşer; ikinci geçiş onu iş
+ * emri karşılaştırmasıyla geri ekler. Böylece bir iş emrinin sayısı hangi
+ * sayfada, hangi komşularla listelendiğine bağlı değildir.
+ */
+export async function producedOutputByStep(
+  db: SummaryClient,
+  stepIds: readonly string[],
+  fireCodes: readonly string[],
+): Promise<Map<string, { meters: Prisma.Decimal; rolls: number }>> {
+  const out = new Map<string, { meters: Prisma.Decimal; rolls: number }>();
+  if (stepIds.length === 0) return out;
+  const inScope: Prisma.RollWhereInput = { producedInStepId: { in: [...stepIds] } };
+  const sound = notFireGradeWhere(fireCodes);
+  const add = (stepId: string | null, qty: Prisma.Decimal, n: number): void => {
+    if (!stepId) return;
+    const cur = out.get(stepId) ?? { meters: new Prisma.Decimal(0), rolls: 0 };
+    out.set(stepId, { meters: cur.meters.plus(qty), rolls: cur.rolls + n });
+  };
+  const base = await db.roll.groupBy({
+    by: ["producedInStepId"],
+    where: { AND: [producedOutputWhereIn(inScope), ...sound] },
+    _sum: { initialQty: true },
+    _count: { _all: true },
+  });
+  for (const g of base) add(g.producedInStepId, g._sum.initialQty ?? new Prisma.Decimal(0), g._count._all);
+  const recut = await db.roll.findMany({ where: { AND: [recutCandidatesWhere(inScope), ...sound] }, select: RECUT_SELECT });
+  for (const r of recut) if (isCrossWorkOrderRecut(r)) add(r.producedInStepId, r.initialQty, 1);
+  return out;
 }
