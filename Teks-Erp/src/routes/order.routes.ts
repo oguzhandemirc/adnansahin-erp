@@ -354,7 +354,10 @@ router.get("/", verifyToken, requireAnyPermission("order:read", "mobile:siparis"
  *       Kapsam ayrımı bilinçlidir: ADET alanları listenin birebir aynasıdır
  *       (iptaller panel varsayılanında gizli olduğu için İPTAL kovası yalnız
  *       "İptalleri göster" açıkken dolar), METRAJ alanları ise iptalleri her
- *       zaman dışlar.
+ *       zaman dışlar. Metraj yalnız metre birimli kalemi toplar; KG/ADET kalemleri
+ *       `unmeasuredOrderedByUnit` altında birim başına ayrı döner.
+ *       `filter[hideCancelled]` / `filter[hideCompleted]` = "true" iptal / tamamlanan
+ *       siparişi gizler (durum filtresi seçiliyse uygulanmaz).
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - in: query

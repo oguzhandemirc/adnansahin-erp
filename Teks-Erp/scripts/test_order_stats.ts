@@ -170,6 +170,58 @@ async function main(): Promise<void> {
       (await statsOf(C)).overdueCount === 1,
       "iptalli sipariş terminsiz olsa da kapsam dışı kalmalı",
     );
+
+    // ── 6) "Tamamlananları gizle" (2026-12-04): panel varsayılanı; liste = şerit ──
+    console.log("\n── 6) hideCompleted ──");
+    const HIDE_BOTH = { ...HIDE, "filter[hideCompleted]": "true" };
+    await assertMirror("iptal + tamamlanan gizli", HIDE_BOTH, 3);
+    await assertMirror("yalnız tamamlanan gizli", { ...C, "filter[hideCompleted]": "true" }, 4);
+    // Durum filtresi açıkça seçildiyse gizleme UYGULANMAZ (kullanıcı niyetini söyledi).
+    await assertMirror("durum = COMPLETED seçiliyken gizleme yok", { ...HIDE_BOTH, "filter[status]": "COMPLETED" }, 1);
+    const ikiGizli = await statsOf(HIDE_BOTH);
+    check("hideCompleted kümeyi daraltıyor (negatif sonda)", ikiGizli.totalCount < gizli.totalCount, `${ikiGizli.totalCount} !< ${gizli.totalCount}`);
+    check("tamamlanan gizliyken COMPLETED kovası YOK", ikiGizli.byStatus.COMPLETED === undefined, JSON.stringify(ikiGizli.byStatus));
+
+    // ── 7) Metraj birimi + iptal KALEM (2026-12-04) — ayrı müşteri, komşudan izole ──
+    // KG/ADET kalemi "m"ye karışmaz (ayrı alanda birim başına); iptal kalemin kalanı
+    // talep değildir ama sevk edileni hem sevke hem istenene girer (BRÜT).
+    console.log("\n── 7) Metraj birimi ve iptal kalem ──");
+    const customer2 = await prisma.customer.create({
+      data: { code: `${TAG}-C2`, name: `${TAG} MUSTERI 2` },
+      select: { id: true },
+    });
+    const mk2 = (
+      no: string,
+      status: "APPROVED" | "PARTIAL_SHIPPED" | "CANCELLED",
+      lines: Array<{ quantity: number; shippedQty?: number; unit?: "MT" | "KG" | "ADET"; cancelledAt?: Date }>,
+    ) =>
+      prisma.order.create({
+        data: {
+          orderNumber: `${TAG}-${no}`,
+          customerId: customer2.id,
+          status,
+          lines: { create: lines.map((l) => ({ itemId: i1.id, colorId: k1.id, ...l })) },
+        },
+        select: { id: true },
+      });
+    await mk2("P1", "APPROVED", [{ quantity: 50 }, { quantity: 120, unit: "KG" }, { quantity: 7, unit: "ADET" }]);
+    await mk2("P2", "PARTIAL_SHIPPED", [
+      { quantity: 300, shippedQty: 100, cancelledAt: new Date() },
+      { quantity: 80, shippedQty: 20 },
+    ]);
+    await mk2("P3", "CANCELLED", [{ quantity: 999 }, { quantity: 55, unit: "KG" }]);
+    const birim = await statsOf({ "filter[customerId]": customer2.id });
+    check("istenen m = 230 (50 + 80 aktif + 100 iptal kalemin sevki; KG/ADET yok)", birim.totalOrderedQty === 230, `${birim.totalOrderedQty}`);
+    check("sevk m = 120 (BRÜT, iptal kalemin sevki dahil)", birim.totalShippedQty === 120, `${birim.totalShippedQty}`);
+    check("açık m = 110 (iptal kalemin kalanı açık değil)", birim.totalOpenQty === 110, `${birim.totalOpenQty}`);
+    check(
+      "metre dışı kalem birim başına ayrı: KG 120, ADET 7 (iptal sipariş hariç)",
+      birim.unmeasuredOrderedByUnit?.KG === 120 &&
+        birim.unmeasuredOrderedByUnit?.ADET === 7 &&
+        Object.keys(birim.unmeasuredOrderedByUnit).length === 2,
+      JSON.stringify(birim.unmeasuredOrderedByUnit),
+    );
+    check("ilk müşteride metre dışı kalem yok → boş nesne", Object.keys(gizli.unmeasuredOrderedByUnit ?? { x: 1 }).length === 0, JSON.stringify(gizli.unmeasuredOrderedByUnit));
   } finally {
     // TAG öneğiyle sil — kurulum yarıda kaldıysa hangi nesnelerin doğduğunu
     // bilmiyoruz, önek hepsini kapsar. Order silinince lines CASCADE düşer.
