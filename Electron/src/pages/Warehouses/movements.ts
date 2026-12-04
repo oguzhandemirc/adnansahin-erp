@@ -251,10 +251,21 @@ export function movementActor(row: WarehouseMovementRow): string {
  * satır boş bırakılamaz — boş hücre "veri kayıp" diye okunur.
  */
 export function rollLabel(row: WarehouseMovementRow): string {
+  const { code, detail } = rollLabelParts(row);
+  return [code, detail].filter(Boolean).join(" · ");
+}
+
+/**
+ * Top hücresinin İKİ satırı (görsel kontrol 2026-12-04): 1366'da "barkod · kumaş ·
+ * renk" tek mono satırda 3–4 satıra kırılıyordu. Barkod kendi satırında KIRILMAZ;
+ * "kumaş · renk" ikinci satırda tek satıra kırpılır, tam metin `rollLabel` ile
+ * hücrenin `title`ında durur. `detail` boşsa ikinci satır çizilmez.
+ */
+export function rollLabelParts(row: WarehouseMovementRow): { code: string; detail: string } {
   const code = row.roll?.barcode?.trim() || "(barkodsuz)";
   const item = row.roll?.item?.name?.trim();
   const color = row.roll?.color?.name?.trim();
-  return [code, item, color].filter(Boolean).join(" · ");
+  return { code, detail: [item, color].filter(Boolean).join(" · ") };
 }
 
 /** Ekranda bir AN — yerel saatle (defter satırının yazıldığı an). */
