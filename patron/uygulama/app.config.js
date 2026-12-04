@@ -34,8 +34,8 @@ const NATIVE_PUSH_IZINLERI = ["android.permission.POST_NOTIFICATIONS", "com.goog
 const FIREBASE_DOSYASI = "google-services.json";
 /**
  * Bildirimli kipte de ENGELLİ kalan başlatıcı rozet izinleri: expo-notifications'ın rozet kütüphanesi (ShortcutBadger)
- * üretici başlatıcılarına 20 izin ekler (ölçüldü 2026-11-17, birleşik manifest). Uygulama rozet kullanmaz
- * (`taps-native.ts` shouldSetBadge:false) → en az yetki; izinsiz rozet çağrısı kütüphanede sessizce düşer.
+ * üretici başlatıcılarına 20 izin ekler (ölçüldü 2026-11-17, birleşik manifest). Simge rozeti (2026-12-04,
+ * `push/rozet.ts`) iOS içindir; Android'de en az yetki korunur, izinsiz rozet çağrısı kütüphanede sessizce düşer.
  */
 const ROZET_IZINLERI = Object.freeze([
   "com.android.launcher.permission.READ_SETTINGS",

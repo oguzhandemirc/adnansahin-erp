@@ -4,7 +4,7 @@
     "slug": "adnansahin-yonetim",
     "owner": "demircioguzhan",
     "scheme": "adnansahin-yonetim",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
@@ -16,7 +16,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.etkiliyazilim.adnansahin.yonetim",
-      "buildNumber": "4",
+      "buildNumber": "5",
       "appleTeamId": "Z2348KHLXK",
       "supportsTablet": false,
       "config": {
@@ -93,7 +93,7 @@
     },
     "android": {
       "package": "com.etkiliyazilim.adnansahin.yonetim",
-      "versionCode": 5,
+      "versionCode": 6,
       "allowBackup": false,
       "icon": "./assets/icon.png",
       "adaptiveIcon": {

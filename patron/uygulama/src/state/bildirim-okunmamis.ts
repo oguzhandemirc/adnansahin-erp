@@ -2,9 +2,11 @@
 // kayıttır, cihazlar ve fabrika paneli arasında köprüyle eşitlenir. Burada yalnız sayı saklanır (modül düzeyi depo):
 // Menü satırı, pano ☰ düğmesi ve liste aynı sayıyı görür. Öndeyken `YOKLAMA_MS`de bir küçük çekim (limit 1) — panelde
 // okunan bildirim telefonda en geç bu aralık + fabrika köprü turu içinde okunmuş görünür. Sayı değişince liste etiketi
-// (`bildirimler`) geçersizlenir, açık liste kendini yeniler. Eski bulut `okunmamis` göndermez → `null` (rozet yok).
+// (`bildirimler`) geçersizlenir, açık liste kendini yeniler. Eski bulut `okunmamis` göndermez → `null` (rozet yok). Sayı
+// değişince uygulama simgesi rozeti de yazılır (`push/rozet.ts`; null → 0, web/kapalı kapıda etkisiz).
 import { useEffect, useSyncExternalStore } from "react";
 import type { NotificationPage, NotificationReadResult } from "../api/wire";
+import { writeIconBadge } from "../push/rozet";
 import { changeBus } from "./changes";
 import { useAppActive, useForeground } from "./useForeground";
 
@@ -30,6 +32,7 @@ export function okunmamisAyarla(n: number | undefined | null, g: { listeyiTazele
   if (yeni === sayi) return;
   const onceki = sayi;
   sayi = yeni;
+  writeIconBadge(yeni);
   dinleyiciler.forEach((f) => f());
   if (g.listeyiTazele !== false && onceki !== null) changeBus.invalidate([BILDIRIM_ETIKETI]);
 }

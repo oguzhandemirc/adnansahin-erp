@@ -1,0 +1,1 @@
+Bildirimler artık kendiliğinden açılıyor: uygulamayı açtığınızda bildirim izni bir kez sorulur, izin verirseniz telefonunuz bildirim almaya hazır olur. iPhone'da uygulama simgesinde okunmamış bildirim sayısı görünür.

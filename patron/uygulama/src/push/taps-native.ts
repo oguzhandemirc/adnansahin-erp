@@ -1,9 +1,10 @@
 // Telefonda bildirime dokunma dinleyicisi (expo-notifications). Yalnız `NATIVE_PUSH` açıkken `taps.ts`ten `require`
-// edilir; ön plan gösterim kuralı da modül yüklenince bir kez kurulur.
+// edilir; ön plan gösterim kuralı da modül yüklenince bir kez kurulur. Ön planda gelen bildirim de yükteki `badge`i
+// (bulutun okunmamış sayısı) simgeye yazar — arka plandakiyle tutarlı; uygulama yoklaması aynı sayıyı yeniden yazar.
 import * as Notifications from "expo-notifications";
 
 Notifications.setNotificationHandler({
-  handleNotification: () => Promise.resolve({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+  handleNotification: () => Promise.resolve({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true }),
 });
 
 /** Son dokunuşu ve sonrakileri `open`a verir; dönüş dinleyiciyi kaldırır. */

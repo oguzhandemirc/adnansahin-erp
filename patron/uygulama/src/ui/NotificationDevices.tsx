@@ -110,7 +110,7 @@ export function NotificationDevices({ vapidKey, pushHere = pushAvailable(Platfor
   const onRegister = async () => {
     const r = await register.run();
     if (!r) return;
-    setOutcome(r.kind === "KAYITLI" ? { tone: "off", text: "Bu cihaz bildirim alacak" } : { tone: "warn", text: r.message });
+    setOutcome(r.kind === "KAYITLI" || r.kind === "DEGISMEDI" ? { tone: "off", text: "Bu cihaz bildirim alacak" } : { tone: "warn", text: r.message });
     devices.reload();
     readState();
   };

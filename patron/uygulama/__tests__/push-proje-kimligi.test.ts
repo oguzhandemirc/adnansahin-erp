@@ -49,7 +49,7 @@ describe("EAS proje kimliği", () => {
 
   it("⭐ gerçek yapılandırmayla belirteç alınır (YAPILANDIRMA_EKSIK değil), istek bu proje kimliğiyle", async () => {
     mockExtra = appConfig({ config: appJson }).extra;
-    await expect(registerNative(api)).resolves.toEqual({ kind: "KAYITLI", deviceId: "d1" });
+    await expect(registerNative(api)).resolves.toEqual({ kind: "KAYITLI", deviceId: "d1", belirtec: "ExponentPushToken[sonda]" });
     expect(mockToken).toHaveBeenCalledWith({ projectId: KIMLIK.easProjeKimligi });
     expect(api.deviceRegister).toHaveBeenCalledWith({ platform: "ios", belirtec: "ExponentPushToken[sonda]", ad: "Sonda" });
   });
