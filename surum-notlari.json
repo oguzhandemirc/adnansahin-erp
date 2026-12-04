@@ -17,6 +17,35 @@
   ],
   "yayinlar": [
     {
+      "id": "2026-12-04h",
+      "baslik": "Aktivite ayrıntısı Türkçe, ihracat terimi tek, depo hareketleri okunur",
+      "surumler": {
+        "panel": "1.3.35"
+      },
+      "maddeler": [
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Aktivite Günlüğü ayrıntısında kod adıyla görünen alanlar Türkçe yazar (ör. Sevk yönü, Siparişsiz sevk, Yazılan tahsisler); boş değerler her yerde \"—\" görünür."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Sevk yönü her ekranda aynı adla yazar: Yurtiçi / İhracat."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Depo hareketleri penceresinde top bilgisi iki satıra sığar; tam metin fareyle üstüne gelince görünür."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "duzeltme",
+          "metin": "Sevk Kapısı kartındaki metre, alttaki toplamla aynı biçimde yazar."
+        }
+      ]
+    },
+    {
       "id": "2026-12-04g",
       "baslik": "Listelerde filtreye göre toplamlar, sade sevkiyat ekranı, ayrıntılı aktivite günlüğü",
       "surumler": {
