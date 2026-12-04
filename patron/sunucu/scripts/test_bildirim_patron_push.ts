@@ -12,6 +12,7 @@
 // NEGATİF SONDA (2026-10-25, md5 ile birebir geri alındı):
 //   S1 `nativePushPayload`a `body: msg.body` eklendi            ⇒ 4 ❌ (§1 · §2 · §2c · §3)
 //   S2 `RoutingTransport.send` native kapısı yok sayıldı        ⇒ 3 ❌ (§4 · §4c · §5c)
+//   S3 (2026-12-04) `nativePushPayload`dan `badge` çıkarıldı              ⇒ 1 ❌ (§1c)
 // =============================================================================
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";

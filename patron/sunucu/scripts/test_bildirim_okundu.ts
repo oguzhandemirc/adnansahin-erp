@@ -9,6 +9,7 @@
 //   §4 push rozeti (2026-12-04): gönderimde Expo `badge` = alıcının okunmamış sayısı, liste sayacıyla AYNI koşul.
 // NEGATİF SONDA (2026-11-17, dosya DIŞI, geri alındı, md5 aynı): tek okundu claim'inden `readAt: null` kaldırıldı → 1 ❌ (§1c);
 // claim'den `accountId` kaldırıldı → 3 ❌ (§1e/§1f); okunmamış koşulundan `ATLANDI` hariç kaldırıldı → 2 ❌ (§2a/§2b).
+// NEGATİF SONDA §4 (2026-12-04, geri alındı): gönderimde `badge` verilmedi → 2 ❌ (§4a/§4b); `unreadWhereFor`dan ATLANDI hariç kaldırıldı → 3 ❌ (§2a/§2b/§4a).
 // Koşum: npx tsx scripts/run-all-tests.ts bildirim_okundu   (kendi *_test DB'si)
 // =============================================================================
 import { randomUUID } from "node:crypto";
