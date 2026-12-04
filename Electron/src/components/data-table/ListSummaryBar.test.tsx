@@ -37,6 +37,19 @@ describe("ListSummaryBar", () => {
     const { container } = render(<ListSummaryBar items={[]} />);
     expect(container.firstChild).toBeNull();
   });
+
+  it("boş liste (hepsi sıfır) şerit çizmez — '0 sevkiyat 0 çuval…' gürültüsü yok", () => {
+    const { container } = render(
+      <ListSummaryBar items={sackStoreSummaryItems({ shipmentCount: 0, sackCount: 0, rollCount: 0, totalQty: 0, totalKg: 0 })} />,
+    );
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("devam öğesi önceki sayıya ' · ' ile bağlanır (Giren 2 top · 120 m)", () => {
+    render(<ListSummaryBar items={movementSummaryItems({ count: 4, totalQty: 160, in: { count: 2, qty: 120 }, out: { count: 2, qty: 40 } })} />);
+    expect(screen.getByTestId("list-summary-in").textContent).toBe("Giren 2 top");
+    expect(screen.getByTestId("list-summary-inMeters").textContent).toBe("· 120 m");
+  });
 });
 
 describe("firstPageSummary", () => {

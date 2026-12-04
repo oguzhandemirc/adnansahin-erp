@@ -51,7 +51,7 @@ describe("etiket basımı — içerik", () => {
       ozet: { kind: "SACK", sackNo: "CV0412", labelContent: { rollCount: 12, lengthMeters: 1234.5, customerName: "Metro" } },
       guncel: { itemName: "YANLIŞ" },
     });
-    expect(t).toBe("CV0412 çuvalının etiketi basıldı · 12 top · 1.234,5 m · Metro");
+    expect(t).toBe("CV0412 çuvalının etiketi basıldı · 12 top · 1234,5 m · Metro");
   });
 });
 

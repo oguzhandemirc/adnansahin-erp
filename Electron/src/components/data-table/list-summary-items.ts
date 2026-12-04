@@ -31,7 +31,7 @@ export function workOrderSummaryItems(s: WorkOrderListSummary, targetEnabled: bo
     { key: "count", value: s.count, unit: "iş emri" },
     ...(showTarget ? [{ key: "target", label: "Hedef", value: s.targetMeters, unit: "m" }] : []),
     { key: "produced", label: "Çıkan", value: s.producedMeters, unit: "m" },
-    { key: "producedRolls", value: s.producedRolls, unit: "top" },
+    { key: "producedRolls", value: s.producedRolls, unit: "top", cont: true },
   ];
 }
 
@@ -71,7 +71,7 @@ export function sackSummaryItems(s: SackListSummary): ListSummaryItem[] {
     ...(s.matchRollCount != null
       ? [
           { key: "matchRolls", label: "Aranan içerik", value: s.matchRollCount, unit: "top" },
-          { key: "matchMeters", value: s.matchQty ?? 0, unit: "m" },
+          { key: "matchMeters", value: s.matchQty ?? 0, unit: "m", cont: true },
         ]
       : []),
   ];
@@ -117,9 +117,9 @@ export function movementSummaryItems(s: WarehouseMovementSummary): ListSummaryIt
   }
   return [
     { key: "in", label: "Giren", value: s.in.count, unit: "top" },
-    { key: "inMeters", value: s.in.qty, unit: "m" },
+    { key: "inMeters", value: s.in.qty, unit: "m", cont: true },
     { key: "out", label: "Çıkan", value: s.out.count, unit: "top" },
-    { key: "outMeters", value: s.out.qty, unit: "m" },
+    { key: "outMeters", value: s.out.qty, unit: "m", cont: true },
   ];
 }
 

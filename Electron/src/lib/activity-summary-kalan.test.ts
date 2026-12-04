@@ -82,7 +82,7 @@ describe("sevkiyat", () => {
       }),
     );
     expect(segs.map((s) => s.text).join("")).toBe(
-      "Sevkiyat SV0101001 oluşturuldu · Metro Tekstil · 5 çuval · 20 top · 1.000 m (güncel bilgi)",
+      "Sevkiyat SV0101001 oluşturuldu · Metro Tekstil · 5 çuval · 20 top · 1000 m (güncel bilgi)",
     );
     expect(segs[segs.length - 1]).toEqual({ text: " (güncel bilgi)", muted: true });
   });
@@ -94,7 +94,7 @@ describe("sevkiyat", () => {
         recordLabel: "SV0412001",
         ozet: { kind: "DISPATCH", rollCount: 20, totalQty: "1000", plateNumber: "34 ABC 12" },
       }),
-    ).toBe("Sevkiyat SV0412001 sevk edildi · 20 top · 1.000 m · plaka 34 ABC 12");
+    ).toBe("Sevkiyat SV0412001 sevk edildi · 20 top · 1000 m · plaka 34 ABC 12");
   });
   it("sevk (eski kayıt): top olay anından, metre bugünkü (işaretli)", () => {
     expect(
@@ -149,6 +149,40 @@ describe("iş emri adımı ve refakat kartı", () => {
     expect(t).toContain("RK0412001");
     expect(t.endsWith(" · IE0412260003")).toBe(true);
     expect(segs[segs.length - 1]).toEqual({ text: "IE0412260003", strong: true });
+  });
+});
+
+describe("gerçek veri ölçümünden (2026-12-04)", () => {
+  it("refakat kartı no = iş emri no ise tekrar yazılmaz", () => {
+    const t = text({
+      tableName: "TRAVELER_CARD",
+      action: "UPDATE",
+      recordLabel: "IE3011260004",
+      ozet: { cardNumber: "IE3011260004", event: "PRINT_EVENT" },
+      baglam: { workOrderNo: "IE3011260004" },
+    });
+    expect(t.split("IE3011260004").length - 1).toBe(1);
+  });
+  it("eski sevkiyatın bugünkü sayıları sıfırsa yazılmaz, işaret de yok", () => {
+    expect(
+      text({
+        tableName: "SHIPMENT",
+        recordLabel: "SVK0212260017",
+        ozet: { customerId: CUST },
+        refLabels: { [CUST]: "Metro Tekstil" },
+        baglam: { customerName: "Metro Tekstil", sackCount: 0, rollCount: 0, guncel: true },
+      }),
+    ).toBe("Sevkiyat SVK0212260017 oluşturuldu · Metro Tekstil");
+  });
+  it("kurşun bypass adımı: olay adı + top sayısı", () => {
+    expect(
+      text({
+        tableName: "WORK_ORDER_STEP",
+        action: "UPDATE",
+        ozet: { event: "KURSUN_BYPASS_TAMBUR_COMPLETE_UNASSIGNED", rollCount: 1 },
+        baglam: { workOrderNo: "IE2511260007", stationName: "Kurşun + KK2" },
+      }),
+    ).toBe("IE2511260007 iş emrinin Kurşun + KK2 adımı: kurşun tamburda kapandı (makine atanmamış) · 1 top");
   });
 });
 

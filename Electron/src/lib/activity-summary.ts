@@ -160,14 +160,14 @@ function toNumber(v: unknown): number | null {
 function formatKg(v: unknown): string | null {
   const n = toNumber(v);
   if (n === null) return null;
-  return `${n.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} kg`;
+  return `${n.toLocaleString("tr-TR", { maximumFractionDigits: 2, useGrouping: false })} kg`;
 }
 
 /** "85,5 m" — sayı değilse null. */
 export function formatMeters(v: unknown): string | null {
   const n = toNumber(v);
   if (n === null) return null;
-  return `${n.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} m`;
+  return `${n.toLocaleString("tr-TR", { maximumFractionDigits: 2, useGrouping: false })} m`;
 }
 
 /** Yükteki içerik nesnesi (labelContent / childRoll) — nesne değilse null. */
@@ -290,7 +290,7 @@ function sackScanSentence(input: ActivitySummaryInput, kind: string): SummarySeg
 /** "12 top" — sayı değilse null. */
 function countText(v: unknown, unit: string): string | null {
   const n = toNumber(v);
-  return n === null ? null : `${n.toLocaleString("tr-TR")} ${unit}`;
+  return n === null ? null : `${n.toLocaleString("tr-TR", { useGrouping: false })} ${unit}`;
 }
 
 const compact = (xs: Array<string | null | undefined>): string[] => xs.filter((x): x is string => !!x);
@@ -340,8 +340,10 @@ function shipmentSentence(input: ActivitySummaryInput): SummarySegment[] | null 
   out.push(...tail(atEvent));
   // Olay anı sayısı yoksa bugünkü hâl (eski kayıt) — işaretli.
   if (b?.guncel) {
-    if (o.sackCount === undefined && o.rollCount === undefined) now.push(...compact([countText(b.sackCount, "çuval"), countText(b.rollCount, "top")]));
-    if (o.totalQty === undefined) now.push(...compact([formatMeters(b.totalQty)]));
+    // Sıfır yazılmaz: iptal edilmiş/boşalmış sevkiyatın bugünkü "0 top"u olayı anlatmaz.
+    const pos = (v: unknown) => ((toNumber(v) ?? 0) > 0 ? v : null);
+    if (o.sackCount === undefined && o.rollCount === undefined) now.push(...compact([countText(pos(b.sackCount), "çuval"), countText(pos(b.rollCount), "top")]));
+    if (o.totalQty === undefined) now.push(...compact([formatMeters(pos(b.totalQty))]));
   }
   if (now.length > 0) out.push(...tail(now), CURRENT_MARK);
   const plate = str(o.plateNumber);
@@ -369,7 +371,8 @@ function stepSentence(input: ActivitySummaryInput): SummarySegment[] | null {
   }
   if (o.isUrgent === true) return [...head, { text: " acil işaretlendi" }];
   if (o.isUrgent === false) return [...head, { text: "nın acil işareti kaldırıldı" }];
-  if (event && ENUM_LABELS[event]) return [...head, { text: `: ${lowerTr(ENUM_LABELS[event]!)}` }];
+  const rolls = countText(o.rollCount, "top");
+  if (event && ENUM_LABELS[event]) return [...head, { text: `: ${lowerTr(ENUM_LABELS[event]!)}` }, ...(rolls ? [{ text: ` · ${rolls}` }] : [])];
   return [...head, { text: " güncellendi" }];
 }
 
@@ -459,7 +462,9 @@ export function labelChanges(
 export function activitySummary(input: ActivitySummaryInput): SummarySegment[] {
   const base = activitySummaryCore(input);
   // Refakat kartı: kart no satırda; hangi iş emrinin kartı olduğu eklenir.
-  const wo = input.tableName === "TRAVELER_CARD" ? str(input.baglam?.workOrderNo) : null;
+  // Kart numarası iş emri numarasıyla aynıysa (fabrikada öyle) tekrar yazılmaz.
+  const cardWo = input.tableName === "TRAVELER_CARD" ? str(input.baglam?.workOrderNo) : null;
+  const wo = cardWo && cardWo !== str(input.recordLabel) && cardWo !== str(input.ozet?.cardNumber) ? cardWo : null;
   return wo ? [...base, { text: " · " }, { text: wo, strong: true }] : base;
 }
 
