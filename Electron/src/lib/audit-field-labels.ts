@@ -427,6 +427,23 @@ export const AUDIT_FIELD_LABELS: Readonly<Record<string, string>> = {
   customerName: "Müşteri",
   branchName: "Şube",
   widthCm: "En (cm)",
+  // Görsel kontrol (panel 1.3.34): son 90 günün audit kayıtlarında ham adıyla
+  // basılan alanlar (ör. "defaultDestination: — → Yurtiçi").
+  packageNo: "Ambalaj no",
+  note: "Not",
+  defaultDestination: "Sevk yönü",
+  seq: "Sıra",
+  kinds: "Bildirim türleri",
+  planningNote: "Planlama notu",
+  lifecycleStatus: "Kullanım durumu",
+  elements: "Etiket öğeleri",
+  orderless: "Siparişsiz sevk",
+  manualSackCount: "Elle girilen çuval adedi",
+  released: "Çuvallar sevkiyattan çıkarıldı",
+  freedSacks: "Boşalan çuval adedi",
+  typeChanged: "Tür değişti",
+  ledgerRowWritten: "Defter satırı yazıldı",
+  overcutReversedQty: "Geri alınan fazla kesim",
 };
 
 /** Alanın Türkçe karşılığı; yoksa HAM AD (fail-open). */

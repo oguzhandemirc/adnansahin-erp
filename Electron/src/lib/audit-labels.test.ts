@@ -69,3 +69,15 @@ describe("sistem olayı adları TEK KAYNAK", () => {
     expect(ACTIONS_BY_CATEGORY.SYSTEM).toContain("DB_COPY_FAILED");
   });
 });
+
+describe("gerçek veride ham adıyla basılan alanlar (görsel kontrol 1.3.34)", () => {
+  it.each([
+    ["defaultDestination", "Sevk yönü"],
+    ["packageNo", "Ambalaj no"],
+    ["planningNote", "Planlama notu"],
+    ["orderless", "Siparişsiz sevk"],
+    ["manualSackCount", "Elle girilen çuval adedi"],
+  ])("%s → %s", (field, label) => {
+    expect(fieldLabel(field)).toBe(label);
+  });
+});

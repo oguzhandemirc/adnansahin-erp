@@ -134,6 +134,14 @@ describe("SackStorePage — Sevk Kapısı (PLANNED board)", () => {
     expect(screen.queryByRole("button", { name: "Hazırlığa Geri Al" })).not.toBeInTheDocument();
   });
 
+  it("kart metrajı sondaki sıfırı basmaz (590,2 — alt şerit ve içerik penceresiyle aynı biçim)", async () => {
+    list.mockResolvedValue(page([{ ...plannedShipment, totalQty: 590.2 }]));
+    renderPage(<SackStorePage />);
+    expect(await screen.findByText("SVK-100")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("590,2")).toBeInTheDocument(), { timeout: 3000 });
+    expect(screen.queryByText("590,20")).not.toBeInTheDocument();
+  });
+
   it("Sevk Et → ortak onay dialog'u çuvalları SOMUT listeler, onaylanınca dispatch çağrılır", async () => {
     const user = userEvent.setup();
     renderPage(<SackStorePage />);

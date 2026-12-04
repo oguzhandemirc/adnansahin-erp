@@ -12,7 +12,9 @@ import { procedureCodeView } from "./procedureCode";
 // Board yalnız PLANNED (çıkış bekleyen) sevkleri listeler. Tone setinde "purple"
 // yok → Planlı Sevkiyat rozeti neutral ton + mor className override ile çizilir.
 const STATUS_TONES = { PLANNED: "neutral" } as const;
-const PLANNED_CLASS = "bg-purple-500/15 text-purple-600 dark:text-purple-300 border-transparent";
+/** Metraj: binlik yok, en çok 2 ondalık, sondaki sıfır yok (İçerik penceresindeki `fmtM` ile aynı). */
+const fmtMeters = (n: number) => n.toLocaleString("tr-TR", { useGrouping: false, maximumFractionDigits: 2 });
+const PLANNED_CLASS ="bg-purple-500/15 text-purple-600 dark:text-purple-300 border-transparent";
 
 interface Props {
   shipment: SackStoreShipment;
@@ -106,7 +108,8 @@ export function SackStoreCard({ shipment, scannedCount, onOpen, onDispatch }: Pr
         <div className="grid grid-cols-3 gap-2">
           <Stat icon={Package} label="Çuval" value={shipment.sackCount} />
           <Stat icon={Scale} label="Kg" value={shipment.totalKg} decimals={1} />
-          <Stat icon={Layers} label="Metraj" value={shipment.totalQty} decimals={2} />
+          {/* Metraj sondaki sıfırı basmaz (590,2 — şerit ve içerik penceresiyle aynı). */}
+          <Stat icon={Layers} label="Metraj" value={shipment.totalQty} format={fmtMeters} />
         </div>
 
         {/* İçeriği gör ipucu */}
@@ -141,11 +144,13 @@ function Stat({
   label,
   value,
   decimals = 0,
+  format,
 }: {
   icon: typeof Package;
   label: string;
   value: number;
   decimals?: number;
+  format?: (n: number) => string;
 }) {
   return (
     <div className="rounded border bg-card p-2">
@@ -153,7 +158,7 @@ function Stat({
         <Icon className="h-3 w-3" /> {label}
       </div>
       <div className="mt-0.5 text-sm font-semibold tabular-nums">
-        <AnimatedNumber value={value} decimals={decimals} />
+        <AnimatedNumber value={value} decimals={decimals} format={format} />
       </div>
     </div>
   );
