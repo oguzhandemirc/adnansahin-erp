@@ -1,6 +1,6 @@
 {
   "name": "tekserp-patron-uygulama",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "main": "entry.ts",
   "scripts": {

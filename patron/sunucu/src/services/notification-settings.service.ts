@@ -168,10 +168,12 @@ export async function listOwnNotifications(ctx: CloudContext, s: SessionContext,
 // ---- OKUNDU (D5) — kişinin KENDİ satırı; yalnız boş `read_at` yazılır (atomik claim, tekrar etkisiz). Fabrika
 // teslimine bağlı satırın okundusu köprü yanıtıyla fabrikaya döner (`factory-notifications.service`); burada yalnız an.
 
-/** Okunmamış = okunma anı boş ∧ atlanmamış (atlanan satır kullanıcıya hiç ulaşmadı). Liste ve sayaç TEK koşul. */
-function unreadWhere(s: SessionContext) {
-  return { tesisId: s.tesisId, accountId: s.accountId, readAt: null, status: { not: "ATLANDI" as const } };
+/** Okunmamış = okunma anı boş ∧ atlanmamış (atlanan satır kullanıcıya hiç ulaşmadı). Liste, sayaç ve push yükündeki
+ *  simge rozeti (`notification-sender` `badge`) TEK koşul. */
+export function unreadWhereFor(tesisId: string, accountId: string) {
+  return { tesisId, accountId, readAt: null, status: { not: "ATLANDI" as const } };
 }
+const unreadWhere = (s: SessionContext) => unreadWhereFor(s.tesisId, s.accountId);
 
 /** Tek bildirimi okundu sayar. Başkasının ya da olmayan satır 404 (varlık sızdırılmaz). */
 export async function markNotificationRead(ctx: CloudContext, s: SessionContext, id: string, nowMs: number): Promise<NotificationReadResult> {

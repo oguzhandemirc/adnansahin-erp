@@ -59,7 +59,7 @@ describe("bildirimsiz derlemede telefonda native push kapalı", () => {
   it("kapı açılınca native kayıt yolu kullanılır (sonraki sürüm)", async () => {
     mockRegisterNative.mockResolvedValue({ kind: "KAYITLI", deviceId: "d1" });
     await expect(registerThisDevice(api, null, true)).resolves.toEqual({ kind: "KAYITLI", deviceId: "d1" });
-    expect(mockRegisterNative).toHaveBeenCalledWith(api);
+    expect(mockRegisterNative).toHaveBeenCalledWith(api, undefined);
   });
 
   it("web'de kayıt web yolundan gider (kapıdan etkilenmez)", async () => {

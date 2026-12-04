@@ -8,9 +8,15 @@ import type { Api } from "../api/endpoints";
 import { base64UrlToBytes } from "../lib/notification-form";
 import { NATIVE_PUSH_ETKIN, NATIVE_PUSH_SOON } from "./support";
 
+// `belirtec` yalnız telefonda döner (kendiliğinden kayıt son kaydı yerelde tutar); `DEGISMEDI` yalnız `atla` verilip
+// belirteç için doğru dönünce çıkar (ağa gidilmez — Profil'deki düğme `atla` vermez, hep kaydeder).
 export type RegisterOutcome =
-  | { readonly kind: "KAYITLI"; readonly deviceId: string }
+  | { readonly kind: "KAYITLI"; readonly deviceId: string; readonly belirtec?: string }
+  | { readonly kind: "DEGISMEDI"; readonly belirtec: string }
   | { readonly kind: "IZIN_YOK" | "DESTEKLENMIYOR" | "YAPILANDIRMA_EKSIK"; readonly message: string };
+
+/** Kendiliğinden kayıtta "bu belirteç bu hesapla yakın zamanda kaydedildi mi" yüklemi. */
+export type SkipToken = (belirtec: string) => boolean;
 
 const SW_PATH = "/bildirim-sw.js";
 
@@ -29,8 +35,8 @@ async function registerWeb(api: Api, vapidKey: string | null): Promise<RegisterO
   return { kind: "KAYITLI", deviceId: device.id };
 }
 
-export function registerThisDevice(api: Api, vapidKey: string | null, nativePush: boolean = NATIVE_PUSH_ETKIN): Promise<RegisterOutcome> {
+export function registerThisDevice(api: Api, vapidKey: string | null, nativePush: boolean = NATIVE_PUSH_ETKIN, skip?: SkipToken): Promise<RegisterOutcome> {
   if (Platform.OS === "web") return registerWeb(api, vapidKey);
   if (!nativePush) return Promise.resolve({ kind: "DESTEKLENMIYOR", message: NATIVE_PUSH_SOON });
-  return (require("./register-native") as typeof import("./register-native")).registerNative(api);
+  return (require("./register-native") as typeof import("./register-native")).registerNative(api, skip);
 }

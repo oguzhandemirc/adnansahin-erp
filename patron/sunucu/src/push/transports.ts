@@ -20,6 +20,9 @@ export interface PushMessage {
   readonly tesisId: string;
   /** Katalog türü: native başlığı katalog etiketinden kurulur (olay metni telefona/aracıya gitmez). Deneme bildiriminde yok. */
   readonly kind?: string;
+  /** Simge rozeti: alıcının gönderim anındaki okunmamış bildirim sayısı (kuyruk teslimi). Deneme/destek iletisinde yok
+   *  → rozet değişmez. İçerik değil sayıdır; yalnız native yüke (Expo `badge`, iOS) girer. */
+  readonly badge?: number;
 }
 
 export interface PushTarget {
@@ -77,6 +80,8 @@ export class RecordingTransport implements PushTransport {
 /** Native yükün izinli anahtarları — bekçi (`test_bildirim_patron_push`) bu kümeyi ölçer; yeni anahtar bilinçli eklenir. */
 export const NATIVE_PAYLOAD_KEYS = ["to", "title", "sound", "priority", "data"] as const;
 export const NATIVE_DATA_KEYS = ["bildirimId", "rota", "tesisId"] as const;
+/** İsteğe bağlı rozet anahtarı (2026-12-04): yalnız `msg.badge` tam sayıyken; değer okunmamış SAYISIDIR, içerik değil. */
+export const NATIVE_BADGE_KEY = "badge" as const;
 
 /** İÇERİKSİZ native yük (F5): başlık + kimlikler; gövde/tutar/ad Expo'ya, FCM'e ve kilit ekranına GİTMEZ — içerik
  *  uygulama içinden (oturumlu) çekilir. Başlık katalog etiketidir; türsüz (deneme) iletide iletinin sabit başlığı.
@@ -84,7 +89,8 @@ export const NATIVE_DATA_KEYS = ["bildirimId", "rota", "tesisId"] as const;
 export function nativePushPayload(target: PushTarget, msg: PushMessage) {
   const kind = msg.kind && (NOTIFICATION_KINDS as readonly string[]).includes(msg.kind) ? (msg.kind as NotificationKind) : null;
   const title = kind ? KIND_RULES[kind].label : msg.title.slice(0, 60);
-  const base = { to: target.token, title, sound: "default", priority: "high", data: { bildirimId: msg.id, rota: msg.route, tesisId: msg.tesisId } };
+  const core = { to: target.token, title, sound: "default", priority: "high", data: { bildirimId: msg.id, rota: msg.route, tesisId: msg.tesisId } };
+  const base = Number.isInteger(msg.badge) && msg.badge! >= 0 ? { ...core, [NATIVE_BADGE_KEY]: msg.badge! } : core;
   return kind && KIND_RULES[kind].nativeBody && msg.body ? { ...base, body: msg.body.slice(0, 200) } : base;
 }
 

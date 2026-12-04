@@ -3,6 +3,7 @@
 import { Redirect, Stack } from "expo-router";
 import { View } from "react-native";
 import { useDestekYoklama } from "../../src/destek/gorunurluk";
+import { useAutoRegister } from "../../src/push/otomatik-kayit";
 import { useNotificationTaps } from "../../src/push/taps";
 import { useBildirimYoklama } from "../../src/state/bildirim-okunmamis";
 import { useSession } from "../../src/state/session";
@@ -25,6 +26,8 @@ export default function AppLayout() {
   useDestekYoklama(api, oturumAnahtari);
   // Okunmamış bildirim sayısı (Menü rozeti): öndeyken kısa aralıklı tek satırlık çekim.
   useBildirimYoklama(api, oturumAnahtari);
+  // Telefon bildirim kaydı kendiliğinden (izin sorulmamışsa bir kez sorar; reddedilmişse hiçbir şey yapmaz).
+  useAutoRegister(api, oturumAnahtari);
   if (phase === "yukleniyor") return <Loading />;
   if (phase !== "hazir") return <Redirect href="/giris" />;
   return (

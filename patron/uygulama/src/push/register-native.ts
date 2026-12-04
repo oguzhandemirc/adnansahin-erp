@@ -5,9 +5,9 @@ import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import type { Api } from "../api/endpoints";
-import type { RegisterOutcome } from "./register";
+import type { RegisterOutcome, SkipToken } from "./register";
 
-export async function registerNative(api: Api): Promise<RegisterOutcome> {
+export async function registerNative(api: Api, skip?: SkipToken): Promise<RegisterOutcome> {
   if (!Device.isDevice) return { kind: "DESTEKLENMIYOR", message: "Bildirim yalnız gerçek cihazda alınabilir (öykünücü değil)" };
   // Android 13+: POST_NOTIFICATIONS çalışma zamanı istemi ancak bir kanal VARKEN çıkar → kanal izinden ÖNCE kurulur.
   if (Platform.OS === "android") {
@@ -20,9 +20,10 @@ export async function registerNative(api: Api): Promise<RegisterOutcome> {
   const projectId = extra?.eas?.projectId ?? Constants.easConfig?.projectId;
   if (!projectId) return { kind: "YAPILANDIRMA_EKSIK", message: "Uygulama derlemesinde bildirim proje kimliği yok" };
   const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+  if (skip?.(token)) return { kind: "DEGISMEDI", belirtec: token };
   const platform = Platform.OS === "ios" ? "ios" : "android";
   const device = await api.deviceRegister({ platform, belirtec: token, ...(Device.deviceName ? { ad: Device.deviceName.slice(0, 120) } : {}) });
-  return { kind: "KAYITLI", deviceId: device.id };
+  return { kind: "KAYITLI", deviceId: device.id, belirtec: token };
 }
 
 /** İzin durumunu OKUR, istemez (Bildirim Ayarları ekranı açılışı). */

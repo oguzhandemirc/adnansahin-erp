@@ -12,6 +12,7 @@
 // NEGATİF SONDA (2026-10-25, md5 ile birebir geri alındı):
 //   S1 `nativePushPayload`a `body: msg.body` eklendi            ⇒ 4 ❌ (§1 · §2 · §2c · §3)
 //   S2 `RoutingTransport.send` native kapısı yok sayıldı        ⇒ 3 ❌ (§4 · §4c · §5c)
+//   S3 (2026-12-04) `nativePushPayload`dan `badge` çıkarıldı              ⇒ 1 ❌ (§1c)
 // =============================================================================
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
@@ -20,6 +21,7 @@ import { KIND_RULES } from "../src/catalog/notifications";
 import type { CloudConfig } from "../src/config";
 import {
   ExpoTransport,
+  NATIVE_BADGE_KEY,
   NATIVE_DATA_KEYS,
   NATIVE_PAYLOAD_KEYS,
   RoutingTransport,
@@ -68,6 +70,13 @@ async function main(): Promise<void> {
   const data = y.data as Record<string, unknown>;
   kontrol("§1b data anahtarları yalnız bildirimId/rota/tesisId",
     JSON.stringify(Object.keys(data).sort()) === JSON.stringify([...NATIVE_DATA_KEYS].sort()) && data.bildirimId === DOLU.id, Object.keys(data).join(","));
+  // §1c rozet (2026-12-04): sayı verilirse TEK ek anahtar `badge` = o sayı; 0 da yazılır (rozet silinir); bozuk değer yazılmaz.
+  const rozetli = nativePushPayload(ANDROID, { ...DOLU, badge: 3 }) as Record<string, unknown>;
+  const sifir = nativePushPayload(ANDROID, { ...DOLU, badge: 0 }) as Record<string, unknown>;
+  const bozuk = [-1, 1.5, Number.NaN].map((b) => nativePushPayload(ANDROID, { ...DOLU, badge: b }) as Record<string, unknown>);
+  kontrol("§1c ⭐ rozet: yalnız `badge` eklenir, değeri okunmamış sayısı; 0 yazılır; bozuk sayı yazılmaz",
+    JSON.stringify(Object.keys(rozetli).sort()) === JSON.stringify([...NATIVE_PAYLOAD_KEYS, NATIVE_BADGE_KEY].sort()) && rozetli.badge === 3 &&
+      sifir.badge === 0 && bozuk.every((b) => !(NATIVE_BADGE_KEY in b)), JSON.stringify(rozetli));
 
   // ── §2 iş verisi ──────────────────────────────────────────────────────────
   const metin = JSON.stringify(y);

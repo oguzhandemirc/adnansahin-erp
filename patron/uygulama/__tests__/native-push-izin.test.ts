@@ -100,7 +100,7 @@ describe("izin istemi (register-native, Android 13+)", () => {
 
   it("⭐ kanal izinden ÖNCE kurulur; izin verilince belirteç bulut cihaz kaydına gider", async () => {
     mockIzin = "granted";
-    await expect(registerNative(api)).resolves.toEqual({ kind: "KAYITLI", deviceId: "d1" });
+    await expect(registerNative(api)).resolves.toEqual({ kind: "KAYITLI", deviceId: "d1", belirtec: "ExponentPushToken[sonda]" });
     expect(mockSira).toEqual(["kanal", "izin-oku", "izin-iste"]);
     expect(api.deviceRegister).toHaveBeenCalledWith({ platform: "android", belirtec: "ExponentPushToken[sonda]", ad: "Sonda" });
   });
