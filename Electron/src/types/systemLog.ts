@@ -62,6 +62,24 @@ export interface SystemLogListItem {
    * basımı / kesim satırlarında gelir (2026-12-04); arayüz "güncel bilgi" der.
    */
   guncel?: AuditRollBrief | null;
+  /**
+   * Satır bağlamı (2026-12-04): iş emri adımı / refakat kartı → iş emri no;
+   * eski fason kabul → fasoncu + dönen top/metre; eski sevkiyat → müşteri +
+   * çuval/top/brüt metre (`guncel: true` → bugünkü hâl).
+   * Kaynak: `Teks-Erp/src/services/helpers/audit-record-context.helper.ts`.
+   */
+  baglam?: AuditRecordContext | null;
+}
+
+export interface AuditRecordContext {
+  workOrderNo?: string;
+  stationName?: string;
+  subcontractorName?: string;
+  customerName?: string;
+  rollCount?: number;
+  totalQty?: string;
+  sackCount?: number;
+  guncel?: boolean;
 }
 
 /**

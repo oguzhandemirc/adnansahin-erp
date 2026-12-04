@@ -13,6 +13,8 @@
 //   3. çuval notu (SACK_NOTES)
 //   3b. top içeriği: tambur kesimi, kesimi bitirme, kesim geri alma, çuvala
 //       okutma/taşıma/çıkarma, top girişi, iş emrine alma, iptal/fire
+//   3c. belge/iş: fason sevk ve kabul, sevkiyat oluşturma/sevk, iş emri adımı,
+//       metraj düzeltme, basılı belge (refakat kartına iş emri no eklenir)
 //   4. tartım (WEIGH) + bilinen olay/kind
 //   5. alan değişiklikleri (changes)        6. "{Modül} {numara} {fiil}"
 // İçerik (ürün/renk/metre/kalite) önce yükteki OLAY ANI nesnesinden
@@ -22,7 +24,7 @@
 
 import { TABLE_LABELS, ENUM_LABELS, auditFieldLabel, auditValueText, formatAuditValue } from "@/lib/audit-labels";
 import { lowerTr } from "@/lib/tr-case";
-import type { AuditChange, AuditRollBrief } from "@/types/systemLog";
+import type { AuditChange, AuditRecordContext, AuditRollBrief } from "@/types/systemLog";
 
 /**
  * Cümle parçası — `strong` kayıt numarası gibi göze çarpması gereken kısım;
@@ -45,6 +47,8 @@ export interface ActivitySummaryInput {
   refLabels?: Record<string, string> | null;
   /** Yükte olay anı içeriği yoksa topun BUGÜNKÜ özeti (sunucudan, eski kayıt). */
   guncel?: AuditRollBrief | null;
+  /** Satır bağlamı (iş emri no, fasoncu, sevkiyat sayıları) — sunucudan. */
+  baglam?: AuditRecordContext | null;
 }
 
 /**
@@ -60,6 +64,10 @@ export const SUMMARY_KEYS: readonly string[] = [
   "restoredLen", "restoredQty", "restoredTo", "initialQty", "qtyIn", "mode",
   "itemId", "colorId", "sackId", "fromSackId", "workOrderId", "parentOpenFabricId",
   "remainingChildId", "cancelledChildId",
+  "dispatchNo", "receiptNo", "totalQty", "subcontractorId", "customerId", "sackCount",
+  "cancelled", "cancelReason", "rolledBackRollCount", "revertedRollCount", "undoTransfer",
+  "currentQty", "diffQty", "docType", "documentNo", "version", "cardNumber",
+  "movedRollCount", "reopenedRollCount", "isUrgent", "plateNumber",
 ];
 
 /**
@@ -152,14 +160,14 @@ function toNumber(v: unknown): number | null {
 function formatKg(v: unknown): string | null {
   const n = toNumber(v);
   if (n === null) return null;
-  return `${n.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} kg`;
+  return `${n.toLocaleString("tr-TR", { maximumFractionDigits: 2, useGrouping: false })} kg`;
 }
 
 /** "85,5 m" — sayı değilse null. */
 export function formatMeters(v: unknown): string | null {
   const n = toNumber(v);
   if (n === null) return null;
-  return `${n.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} m`;
+  return `${n.toLocaleString("tr-TR", { maximumFractionDigits: 2, useGrouping: false })} m`;
 }
 
 /** Yükteki içerik nesnesi (labelContent / childRoll) — nesne değilse null. */
@@ -279,6 +287,126 @@ function sackScanSentence(input: ActivitySummaryInput, kind: string): SummarySeg
   return out;
 }
 
+/** "12 top" — sayı değilse null. */
+function countText(v: unknown, unit: string): string | null {
+  const n = toNumber(v);
+  return n === null ? null : `${n.toLocaleString("tr-TR", { useGrouping: false })} ${unit}`;
+}
+
+const compact = (xs: Array<string | null | undefined>): string[] => xs.filter((x): x is string => !!x);
+
+/** Fason sevk / fason kabul: hangi belge, hangi fasoncu, hangi iş emri, kaç top, kaç metre. */
+function fasonSentence(input: ActivitySummaryInput, isReceipt: boolean): SummarySegment[] | null {
+  const o = input.ozet ?? {};
+  const b = input.baglam ?? null;
+  const noun = isReceipt ? "Fason kabul " : "Fason sevk ";
+  const label = labelSegment(input, isReceipt ? "kaydı" : "kaydı");
+  const reason = str(o.cancelReason) ?? str(o.reason);
+  const why = reason ? [{ text: ` — sebep: ${reason}` }] : [];
+  if (o.cancelled === true) {
+    const back = countText(o.rolledBackRollCount ?? o.revertedRollCount, "top");
+    return [{ text: noun }, label, { text: " iptal edildi" }, ...(back ? [{ text: ` — ${back} geri alındı` }] : []), ...why];
+  }
+  if (!isReceipt && o.undoTransfer === true) return [{ text: noun }, label, { text: " aktarımı geri alındı" }, ...why];
+  if (input.action !== "CREATE") return null;
+  const sub = refName(input, o.subcontractorId) ?? str(b?.subcontractorName);
+  const wo = refName(input, o.workOrderId) ?? str(b?.workOrderNo);
+  const rolls = countText(o.rollCount ?? b?.rollCount, "top");
+  const m = formatMeters(o.totalQty ?? b?.totalQty);
+  const verb = isReceipt ? " kabul edildi" : " fasona gönderildi";
+  const out: SummarySegment[] = [{ text: noun }, label, { text: verb }];
+  if (sub) out.push({ text: " · " }, { text: sub });
+  if (wo) out.push({ text: " · " }, { text: wo, strong: true });
+  out.push(...tail(compact([rolls, m ? (isReceipt ? `${m} döndü` : m) : null])));
+  return out;
+}
+
+/** Sevkiyat oluşturma / sevk: müşteri, çuval/top, BRÜT metre; bugünkü sayı işaretlenir. */
+function shipmentSentence(input: ActivitySummaryInput): SummarySegment[] | null {
+  const o = input.ozet ?? {};
+  const b = input.baglam ?? null;
+  const kind = str(o.kind);
+  const isDispatch = kind === "DISPATCH";
+  if (!isDispatch && !(input.action === "CREATE" && (kind === null || kind === "QUICK_FROM_ROLLS"))) return null;
+  const out: SummarySegment[] = [{ text: "Sevkiyat " }, labelSegment(input, "kaydı"), { text: isDispatch ? " sevk edildi" : " oluşturuldu" }];
+  const customer = refName(input, o.customerId) ?? str(b?.customerName);
+  const now: string[] = [];
+  const atEvent = compact([
+    customer,
+    countText(o.sackCount, "çuval"),
+    countText(o.rollCount, "top"),
+    formatMeters(o.totalQty),
+  ]);
+  out.push(...tail(atEvent));
+  // Olay anı sayısı yoksa bugünkü hâl (eski kayıt) — işaretli.
+  if (b?.guncel) {
+    // Sıfır yazılmaz: iptal edilmiş/boşalmış sevkiyatın bugünkü "0 top"u olayı anlatmaz.
+    const pos = (v: unknown) => ((toNumber(v) ?? 0) > 0 ? v : null);
+    if (o.sackCount === undefined && o.rollCount === undefined) now.push(...compact([countText(pos(b.sackCount), "çuval"), countText(pos(b.rollCount), "top")]));
+    if (o.totalQty === undefined) now.push(...compact([formatMeters(pos(b.totalQty))]));
+  }
+  if (now.length > 0) out.push(...tail(now), CURRENT_MARK);
+  const plate = str(o.plateNumber);
+  if (isDispatch && plate) out.push({ text: ` · plaka ${plate}` });
+  return out;
+}
+
+/** İş emri adımı: hangi iş emri, hangi istasyon, ne oldu, kaç top. */
+function stepSentence(input: ActivitySummaryInput): SummarySegment[] | null {
+  const b = input.baglam ?? null;
+  const wo = str(b?.workOrderNo);
+  if (!wo) return null;
+  const o = input.ozet ?? {};
+  const station = str(b?.stationName);
+  const head: SummarySegment[] = [{ text: wo, strong: true }, { text: ` iş emrinin ${station ? `${station} adımı` : "adımı"}` }];
+  const status = str(o.status);
+  const event = str(o.event);
+  if (status === "COMPLETED_FROM_QC2") {
+    const moved = countText(o.movedRollCount, "top");
+    return [...head, { text: " tamamlandı" }, ...(moved ? [{ text: ` · ${moved} sonraki adıma geçti` }] : [])];
+  }
+  if (status === "REOPENED_FROM_COMPLETED") {
+    const back = countText(o.reopenedRollCount, "top");
+    return [...head, { text: " yeniden açıldı" }, ...(back ? [{ text: ` · ${back} geri alındı` }] : [])];
+  }
+  if (o.isUrgent === true) return [...head, { text: " acil işaretlendi" }];
+  if (o.isUrgent === false) return [...head, { text: "nın acil işareti kaldırıldı" }];
+  const rolls = countText(o.rollCount, "top");
+  if (event && ENUM_LABELS[event]) return [...head, { text: `: ${lowerTr(ENUM_LABELS[event]!)}` }, ...(rolls ? [{ text: ` · ${rolls}` }] : [])];
+  return [...head, { text: " güncellendi" }];
+}
+
+/** Metraj düzeltme: eski → yeni metre, fark, sebep. */
+function qtyAdjustSentence(input: ActivitySummaryInput): SummarySegment[] {
+  const o = input.ozet ?? {};
+  const cur = toNumber(o.currentQty);
+  const diff = toNumber(o.diffQty);
+  const out: SummarySegment[] = [labelSegment(input, "bir top"), { text: " topunun metrajı düzeltildi" }];
+  if (cur !== null && diff !== null) {
+    const sign = diff > 0 ? "+" : diff < 0 ? "−" : "";
+    out.push({ text: `: ${formatMeters(cur - diff)} → ${formatMeters(cur)} (${sign}${formatMeters(Math.abs(diff))})` });
+  } else if (cur !== null) out.push({ text: `: ${formatMeters(cur)}` });
+  const reason = str(o.reason);
+  if (reason) out.push({ text: ` — sebep: ${reason}` });
+  return out;
+}
+
+/** Basılı belge: türü + numarası + ne oldu (+ sürüm, sebep). */
+function printedDocSentence(input: ActivitySummaryInput): SummarySegment[] {
+  const o = input.ozet ?? {};
+  const docType = str(o.docType);
+  const typeName = (docType && ENUM_LABELS[docType]) || "Belge";
+  const event = str(o.event);
+  const version = toNumber(o.version);
+  const out: SummarySegment[] = [{ text: `${typeName} ` }, labelSegment(input, "kaydı")];
+  if (event === "REISSUE") out.push({ text: ` yeniden düzenlendi${version !== null ? ` (${version}. sürüm)` : ""}` });
+  else if (event === "LAZY_RECONSTRUCT") out.push({ text: " belge kaydı sonradan kuruldu" });
+  else out.push({ text: ` ${VERB[input.action] ?? "işlendi"}` });
+  const reason = str(o.reason);
+  if (reason) out.push({ text: ` — sebep: ${reason}` });
+  return out;
+}
+
 /** Değişiklik değeri — etiket > biçimli değer; çözülmemiş UUID basılmaz (null). */
 function changeValue(c: AuditChange, side: "old" | "new", tableName: string): string | null {
   const label = side === "old" ? c.oldLabel : c.newLabel;
@@ -332,6 +460,15 @@ export function labelChanges(
 
 /** Aktivite satırının cümlesi (parçalı — kayıt numarası kalın basılır). */
 export function activitySummary(input: ActivitySummaryInput): SummarySegment[] {
+  const base = activitySummaryCore(input);
+  // Refakat kartı: kart no satırda; hangi iş emrinin kartı olduğu eklenir.
+  // Kart numarası iş emri numarasıyla aynıysa (fabrikada öyle) tekrar yazılmaz.
+  const cardWo = input.tableName === "TRAVELER_CARD" ? str(input.baglam?.workOrderNo) : null;
+  const wo = cardWo && cardWo !== str(input.recordLabel) && cardWo !== str(input.ozet?.cardNumber) ? cardWo : null;
+  return wo ? [...base, { text: " · " }, { text: wo, strong: true }] : base;
+}
+
+function activitySummaryCore(input: ActivitySummaryInput): SummarySegment[] {
   const o = input.ozet ?? {};
   const kind = str(o.kind);
   const event = str(o.event);
@@ -432,6 +569,22 @@ export function activitySummary(input: ActivitySummaryInput): SummarySegment[] {
       ];
     }
   }
+
+  // 3c. Belge ve iş satırları (2026-12-04 kalanlar).
+  if (input.tableName === "SUBCONTRACTOR_DISPATCH" || input.tableName === "SUBCONTRACTOR_RECEIPT") {
+    const s = fasonSentence(input, input.tableName === "SUBCONTRACTOR_RECEIPT");
+    if (s) return s;
+  }
+  if (input.tableName === "SHIPMENT") {
+    const s = shipmentSentence(input);
+    if (s) return s;
+  }
+  if (input.tableName === "WORK_ORDER_STEP") {
+    const s = stepSentence(input);
+    if (s) return s;
+  }
+  if (input.tableName === "ROLL_QTY_ADJUST") return qtyAdjustSentence(input);
+  if (input.tableName === "PRINTED_DOCUMENT") return printedDocSentence(input);
 
   // 4. Tartım ve bilinen olaylar.
   if (kind === "WEIGH") {

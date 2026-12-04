@@ -12,6 +12,8 @@
 //
 //   §1 İş emirleri — sayı · Σ hedef · hedefsiz · çıkan metre/top (fire hariç;
 //      aynı İE içi re-cut torunu düşer, BAŞKA İE'nin deposundan kesilen çocuk sayılır)
+//   §1b İş Emirleri "İlerleme" sütunu = detay çıkanı, sayfa boyundan bağımsız
+//      (ebeveyni AYNI SAYFADAKİ başka İE'de doğan re-cut çocuğu sayılır)
 //   §2 Çuvallar — çuval · top · metre (hayalet hariç) · kg · tartılmamış · eşleşen
 //   §3 Sevk Kapısı — sevkiyat · çuval · top · metre · kg (yön süzgeci)
 //   §4 Depo hareketleri — giren/çıkan hareket + metre (yön satırın `direction`ıyla
@@ -19,7 +21,8 @@
 //
 // ⭐ NEGATİF SONDA (bir kezlik, 2026-12-04, commit mesajında): (a) re-cut geri
 // ekleme döngüsü kapatıldı → §1 kırmızı; (b) depo yönünde `OR null` yerine
-// `NOT {from: w}` → §4 kırmızı; geri alınınca yeşil.
+// `NOT {from: w}` → §4 kırmızı; (c) `producedOutputByStep` geri eklemesi
+// kapatıldı → §1b 1 kırmızı; geri alınınca yeşil.
 // Temizlik: finally bloğunda, yalnız kendi ürettiklerini siler.
 // =============================================================================
 import type { Request } from "express";
@@ -155,6 +158,30 @@ async function main(): Promise<void> {
     }
     const noTotal = await woPage({}, false)(null);
     check("§1 İE: withTotal yokken summary YOK (eski istemci)", noTotal.summary === undefined && noTotal.pagination.totalEstimate === undefined);
+
+    // §1b "İlerleme" sütunu SAYFADAN BAĞIMSIZ (2026-12-04): üç İE TEK sayfada →
+    // W2'nin çocuğunun ebeveyni (W1) aynı sayfada; satır yine detay sayısına eşit.
+    const expectByWo: Record<string, number> = { [w1.id]: 150, [w2.id]: 40, [w3.id]: 70 };
+    for (const [label, limit] of [["tek sayfa (limit 50)", "50"], ["sayfa başına 1", "1"], ["sayfa başına 2", "2"]] as const) {
+      const rows: WoRow[] = [];
+      let cursor: string | null = null;
+      for (let i = 0; i < 10; i++) {
+        const p = (await woSvc.findAll({ query: { search: `${P}-IE`, limit, cursor: cursor ?? "" } } as unknown as Request)) as unknown as Page<WoRow, WoSum>;
+        rows.push(...p.data);
+        if (!p.pagination.hasMore || !p.pagination.nextCursor) break;
+        cursor = p.pagination.nextCursor;
+      }
+      for (const r of rows) {
+        const det = (await woSvc.findById(r.id)).data as { producedRolls?: { totalMeters?: unknown } } | null;
+        const detMeters = Number(det?.producedRolls?.totalMeters ?? NaN);
+        check(
+          `§1b İE [${label}]: liste çıkanı = detay çıkanı = ${expectByWo[r.id]}`,
+          near(r.producedMeters, detMeters) && near(detMeters, expectByWo[r.id] ?? -1),
+          `liste ${r.producedMeters} · detay ${detMeters}`,
+        );
+      }
+      check(`§1b İE [${label}]: üç İE de listede`, rows.length === 3, `${rows.length}`);
+    }
 
     // ── §2 ÇUVALLAR ──────────────────────────────────────────────────────────
     const cust = await prisma.customer.create({ data: { code: `${P}-C`, name: `${P} MUSTERI` }, select: { id: true } });

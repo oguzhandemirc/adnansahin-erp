@@ -19,6 +19,11 @@ export interface ListSummaryItem {
   unit?: string;
   /** Dikkat isteyen sayı (ör. tartılmamış çuval > 0) — renkli basılır. */
   warn?: boolean;
+  /**
+   * Önceki öğenin DEVAMI (aynı nesnenin ikinci ölçüsü: "Çıkan 1960 m · 52 top").
+   * Araya " · " girer ve boşluk daralır — çiftler okunurken karışmasın.
+   */
+  cont?: boolean;
 }
 
 // Liste ve şeritlerle AYNI biçim: gruplama YOK (tr-TR "." binlik ayracı metrede
@@ -37,7 +42,8 @@ interface Props {
 }
 
 export function ListSummaryBar({ items, hint, className }: Props) {
-  if (items.length === 0) return null;
+  // Hepsi sıfırsa şerit bilgi taşımaz (liste zaten "kayıt yok" der) — çizilmez.
+  if (items.length === 0 || items.every((it) => it.value === 0)) return null;
   return (
     <div
       role="status"
@@ -49,7 +55,8 @@ export function ListSummaryBar({ items, hint, className }: Props) {
     >
       <span className="font-medium">Filtreye göre toplam:</span>
       {items.map((it) => (
-        <span key={it.key} data-testid={`list-summary-${it.key}`} className="whitespace-nowrap">
+        <span key={it.key} data-testid={`list-summary-${it.key}`} className={cn("whitespace-nowrap", it.cont && "-ml-2.5")}>
+          {it.cont && <span aria-hidden="true">· </span>}
           {it.label ? `${it.label} ` : ""}
           <strong className={cn("font-semibold tabular-nums text-foreground", it.warn && "text-amber-600 dark:text-amber-400")}>
             {formatSummaryNumber(it.value)}

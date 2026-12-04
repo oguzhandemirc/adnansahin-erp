@@ -14,6 +14,13 @@
 //      `guncel` YOK; çuval etiketine YOK; özet kimlikleri `refLabels`le ada çevrilir;
 //      güncel özet sayfa başına TEK sorgu
 //   §7 Ayrıntı: eski satırda `guncel`
+//   §8 Bağlam (`baglam`, 2026-12-04 kalanlar): iş emri adımı + refakat kartı →
+//      iş emri no (kimlik bağı, işaretsiz); eski fason kabul → fasoncu + dönen
+//      top/metre; eski sevkiyat → müşteri + çuval/top/BRÜT metre `guncel: true`;
+//      olay anı sayısı yükte olan yeni satıra bağlam YÜKLENMEZ; ayrıntıda da var
+//   §9 Yazım noktaları (kaynak): fason kabul yükü fasoncu/top/metre, sevk yükü
+//      brüt metre (tek kaynak helper), sevkiyat oluşturma çuval sayısı; depo
+//      kesimi bitirmede kalan parçanın kalitesi (§4, çalışarak)
 //
 // Fikstür `TEST-AYR-${pid}` damgalı; temizlik finally'de.
 //
@@ -22,7 +29,9 @@
 //      → §1 dört kontrol + §6 "yeni etiket satırı" KIRMIZI (5).
 //   N2 needsCurrentBrief LABEL_PRINT_EVENT için hep false → §6 eski etiket + §7 KIRMIZI (2).
 //   N3 depo kesimi yükünden `childRoll` silindi → §3 iki kontrol KIRMIZI (2).
-//   Temiz koşum 23/23.
+//   N4 (kalanlar) recordContextClass SHIPMENT dalları null döndü → §8 sevkiyat üç
+//      kontrol KIRMIZI; N5 depo bitirme yükünden remainingChildQuality silindi
+//      → §4 kalite KIRMIZI (1). Temiz koşum 38/38.
 // Koşum: npx tsx scripts/run-all-tests.ts aktivite_ayrinti
 // =============================================================================
 import "dotenv/config";
@@ -85,6 +94,8 @@ async function main(): Promise<void> {
   const sackIds: string[] = [];
   const logIds: string[] = [];
   let customerId: string | null = null;
+  const ctx = { stationId: null as string | null, woId: null as string | null, cardId: null as string | null,
+    subId: null as string | null, receiptId: null as string | null, shipmentId: null as string | null };
 
   try {
     const customer = await prisma.customer.create({
@@ -169,6 +180,9 @@ async function main(): Promise<void> {
     const finLog = await lastLog("ROLL", parent);
     check("§4 bitirme: kalan parçanın barkodu yükte",
       !!remChild && finLog.remainingChildBarcode === remChild.barcode && finLog.remainingQty === 70, JSON.stringify(finLog));
+    const remGrade = remChild ? (await prisma.roll.findUnique({ where: { id: remChild.id }, select: { qualityGrade: true } }))?.qualityGrade : null;
+    check("§4 bitirme: kalan parçanın kalitesi yükte (açık kumaş yoluyla aynı anahtar)",
+      !!remGrade && finLog.remainingChildQuality === remGrade, `${String(finLog.remainingChildQuality)} / ${String(remGrade)}`);
 
     // ── §6 Liste: eski/yeni satır, refLabels, tek sorgu ───────────────────
     const at = new Date(Date.now() - 30 * 60_000);
@@ -213,7 +227,93 @@ async function main(): Promise<void> {
     // ── §7 Ayrıntı ─────────────────────────────────────────────────────────
     const det = (await SystemLogService.findById(oldLabel)).data as unknown as { guncel?: Record<string, unknown> };
     check("§7 ayrıntı: eski etiket satırında guncel", det.guncel?.barcode === B2, JSON.stringify(det.guncel ?? null));
+
+    // ── §8 Bağlam: iş emri / fason kabul / sevkiyat ───────────────────────
+    const st = await prisma.station.create({ data: { code: `${STAMP}-ST`, name: `${STAMP} KURSUN`, type: "INTERNAL", kind: "OTHER" }, select: { id: true } });
+    ctx.stationId = st.id;
+    const wo = await prisma.workOrder.create({
+      data: { workOrderNumber: `${STAMP}-IE`, status: "IN_PROGRESS", type: "STOCK_PRODUCTION", targetItemId: item.id, width: 150,
+        steps: { create: [{ stationId: st.id, stepSequence: 1 }] } },
+      select: { id: true, steps: { select: { id: true } } },
+    });
+    ctx.woId = wo.id;
+    const stepId = wo.steps[0]!.id;
+    const card = await prisma.travelerCard.create({ data: { cardNumber: `${STAMP}-RK`, barcode: `${STAMP}-RKB`, workOrderId: wo.id }, select: { id: true } });
+    ctx.cardId = card.id;
+    const sub = await prisma.subcontractor.create({ data: { code: `${STAMP}-F`, name: `${STAMP} BOYAHANE` }, select: { id: true } });
+    ctx.subId = sub.id;
+    const rec = await prisma.subcontractorReceipt.create({ data: { receiptNo: `${STAMP}-FK`, subcontractorId: sub.id, workOrderId: wo.id, stepId }, select: { id: true } });
+    ctx.receiptId = rec.id;
+    for (const [sfx, q] of [["K1", 25], ["K2", 35]] as const) {
+      const nr = await mkRoll(`${STAMP}-${sfx}`, q, RollStatus.STOCK);
+      await prisma.subcontractorReceiptItem.create({ data: { receiptId: rec.id, newRollId: nr } });
+    }
+    const shp = await prisma.shipment.create({ data: { shipmentNo: `${STAMP}-SV`, customerId }, select: { id: true } });
+    ctx.shipmentId = shp.id;
+    await prisma.sack.update({ where: { id: sackId }, data: { shipmentId: shp.id } });
+    await prisma.roll.update({ where: { id: roll2 }, data: { shipmentId: shp.id } });
+
+    const at8 = new Date(Date.now() - 40 * 60_000);
+    const mk8 = async (tableName: string, action: string, recordId: string, newData: Record<string, unknown>) => {
+      const r = await prisma.systemLog.create({
+        data: { category: SystemLogCategory.DOMAIN, action: action as never, tableName, recordId, newData: newData as Prisma.InputJsonValue, createdAt: at8 },
+        select: { id: true },
+      });
+      logIds.push(r.id);
+      return r.id;
+    };
+    const lStep = await mk8("WORK_ORDER_STEP", "UPDATE", stepId, { status: "COMPLETED_FROM_QC2", movedRollCount: 3 });
+    const lCard = await mk8("TRAVELER_CARD", "UPDATE", card.id, { cardNumber: `${STAMP}-RK`, event: "REPRINT", version: 2 });
+    const lRecOld = await mk8("SUBCONTRACTOR_RECEIPT", "CREATE", rec.id, { receiptNo: `${STAMP}-FK`, workOrderId: wo.id });
+    const lRecNew = await mk8("SUBCONTRACTOR_RECEIPT", "CREATE", rec.id, { receiptNo: `${STAMP}-FK`, workOrderId: wo.id, subcontractorId: sub.id, rollCount: 2, totalQty: "60" });
+    const lShipOld = await mk8("SHIPMENT", "CREATE", shp.id, { shipmentNo: `${STAMP}-SV`, customerId });
+    const lShipNew = await mk8("SHIPMENT", "UPDATE", shp.id, { kind: "DISPATCH", rollCount: 1, totalQty: "40" });
+    const lShipNewC = await mk8("SHIPMENT", "CREATE", shp.id, { shipmentNo: `${STAMP}-SV`, customerId, sackCount: 1 });
+    const lShipOldD = await mk8("SHIPMENT", "UPDATE", shp.id, { kind: "DISPATCH", rollCount: 1 });
+    type CtxRow = Row & { baglam?: Record<string, unknown> };
+    const l8 = (await SystemLogService.list({ dateFrom: new Date(at8.getTime() - 1000).toISOString(), dateTo: new Date(at8.getTime() + 1000).toISOString(), limit: 50 })) as unknown as { data: CtxRow[] };
+    const b8 = new Map(l8.data.map((r) => [r.id, r]));
+    const bs = b8.get(lStep)?.baglam;
+    check("§8 iş emri adımı: İE no + istasyon, işaretsiz", bs?.workOrderNo === `${STAMP}-IE` && bs.stationName === `${STAMP} KURSUN` && bs.guncel === undefined, JSON.stringify(bs ?? null));
+    check("§8 adım satırı özetinde taşınan top sayısı", b8.get(lStep)?.ozet.movedRollCount === 3);
+    const bc = b8.get(lCard)?.baglam;
+    check("§8 refakat kartı: İE no", bc?.workOrderNo === `${STAMP}-IE` && bc.guncel === undefined, JSON.stringify(bc ?? null));
+    const bro = b8.get(lRecOld)?.baglam;
+    check("§8 eski fason kabul: fasoncu + İE + 2 top + 60 m (doğan toplardan)",
+      bro?.subcontractorName === `${STAMP} BOYAHANE` && bro.workOrderNo === `${STAMP}-IE` && bro.rollCount === 2 && Number(bro.totalQty) === 60 && bro.guncel === undefined,
+      JSON.stringify(bro ?? null));
+    const brn = b8.get(lRecNew);
+    check("§8 yeni fason kabul: bağlam YÜKLENMEZ, fasoncu refLabels'tan", brn?.baglam === undefined && brn?.refLabels?.[sub.id] === `${STAMP} BOYAHANE` && brn.ozet.totalQty === "60", JSON.stringify(brn ?? null));
+    const bso = b8.get(lShipOld)?.baglam;
+    check("§8 eski sevkiyat: müşteri + 1 çuval + 1 top + 40 m BRÜT",
+      bso?.customerName === `TEST-AYR MÜŞTERİ ${process.pid}` && bso.sackCount === 1 && bso.rollCount === 1 && Number(bso.totalQty) === 40,
+      JSON.stringify(bso ?? null));
+    check("§8 eski sevkiyat: güncel bilgi işareti", bso?.guncel === true);
+    check("§8 yeni sevk satırı (metre yükte): bağlam YOK", b8.has(lShipNew) && b8.get(lShipNew)?.baglam === undefined);
+    check("§8 yeni sevkiyat oluşturma (çuval sayısı yükte): bağlam YOK", b8.has(lShipNewC) && b8.get(lShipNewC)?.baglam === undefined);
+    check("§8 eski sevk satırı (metre yükte yok): bugünkü brüt metre, işaretli", Number(b8.get(lShipOldD)?.baglam?.totalQty) === 40 && b8.get(lShipOldD)?.baglam?.guncel === true, JSON.stringify(b8.get(lShipOldD)?.baglam ?? null));
+    const d8 = (await SystemLogService.findById(lRecOld)).data as unknown as { baglam?: Record<string, unknown> };
+    check("§8 ayrıntı: eski fason kabulde bağlam", d8.baglam?.rollCount === 2, JSON.stringify(d8.baglam ?? null));
+
+    // ── §9 Yazım noktaları (kaynak) ────────────────────────────────────────
+    const subSrc = fs.readFileSync(path.join(__dirname, "../src/services/subcontractor.service.ts"), "utf8");
+    const ri = subSrc.indexOf(`tableName: "SUBCONTRACTOR_RECEIPT",`);
+    const rBlock = ri > 0 ? subSrc.slice(ri, ri + 1200) : "";
+    check("§9 fason kabul yükü: fasoncu + doğan top sayısı + metre",
+      /subcontractorId: result!\.subcontractorId/.test(rBlock) && /rollCount: \(data\.newRolls \?\? \[\]\)\.length/.test(rBlock) && /totalQty:/.test(rBlock));
+    const shSrc = fs.readFileSync(path.join(__dirname, "../src/services/shipping.service.ts"), "utf8");
+    const di = shSrc.indexOf(`kind: "DISPATCH", rollCount: shippedRolls`);
+    const dBlock = di > 0 ? shSrc.slice(Math.max(0, di - 700), di + 200) : "";
+    check("§9 sevk yükü: brüt metre tek kaynaktan (loadShipmentGrossTotals)", /loadShipmentGrossTotals\(\[shipmentId\]\)/.test(dBlock) && /totalQty: dispatchedMeters/.test(dBlock));
+    check("§9 sevkiyat oluşturma yükü: çuval sayısı", /sackIds, sackCount: sackIds\.length/.test(shSrc));
   } finally {
+    if (ctx.receiptId) {
+      await prisma.subcontractorReceiptItem.deleteMany({ where: { receiptId: ctx.receiptId } }).catch(() => {});
+      await prisma.subcontractorReceipt.deleteMany({ where: { id: ctx.receiptId } }).catch((e) => console.error("temizlik kabul:", e));
+    }
+    if (ctx.subId) await prisma.subcontractor.deleteMany({ where: { id: ctx.subId } }).catch(() => {});
+    if (ctx.cardId) await prisma.travelerCard.deleteMany({ where: { id: ctx.cardId } }).catch(() => {});
+    if (sackIds.length) await prisma.sack.updateMany({ where: { id: { in: sackIds } }, data: { shipmentId: null } }).catch(() => {});
     if (logIds.length) await prisma.systemLog.deleteMany({ where: { id: { in: logIds } } }).catch(() => {});
     await prisma.systemLog.deleteMany({ where: { recordId: { in: [...rollIds, ...sackIds, item.id] } } }).catch(() => {});
     if (rollIds.length) await prisma.roll.updateMany({ where: { id: { in: rollIds } }, data: { sackId: null, shipmentId: null } }).catch(() => {});
@@ -226,6 +326,15 @@ async function main(): Promise<void> {
       await prisma.roll.deleteMany({ where: { id: { in: rollIds } } }).catch((e) => console.error("temizlik roll:", e));
     }
     if (sackIds.length) await prisma.sack.deleteMany({ where: { id: { in: sackIds } } }).catch((e) => console.error("temizlik sack:", e));
+    if (ctx.shipmentId) {
+      await prisma.systemLog.deleteMany({ where: { recordId: ctx.shipmentId } }).catch(() => {});
+      await prisma.shipment.deleteMany({ where: { id: ctx.shipmentId } }).catch((e) => console.error("temizlik sevkiyat:", e));
+    }
+    if (ctx.woId) {
+      await prisma.workOrderStep.deleteMany({ where: { workOrderId: ctx.woId } }).catch(() => {});
+      await prisma.workOrder.deleteMany({ where: { id: ctx.woId } }).catch((e) => console.error("temizlik İE:", e));
+    }
+    if (ctx.stationId) await prisma.station.deleteMany({ where: { id: ctx.stationId } }).catch(() => {});
     if (customerId) await prisma.customer.deleteMany({ where: { id: customerId } }).catch(() => {});
     await prisma.item.deleteMany({ where: { id: item.id } }).catch((e) => console.error("temizlik item:", e));
   }
