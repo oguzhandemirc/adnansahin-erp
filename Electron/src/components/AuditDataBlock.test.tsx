@@ -35,10 +35,23 @@ describe("ham veri bloğu", () => {
     expect(screen.getByText(/\+8$/)).toBeTruthy();
   });
 
-  it("boş dizi 'ham JSON' değil '(boş)' basar", () => {
+  it("boş dizi 'ham JSON' değil '—' basar", () => {
     render(<AuditDataBlock title="Yeni Değer" data={{ propertyIds: [] }} />);
     expect(screen.getByText("Özellikler")).toBeTruthy();
-    expect(screen.getByText("(boş)")).toBeTruthy();
+    expect(screen.getByText("—")).toBeTruthy();
+  });
+
+  // Görsel kontrol 2026-12-04: aynı çekmecede boş değer bazen "(boş)", bazen "—"
+  // basılıyordu. Boşun TEK biçimi "—": boş dizi, boş nesne, iç içe null, boş metin.
+  it("boş değerin tek biçimi '—'; '(boş)' hiçbir yerde basılmaz", () => {
+    const { container } = render(
+      <AuditDataBlock
+        title="Yeni Değer"
+        data={{ propertyIds: [], meta: {}, lines: [{ note: null, reason: "" }] }}
+      />,
+    );
+    expect(container.textContent).not.toContain("(boş)");
+    expect(screen.getAllByText("—")).toHaveLength(4);
   });
 
   it("refLabels ile kimlik ADA çevrilir; labelDirty ve çözülemeyen kimlik teknik katta", () => {
