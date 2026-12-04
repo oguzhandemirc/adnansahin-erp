@@ -418,6 +418,15 @@ export const AUDIT_FIELD_LABELS: Readonly<Record<string, string>> = {
   permission: "Yetki",
   ipAddress: "IP Adresi",
   clientType: "İstemci",
+  // Aktivite ayrıntısı (2026-12-04): etiket içeriği ve kesilen parça özeti.
+  labelContent: "Etiket içeriği",
+  childRoll: "Kesilen parça",
+  remainingChildBarcode: "Kalan parçanın barkodu",
+  itemCode: "Kumaş kodu",
+  itemName: "Kumaş",
+  customerName: "Müşteri",
+  branchName: "Şube",
+  widthCm: "En (cm)",
 };
 
 /** Alanın Türkçe karşılığı; yoksa HAM AD (fail-open). */

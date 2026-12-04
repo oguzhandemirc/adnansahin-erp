@@ -57,6 +57,10 @@ const FIELD_SOURCES: Record<string, { table: string; label: string }> = {
   batchId: { table: "batches", label: "batchNumber" },
   rollId: { table: "rolls", label: "barcode" },
   parentRollId: { table: "rolls", label: "barcode" },
+  // Tambur kesimi (2026-12-04, Aktivite): ana top, kalan parça, iptal edilen parça.
+  parentOpenFabricId: { table: "rolls", label: "barcode" },
+  remainingChildId: { table: "rolls", label: "barcode" },
+  cancelledChildId: { table: "rolls", label: "barcode" },
   sackId: { table: "sacks", label: "sackNo" },
   targetSackId: { table: "sacks", label: "sackNo" },
   fromSackId: { table: "sacks", label: "sackNo" },

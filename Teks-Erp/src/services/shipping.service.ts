@@ -829,7 +829,7 @@ export class ShippingService {
           if (moved.count !== 1) throw AppError.conflict("Top bu sırada taşınmış/çıkarılmış — tekrar deneyin");
           await this.markSackContentChangedTx(tx, [fromSackId, data.sackId]);
         });
-        await AuditService.log({ userId, action: "UPDATE", tableName: "ROLL", recordId: roll.id, newData: { kind: "SACK_MOVE", sackId: data.sackId, fromSackId, barcode: roll.barcode } });
+        await AuditService.log({ userId, action: "UPDATE", tableName: "ROLL", recordId: roll.id, newData: { kind: "SACK_MOVE", sackId: data.sackId, fromSackId, barcode: roll.barcode, lengthMeters: Number(roll.currentQty) } });
         return { success: true, data: { kind: "ROLL", rollId: roll.id, sackId: data.sackId, currentQty: roll.currentQty }, message: "Top bu çuvala taşındı" };
       }
       // Serbest depo topu — çuvala ekle (atomik claim).
@@ -848,7 +848,7 @@ export class ShippingService {
         if (claimed.count === 0) throw AppError.conflict("Top az önce başka bir akışa girdi — tekrar deneyin.");
         await this.markSackContentChangedTx(tx, [data.sackId]);
       });
-      await AuditService.log({ userId, action: "UPDATE", tableName: "ROLL", recordId: roll.id, newData: { kind: "SACK_SCAN", sackId: data.sackId, barcode: roll.barcode } });
+      await AuditService.log({ userId, action: "UPDATE", tableName: "ROLL", recordId: roll.id, newData: { kind: "SACK_SCAN", sackId: data.sackId, barcode: roll.barcode, lengthMeters: Number(roll.currentQty) } });
       return { success: true, data: { kind: "ROLL", rollId: roll.id, sackId: data.sackId, currentQty: roll.currentQty }, message: "Top çuvala eklendi" };
     }
 
@@ -938,7 +938,7 @@ export class ShippingService {
   ): Promise<ApiResponse<unknown>> {
     const roll = await prisma.roll.findUnique({
       where: { id: data.rollId },
-      select: { id: true, sackId: true, shipmentId: true, sack: { select: { shipmentId: true } } },
+      select: { id: true, sackId: true, shipmentId: true, barcode: true, currentQty: true, sack: { select: { shipmentId: true } } },
     });
     if (!roll) throw AppError.notFound("Top bulunamadı");
     if (!roll.sackId) throw AppError.badRequest("Top bir çuvalda değil");
@@ -952,7 +952,7 @@ export class ShippingService {
       if (removed.count !== 1) throw AppError.conflict("Top bu sırada çıkarılmış/taşınmış — tekrar deneyin");
       await this.markSackContentChangedTx(tx, [sackId]);
     });
-    await AuditService.log({ userId, action: "UPDATE", tableName: "ROLL", recordId: data.rollId, newData: { kind: "SACK_UNSCAN", sackId: null } });
+    await AuditService.log({ userId, action: "UPDATE", tableName: "ROLL", recordId: data.rollId, newData: { kind: "SACK_UNSCAN", sackId: null, fromSackId: sackId, barcode: roll.barcode, lengthMeters: Number(roll.currentQty) } });
     return { success: true, data: {}, message: "Top çuvaldan çıkarıldı (depoya döndü)" };
   }
 

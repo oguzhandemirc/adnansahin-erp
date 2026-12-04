@@ -84,6 +84,7 @@ const TABLE_LABEL_PRINT = "LABEL_PRINT_EVENT";
 // import edilemeyeceği için koruma artık yapısaldır.
 import type { LabelPayload, SwatchLabelPayload } from "../types/label.types";
 import { hata } from "../lib/logger";
+import { labelContentFromPayload, compactBrief, type RollBrief } from "./helpers/audit-roll-brief.helper";
 export type { NameSource, LabelPayload, SwatchLabelPayload } from "../types/label.types";
 
 
@@ -1772,12 +1773,27 @@ export class LabelService {
     // Etiket yeniden basıldı → "bayat" işareti kalkar (Roll.labelDirty emsali:
     // `updateMany` + `labelDirty: true` koşulu, gereksiz yazma yapmaz).
     await prisma.sack.updateMany({ where: { id: sackId, labelDirty: true }, data: { labelDirty: false } });
+    // Etiketin İÇERİĞİ (2026-12-04): basıldığı andaki top adedi, toplam metre,
+    // kg, müşteri/şube — etikete giden payload'dan, best-effort.
+    let labelContent: RollBrief | null = null;
+    try {
+      const p = (await this.getSackLabel(sackId)).data;
+      labelContent = compactBrief({
+        lengthMeters: p.lengthMeters,
+        weightKg: p.weightKg,
+        rollCount: p.rollCount,
+        customerName: p.customerName,
+        branchName: p.branchName,
+      });
+    } catch {
+      /* best-effort — içerik özeti baskı izini engellemez */
+    }
     await AuditService.log({
       userId,
       action: "CREATE",
       tableName: TABLE_LABEL_PRINT,
       recordId: sackId,
-      newData: { kind: LabelKind.SACK, sackNo: sack.sackNo },
+      newData: { kind: LabelKind.SACK, sackNo: sack.sackNo, ...(labelContent ? { labelContent } : {}) },
     });
     return { success: true, data: { sackId, sackNo: sack.sackNo }, message: "Çuval etiketi baskı izi kaydedildi" };
   }
@@ -2150,8 +2166,13 @@ export class LabelService {
     // "o an hangi atama geçerliydi" audit'ten okunur — baskı davranışıyla aynı
     // zincir (müşteri > cihaz > bağlam default). Hata isteği düşürmez.
     let resolvedMeta: Record<string, unknown> = {};
+    // Etiketin İÇERİĞİ (2026-12-04): basıldığı andaki barkod/ürün/renk/metre/kg/
+    // kalite/İE — Aktivite "neyin etiketi basıldı" sorusunu cevaplasın. Etikete
+    // giden AYNI payload'dan; yalnız audit yüküne yazılır, baskı davranışı değişmez.
+    let labelContent: RollBrief | null = null;
     try {
       const payload = (await this.getRollLabel(rollId, opts)).data;
+      labelContent = labelContentFromPayload(payload);
       const kind: LabelKind = roll.colorId == null ? LabelKind.ROLL_RAW : LabelKind.ROLL_FINISHED;
       const routing = await resolveLabelRouting({
         kind,
@@ -2186,6 +2207,7 @@ export class LabelService {
         status: roll.status,
         event: "LABEL_PRINTED",
         ...resolvedMeta,
+        ...(labelContent ? { labelContent } : {}),
       },
     });
 

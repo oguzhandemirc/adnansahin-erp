@@ -104,6 +104,7 @@ import {
   type KursunBypassTamburContext,
 } from "./kursun-bypass.service";
 import { TAMBUR_ENTRY_SOURCES } from "../constants/tambur-entry-sources";
+import { rollBriefForAudit } from "./helpers/audit-roll-brief.helper";
 
 
 // Kesim etiket NİYETİ (hedef sipariş kalemi / müşteri var-mı + müşteri isActive;
@@ -2590,6 +2591,9 @@ export class TamburService {
     };
     });
 
+    // Kesilen parçanın içeriği (2026-12-04, Aktivite): ürün/renk/metre/kalite/İE.
+    // tx DIŞINDA tek okuma, hata yutulur (best-effort, kesimi etkilemez).
+    const childRoll = await rollBriefForAudit(result.child.id);
     await AuditService.log({
       userId,
       action: "CREATE",
@@ -2597,6 +2601,7 @@ export class TamburService {
       recordId: result.child.id,
       newData: {
         kind: isRawParent ? "TAMBUR_CUT_RAW" : "TAMBUR_CUT_FROM_WAREHOUSE",
+        ...(childRoll ? { childRoll } : {}),
         parentRollId: parent.id,
         parentBarcode: parent.barcode,
         cutLength: data.cutLength,
@@ -2981,6 +2986,7 @@ export class TamburService {
         parentBarcode: parent.barcode,
         remainingAction: action,
         remainingChildId: result.remainingChild?.id ?? null,
+        remainingChildBarcode: result.remainingChild?.barcode ?? null,
         remainingQty: result.remainingQty,
         defter: result.defter,
         notes: data.notes ?? null,
@@ -3375,6 +3381,8 @@ export class TamburService {
     return { child, newParentQty };
     });
 
+    // Kesilen parçanın içeriği + ana top barkodu (2026-12-04, Aktivite).
+    const childRoll = await rollBriefForAudit(result.child.id);
     await AuditService.log({
       userId,
       action: "CREATE",
@@ -3383,6 +3391,8 @@ export class TamburService {
       newData: {
         kind: "TAMBUR_CUT_FROM_OPEN_FABRIC",
         parentOpenFabricId: parent.id,
+        parentBarcode: parent.barcode,
+        ...(childRoll ? { childRoll } : {}),
         parentReceiptId: parent.parentReceiptId,
         lengthMeters: data.lengthMeters,
         status: childStatus,
@@ -3795,6 +3805,9 @@ export class TamburService {
       return { remainingChildId, remainingQty, wantChild };
     });
 
+    const remainingChildBarcode = result.remainingChildId
+      ? ((await rollBriefForAudit(result.remainingChildId))?.barcode ?? null)
+      : null;
     await AuditService.log({
       userId,
       action: "UPDATE",
@@ -3802,8 +3815,10 @@ export class TamburService {
       recordId: parent.id,
       newData: {
         finalizedAt: new Date().toISOString(),
+        barcode: parent.barcode,
         remainingAction: action,
         remainingChildId: result.remainingChildId,
+        remainingChildBarcode: remainingChildBarcode,
         remainingChildQuality: result.wantChild ? childQualityGrade : null,
         remainingQty: result.remainingQty,
         notes: data.notes ?? null,

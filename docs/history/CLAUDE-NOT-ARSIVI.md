@@ -13690,3 +13690,13 @@ Negatif sondalar (tetik md5(prosrc) ve dosya md5 ile geri alındı):
 **Karar (kullanıcı, aynen).** "İstenen sağda, gönderilen solda; üstüne gelince mouse ile kalan miktar gözüksün; ikisini tek satıra sığdıracağız; o siparişe istenenden fazla da gönderilebilir."
 
 **Uygulama.** Backend liste satırına `orderedShippedMeters` (aktif MT kalemlerin BRÜT `shippedQty` toplamı; açık kalem başına 0'da kırpıldığı için fazla sevk ondan türetilemezdi). Panel hücresi "gönderilen / istenen m"; baloncuk "Kalan: N m" · "Kalan yok · N m fazla gönderildi" · "Tamamı gönderildi"; ton KALAN'dan (bir kalem fazla, öteki eksikse toplam tutsa da kalan var → düz). Excel aynı metni yazar. Sütun sıralanmaz/süzülmez, değişen ölçü yok. Detaydaki "Açık Sipariş" kutusu ve yan panel künyesi etiketli olduğu için değişmedi; Sipariş Bağla'da büyük sayı bilerek açık kalır. Aynı turda: "İlerleme" parantezine baloncuk ("Çıkan X m / giren Y m"), sipariş listesi "Üretim" sütununda yalın sayaç "2" → "2 İE" (baloncuk "2 iş emri").
+
+## 2026-12-04 — Aktivite ayrıntısı: etiket içeriği ve kesilen parça [AUDIT + PANEL]
+
+**Şikâyet.** "Osman etiket bastı" satırında etiketin içeriği (top, ürün, renk, metre, kalite), "top kesildi" satırında kesilen parçanın içeriği (ana top, parça metresi, kalan, yeni barkod) yoktu. Tarama: 22 olay türü, scratchpad `aktivite-tarama.md`.
+
+**Karar.** Yeni kayıt: olay anındaki içerik audit yüküne küçük nesne olarak girer — etiket basımında `labelContent` (etikete giden AYNI payload'dan; ~200 B), çuval etiketinde top adedi/toplam metre/müşteri, kesimde `childRoll` + `parentBarcode`, bitirmede `remainingChildBarcode`, çuvala okutma/çıkarmada metre ve çuval. Eski kayıt: liste/ayrıntı, yükte içerik yoksa topun BUGÜNKÜ özetini (rolls+items+colors+batches+work_orders, sayfa başına tek sorgu) `guncel` olarak döner; panel "güncel bilgi" diye işaretler. Çuval etiketine güncel içerik eklenmez (çuval içeriği hızla değişir). Liste özetindeki kimlikler (ürün, renk, çuval, iş emri, ana/kalan/iptal parça) `refLabels` ile ada çevrilir.
+
+**Sınır.** Migration yok; `SystemLog`dan karar türetilmez, yeni audit okuyucusu yok (beyan değişmedi). Sonraya: fason sevk/kabul, sevkiyat, iş emri adımı/refakat kartı satırları.
+
+**Bekçi.** `test_aktivite_ayrinti` (23/0). Sondalar: `labelContent` silindi ❌5 · `needsCurrentBrief` false ❌2 · `childRoll` silindi ❌2.
