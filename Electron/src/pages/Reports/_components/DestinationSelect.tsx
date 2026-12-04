@@ -5,6 +5,7 @@
 // (`Order.destination`, `reports/_destination.ts`) bakar. "İhracat" yazan liste ihracat
 // SEVKLERİ sanılırsa rapor yanlış okunur.
 // =============================================================================
+import { DESTINATION_LABELS } from "@/lib/destination-label";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { destinationLabelOf, type Destination } from "../_hooks/reportAxisFilters";
@@ -23,8 +24,8 @@ export function DestinationSelect({ id, value, onChange, variant = "order" }: { 
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={ALL}>Tümü</SelectItem>
-          <SelectItem value="DOMESTIC">{sevk ? "Yurtiçi (sevkiyat)" : "Yurtiçi (sipariş yönü)"}</SelectItem>
-          <SelectItem value="EXPORT">{sevk ? "İhracat (sevkiyat)" : "İhracat (sipariş yönü)"}</SelectItem>
+          <SelectItem value="DOMESTIC">{DESTINATION_LABELS.DOMESTIC} {sevk ? "(sevkiyat)" : "(sipariş yönü)"}</SelectItem>
+          <SelectItem value="EXPORT">{DESTINATION_LABELS.EXPORT} {sevk ? "(sevkiyat)" : "(sipariş yönü)"}</SelectItem>
         </SelectContent>
       </Select>
     </div>

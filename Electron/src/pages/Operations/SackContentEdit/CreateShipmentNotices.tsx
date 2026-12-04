@@ -33,7 +33,7 @@ export function SelectionConflictCallout({ customerConflict }: { customerConflic
 export function UnweighedCallout({ count, destination }: { count: number; destination: ShipmentDestination | null | undefined }) {
   const rule =
     destination === "EXPORT"
-      ? "Yurtdışı sevkte tüm çuvallar tartılı olmalı"
+      ? "İhracat sevkinde tüm çuvallar tartılı olmalı"
       : "Bu kurulumda sevk öncesi tüm çuvallar tartılmalı";
   return (
     <ShortCallout

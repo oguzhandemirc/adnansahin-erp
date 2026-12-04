@@ -46,6 +46,7 @@ import {
   movementSource,
   pageFooterText,
   rollLabel,
+  rollLabelParts,
   signedQty,
   type MovementFilter,
   type WarehouseEventType,
@@ -114,7 +115,7 @@ export function WarehouseMovementsSheet({ warehouse, onClose }: Props) {
 
   return (
     <Sheet open={Boolean(warehouse)} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="flex w-[860px] flex-col sm:max-w-[860px]">
+      <SheetContent className="flex w-[960px] flex-col sm:max-w-[960px]">
         <SheetHeader>
           <SheetTitle className="pr-8">{warehouse ? `${warehouse.name} — Hareketler` : "…"}</SheetTitle>
         </SheetHeader>
@@ -226,11 +227,27 @@ export function WarehouseMovementsSheet({ warehouse, onClose }: Props) {
                           >
                             {signedQty(m)}
                           </td>
-                          <td className="px-3 py-2">
-                            <div className="font-mono text-sm">{rollLabel(m)}</div>
-                            {m.sack && (
-                              <div className="text-xs text-muted-foreground">Çuval {m.sack.sackNo}</div>
-                            )}
+                          {/* En çok İKİ satır: barkod (+ çuval) kırılmaz; kumaş · renk tek
+                              satıra kırpılır, tam metin `title`da (görsel kontrol 2026-12-04). */}
+                          <td
+                            className="px-3 py-2"
+                            title={m.sack ? `${rollLabel(m)} · Çuval ${m.sack.sackNo}` : rollLabel(m)}
+                            data-testid="movement-roll-cell"
+                          >
+                            {(() => {
+                              const { code, detail } = rollLabelParts(m);
+                              return (
+                                <div className="w-48">
+                                  <div className="whitespace-nowrap">
+                                    <span className="font-mono text-sm">{code}</span>
+                                    {m.sack && (
+                                      <span className="ml-1.5 text-xs text-muted-foreground">Çuval {m.sack.sackNo}</span>
+                                    )}
+                                  </div>
+                                  {detail && <div className="truncate text-xs text-muted-foreground">{detail}</div>}
+                                </div>
+                              );
+                            })()}
                           </td>
                           <td className="px-3 py-2 text-muted-foreground">{counterpartName(m)}</td>
                           <td className="px-3 py-2">

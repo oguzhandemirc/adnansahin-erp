@@ -137,17 +137,26 @@ const MAX_DEPTH = 2;
 /** Uzun dizilerde ilk N eleman gösterilir; gerisi "+N" olarak özetlenir. */
 const MAX_ITEMS = 12;
 
+/**
+ * Boş değerin TEK biçimi "—" (null, boş metin, boş dizi, boş nesne). Eskiden
+ * boş dizi/nesne "(boş)", null "—" basıyordu; aynı çekmecede iki biçim vardı
+ * (görsel kontrol 2026-12-04). `formatAuditValue`/`auditValueText` de "—" basar.
+ */
+const AUDIT_EMPTY_TEXT = "—";
+
+function EmptyValue() {
+  return <span className="font-mono text-muted-foreground">{AUDIT_EMPTY_TEXT}</span>;
+}
+
 function NestedValue({ value, depth }: { value: unknown; depth: number }) {
-  if (value === null || value === undefined) {
-    return <span className="font-mono">—</span>;
-  }
+  if (value === null || value === undefined) return <EmptyValue />;
   if (typeof value !== "object") {
     return <span className="break-words font-mono">{formatAuditValue(value)}</span>;
   }
   if (depth >= MAX_DEPTH) return <InlineJson data={value} />;
 
   if (Array.isArray(value)) {
-    if (value.length === 0) return <span className="font-mono text-muted-foreground">(boş)</span>;
+    if (value.length === 0) return <EmptyValue />;
     // Skaler dizi (id listesi, kod listesi) tek satırda okunur — her elemanı
     // ayrı satıra açmak 200 toplu bir işlemde çekmeceyi kullanılmaz yapar.
     if (value.every((v) => v === null || typeof v !== "object")) {
@@ -176,7 +185,7 @@ function NestedValue({ value, depth }: { value: unknown; depth: number }) {
   }
 
   const entries = Object.entries(value as Record<string, unknown>);
-  if (entries.length === 0) return <span className="font-mono text-muted-foreground">(boş)</span>;
+  if (entries.length === 0) return <EmptyValue />;
   return (
     <div className="space-y-0.5">
       {entries.map(([k, v]) => (

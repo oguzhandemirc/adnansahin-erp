@@ -35,7 +35,7 @@ describe("ShipmentDestinationAlign", () => {
   it("zincir boş → iki seçenek + 'carinin kartına yazılır'", () => {
     lockData.mockReturnValue({ destination: null, source: null, exportCode: null, quickShipBlockedReason: null });
     renderWithProviders(<ShipmentDestinationAlign shipment={sh("DOMESTIC")} onMutated={() => {}} />);
-    expect(screen.getByRole("button", { name: "Yurtdışı" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "İhracat" })).toBeInTheDocument();
     expect(screen.getByText(/carinin kartına yazılır/)).toBeInTheDocument();
   });
   it("⭐ açık niyet: 'eşitle' bayraksız, ilk-seçim bayraklı gönderir", async () => {
@@ -46,7 +46,7 @@ describe("ShipmentDestinationAlign", () => {
     unmount();
     lockData.mockReturnValue({ destination: null, source: null, exportCode: null, quickShipBlockedReason: null });
     renderWithProviders(<ShipmentDestinationAlign shipment={sh("DOMESTIC")} onMutated={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: "Yurtdışı" }));
+    fireEvent.click(screen.getByRole("button", { name: "İhracat" }));
     await waitFor(() => expect(setDestination).toHaveBeenLastCalledWith("s1", "EXPORT", true));
   });
 });

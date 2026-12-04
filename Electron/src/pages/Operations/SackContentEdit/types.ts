@@ -2,6 +2,7 @@
 // Mühür/seal + packedQty KALDIRILDI. `shipment === null` → çuval DEPODA (düzenlenebilir);
 // doluysa sevkiyatta. Decimal'lar JSON number/string döner → kullanırken Number() sar.
 
+import { DESTINATION_LABELS, type ShipmentDestination } from "@/lib/destination-label";
 import type { ColorNameScope } from "@/services/labelService";
 
 // ── Sevkiyat statüleri / kapsam ──────────────────────────────────────────────
@@ -135,12 +136,10 @@ export interface SackCustomerPage {
   nextCursor: string | null;
 }
 
-export type ShipmentDestination = "DOMESTIC" | "EXPORT";
+export type { ShipmentDestination };
 
-export const destinationLabels: Record<ShipmentDestination, string> = {
-  DOMESTIC: "Yurtiçi",
-  EXPORT: "Yurtdışı",
-};
+/** Görüntü etiketi tek kaynaktan (lib/destination-label.ts). */
+export const destinationLabels = DESTINATION_LABELS;
 
 // ── Ortak referanslar ────────────────────────────────────────────────────────
 export interface SackCustomerRef {

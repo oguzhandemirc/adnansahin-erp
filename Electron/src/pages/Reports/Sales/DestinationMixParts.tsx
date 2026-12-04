@@ -1,7 +1,7 @@
 // Yurtiçi / Yurtdışı Satış — kapsam notu ve "Açık sipariş ve termin" sekmesi.
 import { DetailTable, MetricCard } from "../_components";
 import { fmtInt, fmtNum } from "../_components/formatters";
-import type { DestinationMix } from "./destinationMix";
+import { bucketLabel, type DestinationMix } from "./destinationMix";
 import { backlogExportColumns } from "./destinationMixColumns";
 
 /** Her sayının kapsamı ekranın başında: fiyatlı satır, kur kaynağı, ülke doluluğu. */
@@ -34,16 +34,16 @@ export function DestinationMixOrdersTab({ r, isLoading }: { r: DestinationMix; i
             ? `termini dönemde ${fmtInt(f.orderCount)} sipariş · zamanında ${fmtInt(f.onTime)} · geç ${fmtInt(f.lateCompleted)}${f.shippedPct == null ? "" : ` · gerçekleşme %${fmtNum(f.shippedPct)}`}`
             : "termini dönemde sipariş yok";
           const hint = [`termini geçen ${fmtNum(b.overdueQty)} m`, termin, b.nonMtLines > 0 ? `${fmtInt(b.nonMtLines)} KG/adet satırı ölçülmedi` : ""];
-          return <MetricCard key={b.bucket} label={`Açık · ${b.label}`} value={`${fmtNum(b.openQty)} m`} hint={hint.filter(Boolean).join(" · ")} isLoading={isLoading} />;
+          return <MetricCard key={b.bucket} label={`Açık · ${bucketLabel(b)}`} value={`${fmtNum(b.openQty)} m`} hint={hint.filter(Boolean).join(" · ")} isLoading={isLoading} />;
         })}
       </div>
       <DetailTable
-        title="Yurtdışı açık siparişler"
+        title="İhracat açık siparişleri"
         description="BUGÜNKÜ durum (dönemden bağımsız); yön siparişin açılışta donmuş yönüdür."
         data={r.backlogExport}
         columns={backlogExportColumns}
         isLoading={isLoading}
-        emptyLabel="Yurtdışı açık sipariş yok"
+        emptyLabel="İhracat açık siparişi yok"
       />
     </>
   );

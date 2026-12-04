@@ -8,6 +8,7 @@ import { useReportDateRange } from "../_hooks/useReportDateRange";
 import { useReportCompare } from "../_hooks/useReportCompare";
 import {
   amountText,
+  bucketLabel,
   buildDestinationMixExport,
   destinationMixApi,
   kgText,
@@ -59,7 +60,7 @@ export function DestinationMixPage() {
         {(r?.buckets ?? []).map((b) => (
           <MetricCard
             key={b.bucket}
-            label={b.label}
+            label={bucketLabel(b)}
             value={`${fmtNum(b.meters)} m`}
             hint={bucketHint(b, r?.prevBuckets?.find((p) => p.bucket === b.bucket))}
             icon={ICON[b.bucket]}

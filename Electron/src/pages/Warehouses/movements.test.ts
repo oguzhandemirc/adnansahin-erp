@@ -24,6 +24,7 @@ import {
   movementSource,
   pageFooterText,
   rollLabel,
+  rollLabelParts,
   signedQty,
   type WarehouseMovementRow,
 } from "./movements";
@@ -146,6 +147,17 @@ describe("top etiketi", () => {
         }),
       ),
     ).toBe("(barkodsuz) · Süprem");
+  });
+
+  it("parçalı: barkod ayrı, kumaş · renk ikinci satır; kumaş/renk yoksa ikinci satır boş", () => {
+    const r = row({
+      roll: { id: "r", barcode: "TP9", width: null, item: { id: "i", name: "Süprem" }, color: { id: "c", name: "Siyah" } },
+    });
+    expect(rollLabelParts(r)).toEqual({ code: "TP9", detail: "Süprem · Siyah" });
+    expect(rollLabelParts(row({ roll: { id: "r", barcode: "TP9", width: null, item: null, color: null } }))).toEqual({
+      code: "TP9",
+      detail: "",
+    });
   });
 });
 

@@ -1,3 +1,4 @@
+import { DESTINATION_LABELS, type ShipmentDestination } from "@/lib/destination-label";
 import type { Tone } from "@/components/operations/StatusBadge";
 import type { ColorNameScope } from "@/services/labelService";
 
@@ -18,12 +19,10 @@ export const shipmentStatusTones: Record<ShipmentStatus, Tone> = {
   CANCELLED: "danger",
 };
 
-export type ShipmentDestination = "DOMESTIC" | "EXPORT";
+export type { ShipmentDestination };
 
-export const shipmentDestinationLabels: Record<ShipmentDestination, string> = {
-  DOMESTIC: "Yurt İçi",
-  EXPORT: "Yurt Dışı (İhracat)",
-};
+/** Görüntü etiketi tek kaynaktan (lib/destination-label.ts). */
+export const shipmentDestinationLabels = DESTINATION_LABELS;
 
 /**
  * Global şube lookup öğesi (`/api/customer-branches`) — FilterBar şube filtresi.

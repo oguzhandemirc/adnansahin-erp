@@ -10,6 +10,8 @@
 // kalıbının istemci ikizi. Ayrıştırma tek yerde yaşar ki "a, b" (boşluklu) ile
 // "a,b" iki farklı süzgeç sanılmasın.
 // =============================================================================
+import { DESTINATION_LABELS } from "@/lib/destination-label";
+
 export type AxisKey = "customerId" | "itemId" | "colorId" | "width" | "subcontractorId" | "reasonCode" | "cariId";
 export type Destination = "DOMESTIC" | "EXPORT";
 
@@ -177,7 +179,7 @@ export function axisNotes({ eksenler, destination, secenekler, sel, dusenSatir, 
   if (destination) {
     parts.push({
       eksen: destinationLabelOf(destination),
-      degerler: sel.destination ? [sel.destination === "EXPORT" ? "İhracat" : "Yurtiçi"] : [],
+      degerler: sel.destination ? [DESTINATION_LABELS[sel.destination]] : [],
       serh: destination === "shipment" ? SHIPMENT_DESTINATION_CAVEAT : DESTINATION_CAVEAT,
     });
   }

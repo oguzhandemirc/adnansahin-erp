@@ -179,7 +179,7 @@ export const ADIMLAR = [
       const tedarikciKutu = d.getByLabel("Tedarikçi", { exact: true });
       if (await tedarikciKutu.isChecked()) await tedarikciKutu.uncheck();
       // Sevk yönü seçicisi (2026-09-23: "Sevk varsayılanı · Yok" → "Sevk yönü · Seçilmedi (ilk sevkte sorulur)").
-      await sec(d.getByRole("combobox").filter({ hasText: /Seçilmedi|Yurtiçi|Yurtdışı/ }).first(), "Yurtiçi");
+      await sec(d.getByRole("combobox").filter({ hasText: /Seçilmedi|Yurtiçi|İhracat/ }).first(), "Yurtiçi");
       await tikla("Kaydet", { icinde: d, exact: true });
       await d.waitFor({ state: "detached", timeout: 15_000 });
       // ② TEST Tedarikçi — yalnız Tedarikçi rolü

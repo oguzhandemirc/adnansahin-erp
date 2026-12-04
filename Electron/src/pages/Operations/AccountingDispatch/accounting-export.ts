@@ -1,6 +1,7 @@
 // Muhasebe veri seti → exceljs SheetSpec eşlemesi. Sayılar gerçek number +
 // numFmt (Excel'de sağa yaslı/biçimli); tarihler gerçek Date (tarih hücresi).
 // Türkçe başlıklar. Fiyat YOK (miktar-odaklı).
+import { DESTINATION_LABELS } from "@/lib/destination-label";
 import type { SheetSpec } from "@/lib/xlsx-export";
 import type { AccountingExportData, DispatchReport } from "./types";
 
@@ -9,7 +10,7 @@ const INT = "#,##0"; // adet
 const DATE = "dd.mm.yyyy hh:mm";
 
 /** null = yön kaydı yok (fasondan doğrudan sevk) — yurtiçi sayılmaz. */
-const yon = (d: "DOMESTIC" | "EXPORT" | null) => (d === "EXPORT" ? "Yurtdışı" : d === "DOMESTIC" ? "Yurtiçi" : "Yön kaydı yok (doğrudan sevk)");
+const yon = (d: "DOMESTIC" | "EXPORT" | null) => (d ? DESTINATION_LABELS[d] : "Yön kaydı yok (doğrudan sevk)");
 const toDate = (s: string | null) => (s ? new Date(s) : null);
 
 /** Dosya adı: Sevk_Edilenler_<from>_<to>.xlsx (yalnız tarih kısmı). */

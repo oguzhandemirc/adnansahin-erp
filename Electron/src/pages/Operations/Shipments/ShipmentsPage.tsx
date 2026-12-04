@@ -1,3 +1,4 @@
+import { DESTINATION_LABELS } from "@/lib/destination-label";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -116,8 +117,8 @@ const FILTERS: FilterDef[] = [
     key: "destination",
     label: "Hedef",
     options: [
-      { value: "DOMESTIC", label: "Yurt İçi" },
-      { value: "EXPORT", label: "İhracat" },
+      { value: "DOMESTIC", label: DESTINATION_LABELS.DOMESTIC },
+      { value: "EXPORT", label: DESTINATION_LABELS.EXPORT },
     ],
   },
   {

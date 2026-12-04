@@ -155,7 +155,7 @@ export const SEVK_YONU_ADIMLARI = [
       await rozet.waitFor({ timeout: 15_000 });
       const metin = await rozet.innerText();
       olc.rozet = (metin.match(/İhracat Kodu:\s*(\S+)/) ?? [])[1] ?? null;
-      if (!/Yurtdışı/.test(metin) || !/Şubeden/.test(metin)) throw new Error(`rozet: ${metin}`);
+      if (!/İhracat/.test(metin) || !/Şubeden/.test(metin)) throw new Error(`rozet: ${metin}`);
       olc.ids.sevk3 = await sevkEtVeBekle(ctx.page, d);
     },
     dogrula: [
@@ -191,7 +191,7 @@ export const SEVK_YONU_ADIMLARI = [
       await gor(secici, { sure: 15_000 });
       const dugme = d.getByRole("button", { name: /^Sevk Et/ });
       olc.hizliSecimsizPasif = !(await dugme.isEnabled());
-      await secici.getByRole("button", { name: "Yurtdışı", exact: true }).click({ timeout: 10_000 });
+      await secici.getByRole("button", { name: "İhracat", exact: true }).click({ timeout: 10_000 });
       await gor(d.getByText(/ızlı sevk ihracatta yapılamaz/), { sure: 10_000 });
       olc.hizliIhracatPasif = !(await dugme.isEnabled());
       olc.hizliSecimMetni = (await d.getByText(/ızlı sevk ihracatta yapılamaz/).first().innerText()).trim();
@@ -248,7 +248,7 @@ export const SEVK_YONU_ADIMLARI = [
       olc.kapsam = (await page().getByTestId("destination-mix-kapsam").filter({ visible: true }).first().innerText()).replace(/\s+/g, " ");
       await page().getByRole("tab", { name: "Ülke" }).filter({ visible: true }).first().click({ timeout: 10_000 });
       await page().getByRole("tab", { name: "Açık sipariş ve termin" }).filter({ visible: true }).first().click({ timeout: 10_000 });
-      await gor(page().getByText("Yurtdışı açık siparişler").filter({ visible: true }).first());
+      await gor(page().getByText("İhracat açık siparişleri").filter({ visible: true }).first());
       const hedef = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "tekserp-sy-")), "yon.xlsx");
       await app().evaluate(({ dialog }, p) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: p }); }, hedef);
       await page().getByRole("button", { name: "Excel" }).filter({ visible: true }).first().click({ timeout: 15_000 });
