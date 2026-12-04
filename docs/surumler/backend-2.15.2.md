@@ -3,7 +3,8 @@
 **Paket:** paketlenince yazılır (paketleme turu bu belgeye ad + SHA256 + commit ekler)
 **İçerik:** 2.15.1 paketinin bütün içeriği + patron bulutu gelen kutusunun hata sonrası bekleme tavanı 10 dk → 1 dk.
 **Önceki saha sürümü:** 2.15.1 bekleniyor — kuran kurulumdan önce `/health` ve `app\PAKET.json` ile YENİDEN ÖLÇER; farklıysa DUR.
-**Migration:** YOK. **Ayar:** YOK. **Panel/tablet:** değişmez (panel 1.3.29 aynen kalır).
+**Ek:** sipariş listesi tarih süzgecine `orderDate` alanı (route `dateFields`), panel 1.3.30 "Sipariş tarihi" bunu kullanır.
+**Migration:** YOK. **Ayar:** YOK. **Panel:** 1.3.30 (Siparişler tarih kutusu). **Tablet:** değişmez.
 
 ## 1. Neden
 

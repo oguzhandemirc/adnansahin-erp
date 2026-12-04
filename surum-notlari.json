@@ -17,6 +17,25 @@
   ],
   "yayinlar": [
     {
+      "id": "2026-12-04c",
+      "baslik": "Siparişler sipariş tarihine göre süzülür",
+      "surumler": {
+        "panel": "1.3.30"
+      },
+      "maddeler": [
+        {
+          "kapsam": "panel",
+          "tip": "duzeltme",
+          "metin": "Siparişler ekranındaki \"Termin\" kutusunun adı \"Tarih\" oldu; içinden Termin, Sipariş tarihi ya da Kayıt tarihi seçilir. \"Sipariş tarihi\" artık listedeki Sipariş Tarihi sütununa göre süzer."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Telefondan girilen sipariş, fabrika ile bulut arasındaki bağlantı kopup geri gelince en geç bir dakikada fabrikaya düşer."
+        }
+      ]
+    },
+    {
       "id": "2026-12-04b",
       "baslik": "Ürün Sevk Ekstresi'ndeki Özet de büyük cari penceresini açar",
       "surumler": {
