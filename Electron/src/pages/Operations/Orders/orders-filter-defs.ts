@@ -56,13 +56,17 @@ export const ORDER_FILTERS: FilterDef[] = [
   { kind: "multi-lookup", key: "itemId", label: "Kumaş", service: itemService, queryKey: "items" },
   { kind: "multi-lookup", key: "colorId", label: "Renk", service: colorService, queryKey: "colors" },
   {
-    // Kutu "Termin" (kullanıcı tasarımı 2026-11-06); sipariş tarihi pencerede seçilir — yetenek kaybolmaz.
+    // Kutu "Tarih" (2026-12-04 kullanıcı: "sipariş tarihine göre süzemiyorum" — kutunun adı "Termin"
+    // olduğu için sipariş tarihi seçeneği görünmüyordu). Varsayılan alan yine Termin ("Termini geçmiş"
+    // kısayolu kalır, 2026-11-06 tasarımı); "Sipariş tarihi" listedeki Sipariş Tarihi sütunuyla AYNI
+    // alan (orderDate; eskiden kayıt anı createdAt'e bakıyordu), kayıt anı ayrı "Kayıt tarihi".
     kind: "dateRange",
-    label: "Termin",
+    label: "Tarih",
     defaultField: "deadline",
     fieldOptions: [
       { value: "deadline", label: "Termin" },
-      { value: "createdAt", label: "Sipariş tarihi" },
+      { value: "orderDate", label: "Sipariş tarihi" },
+      { value: "createdAt", label: "Kayıt tarihi" },
     ],
   },
 ];
