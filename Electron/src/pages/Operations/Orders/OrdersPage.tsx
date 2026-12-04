@@ -14,7 +14,7 @@ import { RefreshButton } from "@/components/RefreshButton";
 import { PermissionGate } from "@/components/PermissionGate";
 import { useDataTable } from "@/hooks/useDataTable";
 import { SHOW_CANCELLED_PARAM } from "@/hooks/useHideCancelled";
-import { SHOW_COMPLETED_PARAM, useOrderListToggles } from "./useOrderListToggles";
+import { SHOW_COMPLETED_PARAM, orderStatsScopeLabel, useOrderListToggles } from "./useOrderListToggles";
 import { ORDER_FOOTER_SUMMARY_HINT, orderFooterSummary } from "./order-footer-summary";
 import { usePricingEnabled, useFeatureFlags, useOrderOneLinePerOrder } from "@/hooks/usePricingEnabled";
 import { useSplitOrderCreate } from "./useSplitOrderCreate";
@@ -294,12 +294,10 @@ export function OrdersPage() {
    * Şeridin ÜSTÜNDEKİ kapsam etiketi. Sipariş ekranında 30 günlük varsayılan
    * pencere KALDIRILDI (2026-08-26) — yani şerit varsayılan olarak tüm
    * siparişleri sayar. Kullanıcı tarih seçtiğinde bunun görünmesi şart:
-   * envanterdeki `scopeLabel` dersi ("hangi kümeyi sayıyorum?").
+   * envanterdeki `scopeLabel` dersi ("hangi kümeyi sayıyorum?"). Tamamlananlar
+   * gizliyken (varsayılan, 2026-12-04) etiket "AÇIK SİPARİŞLER" olur.
    */
-  const statsScopeLabel =
-    searchParams.get("dateFrom") || searchParams.get("dateTo")
-      ? "SEÇİLİ TARİH ARALIĞI"
-      : "TÜM SİPARİŞLER";
+  const statsScopeLabel = orderStatsScopeLabel(searchParams);
 
   const isEmpty = query.isSuccess && !search && pagination.total === 0;
 

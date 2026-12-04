@@ -10,7 +10,7 @@ vi.mock("@/pages/Items/service", () => ({ itemService: {} }));
 vi.mock("@/pages/Colors/service", () => ({ colorService: {} }));
 vi.mock("@/pages/Operations/Shipments/service", () => ({ branchLookupService: {} }));
 
-import { SHOW_COMPLETED_PARAM, useOrderListToggles } from "./useOrderListToggles";
+import { SHOW_COMPLETED_PARAM, orderStatsScopeLabel, useOrderListToggles } from "./useOrderListToggles";
 import { ORDER_FILTERS, orderPersistConfig } from "./orders-filter-defs";
 import { decodeStored, encodeForStore, restoredSubset } from "@/components/data-table/filter-row/filter-persist";
 
@@ -45,6 +45,14 @@ describe("useOrderListToggles", () => {
     const { result } = renderHook(useProbe, { wrapper: wrap("/?showCancelled=1&showCompleted=1") });
     expect(result.current.t.forceFilters).toEqual({});
   });
+});
+
+describe("orderStatsScopeLabel — şerit hangi kümeyi sayıyor", () => {
+  const lbl = (q: string) => orderStatsScopeLabel(new URLSearchParams(q));
+  it("varsayılan (tamamlanan gizli) → AÇIK SİPARİŞLER", () => expect(lbl("")).toBe("AÇIK SİPARİŞLER"));
+  it("Tamamlananlar dahil → TÜM SİPARİŞLER", () => expect(lbl("showCompleted=1")).toBe("TÜM SİPARİŞLER"));
+  it("durum filtresi seçiliyse gizleme yok → TÜM SİPARİŞLER", () => expect(lbl("filter[status]=COMPLETED")).toBe("TÜM SİPARİŞLER"));
+  it("tarih seçiliyse tarih etiketi önceliklidir", () => expect(lbl("dateField=deadline&dateFrom=2026-01-01T00:00:00.000Z")).toBe("SEÇİLİ TARİH ARALIĞI"));
 });
 
 describe("kalıcılık — filtre kaydı", () => {

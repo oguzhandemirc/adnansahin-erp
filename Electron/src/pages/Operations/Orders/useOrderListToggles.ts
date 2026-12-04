@@ -6,6 +6,17 @@ import { useHideCancelledInUrl } from "@/hooks/useHideCancelled";
 export const SHOW_COMPLETED_PARAM = "showCompleted";
 
 /**
+ * Özet şeridinin kapsam etiketi ("hangi kümeyi sayıyorum?"). Tamamlananlar gizliyken (varsayılan)
+ * "TÜM" demek yanlış olur → "AÇIK SİPARİŞLER". Durum filtresi seçiliyse sunucu gizlemeyi
+ * uygulamaz (bkz. hidden-status.helper), o zaman etiket de "TÜM"e döner.
+ */
+export function orderStatsScopeLabel(sp: URLSearchParams): string {
+  if (sp.get("dateFrom") || sp.get("dateTo")) return "SEÇİLİ TARİH ARALIĞI";
+  if (sp.get(SHOW_COMPLETED_PARAM) !== "1" && !sp.get("filter[status]")) return "AÇIK SİPARİŞLER";
+  return "TÜM SİPARİŞLER";
+}
+
+/**
  * Siparişler — "İptaller dahil" + "Tamamlananlar dahil" (2026-12-04 kullanıcı isteği):
  * ikisi de varsayılan KAPALI (iptal ve tamamlanan sipariş görünmez). Açılınca anahtar URL'e
  * yazılır (`?showCancelled=1` / `?showCompleted=1`); `orderPersistConfig.extraKeys` onu
