@@ -80,6 +80,23 @@ const WORKORDER_DATE_FIELDS = [
  * fazla var" bilgisini taşır.
  */
 const BATCH_PREVIEW_LIMIT = 3;
+
+/**
+ * İş emri liste ALTI özeti — ilk sayfada (`withTotal=true`) listeyle AYNI where'den.
+ * Alan opsiyoneldir: göndermeyen (eski) istemci yanıtın değişmediğini görür.
+ */
+export interface WorkOrderListSummary {
+  /** Süzgeçteki iş emri sayısı (`totalEstimate` ile aynı sayı). */
+  count: number;
+  /** Σ hedef metre (`targetQuantity`) — hedefi girilmemiş iş emri katkısızdır. */
+  targetMeters: number;
+  /** Hedefi girilmemiş iş emri sayısı ("hedef" toplamı bunları içermez). */
+  withoutTarget: number;
+  /** Σ çıkan metre — liste "İlerleme" sütununun çıkanıyla aynı küme (fire hariç). */
+  producedMeters: number;
+  /** Çıkan top adedi (aynı küme). */
+  producedRolls: number;
+}
 /** Liste select'i: bağdaki siparişin müşterisi yalnız id+ad (opt-in; sipariş no/adres/vergi no listeye girmez). */
 const WO_LIST_ORDER_CUSTOMER = { customer: { select: { id: true, name: true } } } as const;
 import {
@@ -106,7 +123,7 @@ import {
   ensureWorkOrderInProgress,
   recomputeStepStatus,
 } from "./helpers/roll-step.helper";
-import { producedOutputWhere } from "./helpers/produced-output.helper";
+import { notFireGradeWhere, producedOutputWhere, summarizeProducedOutput } from "./helpers/produced-output.helper";
 import { nowShortLabel } from "./helpers/output-roll-now.helper";
 import { freezeCloseSnapshotTx, loadCloseSnapshotView } from "./helpers/workorder-close-snapshot.helper";
 import {
@@ -1842,6 +1859,29 @@ export class WorkOrderService {
   }
 
   /**
+   * Liste altı özeti — `where` listeninkiyle AYNI nesne (`buildListWhere`); sayfaya
+   * bakmaz. Ağır değil: iki aggregate + yalnız re-cut çocuklarını okuyan tek tur.
+   */
+  async summarizeList(where: Prisma.WorkOrderWhereInput): Promise<WorkOrderListSummary> {
+    const { fireCodes } = await loadProducedBuckets(prisma);
+    const [agg, produced] = await Promise.all([
+      prisma.workOrder.aggregate({
+        where,
+        _count: { _all: true, targetQuantity: true },
+        _sum: { targetQuantity: true },
+      }),
+      summarizeProducedOutput(prisma, where, fireCodes),
+    ]);
+    return {
+      count: agg._count._all,
+      targetMeters: Number(agg._sum.targetQuantity ?? 0),
+      withoutTarget: agg._count._all - agg._count.targetQuantity,
+      producedMeters: Number(produced.meters),
+      producedRolls: produced.rolls,
+    };
+  }
+
+  /**
    * List work orders with dynamic filtering, sorting, pagination.
    *
    * Query param: `?withOrderDetail=true`
@@ -1853,7 +1893,7 @@ export class WorkOrderService {
    */
   async findAll(
     req: Request
-  ): Promise<PaginatedResponse<unknown> | CursorPaginatedResponse<unknown>> {
+  ): Promise<PaginatedResponse<unknown> | (CursorPaginatedResponse<unknown> & { summary?: WorkOrderListSummary })> {
     const params = parseQueryParams(req);
     // sortBy güvenlik süzgeci — bilinmeyen kolon (500) + indekssiz keyfi sort engellenir.
     params.sortBy = resolveSortBy(params.sortBy, WO_SORTABLE_FIELDS);
@@ -1942,15 +1982,17 @@ export class WorkOrderService {
         ? { AND: [where, dynamicCursorWhere(cursor, sortBy, sortOrder)] }
         : where;
 
-      const [items, totalEstimate] = await Promise.all([
+      // İlk sayfada (withTotal) liste ALTI özeti de döner — AYNI where (iadeler emsali).
+      const [items, summary] = await Promise.all([
         prisma.workOrder.findMany({
           where: cursorWhereClause,
           orderBy: [{ [sortBy]: sortOrder }, { id: sortOrder }],
           take: limit + 1,
           select,
         }),
-        wantTotal ? prisma.workOrder.count({ where }) : Promise.resolve(undefined),
+        wantTotal ? this.summarizeList(where) : Promise.resolve(undefined),
       ]);
+      const totalEstimate = summary?.count;
 
       const hasMore = items.length > limit;
       const data = await this.withProductionMeters(hasMore ? items.slice(0, limit) : items, { allocation: true });
@@ -1966,6 +2008,7 @@ export class WorkOrderService {
           limit,
           ...(totalEstimate !== undefined ? { totalEstimate } : {}),
         },
+        ...(summary !== undefined ? { summary } : {}),
       };
     }
 
@@ -2228,19 +2271,8 @@ export class WorkOrderService {
       where: {
         AND: [
           producedOutputWhere(stepIds),
-          // Postgres `NOT IN` NULL-hostile: null kalite (kaliteye bakılmadı) sağlam
-          // üretim sayılmalı; düz notIn onu dışlardı → null VEYA (fire değil).
-          // Katalogda hiç fire kodu yoksa süzgeç HİÇ yazılmaz (`notIn: []` üretme).
-          ...(excludedGradeCodes.length
-            ? [
-                {
-                  OR: [
-                    { qualityGrade: null },
-                    { qualityGrade: { notIn: excludedGradeCodes } },
-                  ],
-                },
-              ]
-            : []),
+          // Fire hariç (null kalite sağlam sayılır) — liste altı özetiyle TEK yüklem.
+          ...notFireGradeWhere(excludedGradeCodes),
         ],
       },
       _sum: { initialQty: true },

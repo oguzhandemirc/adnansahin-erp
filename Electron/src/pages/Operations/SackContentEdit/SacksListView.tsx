@@ -9,6 +9,8 @@ import { ContextMenuItem } from "@/components/ui/context-menu";
 import { DataTable } from "@/components/data-table/DataTable";
 import { DataTableTools } from "@/components/data-table/DataTableTools";
 import { SavedViewsMenu } from "@/components/data-table/SavedViewsMenu";
+import { ListSummaryBar } from "@/components/data-table/ListSummaryBar";
+import { SACK_SUMMARY_HINT, firstPageSummary, sackSummaryItems, type SackListSummary } from "@/components/data-table/list-summary-items";
 import { FilterRow } from "@/components/data-table/filter-row/FilterRow";
 import { ScanField } from "@/components/scanner/ScanField";
 import { classifyBarcode } from "@/lib/scanner/barcode-kind";
@@ -68,6 +70,9 @@ export function SacksListView({ onEditSack }: Props) {
     // Yalnız depodaki (sevk edilmemiş) çuvallar seçilebilir → havuzdan sevk kurulur.
     enableSelection: (row) => isWarehouseSack(row.original),
   });
+
+  // Liste altı toplamı — ilk sayfanın `summary`si (sunucu, listeyle aynı where).
+  const summary = firstPageSummary<SackListSummary>(query.data);
 
   // Barkod okut — top: nerede?; çuval kodu (CV-): arama kutusuna uygula (sackNo eşleşir).
   const locate = useMutation({
@@ -252,6 +257,7 @@ export function SacksListView({ onEditSack }: Props) {
           />
         )}
       />
+      {summary && <ListSummaryBar items={sackSummaryItems(summary)} hint={SACK_SUMMARY_HINT} />}
 
       <PickListPrintDialog sackIds={pickListIds} onOpenChange={(o) => !o && setPickListIds(null)} />
       <AssignPackingGroupDialog

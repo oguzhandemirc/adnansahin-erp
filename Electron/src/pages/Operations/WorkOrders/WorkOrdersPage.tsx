@@ -10,6 +10,13 @@ import { ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-m
 import { RowOpenItems, CopyMenuItem } from "@/components/data-table/row-menu-items";
 import { DataTableTools } from "@/components/data-table/DataTableTools";
 import { SavedViewsMenu } from "@/components/data-table/SavedViewsMenu";
+import { ListSummaryBar } from "@/components/data-table/ListSummaryBar";
+import {
+  firstPageSummary,
+  workOrderSummaryHint,
+  workOrderSummaryItems,
+  type WorkOrderListSummary,
+} from "@/components/data-table/list-summary-items";
 import { RefreshButton } from "@/components/RefreshButton";
 import { PermissionGate } from "@/components/PermissionGate";
 import { useDataTable } from "@/hooks/useDataTable";
@@ -141,6 +148,8 @@ export function WorkOrdersPage() {
   });
 
   const filterDefs = useMemo(() => buildFilters(listScope), [listScope]);
+  // Liste altı toplamı — ilk sayfanın `summary`si (sunucu, listeyle aynı where).
+  const summary = firstPageSummary<WorkOrderListSummary>(query.data);
 
   // Seçilen firma/aşama sunucuda artık yoksa (eski bağlantı, silinmiş kayıt) seçim düşer.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -257,6 +266,12 @@ export function WorkOrdersPage() {
           </>
         )}
       />
+      {summary && (
+        <ListSummaryBar
+          items={workOrderSummaryItems(summary, targetQuantityEnabled)}
+          hint={workOrderSummaryHint(summary, targetQuantityEnabled)}
+        />
+      )}
       <WorkOrderDetailSheet
         workOrder={selected}
         open={Boolean(selected)}
