@@ -9,6 +9,7 @@ import {
 } from "../roll-search";
 import type { ShipmentDetail, ShipmentDetailRoll, ShipmentDetailSack } from "../types";
 import { trCompare } from "@/lib/collate";
+import { summarizeSacks } from "./filteredTotals";
 
 export interface RollSort {
   field: RollSortField;
@@ -122,6 +123,14 @@ export function useShipmentDetailFilter(d: ShipmentDetail) {
     [filteredSacks],
   );
 
+  // Alt toplam şeridi: görünen (filtrelenmiş) küme + bütün sevkiyat. İkisi de aynı
+  // fonksiyondan → filtre yokken iki sayı birebir aynı çıkar.
+  const totals = useMemo(() => summarizeSacks(filteredSacks), [filteredSacks]);
+  const allTotals = useMemo(
+    () => summarizeSacks(d.sacks.map((sack) => ({ sack, rolls: sack.rolls }))),
+    [d.sacks],
+  );
+
   // Aç/kapa: override (tek satır) > bulk (Tümünü Aç/Kapat) > varsayılan (isFiltering).
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [bulk, setBulk] = useState<"open" | "closed" | null>(null);
@@ -206,6 +215,8 @@ export function useShipmentDetailFilter(d: ShipmentDetail) {
     filteredSacks,
     isFiltering,
     matchCount,
+    totals,
+    allTotals,
     totalRolls: d.summary.rollCount,
     totalSacks: d.sacks.length,
     isOpen,

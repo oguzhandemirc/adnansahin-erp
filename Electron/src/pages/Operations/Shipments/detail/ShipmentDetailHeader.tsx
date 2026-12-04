@@ -68,11 +68,8 @@ export function ShipmentDetailHeader({
             </span>
           ) : undefined
         }
-        description={
-          d
-            ? `${d.customer.name}${d.branch ? " · " + d.branch.name + (d.branch.code ? ` (${d.branch.code})` : "") : ""}`
-            : undefined
-        }
+        // Müşteri başlıkta tekrarlanmaz: özet kartının ilk ve en belirgin hücresidir
+        // (ShipmentDetailMeta) — başlık bir satır kısalır, liste o kadar yer kazanır.
         parent={{ label: "Sevkiyatlar", to: "/operations/shipments" }}
         onBack={onBack}
         actions={
