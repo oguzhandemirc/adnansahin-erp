@@ -101,7 +101,7 @@ describe("§1 üç yüzeyin dağılımı", () => {
 
   it("eski Genel Ayarlar üç ekrana bölündü (2026-09-24)", () => {
     expect(idsOf("printing")).toEqual(["devices", "label"]);
-    expect(idsOf("workstation")).toEqual(["printer", "scale", "scanner", "server"]);
+    expect(idsOf("workstation")).toEqual(["notice-sound", "printer", "scale", "scanner", "server"]);
     expect(idsOf("company")).toEqual(["company", "session"]);
   });
 

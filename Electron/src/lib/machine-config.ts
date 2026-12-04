@@ -86,11 +86,21 @@ export interface ScannerConfig {
   device?: ScannerDeviceConfig;
 }
 
+/**
+ * Bildirim baloncuğu sesi — hoparlör bu makineye ait olduğundan kullanıcıya değil
+ * bilgisayara bağlı (ör. sevkiyat masasında kapalı, ofiste açık).
+ */
+export interface NotificationSoundConfig {
+  /** Yeni baloncukta kısa ses. Yoksa AÇIK; yalnız `false` kapatır. */
+  sound?: boolean;
+}
+
 /** Bu bilgisayara özel donanım ayarlarının tamamı (tek secure-store blob'u). */
 export interface MachineConfig {
   labelPrinter?: LabelPrinterConfig;
   scaleDevice?: ScaleDeviceConfig;
   scanner?: ScannerConfig;
+  notifications?: NotificationSoundConfig;
 }
 
 export const EMPTY_MACHINE_CONFIG: MachineConfig = {};

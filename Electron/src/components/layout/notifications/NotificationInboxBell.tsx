@@ -12,6 +12,7 @@ import { useNoticeBubbles } from "./notice-bubbles";
 import { notificationInboxService } from "./service";
 import type { InboxItem } from "./types";
 import { useDesktopNotices } from "./useDesktopNotices";
+import { useNoticeSound } from "./useNoticeSound";
 import { useNotificationInbox } from "./useNotificationInbox";
 
 function EmptyState({ icon: Icon, text }: { icon: typeof Bell; text: string }) {
@@ -93,6 +94,7 @@ BellButton.displayName = "BellButton";
 export function NotificationInboxBell() {
   const inbox = useNotificationInbox();
   const bubbles = useNoticeBubbles(inbox.userId);
+  const ringSound = useNoticeSound();
   const openTop = useTopLevelOpen();
   const [open, setOpen] = useState(false);
   const bellRef = useRef<HTMLButtonElement>(null);
@@ -126,7 +128,11 @@ export function NotificationInboxBell() {
     enabled: inbox.enabled,
     onOpenItem: openItem,
     onOpenSummary: () => handleOpenChange(true),
-    onInApp: bubbles.push,
+    // Bir yoklamadaki yeniler tek çağrıda gelir → tek ses (ayar + 3 sn aralık `useNoticeSound`ta).
+    onInApp: (items) => {
+      bubbles.push(items);
+      ringSound();
+    },
   });
 
   const showList = inbox.enabled && inbox.items.length > 0;
