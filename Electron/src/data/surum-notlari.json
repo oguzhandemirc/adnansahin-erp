@@ -17,6 +17,25 @@
   ],
   "yayinlar": [
     {
+      "id": "2026-12-04e",
+      "baslik": "İş emri listesinde Sipariş sütunu gönderilen / istenen gösterir",
+      "surumler": {
+        "panel": "1.3.32"
+      },
+      "maddeler": [
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "İş emri listesinde Sipariş sütunu artık \"gönderilen / istenen m\" gösterir; kalan miktar üstüne gelince görünür, istenenden fazla gönderim ayrıca yazılır."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "İş emri listesinde İlerleme sayılarının ne olduğu, sipariş listesinde iş emri sayısı (\"2 İE\") üstüne gelince yazar."
+        }
+      ]
+    },
+    {
       "id": "2026-12-04d",
       "baslik": "Bildirim sesi; Windows bildirimine tıklayınca kayıt açılır",
       "surumler": {
