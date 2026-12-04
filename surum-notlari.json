@@ -17,6 +17,65 @@
   ],
   "yayinlar": [
     {
+      "id": "2026-12-04g",
+      "baslik": "Listelerde filtreye göre toplamlar, sade sevkiyat ekranı, ayrıntılı aktivite günlüğü",
+      "surumler": {
+        "panel": "1.3.34"
+      },
+      "maddeler": [
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Siparişler: \"Tamamlananlar dahil\" ve \"İptaller dahil\" seçenekleri + Filtre menüsünde; ikisi de başta kapalı, açtığınız seçim kullanıcınıza kayıtlı kalır."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "yeni",
+          "metin": "Siparişler listesinin altında, seçili filtrelere göre toplam sipariş metresi ve gönderilen metre yazar (ör. bir cari seçince o carinin toplamı)."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "duzeltme",
+          "metin": "Sipariş toplamlarında iptal edilmiş kalemin kalanı artık istenen ve açık metreye sayılmıyor; bu yüzden bazı carilerde rakam öncekinden düşük görünebilir."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Sevk edilmiş sevkiyat ekranı sadeleşti: müşteri, tarih, top, metre, çuval, kg üstte tek kartta; ekran tam genişlik; içerideki listeyi filtreleyince altta filtre toplamı görünür."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "yeni",
+          "metin": "Filtrelenen listelerin altında toplamlar: Sevkiyatlar, İş Emirleri, Çuvallar, Sevk Kapısı, depo hareketleri, Kumaş Dengesi, Kartela sekmeleri, paketleme partileri ve stok kalem raporu."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Top ve transfer seçicilerde seçilenlerin top ve metresi görünür; liste ilk 100 topu gösterdiğinde bunu söyleyen uyarı çıkar."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Aktivite Günlüğü: etiket basma satırında etiketin içeriği (barkod, kumaş, renk, metre, kalite), top kesmede ana top, kesilen parça ve kalan metre, çuvala okutmada çuval ve metre yazar."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Aktivite Günlüğü: fason sevk ve kabul, sevkiyat, iş emri adımı, refakat kartı, metraj düzeltme ve belge satırları tek cümlede ne olduğunu, hangi belge ve ne kadar olduğunu yazar."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "duzeltme",
+          "metin": "İş Emirleri listesindeki İlerleme sütununun çıkan sayısı artık hangi sayfada bakıldığından bağımsız, iş emri detayındaki sayıyla aynı."
+        },
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Programdaki \"süzgeç\" kelimesi \"filtre\" oldu."
+        }
+      ]
+    },
+    {
       "id": "2026-12-04f",
       "baslik": "Sipariş yan panelinde sevke hazır toplar görünür",
       "surumler": {

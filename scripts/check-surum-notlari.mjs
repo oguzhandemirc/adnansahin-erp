@@ -361,6 +361,7 @@ console.log("\n§9 — Tırnaklı ETİKET ADI koddan mı (§9a kısa ad · §9b 
     { etiket: "bunlar kalacak", sinif: "ALINTI", gerekce: "Geri sarma penceresindeki listenin konuşulan adı." },
     { etiket: "bu rakam neden böyle", sinif: "ALINTI", gerekce: "Sonradan bakan kişinin sorusu." },
     // --- EMEKLI: eski sürüm notunun andığı, sonradan kalkan/adı değişen ekran adı (main'deki sınıfın aynısı)
+    { etiket: "Süzgeci temizle", sinif: "EMEKLI", gerekce: "Panel 1.3.34'te (2026-12-04g) \"süzgeç\" → \"filtre\" oldu; düğme artık \"Filtreyi temizle\" — 2026-09-25 notu eski adı anar." },
     { etiket: "Kalem bazında Excel", sinif: "EMEKLI", gerekce: "Panel 1.3.13'te (2026-11-07b) düğme kalktı, yerine \"Dışa aktar\" menüsünde \"Excel (stok kalemi bazında)…\" geldi — 2026-11-04 notu eski düğmeyi anıyor." },
   ];
 
