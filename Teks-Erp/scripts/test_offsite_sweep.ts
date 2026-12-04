@@ -434,10 +434,26 @@ exit 64
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
+// ── §4 Hız sınırı (2026-12-04: sınırsız yükleme fabrika hattını doldurdu) ──
+async function bwlimit(): Promise<void> {
+  console.log("\n--- §4 Yükleme hız sınırı ---");
+  const { bwlimitArgs } = await import("../src/services/helpers/offsite-backup.helper");
+  check("boş env = bugünkü davranış (sınır yok)", bwlimitArgs("").length === 0 && bwlimitArgs(undefined).length === 0);
+  check("'100k' → --bwlimit 100k", JSON.stringify(bwlimitArgs("100k")) === JSON.stringify(["--bwlimit", "100k"]));
+  check("'1.5M' kabul", bwlimitArgs("1.5M")[1] === "1.5M");
+  check(
+    "tanınmayan/sıfır değer yok sayılır (yedek durmaz)",
+    [" abc", "0", "10k;rm", "-5k", "100kb"].every((v) => bwlimitArgs(v).length === 0),
+  );
+  const src = fs.readFileSync(path.join(__dirname, "../src/services/helpers/offsite-backup.helper.ts"), "utf8");
+  check("copy çağrısı sınırı taşır", /"copy",[\s\S]{0,200}\.\.\.bwlimitArgs\(\)/.test(src));
+}
+
 async function main(): Promise<void> {
   console.log("=== Offsite yedek süpürücüsü sözleşmesi ===");
   sourceContract();
   await behaviour();
+  await bwlimit();
   console.log(`\n=== Sonuç: ${pass} geçti, ${fail} başarısız ===`);
   process.exit(fail > 0 ? 1 : 0);
 }
