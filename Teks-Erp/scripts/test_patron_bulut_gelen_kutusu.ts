@@ -64,6 +64,7 @@ import { reconcilePatronCloud, type InboxReconcileDeps, type ReconcileDeps } fro
 import {
   __cloudInboxTimerArmedForTests,
   __configureCloudInboxForTests,
+  inboxBackoffMs,
   isCloudInboxRunning,
   MAX_UNCERTAIN_ATTEMPTS,
   runCloudInboxOnce,
@@ -192,6 +193,13 @@ const ordersFor = (mesajId: string): Promise<number> => prisma.order.count({ whe
 const receiptsFor = (mesajId: string): Promise<number> => prisma.cloudInboxReceipt.count({ where: { messageId: mesajId } });
 
 async function main(): Promise<void> {
+  // §backoff (2026-12-04): kopma sonrası bekleme en çok 1 dk; tur aralığından kısa değil.
+  // Negatif sonda: tavan 10 dk'ya geri alınınca ilk iki kontrol ❌.
+  check("backoff: 30 sn aralık, 3 hata → 60 sn (eskiden 240 sn)", inboxBackoffMs(30_000, 3) === 60_000, String(inboxBackoffMs(30_000, 3)));
+  check("backoff: 30 sn aralık, 10 hata → yine 60 sn", inboxBackoffMs(30_000, 10) === 60_000, String(inboxBackoffMs(30_000, 10)));
+  check("backoff: 20 sn aralık, 1 hata → 40 sn", inboxBackoffMs(20_000, 1) === 40_000, String(inboxBackoffMs(20_000, 1)));
+  check("backoff: 300 sn aralık → tur aralığından kısa olmaz", inboxBackoffMs(300_000, 2) === 300_000, String(inboxBackoffMs(300_000, 2)));
+
   delete process.env.PATRON_CLOUD_URL;
   delete process.env.PATRON_CLOUD_KEY_FILE;
   const dir = mkdtempSync(path.join(tmpdir(), "tst-patron-gelen-"));

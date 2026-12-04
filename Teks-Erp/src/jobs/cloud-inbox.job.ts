@@ -20,8 +20,18 @@ import { resolveActivePatronCloudUserId } from "../services/patron-cloud-user.se
 const STARTUP_DELAY_MS = 20 * 1000;
 /** Belirsiz hatayla (DB/beklenmeyen) düşen mesaj bu kadar denemeden sonra makbuzlu retle kapanır. */
 export const MAX_UNCERTAIN_ATTEMPTS = 3;
-/** Ardışık tur hatasında bekleme tavanı. */
-export const INBOX_BACKOFF_MAX_MS = 10 * 60 * 1000;
+/**
+ * Ardışık tur hatasında bekleme tavanı. 1 dk (2026-12-04, eskiden 10 dk): 12-04 gecesi bulut
+ * bağlantısı 03:00–03:04 koptu, 3 hatadan sonra bekleme 4 dk'ya çıktığı için telefon siparişi
+ * bağlantı dönünce ancak 03:07'de çekildi. Sorgu küçük bir istektir; kopmada dakikada bir
+ * denemek ucuz, dönüşte gecikme en çok 1 dk olur. Tur aralığı bundan uzunsa tur aralığı geçerli.
+ */
+export const INBOX_BACKOFF_MAX_MS = 60 * 1000;
+
+/** Hata sonrası sonraki tura kadar bekleme: aralık × 2^hata, tavan 1 dk, ama asla tur aralığından kısa değil. */
+export function inboxBackoffMs(intervalMs: number, failures: number): number {
+  return Math.max(intervalMs, Math.min(INBOX_BACKOFF_MAX_MS, intervalMs * 2 ** Math.min(failures, 6)));
+}
 const ATTEMPT_MAP_MAX = 1000;
 
 /** Bulut yanıtı GEVŞEK okunur: tanınmayan türdeki kayıt bütün turu düşürmesin, makbuzlu retle cevaplansın. */
@@ -146,7 +156,7 @@ async function tick(): Promise<number> {
   if (r.status === "BASARISIZ") {
     failures++;
     warnOnce(`gelen kutusu turu başarısız (${r.reason ?? "neden yok"}) — ${failures}. ardışık hata, geri çekiliyor`);
-    return Math.min(INBOX_BACKOFF_MAX_MS, intervalMs * 2 ** Math.min(failures, 6));
+    return inboxBackoffMs(intervalMs, failures);
   }
   if (failures > 0 && r.status === "BASARILI") bilgi("patron-bulut", `gelen kutusu toparlandı (${failures} ardışık hatadan sonra)`);
   if (r.status === "BASARILI") {
