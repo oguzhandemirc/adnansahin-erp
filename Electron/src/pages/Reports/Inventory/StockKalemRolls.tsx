@@ -9,6 +9,7 @@ import { fmtInt, fmtNum } from "../_components/formatters";
 import { right, rollColumns } from "./stockKalemColumns";
 import {
   anyKg,
+  sumKg,
   kalemErrorText,
   kalemLabel,
   matchesSearch,
@@ -77,11 +78,12 @@ export function StockKalemRollsDialog({ bolum, row, open, onClose }: DialogProps
 function rollTotals(rolls: StockKalemRoll[], withKg: boolean, withKalem: boolean) {
   if (rolls.length === 0) return undefined;
   const qty = rolls.reduce((s, r) => s + r.qty, 0);
+  const kg = sumKg(rolls.map((r) => r.weightKg));
   return [
     `${fmtInt(rolls.length)} top`,
     ...(withKalem ? [""] : []),
     right(`${fmtNum(qty)} m`, true),
-    ...(withKg ? [""] : []),
+    ...(withKg ? [right(kg === null ? "—" : `${fmtNum(kg)} kg`, true)] : []),
     "",
     "",
     "",

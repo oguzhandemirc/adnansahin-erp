@@ -9,7 +9,7 @@ import { DetailTable } from "../_components";
 import { fmtInt, fmtNum } from "../_components/formatters";
 import { bitmisColumns, hamColumns, right } from "./stockKalemColumns";
 import { StockKalemRollsDialog, StockKalemRollsView } from "./StockKalemRolls";
-import { anyKg, kalemLabel, matchesSearch, type KalemBolum, type KalemGorunum, type StockKalem, type StockKalemRow } from "./stockKalem";
+import { anyKg, kalemLabel, matchesSearch, sumKg, type KalemBolum, type KalemGorunum, type StockKalem, type StockKalemRow } from "./stockKalem";
 
 interface Props {
   data: StockKalem | undefined;
@@ -38,7 +38,11 @@ function KalemTable({ data, bolum, search, isLoading, onPick }: {
   // Arama varken alt satır görünen satırların toplamıdır; yokken sunucunun tam küme toplamı.
   const count = search ? rows.reduce((s, r) => s + r.count, 0) : bolum === "ham" ? t?.hamCount : t?.bitmisCount;
   const qty = search ? rows.reduce((s, r) => s + r.qty, 0) : bolum === "ham" ? t?.hamQty : t?.bitmisQty;
-  const total = t ? [...lead, right(fmtInt(count)), right(`${fmtNum(qty)} m`, true), ...(withKg ? [""] : []), ""] : undefined;
+  // Kg: sunucu toplamında yok; satırların tartılı kg'si (liste tam küme, tavan yok) — aramada görünenler.
+  const kg = sumKg((search ? rows : all).map((r) => r.kg));
+  const total = t
+    ? [...lead, right(fmtInt(count)), right(`${fmtNum(qty)} m`, true), ...(withKg ? [right(kg === null ? "—" : `${fmtNum(kg)} kg`, true)] : []), ""]
+    : undefined;
   const common = { isLoading, totalRow: total, maxHeight: 560, onRowClick: onPick };
   return bolum === "ham" ? (
     <DetailTable

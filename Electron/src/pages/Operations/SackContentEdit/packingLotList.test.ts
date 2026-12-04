@@ -3,7 +3,7 @@
 //   §2 ad sıralaması SAYI-DUYARLI (SP-2 < SP-10); tartısız (null kg) her yönde sona
 //   §3 başlık tıklama: aynı anahtar yön çevirir; yeni anahtar sayısalda DESC, adda ASC
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LOT_SORT, filterLots, nextLotSort, sortLots } from "./packingLotList";
+import { DEFAULT_LOT_SORT, filterLots, nextLotSort, sortLots, summarizeLots } from "./packingLotList";
 import type { PackingGroup } from "./types";
 
 const lot = (o: Partial<PackingGroup>): PackingGroup => ({
@@ -43,5 +43,20 @@ describe("parti kodu", () => {
     expect(filterLots(rows, { query: "0010", status: "ALL" }).map((r) => r.name)).toEqual(["P-2"]);
     expect(filterLots(rows, { query: "prt-2609-0002", status: "ALL" }).map((r) => r.name)).toEqual(["P-1"]);
     expect(sortLots(rows, { key: "code", dir: "desc" }).map((r) => r.code)).toEqual(["PRT-2609-0010", "PRT-2609-0002"]);
+  });
+});
+
+describe("parti listesi alt toplamı", () => {
+  const rows = [
+    lot({ name: "SP-1", sackCount: 3, rollCount: 12, totalQty: 600.5, weightKg: 120 }),
+    lot({ name: "SP-2", sackCount: 2, rollCount: 7, totalQty: 300, weightKg: null, note: "Cuma tırı" }),
+    lot({ name: "SP-3", sackCount: 1, rollCount: 4, totalQty: 99.5, weightKg: 30 }),
+  ];
+  it("görünen partilerin parti · çuval · top · metre toplamı; tartısız parti kg'ye girmez ama sayılır", () => {
+    expect(summarizeLots(rows)).toEqual({ lotCount: 3, sackCount: 6, rollCount: 23, totalQty: 1000, weightKg: 150, unweighedLots: 1 });
+  });
+  it("aramaya göre: yalnız eşleşen parti toplanır", () => {
+    const shown = filterLots(rows, { query: "cuma", status: "OPEN" });
+    expect(summarizeLots(shown)).toEqual({ lotCount: 1, sackCount: 2, rollCount: 7, totalQty: 300, weightKg: null, unweighedLots: 1 });
   });
 });

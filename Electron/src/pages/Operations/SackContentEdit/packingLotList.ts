@@ -64,3 +64,31 @@ export function nextLotSort(current: LotSort, key: LotSortKey): LotSort {
   if (current.key === key) return { key, dir: current.dir === "asc" ? "desc" : "asc" };
   return { key, dir: key === "name" ? "asc" : "desc" };
 }
+
+export interface LotTotals {
+  lotCount: number;
+  sackCount: number;
+  rollCount: number;
+  totalQty: number;
+  /** Tartılı partilerin kg toplamı; hiç tartılı parti yoksa null. */
+  weightKg: number | null;
+  /** Tartısız (kg null) parti sayısı — kg toplamı bunları içermez. */
+  unweighedLots: number;
+}
+
+/**
+ * Parti listesinin alt toplamı — EKRANDAKİ (aramaya uyan) partiler. Liste cari başına
+ * tam gelir (cursor yok) → istemcide toplamak doğru kümeyi verir. Havuz satırı ("Partisiz
+ * çuvallar") parti değildir, girmez. Çuval = partinin havuzdaki (sevk edilmemiş) çuvalı.
+ */
+export function summarizeLots(rows: PackingGroup[]): LotTotals {
+  const t: LotTotals = { lotCount: rows.length, sackCount: 0, rollCount: 0, totalQty: 0, weightKg: null, unweighedLots: 0 };
+  for (const r of rows) {
+    t.sackCount += r.sackCount;
+    t.rollCount += r.rollCount;
+    t.totalQty += r.totalQty;
+    if (r.weightKg == null) t.unweighedLots += 1;
+    else t.weightKg = (t.weightKg ?? 0) + r.weightKg;
+  }
+  return t;
+}

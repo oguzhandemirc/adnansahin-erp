@@ -18,6 +18,8 @@ import { ProductBalanceRow } from "./ProductBalanceRow";
 import { ProductBalanceWoDialog } from "./ProductBalanceWoDialog";
 import type { BalanceGroup, BalanceSpecRow, WoTarget } from "./types";
 import { foldSearchText } from "@/lib/search-fold";
+import { balanceTotals } from "./balanceTotals";
+import { BalanceTotalsRow } from "./BalanceTotalsRow";
 
 const QUERY_KEY = "product-balance";
 
@@ -153,6 +155,9 @@ export function ProductBalancePage() {
     });
   }, [groups, colorIds, status, search]);
 
+  // Alt toplam satırı: görünen grupların toplamı (ham bilerek yok — `balanceTotals`).
+  const totals = useMemo(() => balanceTotals(filtered), [filtered]);
+
   // Dışa aktarım: EKRANDA GÖRÜNEN grupların EN kırılımı (ekranın en ince satırı).
   // Filtreler (kumaş/renk/durum/arama) zaten `filtered`'a uygulanmış durumda.
   const exportRows = useMemo<BalanceExportRow[]>(
@@ -282,6 +287,7 @@ export function ProductBalancePage() {
                   />
                 ))}
               </tbody>
+              <BalanceTotalsRow t={totals} />
             </table>
           </div>
         )}
@@ -301,3 +307,4 @@ export function ProductBalancePage() {
     </PageShell>
   );
 }
+

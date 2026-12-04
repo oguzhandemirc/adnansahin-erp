@@ -7,6 +7,7 @@ import {
   differingIndexes,
   filterJobs,
   groupOutstanding,
+  outstandingTotals,
   rollScanRejection,
   KARTELA_ROLL_SCOPE,
   KARTELA_MARKED_ROLL_SCOPE,
@@ -113,5 +114,15 @@ describe("kabul iptali engeli", () => {
 
   it("body.code OKUNMAZ (yalnız details.code)", () => {
     expect(blockedSwatchCardNumbers({ response: { data: { code: "SWATCHES_DOWNSTREAM", blocked: ["KRT1"] } } })).toBeNull();
+  });
+});
+
+describe("bekleyen kabul alt toplamı", () => {
+  it("görünen (aramaya uyan) sevklerin sevk · top · metre toplamı", () => {
+    const jobs = groupOutstanding([item("a", "1"), item("a", "2"), item("b", "3", { item: { code: "S", name: "Saten" }, color: null })]);
+    expect(outstandingTotals(jobs)).toEqual({ jobCount: 2, rollCount: 3, qty: 150 });
+    // Arama yalnız kalan sevki toplar (ekranda ne varsa o).
+    expect(outstandingTotals(filterJobs(jobs, "saten"))).toEqual({ jobCount: 1, rollCount: 1, qty: 50 });
+    expect(outstandingTotals([])).toEqual({ jobCount: 0, rollCount: 0, qty: 0 });
   });
 });

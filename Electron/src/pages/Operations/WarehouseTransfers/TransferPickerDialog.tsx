@@ -11,7 +11,7 @@
 // ⚠️ SEÇİM KİMLİĞİ id'dir, barkod değil: liste barkodsuz topu da gösterir ve
 // seçtirir (etiket hiç basılmamış olabilir).
 // =============================================================================
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Package, Layers, Search } from "lucide-react";
 import {
@@ -22,7 +22,9 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { listWarehouseRolls, listWarehouseSacks, type PickedRoll, type PickedSack } from "./service";
-import { RollChecklist, toggleInSet } from "@/components/operations/roll-picker/RollChecklist";
+import { RollChecklist } from "@/components/operations/roll-picker/RollChecklist";
+import { ListTotals } from "@/components/data-table/ListTotals";
+import { PICKER_LIMIT, capPicked, pickedRollTotals, toggleInMap } from "@/components/operations/roll-picker/pick-selection";
 
 interface Props {
   open: boolean;
@@ -39,12 +41,14 @@ export function TransferPickerDialog({
   open, onOpenChange, warehouseId, alreadyRollIds, alreadySackIds, onConfirm,
 }: Props) {
   const [search, setSearch] = useState("");
-  const [rollSel, setRollSel] = useState<Set<string>>(new Set());
-  const [sackSel, setSackSel] = useState<Set<string>>(new Set());
+  // id → nesne: arama değişince liste yeniden gelir; seçilenler ve toplamları kaybolmaz.
+  const [rollSel, setRollSel] = useState<Map<string, PickedRoll>>(new Map());
+  const [sackSel, setSackSel] = useState<Map<string, PickedSack>>(new Map());
 
   const rollsQ = useQuery({
     queryKey: ["transfer-pick-rolls", warehouseId, search],
-    queryFn: () => listWarehouseRolls({ warehouseId, search: search || undefined }),
+    // Bir fazlası istenir: 101. satır gelirse liste kesiktir ve kullanıcıya söylenir.
+    queryFn: () => listWarehouseRolls({ warehouseId, search: search || undefined, limit: PICKER_LIMIT + 1 }),
     enabled: open && Boolean(warehouseId),
   });
   const sacksQ = useQuery({
@@ -53,17 +57,21 @@ export function TransferPickerDialog({
     enabled: open && Boolean(warehouseId),
   });
 
-  const rolls = (rollsQ.data ?? []).filter((r) => !alreadyRollIds.includes(r.id));
+  const { rows: rollRows, truncated } = capPicked(rollsQ.data ?? []);
+  const rolls = rollRows.filter((r) => !alreadyRollIds.includes(r.id));
   const sacks = (sacksQ.data ?? []).filter((s) => !alreadySackIds.includes(s.id));
   const total = rollSel.size + sackSel.size;
+  const rollIds = useMemo(() => new Set(rollSel.keys()), [rollSel]);
+  // Seçili toplam: tek toplar + çuvalların içindeki toplar (çuval özeti sunucudan).
+  const loose = pickedRollTotals(rollSel.values());
+  const sackList = [...sackSel.values()];
+  const pickedRolls = loose.count + sackList.reduce((a, s) => a + s.rollCount, 0);
+  const pickedMeters = loose.meters + sackList.reduce((a, s) => a + s.totalQty, 0);
 
   const confirm = () => {
-    onConfirm({
-      rolls: rolls.filter((r) => rollSel.has(r.id)),
-      sacks: sacks.filter((s) => sackSel.has(s.id)),
-    });
-    setRollSel(new Set());
-    setSackSel(new Set());
+    onConfirm({ rolls: [...rollSel.values()], sacks: sackList });
+    setRollSel(new Map());
+    setSackSel(new Map());
     onOpenChange(false);
   };
 
@@ -97,11 +105,19 @@ export function TransferPickerDialog({
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="rolls">
+          <TabsContent value="rolls" className="space-y-2">
+            {truncated ? (
+              <p role="status" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-1.5 text-xs">
+                İlk {PICKER_LIMIT} top gösteriliyor; aradığınız yoksa aramayı daraltın.
+              </p>
+            ) : null}
             <RollChecklist
               rolls={rolls}
-              selected={rollSel}
-              onToggle={(id) => setRollSel((s) => toggleInSet(s, id))}
+              selected={rollIds}
+              onToggle={(id) => {
+                const r = rolls.find((x) => x.id === id);
+                if (r) setRollSel((m) => toggleInMap(m, r));
+              }}
               loading={rollsQ.isLoading}
               emptyText="Bu depoda transfer edilebilir top bulunamadı."
             />
@@ -123,7 +139,7 @@ export function TransferPickerDialog({
                   >
                     <Checkbox
                       checked={sackSel.has(s.id)}
-                      onCheckedChange={() => setSackSel((x) => toggleInSet(x, s.id))}
+                      onCheckedChange={() => setSackSel((m) => toggleInMap(m, s))}
                     />
                     <span className="font-mono">{s.sackNo}</span>
                     <span className="min-w-0 flex-1 truncate text-muted-foreground">
@@ -139,11 +155,22 @@ export function TransferPickerDialog({
           </TabsContent>
         </Tabs>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>İptal</Button>
-          <Button disabled={total === 0} onClick={confirm}>
-            Ekle ({total})
-          </Button>
+        <DialogFooter className="items-center sm:justify-between">
+          <ListTotals
+            label="Seçili"
+            title="Seçilen çuvalların içindeki toplar dahil."
+            parts={[
+              { value: pickedRolls, unit: "top" },
+              { value: sackSel.size > 0 ? sackSel.size : null, unit: "çuval" },
+              { value: pickedMeters, unit: "m", digits: 1 },
+            ]}
+          />
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => onOpenChange(false)}>İptal</Button>
+            <Button disabled={total === 0} onClick={confirm}>
+              Ekle ({total})
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -112,6 +112,17 @@ export const daysText = (d: number | null | undefined): string =>
 /** Kümede tartılmış (kg'li) satır var mı — yoksa kg sütunu hiç çizilmez. */
 export const anyKg = (vals: Array<number | null | undefined>): boolean => vals.some((v) => typeof v === "number");
 
+/**
+ * Tartılı değerlerin kg toplamı (1 ondalık); hiç tartılı değer yoksa null. Tartısız
+ * (null) satır toplama girmez — kg sütunu da yalnız tartılmışı gösterir. Ekran ve
+ * Excel/PDF alt satırı aynı fonksiyondan okur.
+ */
+export function sumKg(vals: Array<number | null | undefined>): number | null {
+  let sum: number | null = null;
+  for (const v of vals) if (typeof v === "number") sum = (sum ?? 0) + v;
+  return sum === null ? null : Math.round(sum * 10) / 10;
+}
+
 /** Çok kelimeli istemci süzmesi (liste tek istekte tam gelir) — her kelime geçmeli, Türkçe katlamalı. */
 export function matchesSearch(haystack: string, q: string): boolean {
   const words = foldSearchText(q).split(" ").filter(Boolean);
@@ -151,7 +162,7 @@ export function buildStockKalemExport(k: StockKalem, warnings: string[] = []): R
           OLDEST_COL,
         ],
         rows: k.ham.map((r) => ({ itemName: r.itemName, count: r.count, qty: r.qty, kg: r.kg ?? null, oldestDays: ageCell(r.oldestDays) })),
-        totalRow: { itemName: "TOPLAM", count: k.totals.hamCount, qty: k.totals.hamQty },
+        totalRow: { itemName: "TOPLAM", count: k.totals.hamCount, qty: k.totals.hamQty, ...(hamKg ? { kg: sumKg(k.ham.map((r) => r.kg)) } : {}) },
       },
       {
         name: "Bitmiş",
@@ -175,7 +186,10 @@ export function buildStockKalemExport(k: StockKalem, warnings: string[] = []): R
           kg: r.kg ?? null,
           oldestDays: ageCell(r.oldestDays),
         })),
-        totalRow: { itemName: "TOPLAM", width: "", colorName: "", foldName: "", count: k.totals.bitmisCount, qty: k.totals.bitmisQty },
+        totalRow: {
+          itemName: "TOPLAM", width: "", colorName: "", foldName: "", count: k.totals.bitmisCount, qty: k.totals.bitmisQty,
+          ...(bitmisKg ? { kg: sumKg(k.bitmis.map((r) => r.kg)) } : {}),
+        },
       },
     ],
   };
@@ -212,7 +226,10 @@ export function buildStockKalemRollsExport(
         warehouse: r.warehouseName ?? "—",
         days: ageCell(r.days),
       })),
-      totalRow: { barcode: "TOPLAM", kalem: `${sorted.length} top`, qty: Math.round(sorted.reduce((s, r) => s + r.qty, 0) * 10) / 10 },
+      totalRow: {
+        barcode: "TOPLAM", kalem: `${sorted.length} top`, qty: Math.round(sorted.reduce((s, r) => s + r.qty, 0) * 10) / 10,
+        ...(withKg ? { kg: sumKg(sorted.map((r) => r.weightKg)) } : {}),
+      },
     };
   };
   return {

@@ -216,6 +216,20 @@ export function filterJobs(jobs: readonly KartelaJob[], search: string): Kartela
   );
 }
 
+/** `/kartela/outstanding` sunucu tavanı (kartela.service `take: 2000`) — bu kadar satır gelirse liste kesilmiş olabilir. */
+export const OUTSTANDING_CAP = 2000;
+
+/** Bekleyen Kabul alt şeridi: görünen (aramaya uyan) sevklerin sevk · top · metre toplamı. */
+export function outstandingTotals(jobs: readonly KartelaJob[]): { jobCount: number; rollCount: number; qty: number } {
+  let rollCount = 0;
+  let qty = 0;
+  for (const j of jobs) {
+    rollCount += j.rolls.length;
+    qty += j.totalQty;
+  }
+  return { jobCount: jobs.length, rollCount, qty };
+}
+
 /** Kabul iptali 409'unda engelleyen kart numaraları — kod yalnız `details.code`dan okunur. */
 export function blockedSwatchCardNumbers(err: unknown): string[] | null {
   const details = (err as { response?: { data?: { details?: { code?: string; blocked?: unknown } } } } | null)

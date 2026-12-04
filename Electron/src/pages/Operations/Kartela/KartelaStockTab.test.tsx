@@ -25,12 +25,16 @@ const roll = (id: string, barcode: string, qty: number) => ({
   createdAt: "2026-11-01T08:00:00.000Z", updatedAt: "2026-11-02T08:00:00.000Z",
 });
 
+const LIST = { data: { success: true, data: [roll("r1", "T1", 40), roll("r2", "T2", 12.5)], pagination: { nextCursor: null, hasMore: false, limit: 100, totalEstimate: 2 } } };
+// Alt şerit toplamı tüm kümedir (yüklü 2 satırdan farklı) — sayfa toplamı basılırsa ayırt edilir.
+const STATS = { data: { success: true, data: { totalCount: 37, totalQty: 1480.5, totalWeight: 0, byStatus: {}, byQuality: {} } } };
+
 beforeEach(() => {
-  get.mockReset().mockResolvedValue({ data: { success: true, data: [roll("r1", "T1", 40), roll("r2", "T2", 12.5)], pagination: { nextCursor: null, hasMore: false, limit: 100, totalEstimate: 2 } } });
+  get.mockReset().mockImplementation((url: string) => Promise.resolve(String(url).startsWith("/api/rolls/stats") ? STATS : LIST));
 });
 
-function queryOf(): URLSearchParams {
-  const url = String(get.mock.calls.find((c) => String(c[0]).startsWith("/api/rolls"))?.[0]);
+function queryOf(path = "/api/rolls?"): URLSearchParams {
+  const url = String(get.mock.calls.find((c) => String(c[0]).startsWith(path))?.[0]);
   return new URLSearchParams(url.split("?")[1] ?? "");
 }
 
@@ -65,5 +69,17 @@ describe("Kartelalık Stok sekmesi", () => {
     renderWithProviders(<KartelaStockTab onAddToDispatch={vi.fn()} />);
     await screen.findByText("T1");
     expect(screen.queryByRole("button", { name: /Sevke ekle/ })).toBeNull();
+  });
+
+  it("alt şerit: /rolls/stats listeyle AYNI süzgeçle; yüklü satırların değil kümenin top · metresi", async () => {
+    perms = new Set(["kartela:read", "roll:read"]);
+    renderWithProviders(<KartelaStockTab onAddToDispatch={vi.fn()} />);
+    expect(await screen.findByTestId("list-totals")).toHaveTextContent("37 top");
+    expect(screen.getByTestId("list-totals")).toHaveTextContent("1480,5 m");
+    const list = queryOf("/api/rolls?");
+    const stats = queryOf("/api/rolls/stats");
+    for (const k of ["filter[status]", "filter[shipmentScope]", "filter[markedForKartela]"]) {
+      expect(stats.get(k)).toBe(list.get(k));
+    }
   });
 });

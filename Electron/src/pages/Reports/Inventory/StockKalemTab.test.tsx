@@ -46,8 +46,16 @@ describe("StockKalemTab görünümler", () => {
     renderTab();
     expect(screen.getByRole("heading", { name: "Bitmiş" })).toBeInTheDocument();
     expect(screen.getByText("Kg")).toBeInTheDocument();
-    expect(screen.getByText("3,5 kg")).toBeInTheDocument();
+    expect(screen.getAllByText("3,5 kg")[0]).toBeInTheDocument();
     expect(screen.getByText("44")).toBeInTheDocument();
+  });
+
+  it("kg sütunu varken alt toplamda kg dolu; aramada görünen satırların kg'si", async () => {
+    renderTab();
+    // satır (ŞİFON 3,5 kg) + toplam (PANOS tartısız → yalnız 3,5)
+    expect(screen.getAllByText("3,5 kg")).toHaveLength(2);
+    await userEvent.type(screen.getByLabelText("Ara"), "panos");
+    expect(screen.queryAllByText("3,5 kg")).toHaveLength(0);
   });
 
   it("arama Türkçe harf katlamalı: 'sifon' ŞİFON'u bulur, PANOS düşer", async () => {

@@ -14,6 +14,8 @@ vi.mock("./service", () => ({
 
 import { TransferPickerDialog } from "./TransferPickerDialog";
 
+const flat = (el: HTMLElement) => (el.textContent ?? "").replace(/\s+/g, "");
+
 const R1 = { id: "r1", barcode: "B-1", itemName: "PATOS", colorName: "Mavi", qty: 100, warehouseId: "w1", status: "WAREHOUSE" };
 const R2 = { id: "r2", barcode: null, itemName: "POLAR", colorName: null, qty: 40, warehouseId: "w1", status: "WAREHOUSE" };
 const R3 = { id: "r3", barcode: "B-3", itemName: "SUET", colorName: null, qty: 10, warehouseId: "w1", status: "WAREHOUSE" };
@@ -41,14 +43,14 @@ describe("TransferPickerDialog — davranış karakterizasyonu", () => {
     expect(screen.queryByText("SUET")).toBeNull();
     expect(screen.getByText("—")).toBeTruthy();
     expect(screen.getByText("Toplar (2)")).toBeTruthy();
-    expect(listWarehouseRolls).toHaveBeenCalledWith({ warehouseId: "w1", search: undefined });
+    expect(listWarehouseRolls).toHaveBeenCalledWith({ warehouseId: "w1", search: undefined, limit: 101 });
   });
 
   it("arama sunucuya gider (depo + arama metni)", async () => {
     render();
     await screen.findByText("PATOS · Mavi");
     await userEvent.type(screen.getByPlaceholderText("Kumaş / renk / kod ara..."), "pat");
-    await waitFor(() => expect(listWarehouseRolls).toHaveBeenLastCalledWith({ warehouseId: "w1", search: "pat" }));
+    await waitFor(() => expect(listWarehouseRolls).toHaveBeenLastCalledWith({ warehouseId: "w1", search: "pat", limit: 101 }));
     expect(listWarehouseSacks).toHaveBeenLastCalledWith({ warehouseId: "w1", search: "pat" });
   });
 
@@ -70,5 +72,24 @@ describe("TransferPickerDialog — davranış karakterizasyonu", () => {
     listWarehouseRolls.mockResolvedValue([]);
     render();
     expect(await screen.findByText("Bu depoda transfer edilebilir top bulunamadı.")).toBeTruthy();
+  });
+
+  it("seçili toplam: tek toplar + çuvalın içindeki toplar ve metre", async () => {
+    render();
+    await userEvent.click(await screen.findByText("PATOS · Mavi"));
+    expect(flat(screen.getByTestId("list-totals"))).toBe("Seçili:1top·100m");
+    await userEvent.click(screen.getByRole("tab", { name: /Çuvallar/ }));
+    await userEvent.click(await screen.findByText("C-7"));
+    // 1 top (100 m) + C-7 çuvalı (3 top, 240 m)
+    expect(flat(screen.getByTestId("list-totals"))).toBe("Seçili:4top·1çuval·340m");
+  });
+
+  it("top listesi 101 satır gelirse 'ilk 100' uyarısı; seçimde kesik liste sessiz kalmaz", async () => {
+    listWarehouseRolls.mockResolvedValue(
+      Array.from({ length: 101 }, (_, i) => ({ ...R1, id: `m${i}`, itemName: `K${i}`, colorName: null })),
+    );
+    render();
+    expect(await screen.findByText(/İlk 100 top gösteriliyor/)).toBeTruthy();
+    expect(screen.queryByText("K100")).toBeNull();
   });
 });

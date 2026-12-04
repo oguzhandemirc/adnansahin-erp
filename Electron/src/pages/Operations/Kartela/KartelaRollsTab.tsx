@@ -10,6 +10,8 @@ import { qualityGradeService } from "@/pages/QualityGrades/service";
 import { makeRollColumns } from "@/pages/Operations/Rolls/columns";
 import { buildRollForceFilters, rollService } from "@/pages/Operations/Rolls/service";
 import { RollsTableBody } from "@/pages/Operations/Rolls/RollsTableBody";
+import { useRollStats } from "@/pages/Operations/Rolls/useRollStats";
+import { ListTotals, rollStatsParts } from "@/components/data-table/ListTotals";
 import { buildRollFilterDefs } from "@/pages/Operations/Rolls/roll-filter-defs";
 import { useFoldValues } from "@/hooks/useFoldValues";
 import { RollsFilterRow, rollPersistConfig } from "@/pages/Operations/Rolls/RollsFilterRow";
@@ -38,7 +40,7 @@ export function KartelaRollsTab({ scanCode, onScanCodeChange, onScanSwatch, swat
   // Kartelada depo/sahip süzgeci yok (bugünkü gibi); kat seçenekleri katalogdan.
   const { values: foldValues } = useFoldValues();
   const filters = useMemo(() => buildRollFilterDefs("KARTELA_SENT", foldValues.map((v) => ({ value: v.code, label: v.name }))), [foldValues]);
-  const { table, query, pagination, fetchAll } = useDataTable<Roll>({
+  const { table, query, pagination, fetchAll, filtersReady } = useDataTable<Roll>({
     queryKey: "rolls:KARTELA_SENT",
     queryKeyParts: ["rolls", "KARTELA_SENT"],
     fetchFn: rollService.listCursor,
@@ -49,6 +51,8 @@ export function KartelaRollsTab({ scanCode, onScanCodeChange, onScanSwatch, swat
     initialVisibility: { subcontractorCategory: false, subcontractor: false },
     persistFilters: PERSIST,
   });
+  // Alt şerit toplamı: Envanter ile aynı `/rolls/stats`, listeyle AYNI taban (FORCE = sekme süzgeci).
+  const stats = useRollStats("KARTELA_SENT", filtersReady);
   return (
     <>
       <RollsFilterRow
@@ -73,7 +77,14 @@ export function KartelaRollsTab({ scanCode, onScanCodeChange, onScanSwatch, swat
           </>
         }
       />
-      <RollsTableBody tab="KARTELA_SENT" table={table} isLoading={query.isLoading} pagination={pagination} hideFilterBar />
+      <RollsTableBody
+        tab="KARTELA_SENT"
+        table={table}
+        isLoading={query.isLoading}
+        pagination={pagination}
+        hideFilterBar
+        paginationActions={<ListTotals parts={rollStatsParts(stats.data?.data)} title="Filtreye uyan TÜM toplar (yalnız yüklenenler değil)." />}
+      />
     </>
   );
 }
