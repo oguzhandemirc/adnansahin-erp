@@ -262,7 +262,7 @@ const AXIS_KEYS = ["customerId", "itemId"] as const;
 // ⚠️ ABC SÜZÜLMÜŞ EVRENDE hesaplanır: süzgeç açıkken "A müşteri" cümlesi
 // fabrikanın tamamını değil, seçilen kesiti anlatır. Bu şerh süzgeç açıkken
 // hem ekrana hem kâğıda girer — dosya tek başına dolaşır.
-const ABC_EK = ["ABC sınıfı ve kümülatif pay SÜZÜLMÜŞ EVRENDE hesaplanır: 'A müşteri' bu süzgecin içindeki ilk %80'dir, fabrikanın tamamındaki değil."];
+const ABC_EK = ["ABC sınıfı ve kümülatif pay FİLTRELENMİŞ EVRENDE hesaplanır: 'A müşteri' bu filtrenin içindeki ilk %80'dir, fabrikanın tamamındaki değil."];
 
 export function CustomerScorecardPage() {
   const { params, dateFrom, dateTo } = useReportDateRange("customer/scorecard");

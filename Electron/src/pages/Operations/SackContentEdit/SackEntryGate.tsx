@@ -223,10 +223,10 @@ function CustomerStep({ onPick }: { onPick: (bucket: SackCustomerBucket) => void
           <div className="p-6 text-sm text-muted-foreground">
             {terim
               ? withSacksOnly
-                ? "Bu aramaya uyan, çuvalı olan cari yok. Süzgeci kapatıp tekrar deneyin."
+                ? "Bu aramaya uyan, çuvalı olan cari yok. Filtreyi kapatıp tekrar deneyin."
                 : "Bu aramaya uyan cari yok."
               : withSacksOnly
-                ? "Depoda çuvalı olan cari yok. Süzgeci kapatıp tüm carileri görebilirsiniz."
+                ? "Depoda çuvalı olan cari yok. Filtreyi kapatıp tüm carileri görebilirsiniz."
                 : "Kayıtlı cari yok."}
           </div>
         ) : (

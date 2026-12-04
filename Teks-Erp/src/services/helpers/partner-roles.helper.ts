@@ -35,7 +35,7 @@ export function roleListWhere(roles: string[]): Record<string, unknown> | undefi
   if (roles.length === 0) return undefined;
   const or = roles.map((r) => {
     const flag = ROLE_FILTER_TO_FLAG[r.trim().toLowerCase()];
-    if (!flag) throw AppError.badRequest(`Geçersiz rol süzgeci: ${r} (customer, supplier, subcontractor).`);
+    if (!flag) throw AppError.badRequest(`Geçersiz rol filtresi: ${r} (customer, supplier, subcontractor).`);
     return { [flag]: true };
   });
   return or.length === 1 ? or[0] : { OR: or };
@@ -51,7 +51,7 @@ export function partnerRoleAccountWhere(filters: Record<string, string | string[
   for (const key of PARTNER_ROLE_KEYS) {
     const raw = filters[key];
     if (raw === "true" || raw === "false") where[key] = raw === "true";
-    else if (raw !== undefined) throw AppError.badRequest(`Geçersiz rol süzgeci: ${key}=${String(raw)} (true ya da false).`);
+    else if (raw !== undefined) throw AppError.badRequest(`Geçersiz rol filtresi: ${key}=${String(raw)} (true ya da false).`);
   }
   return Object.keys(where).length === 0 ? undefined : where;
 }

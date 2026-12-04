@@ -94,7 +94,7 @@ export function MachineDefectsPage() {
     ? "Liste alınamadı; bağlantıyı denetleyip sayfayı yenileyin."
     : emptyPeriod
       ? "Bu dönemde KK1'den giren ham top yok. Dönemi genişletmeyi deneyin."
-      : "Süzgeçlerle eşleşen tezgâh yok.";
+      : "Filtrelerle eşleşen tezgâh yok.";
 
   return (
     <PageShell>

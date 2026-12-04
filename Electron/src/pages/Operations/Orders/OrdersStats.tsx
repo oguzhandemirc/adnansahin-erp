@@ -297,7 +297,7 @@ function Chip({
     <button
       type="button"
       onClick={onClick}
-      title={`${label} — listeyi bu duruma süz`}
+      title={`${label} — listeyi bu duruma göre filtrele`}
       className="flex items-center gap-1 rounded px-1 py-0.5 hover:bg-primary/10"
     >
       {Icon ? <Icon className={cn("h-3.5 w-3.5", tone)} /> : null}

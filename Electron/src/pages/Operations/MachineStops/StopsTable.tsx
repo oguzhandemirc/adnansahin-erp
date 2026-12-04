@@ -26,7 +26,7 @@ export function StopsTable({ rows, isLoading, isError, onRetry, labelOf, nowMs, 
       isError={isError}
       onRetry={onRetry}
       errorText="Bu bir “kayıt yok” cevabı DEĞİLDİR — istek reddedildi ya da sunucuya ulaşamadı (modül kapalı, yetki yok, ağ)."
-      emptyText="Bu süzgeçte duruş yok."
+      emptyText="Bu filtrede duruş yok."
       exportName="Tezgah duruşları"
     />
   );

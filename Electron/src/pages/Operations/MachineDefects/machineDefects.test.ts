@@ -171,7 +171,7 @@ describe("hücre ve özet metinleri", () => {
     const o = { machines: [{ id: "a", label: "Tezgâh 1" }], types: [{ id: "t", label: "Delik" }] };
     expect(filterNotes(NONE, o)).toEqual([]);
     expect(filterNotes({ machineIds: ["a"], defectTypeId: "t", onlyProblem: true, q: "x" }, o)).toEqual([
-      "SÜZGEÇ — Tezgâh: Tezgâh 1.", "SÜZGEÇ — Tür: Delik.", "SÜZGEÇ — Yalnız sorunlu tezgâhlar.", 'SÜZGEÇ — Arama: "x".',
+      "FİLTRE — Tezgâh: Tezgâh 1.", "FİLTRE — Tür: Delik.", "FİLTRE — Yalnız sorunlu tezgâhlar.", 'FİLTRE — Arama: "x".',
     ]);
   });
 

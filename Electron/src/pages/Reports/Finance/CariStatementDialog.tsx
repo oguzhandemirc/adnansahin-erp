@@ -106,7 +106,7 @@ export function CariStatementDialog({ target, open, onOpenChange }: Props) {
   const docTypeNote = useMemo(
     () =>
       belgeTipi
-        ? [`SÜZGEÇ — Belge tipi: ${CARI_TXN_SOURCE_LABEL[belgeTipi] ?? belgeTipi}. Yalnız hareket dökümünü daraltır: devir, bakiye ve toplamlar dönemin tamamıdır.`]
+        ? [`FİLTRE — Belge tipi: ${CARI_TXN_SOURCE_LABEL[belgeTipi] ?? belgeTipi}. Yalnız hareket dökümünü daraltır: devir, bakiye ve toplamlar dönemin tamamıdır.`]
         : [],
     [belgeTipi],
   );

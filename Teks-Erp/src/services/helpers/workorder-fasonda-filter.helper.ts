@@ -27,7 +27,7 @@ export function takeFasondaFilter(
   const raw = filters[FASONDA_FILTER];
   delete filters[FASONDA_FILTER];
   if (raw === "1" || raw === "true" || raw === 1 || raw === true) return FASONDA_WHERE;
-  throw AppError.badRequest("Geçersiz 'fasonda' süzgeç değeri; yalnız 1 ya da true kabul edilir.", {
+  throw AppError.badRequest("Geçersiz 'fasonda' filtre değeri; yalnız 1 ya da true kabul edilir.", {
     code: "INVALID_FILTER_VALUE",
   });
 }

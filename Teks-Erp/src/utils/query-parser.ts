@@ -60,7 +60,7 @@ export function assertNoBareFilterParams(req: Request, recognized: Iterable<stri
   const bare = Object.keys(req.query).filter((k) => !k.startsWith("filter[") && !LIST_QUERY_RESERVED.has(k) && !allowed.has(k) && known.has(k));
   if (bare.length === 0) return;
   throw AppError.badRequest(
-    `Süzgeç çıplak gönderilemez: ${bare.map((k) => `\`${k}\``).join(", ")} — \`filter[${bare[0]}]=…\` biçimini kullanın (çıplak ad sessizce yok sayılırdı).`,
+    `Filtre çıplak gönderilemez: ${bare.map((k) => `\`${k}\``).join(", ")} — \`filter[${bare[0]}]=…\` biçimini kullanın (çıplak ad sessizce yok sayılırdı).`,
     { code: "BARE_FILTER_PARAM", params: bare, hint: bare.map((k) => `filter[${k}]`) },
   );
 }

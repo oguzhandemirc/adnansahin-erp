@@ -117,7 +117,7 @@ export function MachineDefectsFilters({ range, filters, onFilters, options }: Pr
         Yalnız sorunlu
       </label>
       {dirty ? (
-        <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" title="Tezgâh, tür, sorunlu ve arama süzgeçlerini kaldır (dönem kalır)" onClick={() => onFilters({ machineIds: [], defectTypeId: null, onlyProblem: false, q: "" })}>
+        <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" title="Tezgâh, tür, sorunlu ve arama filtrelerini kaldır (dönem kalır)" onClick={() => onFilters({ machineIds: [], defectTypeId: null, onlyProblem: false, q: "" })}>
           <X className="h-3.5 w-3.5" />
           Temizle
         </Button>

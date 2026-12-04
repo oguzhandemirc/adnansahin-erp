@@ -95,7 +95,7 @@ export function DataTableExportMenu<T>({
     : progress
       ? `${progress.loaded.toLocaleString("tr-TR")}${progress.total ? ` / ~${progress.total.toLocaleString("tr-TR")}` : ""} indiriliyor…`
       : "Hazırlanıyor…";
-  const scope = fetchAll ? "süzgece uyan tüm kayıtlar" : "ekrandaki kayıtlar";
+  const scope = fetchAll ? "filtreye uyan tüm kayıtlar" : "ekrandaki kayıtlar";
   const extras = extraExports ?? [];
 
   return (

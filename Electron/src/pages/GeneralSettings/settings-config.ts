@@ -1304,10 +1304,10 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
         key: "kk1HistoryAllEntriesEnabled",
         group: "KK1 / Kalite",
         title: "Ham girişte 'Tüm Girişler' herkesin kayıtlarını göstersin",
-        summary: "Tabletteki 'Tüm Girişler' listesi tüm operatörleri gösterir ve personele göre süzülebilir.",
+        summary: "Tabletteki 'Tüm Girişler' listesi tüm operatörleri gösterir ve personele göre filtrelenebilir.",
         defaultOn: false,
         audience: ["Operatör", "Yönetim"],
-        desc: "Açıkken tabletteki “Tüm Girişler” listesi bütün operatörlerin ham girişlerini gösterir ve operatöre göre süzülür. Kapalıyken (varsayılan) operatör yalnız kendi girdiği topları görür.",
+        desc: "Açıkken tabletteki “Tüm Girişler” listesi bütün operatörlerin ham girişlerini gösterir ve operatöre göre filtrelenir. Kapalıyken (varsayılan) operatör yalnız kendi girdiği topları görür.",
       },
       {
         key: "kk1LabelScanVerifyEnabled",

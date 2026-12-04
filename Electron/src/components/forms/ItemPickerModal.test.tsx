@@ -135,7 +135,7 @@ describe("ItemPickerModal — liste ve süzgeçler", () => {
     await waitFor(() => expect(listCursor).toHaveBeenCalledWith(expect.objectContaining({ search: "Sat" })));
     await waitFor(() => expect(names(dialog)).toEqual(["Saten"]));
     await userEvent.type(within(dialog).getByRole("textbox", { name: "Ürün ara" }), "xyz");
-    await within(dialog).findByText("Süzgece uyan ürün yok.");
+    await within(dialog).findByText("Filtreye uyan ürün yok.");
   });
 
 });

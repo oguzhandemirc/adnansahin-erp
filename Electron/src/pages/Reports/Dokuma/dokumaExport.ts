@@ -54,7 +54,7 @@ const UNMEASURED_NOTE =
  * yazmak, süzgeç varmış gibi bir izlenim üretirdi.
  */
 function filterNote(eksen: string, label: string | null | undefined): string[] {
-  return label ? [`SÜZGEÇ — ${eksen}: ${label}. Tablo yalnız bu seçimi içerir.`] : [];
+  return label ? [`FİLTRE — ${eksen}: ${label}. Tablo yalnız bu seçimi içerir.`] : [];
 }
 
 const SOURCE_COLUMN_NOTE = "Kaynak kolonu satırın ölçülmüş mü elle mi girilmiş olduğunu söyler; simüle değer elle girişten ayrı sayılır.";

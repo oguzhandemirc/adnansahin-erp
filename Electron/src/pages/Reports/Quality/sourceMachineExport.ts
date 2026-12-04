@@ -17,7 +17,7 @@ export function buildSourceMachineExport(opts: {
     subtitle: periodLabel,
     orientation: "landscape",
     meta: [
-      ...(machineLabel ? [`SÜZGEÇ — Makine: ${machineLabel}.`] : []),
+      ...(machineLabel ? [`FİLTRE — Makine: ${machineLabel}.`] : []),
       `Ham top: ${o.hamTop} · Giriş: ${fmtNum(o.girisMetre)} m`,
       `KK1 sorunlu top: ${o.kk1SorunluTop} (${fmtPercent(o.kk1SorunOrani)})`,
       `Sonraki aşama hatalı top: ${o.hataliTop} (${fmtPercent(o.hataOrani)})`,

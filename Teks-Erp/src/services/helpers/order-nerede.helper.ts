@@ -267,7 +267,7 @@ export function fasonDayCutoff(days: number, now: Date = new Date()): Date {
 
 const readRaw = (v: unknown): string | undefined => {
   if (v === undefined || v === null) return undefined;
-  if (Array.isArray(v)) throw badFilter("Süzgeç değeri tek olmalıdır.");
+  if (Array.isArray(v)) throw badFilter("Filtre değeri tek olmalıdır.");
   const s = String(v).trim();
   return s === "" ? undefined : s;
 };
@@ -289,7 +289,7 @@ export function buildNeredeWhere(
   const tab = readRaw(filters.nerede);
   if (tab !== undefined) {
     if (!(NEREDE_TABS as readonly string[]).includes(tab)) {
-      throw badFilter(`Geçersiz 'nerede' süzgeç değeri; geçerli değerler: ${NEREDE_TABS.join(", ")}.`);
+      throw badFilter(`Geçersiz 'nerede' filtre değeri; geçerli değerler: ${NEREDE_TABS.join(", ")}.`);
     }
     conds.push(OPEN_ORDER);
     switch (tab as NeredeTab) {
@@ -297,7 +297,7 @@ export function buildNeredeWhere(
         conds.push(orderHasActiveWo(workOrderHasRollWhere({ status: RollStatus.AT_SUBCONTRACTOR })));
         break;
       case "SEVKE_HAZIR":
-        if (!readyPolicy) throw AppError.internal("Sevke hazır süzgeci için kalite politikası yüklenmedi.");
+        if (!readyPolicy) throw AppError.internal("Sevke hazır filtresi için kalite politikası yüklenmedi.");
         conds.push(orderHasActiveWo(workOrderHasRollWhere(readyRollWhere(readyPolicy))));
         break;
       case "KISMEN":
@@ -318,13 +318,13 @@ export function buildNeredeWhere(
     if (firmIds.length > 0) {
       const ids = firmIds;
       if (ids.some((id) => !isUuidString(id))) {
-        throw badFilter("Geçersiz 'fasonFirma' süzgeç değeri; firma kimlikleri virgülle ayrılmış UUID olmalıdır.");
+        throw badFilter("Geçersiz 'fasonFirma' filtre değeri; firma kimlikleri virgülle ayrılmış UUID olmalıdır.");
       }
       dispatch.subcontractorId = { in: ids };
     }
     if (dayRaw !== undefined) {
       if (!/^\d{1,4}$/.test(dayRaw) || Number(dayRaw) > 3650) {
-        throw badFilter("Geçersiz 'fasonGun' süzgeç değeri; 0 ile 3650 arasında tam sayı olmalıdır.");
+        throw badFilter("Geçersiz 'fasonGun' filtre değeri; 0 ile 3650 arasında tam sayı olmalıdır.");
       }
       dispatch.dispatchedAt = { lt: fasonDayCutoff(Number(dayRaw), now) };
     }

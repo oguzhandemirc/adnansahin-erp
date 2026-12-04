@@ -56,7 +56,7 @@ export function ProductionChainPage() {
       {c && c.satirOmitted > 0 ? (
         <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-          <span><strong>{fmtInt(c.satirOmitted)} satır</strong> listeye sığmadı (tavan 500). Özet rakamları <strong>tüm</strong> satırları kapsar. Süzgeçle daraltın.</span>
+          <span><strong>{fmtInt(c.satirOmitted)} satır</strong> listeye sığmadı (tavan 500). Özet rakamları <strong>tüm</strong> satırları kapsar. Filtreyle daraltın.</span>
         </div>
       ) : null}
 
@@ -74,7 +74,7 @@ export function ProductionChainPage() {
       {tab === "zincir" ? (
         <DetailTable<ChainRow>
           title="Zincir"
-          description="Gecikmişler ve statusFilter süzgeçle daraltılır; boş hücre bağın kurulmadığını söyler, hesaplanmış bir sonucu değil."
+          description="Gecikmişler ve statusFilter filtreyle daraltılır; boş hücre bağın kurulmadığını söyler, hesaplanmış bir sonucu değil."
           data={c?.satirlar ?? []}
           columns={columns}
           isLoading={query.isLoading}
