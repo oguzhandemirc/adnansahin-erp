@@ -27,6 +27,9 @@
 //  N1 `ls.length !== 1` → `< 1` (çok bağa örtük pay) → §7a · N2 özet örtük payı yok saydı → §6a/§6e
 //  N3 sipariş toplamı saklananı saydı → §6b/§7e · N4 bulut paylar saklananı taşıdı → §6d · N5 açık sevki düşmedi → §6c
 //  N6 KG kalem metreye katıldı → §7b · N7 `isMeasuredLine` koşulu silindi → §7d.
+//
+// 2026-12-04 — liste "Sipariş" hücresi "gönderilen / istenen": `orderedShippedMeters` = aktif MT
+//  kalemlerin BRÜT `shippedQty` toplamı (§6c', §7b', §8a: fazla sevk kırpılmaz, iptal kalem düşer).
 // =============================================================================
 import type { Request } from "express";
 import prisma from "../src/lib/prisma";
@@ -56,7 +59,7 @@ const rollIds: string[] = [];
 
 type OrderRow = { id: string; allocatedMeters?: number; measuredMeters?: number | null };
 type Alloc = { basis: number | null; basisKind: string; allocated: number; remaining: number | null; implicit?: boolean };
-type WoRow = { id: string; allocation?: Alloc; orderedMeters?: number; orderedMeasuredMeters?: number; orderedOpenMeters?: number; orderedUnmeasuredLines?: number };
+type WoRow = { id: string; allocation?: Alloc; orderedMeters?: number; orderedMeasuredMeters?: number; orderedOpenMeters?: number; orderedShippedMeters?: number; orderedUnmeasuredLines?: number };
 
 async function fikstur(): Promise<void> {
   const need = <T,>(v: T | null, label: string): T => {
@@ -190,6 +193,7 @@ async function main(): Promise<void> {
     check("§6b sipariş allocatedMeters örtük payı sayar (352 / 1000; açıkla kırpılmaz)", pair(o.rows.get(D.orderId)) === "352 / 1000", pair(o.rows.get(D.orderId)));
     check("§6c bakiye: orderedOpenMeters 650 = 1000 − 350 · orderedMeasuredMeters 1000 · metre dışı 0 · eski orderedMeters 1000",
       rS?.orderedOpenMeters === 650 && rS.orderedMeasuredMeters === 1000 && rS.orderedUnmeasuredLines === 0 && rS.orderedMeters === 1000, JSON.stringify(rS && { a: rS.orderedOpenMeters, b: rS.orderedMeasuredMeters, c: rS.orderedUnmeasuredLines, d: rS.orderedMeters }));
+    check("§6c' gönderilen: orderedShippedMeters 350 (BRÜT sevk)", rS?.orderedShippedMeters === 350, JSON.stringify(rS?.orderedShippedMeters));
     const cloud = async (woId: string): Promise<Array<{ siparisKalemiId: string; paylastirilanMetre: number | null }>> => {
       const built = await buildRecords(findRecordProjection("is-emri")!, [woId], Date.now());
       const rows = JSON.parse(JSON.stringify([...built.rows.values()].flat())) as Array<{ siparisPaylari?: Array<{ siparisKalemiId: string; paylastirilanMetre: number | null }> }>;
@@ -224,6 +228,7 @@ async function main(): Promise<void> {
     check("§7a iki bağ + metre yok → 0, implicit false (tahmin yok)", rM?.allocation?.allocated === 0 && rM.allocation.implicit === false, JSON.stringify(rM?.allocation));
     check("§7b KG kalem metreye katılmaz: orderedOpenMeters 4000 · orderedMeasuredMeters 4000 · metre dışı 1 · eski orderedMeters 4600",
       rM?.orderedOpenMeters === 4000 && rM.orderedMeasuredMeters === 4000 && rM.orderedUnmeasuredLines === 1 && rM.orderedMeters === 4600, JSON.stringify(rM && { a: rM.orderedOpenMeters, b: rM.orderedMeasuredMeters, c: rM.orderedUnmeasuredLines, d: rM.orderedMeters }));
+    check("§7b' gönderilen 0 (KG kalem sevki metreye katılmaz)", rM?.orderedShippedMeters === 0, JSON.stringify(rM?.orderedShippedMeters));
 
     const F = await yeniSiparis([{ quantity: 800 }]);
     const woN = await yeniWo(0);
@@ -245,6 +250,21 @@ async function main(): Promise<void> {
     await prisma.workOrder.update({ where: { id: woC }, data: { status: "CANCELLED" } });
     o = await orderRows("offset");
     check("§7f iptal iş emrinin örtük payı sipariş tarafında SAYILMAZ (0 / 700)", pair(o.rows.get(H.orderId)) === "0 / 700", pair(o.rows.get(H.orderId)));
+
+    // ── 2026-12-04: "gönderilen / istenen" — fazla sevk kırpılmaz, iptal kalem sayılmaz ──
+    console.log("\n§8 Gönderilen (fazla sevk · iptal kalem)");
+    const X = await yeniSiparis([{ quantity: 1000 }, { quantity: 500 }, { quantity: 300 }]);
+    const [X1000, X500, X300] = X.lineIds;
+    await prisma.orderLine.update({ where: { id: X1000 }, data: { shippedQty: 1120 } });
+    await prisma.orderLine.update({ where: { id: X500 }, data: { shippedQty: 200 } });
+    const woX = await yeniWo(0);
+    await link.linkOrderLines(woX, [X1000!, X500!, X300!], ADMIN);
+    // Kalem bağdan SONRA iptal edilir (iptal kaleme bağ kurulmaz); bağ açık kalır.
+    await prisma.orderLine.update({ where: { id: X300 }, data: { shippedQty: 100, cancelledAt: new Date() } });
+    const rX = await woListRow(woX);
+    check("§8a gönderilen 1320 (1120 fazla sevk kırpılmaz + 200; iptal kalem 100 düşer) · açık 300 (kalem başına) · istenen 1500",
+      rX?.orderedShippedMeters === 1320 && rX.orderedOpenMeters === 300 && rX.orderedMeasuredMeters === 1500,
+      JSON.stringify(rX && { s: rX.orderedShippedMeters, o: rX.orderedOpenMeters, m: rX.orderedMeasuredMeters }));
   } finally {
     await temizle();
   }

@@ -70,22 +70,62 @@ export function implicitAllocationOf(
   return { orderLineId: links[0]!.orderLineId, qty: a.allocated };
 }
 
+export interface WoOrderedParts {
+  /** Gönderilen (BRÜT sevk) metre — sol sayı. Çok eski sunucuda bilinmez → null. */
+  shipped: number | null;
+  /** İstenen metre — sağ sayı (yalnız metre birimli aktif kalemler). */
+  requested: number;
+  /** Kalan (kalem başına açık, aşım 0) — baloncuk. Çok eski sunucuda null. */
+  open: number | null;
+  /** Metre dışı (kg/adet) bağlı kalem sayısı — sayılara katılmaz, ayrıca işaretlenir. */
+  unmeasured: number;
+}
+
 /**
- * İş emri listesi "Sipariş" hücresi — ana sayı BAKİYE (yalnız metre birimli kalemlerin açığı),
- * ikincil sayı istenen; metre dışı bağlı kalem sayısı ayrıca işaretlenir. Eski sunucu
- * (`orderedOpenMeters` yok) → bugünkü gibi tek sayı `orderedMeters`. Bağsız → null ("—").
+ * İş emri listesi "Sipariş" hücresi (2026-12-04 kullanıcı kararı): "gönderilen / istenen m",
+ * kalan yalnız baloncukta. Üç sayı da sunucudan (`orderedShippedMeters` · `orderedMeasuredMeters`
+ * · `orderedOpenMeters`); istemci toplamaz. Gönderilen gelmeyen sunucuda istenen − açık'tan
+ * türer (fazla sevk görünmez). `orderedOpenMeters` de yoksa yalnız istenen (`orderedMeters`).
+ * Bağsız → null ("—").
  */
 export function woOrderedParts(
-  wo: Pick<WorkOrder, "orderedMeters" | "orderedOpenMeters" | "orderedMeasuredMeters" | "orderedUnmeasuredLines">,
-): { open: number; requested: number | null; unmeasured: number } | null {
+  wo: Pick<WorkOrder, "orderedMeters" | "orderedOpenMeters" | "orderedShippedMeters" | "orderedMeasuredMeters" | "orderedUnmeasuredLines">,
+): WoOrderedParts | null {
   if (wo.orderedOpenMeters == null) {
     const m = wo.orderedMeters ?? 0;
-    return m > 0 ? { open: m, requested: null, unmeasured: 0 } : null;
+    return m > 0 ? { shipped: null, requested: m, open: null, unmeasured: 0 } : null;
   }
   const requested = wo.orderedMeasuredMeters ?? 0;
   const unmeasured = wo.orderedUnmeasuredLines ?? 0;
   if (!(requested > 0) && unmeasured === 0) return null;
-  return { open: wo.orderedOpenMeters, requested, unmeasured };
+  const open = wo.orderedOpenMeters;
+  const shipped = wo.orderedShippedMeters ?? Math.max(0, requested - open);
+  return { shipped, requested, open, unmeasured };
+}
+
+/** Hücre tam metre yazar; yarım metrenin altı "yok" sayılır (ekranda 0 görünecek fark durum değiştirmez). */
+const ORDERED_EPS = 0.5;
+const fmtWhole = (n: number): string => formatNumber(n, 0);
+
+/** "Sipariş" hücresinin baloncuğu — kalan; fazla ya da tam gönderimde onu söyler. Hesaplanamıyorsa null. */
+export function woOrderedHint(p: WoOrderedParts): string | null {
+  if (p.open == null || p.shipped == null || !(p.requested > 0)) return null;
+  if (p.open >= ORDERED_EPS) return `Kalan: ${fmtWhole(p.open)} m`;
+  const over = p.shipped - p.requested;
+  if (over >= ORDERED_EPS) return `Kalan yok · ${fmtWhole(over)} m fazla gönderildi`;
+  return "Tamamı gönderildi";
+}
+
+/**
+ * Gönderilen sayısının tonu (`ALLOCATION_FILL_CLASS` ile): hiç gitmedi soluk, kalan varken düz,
+ * tamamı yeşil, fazlası amber. Karar KALAN'dan verilir (toplamdan değil): bir kalem fazla, öteki
+ * eksik gittiyse toplam tutsa da kalan vardır → düz.
+ */
+export function woOrderedFill(p: WoOrderedParts): AllocationFill {
+  if (p.shipped == null || p.open == null || !(p.requested > 0)) return "open";
+  if (p.shipped < ORDERED_EPS) return "empty";
+  if (p.open >= ORDERED_EPS) return "partial";
+  return p.shipped - p.requested >= ORDERED_EPS ? "over" : "full";
 }
 
 /** Metre dışı kalem işaretinin baloncuğu. */

@@ -13682,3 +13682,11 @@ Negatif sondalar (tetik md5(prosrc) ve dosya md5 ile geri alındı):
 **Açık riskler (karar kullanıcıda).** (1) Kısmi kabul kalanı içeri alınınca fason karnesi onu yine "gelmeyen/fire" sayar (kalem `remainderClosedAt` damgası ikisini ayırmıyor); ayrım migration ister. (2) Fason ön adımı başarılı olup ana tx 409 alırsa sevki iptal edilmiş top Ham Stok'ta açık üretime alma satırıyla kalır; yeniden açılan önizlemede görünmez (bugünkü `cancel()` davranışıyla aynı). (3) Fasoncu firesi tek adımlı iş emrini COMPLETED'a çektikten sonra ana tx düşerse yeniden basış `WO_FINISH_BLOCKED` alır. (4) Aynı temiz sevkte karışık karar (fasoncu + içeri) 400 `FASON_MIXED_DECISION`; panel grup tek seçimiyle önler. (5) Depodan sevk edilmiş topta Fire/Hatalı için `confirmLabelPrinted: true` geçilir (bitir penceresi açık onaydır).
 
 **Bekçi.** `test_wo_finish` (73/0) + `test_wo_cancel_fason` §9 gerçek sevk belgesiyle (33/0). Negatif sondalar (geri alındı): flipBack boş → ❌7 · scrapTrail yok → ❌2 · motor STOCK kümesi boş → ❌5 · kapsam karşılaştırması kapalı → ❌3.
+
+## 2026-12-04 — İş emri listesi "Sipariş" hücresi: "gönderilen / istenen m", kalan baloncukta [İŞ EMRİ + PANEL]
+
+**Neden.** 2026-11-29'dan beri hücrenin büyük sayısı bağlı siparişlerin AÇIK metresiydi ("650 / 1000 m" = 650 bekliyor); kullanıcı onu "gönderilen" sandı.
+
+**Karar (kullanıcı, aynen).** "İstenen sağda, gönderilen solda; üstüne gelince mouse ile kalan miktar gözüksün; ikisini tek satıra sığdıracağız; o siparişe istenenden fazla da gönderilebilir."
+
+**Uygulama.** Backend liste satırına `orderedShippedMeters` (aktif MT kalemlerin BRÜT `shippedQty` toplamı; açık kalem başına 0'da kırpıldığı için fazla sevk ondan türetilemezdi). Panel hücresi "gönderilen / istenen m"; baloncuk "Kalan: N m" · "Kalan yok · N m fazla gönderildi" · "Tamamı gönderildi"; ton KALAN'dan (bir kalem fazla, öteki eksikse toplam tutsa da kalan var → düz). Excel aynı metni yazar. Sütun sıralanmaz/süzülmez, değişen ölçü yok. Detaydaki "Açık Sipariş" kutusu ve yan panel künyesi etiketli olduğu için değişmedi; Sipariş Bağla'da büyük sayı bilerek açık kalır. Aynı turda: "İlerleme" parantezine baloncuk ("Çıkan X m / giren Y m"), sipariş listesi "Üretim" sütununda yalın sayaç "2" → "2 İE" (baloncuk "2 iş emri").
