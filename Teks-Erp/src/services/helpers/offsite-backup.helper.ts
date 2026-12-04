@@ -140,6 +140,23 @@ function configArgs(): string[] {
 }
 
 /**
+ * Yükleme hız sınırı (`--bwlimit`) — `BACKUP_RCLONE_BWLIMIT` env'inden, ör. `100k`.
+ *
+ * ⚠️ NEDEN (sahada ölçüldü 2026-12-04): fabrika çıkışı ~1,8 Mbit/s. Her kurulumda
+ * yeni premigrate dump'ı (~44 MB) backend kalkışından 90 sn sonra sınırsız
+ * yüklenince hat 4-5 dk doldu; aynı pencerede patron bulutu istekleri
+ * EGRESS_NETWORK ile düştü (3 kurulumda 3 kez). Sınır yüklemeyi uzatır ama
+ * hattı başka trafiğe açık bırakır.
+ *
+ * Varsayılan (boş) = bugünkü davranış, sınırsız. Biçimi tanınmayan değer yok
+ * sayılır (sınırsız) — yanlış yazılmış bir sınır yedeği durdurmamalı.
+ */
+export function bwlimitArgs(raw = process.env.BACKUP_RCLONE_BWLIMIT): string[] {
+  const v = (raw ?? "").trim();
+  return /^\d+(\.\d+)?[BbKkMmGg]?$/.test(v) && Number.parseFloat(v) > 0 ? ["--bwlimit", v] : [];
+}
+
+/**
  * Yükleme üst sınırı: 3 saat. `pg-tool`un varsayılanıyla ve
  * `backup-scheduler`ın watchdog'uyla bilinçli olarak AYNI — yavaş bir hatta
  * büyük bir dump saatler sürebilir, ama "bu iş artık bitmez" eşiği ortak olsun.
@@ -274,6 +291,7 @@ export async function sweepOffsiteBackups(): Promise<OffsiteSweepResult> {
       remote,
       ...includeArgs,
       ...configArgs(),
+      ...bwlimitArgs(),
       "--immutable",
       "--no-traverse",
       "--retries",
