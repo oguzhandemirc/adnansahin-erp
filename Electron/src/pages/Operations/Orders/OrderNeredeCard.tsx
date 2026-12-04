@@ -3,11 +3,12 @@ import { MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import type { OrderStatus } from "@/types/enums";
 import { NeredeCell } from "./OrderNeredeCells";
 import { orderSevkCardText } from "./order-cell-text";
 import { orderService } from "./service";
-import type { OrderNeredeProgress, OrderNeredeProgressWo } from "./types";
+import type { OrderNeredeProgress, OrderNeredeProgressWo, OrderNeredeReady } from "./types";
 
 /** İşi süren (ya da henüz başlanmamış) bir iş emri: başlık + sunucunun cümleleri + küçük gri son hareket. */
 export function NeredeProgressWoRow({ wo }: { wo: OrderNeredeProgressWo }) {
@@ -54,9 +55,37 @@ function ProgressBody({ progress }: { progress: OrderNeredeProgress }) {
   );
 }
 
+/** ⓘ metni: çuval no + top sayısı; başka müşterinin çuvalı işaretli. Çok çuvalda ilk 8'i + "+N çuval". */
+export function readySacksHint(sacks: OrderNeredeReady["sacks"]): string {
+  if (sacks.length === 0) return "";
+  const MAX = 8;
+  const items = sacks.slice(0, MAX).map((s) => `${s.sackNo} (${s.rollCount} top${s.otherCustomer ? ", başka müşteri" : ""})`);
+  const more = sacks.length > MAX ? ` · +${sacks.length - MAX} çuval` : "";
+  return `Çuvallar: ${items.join(", ")}${more}`;
+}
+
 /**
- * Sipariş detayında "Nerede?" — yalnız BİTMEMİŞ iş (fasonda · aşamada), cümleler sunucudan (`progress`).
- * Depodaki hazır top burada gösterilmez (depo miktarı Kapsama tablosunda). Sipariş başına TEK istek
+ * Listedeki "Sevke hazır N top"un karşılığı — TEK satır: toplam + kırılım (parçaların toplamı = N, sunucu
+ * aynı kümeden kurar). Kapsama "Depo"dan farkı: bu siparişin iş emirlerinden çıkan, çuvaldakiler DAHİL toplar.
+ */
+export function NeredeReadyRow({ ready }: { ready: OrderNeredeReady }) {
+  const hint = readySacksHint(ready.sacks);
+  return (
+    <div data-testid="nerede-ready" className="flex flex-wrap items-center gap-x-2 border-t pt-2 text-sm">
+      <span className="font-medium text-success">{ready.text}</span>
+      {ready.parts.length > 0 && (
+        <span data-testid="nerede-ready-parts" className="text-xs text-muted-foreground">
+          {ready.parts.map((p) => p.text).join(" · ")}
+        </span>
+      )}
+      {hint && <InfoHint text={hint} />}
+    </div>
+  );
+}
+
+/**
+ * Sipariş detayında "Nerede?" — BİTMEMİŞ iş (fasonda · aşamada), cümleler sunucudan (`progress`), altında
+ * listedeki "Sevke hazır"ın karşılığı tek satır (`ready`; 2026-12-04). Sipariş başına TEK istek
  * (`GET /api/orders/:id/nerede`). Eski sunucuda `progress` yoksa yalnız "Nerede?" rozeti + sevk satırı;
  * uç hiç yoksa kart çizilmez.
  */
@@ -94,6 +123,7 @@ export function OrderNeredeCard({
           )}
         </div>
         {data.progress ? <ProgressBody progress={data.progress} /> : <NeredeCell order={data} />}
+        {data.ready && data.ready.rollCount > 0 && <NeredeReadyRow ready={data.ready} />}
         {showSevk && (
           <div data-testid="nerede-sevk" className="text-xs">
             {orderSevkCardText({ status, sevk: data.sevk })}

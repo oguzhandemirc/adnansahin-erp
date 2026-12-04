@@ -28,6 +28,8 @@
 //   §9 (2026-12-03) yer yok ama İE'lerin CANLI topu depoda (sayılmayan 2. kalite / fire) → liste "Üretim bitti"
 //      (PRODUCTION_DONE, yan kartla aynı); "Üretilen toplar gönderildi" yalnız hiçbir canlı top kalmamışsa.
 //      Patron "Üretim" aynı durumda TAMAMLANDI (yeni tür yok). Aşama cümlesi "Ad: N top · M dökme".
+//   §10 (2026-12-04) yan kart `ready`: listedeki "Sevke hazır N top" ile AYNI küme; "depoda / çuvalda / başka
+//      müşterinin çuvalında" kırılımı toplamı = N; çuval listesi; fire ve işi süren top sayılmaz.
 // Temizlik finally'de, yalnız kendi ürettiklerini siler (FK sırası).
 // =============================================================================
 import type { Request } from "express";
@@ -160,7 +162,7 @@ async function main(): Promise<void> {
 
   const ts = Date.now();
   const P = `TEST-NRD-${ts}`;
-  const ids = { customers: [] as string[], items: [] as string[], stations: [] as string[], orders: [] as string[], wos: [] as string[], batches: [] as string[], rolls: [] as string[], dispatches: [] as string[], shipments: [] as string[] };
+  const ids = { customers: [] as string[], items: [] as string[], stations: [] as string[], orders: [] as string[], wos: [] as string[], batches: [] as string[], rolls: [] as string[], dispatches: [] as string[], shipments: [] as string[], sacks: [] as string[] };
   const DAY = 86_400_000;
 
   try {
@@ -221,12 +223,12 @@ async function main(): Promise<void> {
     type RS = "IN_PRODUCTION" | "AT_SUBCONTRACTOR" | "WAREHOUSE" | "A1_STOCK" | "SHIPPED";
     const mkRoll = async (
       status: RS,
-      opts: { batchId?: string; stepId?: string; qty?: number; shipmentId?: string; open?: boolean; gradeId?: string; gradeCode?: string },
+      opts: { batchId?: string; stepId?: string; qty?: number; shipmentId?: string; sackId?: string; open?: boolean; gradeId?: string; gradeCode?: string },
     ) => {
       const r = await prisma.roll.create({
         data: {
           itemId: item.id, initialQty: opts.qty ?? 100, currentQty: opts.qty ?? 100, width: 300, status,
-          batchId: opts.batchId ?? null, currentStepId: opts.stepId ?? null, shipmentId: opts.shipmentId ?? null,
+          batchId: opts.batchId ?? null, currentStepId: opts.stepId ?? null, shipmentId: opts.shipmentId ?? null, sackId: opts.sackId ?? null,
           form: opts.open ? "ACIK" : "TOP", qualityGradeId: opts.gradeId ?? null, qualityGrade: opts.gradeCode ?? null,
         },
         select: { id: true },
@@ -555,12 +557,60 @@ async function main(): Promise<void> {
       if (prevSetting) await prisma.systemSetting.upsert({ where: { key: KEY }, update: { value: prevSetting.value ?? false }, create: { key: KEY, value: prevSetting.value ?? false } });
       else await setSecond(null);
     }
+
+    // ── §10 yan kart `ready`: listedeki "Sevke hazır N top"un karşılığı + depoda/çuvalda kırılımı ──
+    const mkSack = async (customerId: string | null) => {
+      const s = await prisma.sack.create({ data: { sackNo: `${P}-CV${ids.sacks.length}`.slice(-60), customerId }, select: { id: true } });
+      ids.sacks.push(s.id);
+      return s.id;
+    };
+    const sackFree = await mkSack(null);
+    const sackOwn = await mkSack(customer.id);
+    const sackOther = await mkSack(other.id);
+    const oSack = await mkOrder("APPROVED", 1000, 0);
+    const woSack = await mkWo("IN_PROGRESS", [oSack.lineId]);
+    await mkRoll("WAREHOUSE", { batchId: woSack.batchId });
+    await mkRoll("WAREHOUSE", { batchId: woSack.batchId, open: true, qty: 50 });
+    await mkRoll("WAREHOUSE", { batchId: woSack.batchId, sackId: sackFree });
+    await mkRoll("WAREHOUSE", { batchId: woSack.batchId, sackId: sackFree });
+    await mkRoll("WAREHOUSE", { batchId: woSack.batchId, sackId: sackOwn });
+    await mkRoll("WAREHOUSE", { batchId: woSack.batchId, sackId: sackOther });
+    await mkRoll("IN_PRODUCTION", { batchId: woSack.batchId, stepId: woSack.s1 }); // hazır değil
+    await mkRoll("WAREHOUSE", { batchId: woSack.batchId, sackId: sackFree, gradeId: scrap.id, gradeCode: scrap.code }); // fire: sayılmaz
+    type Ready = { rollCount: number; openCount: number; qty: number; text: string; parts: Array<{ kind: string; rollCount: number; text: string }>; sacks: Array<{ sackNo: string; rollCount: number; otherCustomer: boolean }> } | null;
+    const readyOf = async (o: { id: string }) => ((await orderService.getNerede(o.id)).data as { ready: Ready }).ready;
+    const rs = await readyOf(oSack);
+    const listS = new Map((await list()).data.map((r) => [r.id, r]));
+    const listText = listS.get(oSack.id)?.nerede?.text;
+    check("§10 liste: Sevke hazır · 5 top · 1 dökme (+1 yer)", listText === "Sevke hazır · 5 top · 1 dökme · +1 yerde daha", listText);
+    const sRows = (await list()).data as unknown as NeredeLoadRow[];
+    const sCtx = await loadNeredeContext(sRows);
+    const listCount = placesOf(rollsOfOrder(sCtx, oSack.id)).filter((p) => p.kind === "READY").reduce((a, p) => a + p.rollCount, 0);
+    check("§10 kart sayısı = liste sayısı (6)", rs?.rollCount === listCount && listCount === 6, `${rs?.rollCount} / ${listCount}`);
+    check("§10 kart cümlesi: parça + metre", rs?.text === "Sevke hazır: 5 top · 1 dökme · 550 m" && rs.qty === 550 && rs.openCount === 1, rs?.text);
+    check(
+      "§10 kırılım: 2 depoda · 3 çuvalda · 1 başka müşterinin çuvalında",
+      JSON.stringify(rs?.parts.map((p) => p.text)) === JSON.stringify(["2 depoda", "3 çuvalda", "1 başka müşterinin çuvalında"]),
+      JSON.stringify(rs?.parts),
+    );
+    check("§10 kırılım toplamı = sevke hazır", (rs?.parts ?? []).reduce((a, p) => a + p.rollCount, 0) === rs?.rollCount);
+    check(
+      "§10 çuvallar: 3 çuval, fire sayılmaz, başka müşteri işaretli",
+      rs?.sacks.length === 3 && rs.sacks.reduce((a, s) => a + s.rollCount, 0) === 4 && rs.sacks.filter((s) => s.otherCustomer).length === 1 &&
+        rs.sacks.find((s) => s.otherCustomer)?.rollCount === 1,
+      JSON.stringify(rs?.sacks),
+    );
+    check("§10 hazır topu olmayan sipariş: ready null", (await readyOf(oPlanned)) === null && (await readyOf(oMulti)) === null);
+    check("§10 yalnız depoda hazır: tek parça", JSON.stringify((await readyOf(oReady))?.parts.map((p) => p.text)) === JSON.stringify(["2 depoda"]));
+    const pS = await prog(oSack);
+    check("§10 progress değişmedi: yalnız süren iş satırı", pS.kind === "RUNNING" && pS.workOrders[0]?.lines.length === 1 && pS.workOrders[0].lines[0]?.kind === "STEP", JSON.stringify(pS.workOrders));
   } finally {
     await prisma.subcontractorDispatchItem.deleteMany({ where: { dispatchId: { in: ids.dispatches } } });
     await prisma.subcontractorDispatch.deleteMany({ where: { id: { in: ids.dispatches } } });
     await prisma.systemLog.deleteMany({ where: { recordId: { in: [...ids.wos, ...ids.rolls] } } }).catch(() => {});
     await prisma.rollMovement.deleteMany({ where: { rollId: { in: ids.rolls } } }).catch(() => {});
     await prisma.roll.deleteMany({ where: { id: { in: ids.rolls } } });
+    await prisma.sack.deleteMany({ where: { id: { in: ids.sacks } } });
     await prisma.shipment.deleteMany({ where: { id: { in: ids.shipments } } });
     await prisma.batch.deleteMany({ where: { id: { in: ids.batches } } });
     await prisma.workOrderToOrderLine.deleteMany({ where: { workOrderId: { in: ids.wos } } });

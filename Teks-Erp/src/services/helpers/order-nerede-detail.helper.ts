@@ -1,8 +1,8 @@
 // SİPARİŞ "NEREDE?" — YAN PANEL (sözleşme §3). Liste ile aynı yükleyici + saf türetme.
 //
-// 2026-12-03 sadeleştirme (kullanıcı kararı): kart yalnız BİTMEMİŞ işi gösterir — `progress` alanı.
-// Depodaki hazır top kartta gösterilmez (depo miktarı yalnız Kapsama tablosunda); adım çizgisi ve
-// "Sevke hazır" satırı panelden kalktı. `workOrders` (adımlar · hazır · son hareket) ESKİ panel için
+// 2026-12-03 sadeleştirme (kullanıcı kararı): kart BİTMEMİŞ işi gösterir — `progress` alanı; adım çizgisi
+// panelden kalktı. 2026-12-04: listedeki "Sevke hazır N top"un karşılığı kartta TEK satır — `ready` alanı
+// (depoda / çuvalda kırılımı; Kapsama "Depo" çuvaldakini saymadığı için orada görünmüyordu). `workOrders` (adımlar · hazır · son hareket) ESKİ panel için
 // aynı şekilde döner — alan kaldırılmadı; yeni panel onu okumaz.
 import { OrderStatus, Prisma, RollStatus, StationType, StepStatus, WorkOrderStatus } from "@prisma/client";
 import prisma from "../../lib/prisma";
@@ -22,7 +22,7 @@ import {
   placeText,
   type Nerede,
 } from "./order-nerede.helper";
-import { loadNeredeContext, neredeOfRow, placesOf, type LiveRoll, type NeredeLoad } from "./order-nerede-load.helper";
+import { loadNeredeContext, neredeOfRow, placesOf, rollsOfOrder, type LiveRoll, type NeredeLoad } from "./order-nerede-load.helper";
 
 const WO_SELECT = {
   id: true,
@@ -120,6 +120,91 @@ export function deriveNeredeProgress(input: {
   if (notStarted.length > 0) return out("RUNNING", null, notStarted);
   if (head.kind === "SHIPPED_ELSEWHERE") return out("SHIPPED_ELSEWHERE", head.text);
   return out("DONE", "Üretim bitti");
+}
+
+// ── Sevke hazır özeti (`ready`) ───────────────────────────────────────────────
+// 2026-12-04 (kullanıcı şikâyeti): listede "Sevke hazır · 6 top" yazıyor, yan panelde karşılığı yoktu —
+// Kapsama "Depo" başka soruyu cevaplar (spec'e uyan, ÇUVALA GİRMEMİŞ serbest stok, her siparişe açık); canlıda
+// sevke hazır topların %94'ü çuvalda (ölçüm 2026-12-04: 1394 / 1475). Bu özet listedeki sayının AYNI kümesidir:
+// `rollsOfOrder` + `NEREDE_READY` (yer sınıflaması `placesOf` ile aynı) → parçaların toplamı = liste sayısı.
+export type NeredeReadyPartKind = "WAREHOUSE" | "SACK" | "OTHER_SACK";
+export interface NeredeReadyPart {
+  kind: NeredeReadyPartKind;
+  rollCount: number;
+  /** "4 depoda" · "2 çuvalda" · "1 başka müşterinin çuvalında". */
+  text: string;
+}
+export interface NeredeReadySack {
+  sackNo: string;
+  rollCount: number;
+  /** Çuvalın müşterisi siparişin müşterisinden farklı (çuval müşterisi opsiyonel; boşsa false). */
+  otherCustomer: boolean;
+}
+export interface NeredeReady {
+  rollCount: number;
+  openCount: number;
+  qty: number;
+  /** "Sevke hazır: 6 top · 1.840 m". */
+  text: string;
+  /** Toplamı `rollCount`a EŞİT kırılım (boş parça yazılmaz). */
+  parts: NeredeReadyPart[];
+  /** Çuvallar (çuval no sırasıyla) — panel ⓘ'de gösterir. */
+  sacks: NeredeReadySack[];
+}
+
+const PART_TEXT: Record<NeredeReadyPartKind, string> = {
+  WAREHOUSE: "depoda",
+  SACK: "çuvalda",
+  OTHER_SACK: "başka müşterinin çuvalında",
+};
+
+/** Sevke hazır topları (yer sınıflaması `placesOf` READY ile aynı). */
+export const readyRollsOf = (rolls: LiveRoll[]): LiveRoll[] => rolls.filter((r) => NEREDE_READY.includes(r.status));
+
+export type SackInfo = Map<string, { sackNo: string; customerId: string | null }>;
+
+/**
+ * Siparişin sevke hazır topları → özet + depoda/çuvalda kırılımı; hazır top yoksa null. Saf: çuval no +
+ * müşterisi `sackInfo`dan (çağıran tek sorguda okur, `loadSackInfo`).
+ */
+export function readySummaryOf(rolls: LiveRoll[], orderCustomerId: string | null | undefined, sackInfo: SackInfo): NeredeReady | null {
+  const ready = readyRollsOf(rolls);
+  if (ready.length === 0) return null;
+  const counts: Record<NeredeReadyPartKind, number> = { WAREHOUSE: 0, SACK: 0, OTHER_SACK: 0 };
+  const sacks = new Map<string, NeredeReadySack>();
+  for (const r of ready) {
+    if (!r.sackId) {
+      counts.WAREHOUSE += 1;
+      continue;
+    }
+    const info = sackInfo.get(r.sackId);
+    const other = !!info?.customerId && !!orderCustomerId && info.customerId !== orderCustomerId;
+    counts[other ? "OTHER_SACK" : "SACK"] += 1;
+    const s = sacks.get(r.sackId) ?? { sackNo: info?.sackNo ?? "?", rollCount: 0, otherCustomer: other };
+    s.rollCount += 1;
+    sacks.set(r.sackId, s);
+  }
+  const qty = Math.round(ready.reduce((a, r) => a + r.qty, 0) * 1000) / 1000;
+  const openCount = ready.filter((r) => r.open).length;
+  const parts = (Object.keys(PART_TEXT) as NeredeReadyPartKind[])
+    .filter((k) => counts[k] > 0)
+    .map((k) => ({ kind: k, rollCount: counts[k], text: `${counts[k]} ${PART_TEXT[k]}` }));
+  return {
+    rollCount: ready.length,
+    openCount,
+    qty,
+    text: `Sevke hazır: ${piecesText(ready.length, openCount)} · ${fmtQty(qty)} m`,
+    parts,
+    sacks: [...sacks.values()].sort((a, b) => a.sackNo.localeCompare(b.sackNo, "tr")),
+  };
+}
+
+/** Hazır topların çuvalları — en çok TEK sorgu (çuvalda hazır top yoksa sıfır). */
+async function loadSackInfo(rolls: LiveRoll[]): Promise<SackInfo> {
+  const ids = [...new Set(readyRollsOf(rolls).map((r) => r.sackId).filter((x): x is string => !!x))];
+  if (ids.length === 0) return new Map();
+  const rows = await prisma.sack.findMany({ where: { id: { in: ids } }, select: { id: true, sackNo: true, customerId: true } });
+  return new Map(rows.map((s) => [s.id, { sackNo: s.sackNo, customerId: s.customerId }]));
 }
 
 // ── Son hareket ───────────────────────────────────────────────────────────────
@@ -257,5 +342,7 @@ export async function loadOrderNeredeDetail(orderId: string, now: Date = new Dat
 
   const workOrders = wos.map((wo) => legacyWorkOrder(wo, ctx.rollsByWo.get(wo.id) ?? [], lastByWo.get(wo.id) ?? null, now));
   const progress = deriveNeredeProgress({ orderStatus: order.status, head: head.nerede, wos, ctx, lastByWo, now });
-  return { orderId: order.id, nerede: head.nerede, sevk: head.sevk, workOrders, progress };
+  const orderRolls = rollsOfOrder(ctx, order.id);
+  const ready = readySummaryOf(orderRolls, order.customerId, await loadSackInfo(orderRolls));
+  return { orderId: order.id, nerede: head.nerede, sevk: head.sevk, workOrders, progress, ready };
 }

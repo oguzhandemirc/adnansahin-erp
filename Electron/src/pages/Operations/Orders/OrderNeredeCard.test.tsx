@@ -8,7 +8,7 @@ vi.mock("./service", () => ({
   orderService: { getNerede: (...a: unknown[]) => getNerede(...a) },
 }));
 
-import { OrderNeredeCard } from "./OrderNeredeCard";
+import { OrderNeredeCard, readySacksHint } from "./OrderNeredeCard";
 
 // Eski kart şekli (`workOrders`) sunucudan gelmeye devam eder; yeni kart onu OKUMAZ.
 const LEGACY_WO: OrderNeredeDetail["workOrders"][number] = {
@@ -89,7 +89,7 @@ describe("OrderNeredeCard — yan panel (yalnız bitmemiş iş)", () => {
     expect(screen.getByText("Saten · 1234 Ekru")).toBeInTheDocument();
     expect(screen.getByTestId("nerede-overdue")).toHaveTextContent("Termini geçti");
     expect(screen.getByText("Müşteriye: henüz gönderilmedi")).toBeInTheDocument();
-    // Kaldırılanlar: adım çizgisi, "Sevke hazır" satırı ve liste rozeti tekrarı.
+    // Kaldırılanlar: adım çizgisi ve liste rozeti tekrarı; hazır topu olmayan siparişte "Sevke hazır" satırı yok.
     expect(screen.queryByTestId("nerede-trail")).toBeNull();
     expect(screen.queryByText(/Sevke hazır/)).toBeNull();
     expect(screen.queryByText(/\+1 yerde daha/)).toBeNull();
@@ -102,6 +102,57 @@ describe("OrderNeredeCard — yan panel (yalnız bitmemiş iş)", () => {
     expect(screen.queryByTestId("nerede-wo")).toBeNull();
     expect(screen.queryByText(/Sevke hazır/)).toBeNull();
     expect(screen.getByText(/305 \/ 400 m/)).toBeInTheDocument();
+  });
+
+  it("sevke hazır satırı: listedeki sayının karşılığı + depoda/çuvalda kırılımı, toplam eşit, çuvallar ⓘ'de", async () => {
+    const ready: NonNullable<OrderNeredeDetail["ready"]> = {
+      rollCount: 6,
+      openCount: 0,
+      qty: 1840,
+      text: "Sevke hazır: 6 top · 1.840 m",
+      parts: [
+        { kind: "WAREHOUSE", rollCount: 4, text: "4 depoda" },
+        { kind: "SACK", rollCount: 1, text: "1 çuvalda" },
+        { kind: "OTHER_SACK", rollCount: 1, text: "1 başka müşterinin çuvalında" },
+      ],
+      sacks: [
+        { sackNo: "CV0312260018", rollCount: 1, otherCustomer: false },
+        { sackNo: "CV0312260020", rollCount: 1, otherCustomer: true },
+      ],
+    };
+    getNerede.mockResolvedValue({ success: true, data: { ...DONE, nerede: { ...DONE.nerede, text: "Sevke hazır · 6 top" }, ready } });
+    renderWithProviders(<OrderNeredeCard orderId="o1" status="APPROVED" open showSevk={false} />);
+    const row = await screen.findByTestId("nerede-ready");
+    expect(row).toHaveTextContent("Sevke hazır: 6 top · 1.840 m");
+    expect(screen.getByTestId("nerede-ready-parts")).toHaveTextContent("4 depoda · 1 çuvalda · 1 başka müşterinin çuvalında");
+    // Kırılım toplamı = listedeki "Sevke hazır · 6 top".
+    const sum = ready.parts.reduce((a, p) => a + Number(/^(\d+)/.exec(p.text)?.[1]), 0);
+    expect(sum).toBe(6);
+    expect(screen.getByRole("button", { name: "Çuvallar: CV0312260018 (1 top), CV0312260020 (1 top, başka müşteri)" })).toBeInTheDocument();
+    // Üst cümle ve kart düzeni korunur; liste rozeti tekrarı yok.
+    expect(screen.getByTestId("nerede-progress-text")).toHaveTextContent("Üretim bitti");
+    expect(screen.queryByText("Sevke hazır · 6 top")).toBeNull();
+  });
+
+  it("yalnız depoda hazır: çuval ⓘ yok", async () => {
+    const ready = { rollCount: 2, openCount: 0, qty: 200, text: "Sevke hazır: 2 top · 200 m", parts: [{ kind: "WAREHOUSE" as const, rollCount: 2, text: "2 depoda" }], sacks: [] };
+    getNerede.mockResolvedValue({ success: true, data: { ...DONE, ready } });
+    renderWithProviders(<OrderNeredeCard orderId="o1" status="APPROVED" open />);
+    expect(await screen.findByTestId("nerede-ready-parts")).toHaveTextContent("2 depoda");
+    expect(screen.queryByRole("button", { name: /Çuvallar/ })).toBeNull();
+  });
+
+  it("ready null ya da eski sunucu (alan yok): sevke hazır satırı çizilmez", async () => {
+    getNerede.mockResolvedValue({ success: true, data: { ...RUNNING, ready: null } });
+    renderWithProviders(<OrderNeredeCard orderId="o1" status="APPROVED" open />);
+    expect(await screen.findByTestId("order-nerede-card")).toBeInTheDocument();
+    expect(screen.queryByTestId("nerede-ready")).toBeNull();
+  });
+
+  it("çuval ipucu 8 çuvaldan sonra kısalır", () => {
+    const sacks = Array.from({ length: 10 }, (_, i) => ({ sackNo: `CV${i}`, rollCount: 1, otherCustomer: false }));
+    expect(readySacksHint(sacks)).toMatch(/CV7 \(1 top\) · \+2 çuval$/);
+    expect(readySacksHint([])).toBe("");
   });
 
   it("eski sunucu (progress yok): yalnız 'Nerede?' rozeti + sevk satırı, İE kartı yok", async () => {

@@ -174,7 +174,7 @@ export function CoveragePanel({ lineIds, excludeWorkOrderId, hideOrderTotals }: 
                     </>
                   )}
                   <th className="text-right" title="Üretimde — canlı iş emirleri">Üretim</th>
-                  <th className="text-right" title="Depoda hazır — eşleşen serbest stok">Depo</th>
+                  <th className="text-right" title="Serbest stok — ürün, renk ve eni eşleşen, çuvala girmemiş top (her siparişe açık)">Depo</th>
                   <th className="text-right" title="Ham stok — işlenmemiş kumaş (bilgi; net açığa girmez)">Ham</th>
                   <th className="text-right">Net açık</th>
                 </tr>

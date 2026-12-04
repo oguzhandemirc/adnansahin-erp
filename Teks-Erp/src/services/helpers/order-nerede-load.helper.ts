@@ -51,6 +51,11 @@ export interface LiveRoll {
   firmId: string | null;
   firmName: string | null;
   dispatchedAt: Date | null;
+  /**
+   * Topun durduğu çuval; null = çuvala girmemiş. Yalnız skaler (liste sorgu bütçesi değişmez); çuval no +
+   * müşterisini yan panel (`order-nerede-detail.helper` `readySummaryOf`) kendisi okur.
+   */
+  sackId: string | null;
 }
 
 export interface NeredeLoad {
@@ -127,6 +132,7 @@ export async function loadNeredeContext(rows: readonly NeredeLoadRow[], opts: Ne
       producedInStep: { select: { workOrderId: true } },
       currentStep: { select: { workOrderId: true, stepSequence: true, station: { select: { name: true, ...STEP_QUALITY_SELECT } } } },
       batch: { select: { workOrderId: true } },
+      sackId: true,
     },
   });
 
@@ -176,6 +182,7 @@ export async function loadNeredeContext(rows: readonly NeredeLoadRow[], opts: Ne
       firmId: f?.firmId ?? null,
       firmName: f?.firmName ?? null,
       dispatchedAt: f?.at ?? null,
+      sackId: r.sackId,
     };
     for (const w of roll.woIds) {
       const arr = rollsByWo.get(w) ?? [];
