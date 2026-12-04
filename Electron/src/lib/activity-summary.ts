@@ -10,18 +10,28 @@
 // `Teks-Erp/src/services/helpers/system-log-list.helper.ts` (SUMMARY_KEYS).
 // Kural sırası (ilk tutan kazanır):
 //   1. etiket basımı (LABEL_PRINT_EVENT)   2. yazıcıya gönderim (LABEL_NATIVE_PRINT)
-//   3. çuval notu (SACK_NOTES)              4. tartım (WEIGH) + bilinen olay/kind
+//   3. çuval notu (SACK_NOTES)
+//   3b. top içeriği: tambur kesimi, kesimi bitirme, kesim geri alma, çuvala
+//       okutma/taşıma/çıkarma, top girişi, iş emrine alma, iptal/fire
+//   4. tartım (WEIGH) + bilinen olay/kind
 //   5. alan değişiklikleri (changes)        6. "{Modül} {numara} {fiil}"
+// İçerik (ürün/renk/metre/kalite) önce yükteki OLAY ANI nesnesinden
+// (`labelContent`, `childRoll`), yoksa topun BUGÜNKÜ özetinden (`guncel`) gelir;
+// ikincisi satırda "(güncel bilgi)" diye işaretlenir.
 // =============================================================================
 
 import { TABLE_LABELS, ENUM_LABELS, auditFieldLabel, auditValueText, formatAuditValue } from "@/lib/audit-labels";
 import { lowerTr } from "@/lib/tr-case";
-import type { AuditChange } from "@/types/systemLog";
+import type { AuditChange, AuditRollBrief } from "@/types/systemLog";
 
-/** Cümle parçası — `strong` kayıt numarası gibi göze çarpması gereken kısım. */
+/**
+ * Cümle parçası — `strong` kayıt numarası gibi göze çarpması gereken kısım;
+ * `muted` ikincil not ("güncel bilgi" işareti gibi).
+ */
 export interface SummarySegment {
   text: string;
   strong?: boolean;
+  muted?: boolean;
 }
 
 /** Cümle kurmak için gereken asgari satır alanları (liste satırı ya da detay). */
@@ -31,7 +41,26 @@ export interface ActivitySummaryInput {
   recordLabel?: string | null;
   ozet?: Record<string, unknown> | null;
   changes?: AuditChange[] | null;
+  /** Özetteki kimliklerin adları: `{ "<uuid>": "<ad/numara>" }` (sunucudan). */
+  refLabels?: Record<string, string> | null;
+  /** Yükte olay anı içeriği yoksa topun BUGÜNKÜ özeti (sunucudan, eski kayıt). */
+  guncel?: AuditRollBrief | null;
 }
+
+/**
+ * Liste özetinin anahtarları — backend `SUMMARY_KEYS` ile BİREBİR
+ * (`Teks-Erp/src/services/helpers/system-log-list.helper.ts`).
+ */
+export const SUMMARY_KEYS: readonly string[] = [
+  "event", "kind", "barcode", "sackNo", "templateName", "language", "peripheralName",
+  "delivered", "simulated", "weightKg", "source", "status", "reason", "moved", "rollCount",
+  "labelContent", "childRoll", "parentBarcode", "childBarcode", "cutLength", "lengthMeters",
+  "parentRemainingQty", "remainingQty", "remainingAction", "remainingChildBarcode",
+  "remainingChildQuality", "childQualityGrade", "qualityGrade", "cancelledChildBarcode",
+  "restoredLen", "restoredQty", "restoredTo", "initialQty", "qtyIn", "mode",
+  "itemId", "colorId", "sackId", "fromSackId", "workOrderId", "parentOpenFabricId",
+  "remainingChildId", "cancelledChildId",
+];
 
 /**
  * Cümleye ve "Ne değişti" listesine GİRMEYEN teknik alanlar — denetçi için
@@ -115,10 +144,139 @@ function labelSegment(input: ActivitySummaryInput, fallback?: string): SummarySe
   return { text: fallback ?? `${lowerTr(moduleName(input.tableName))} kaydı` };
 }
 
+function toNumber(v: unknown): number | null {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+
 function formatKg(v: unknown): string | null {
-  const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
-  if (!Number.isFinite(n)) return null;
+  const n = toNumber(v);
+  if (n === null) return null;
   return `${n.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} kg`;
+}
+
+/** "85,5 m" — sayı değilse null. */
+export function formatMeters(v: unknown): string | null {
+  const n = toNumber(v);
+  if (n === null) return null;
+  return `${n.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} m`;
+}
+
+/** Yükteki içerik nesnesi (labelContent / childRoll) — nesne değilse null. */
+function asBrief(v: unknown): AuditRollBrief | null {
+  return v && typeof v === "object" && !Array.isArray(v) ? (v as AuditRollBrief) : null;
+}
+
+/** Özetteki kimliğin sunucunun çözdüğü adı; çözülmediyse null (UUID basılmaz). */
+function refName(input: ActivitySummaryInput, id: unknown): string | null {
+  if (typeof id !== "string" || !isUuid(id)) return null;
+  return str(input.refLabels?.[id]) ?? null;
+}
+
+/**
+ * Top içeriğinin kısa parçaları: "Kumaş · Renk · 85,5 m · 21,5 kg · 1.KALITE".
+ * Kumaş adı yoksa kodu; boş parça yazılmaz.
+ */
+export function briefParts(
+  b: Partial<AuditRollBrief> | null | undefined,
+  opts: { meters?: unknown; quality?: unknown; kg?: unknown } = {},
+): string[] {
+  const parts: string[] = [];
+  const item = str(b?.itemName) ?? str(b?.itemCode);
+  if (item) parts.push(item);
+  const color = str(b?.colorName);
+  if (color) parts.push(color);
+  const m = formatMeters(opts.meters !== undefined ? opts.meters : b?.lengthMeters);
+  if (m) parts.push(m);
+  const kg = formatKg(opts.kg !== undefined ? opts.kg : b?.weightKg);
+  if (kg) parts.push(kg);
+  const q = str(opts.quality !== undefined ? opts.quality : b?.qualityGrade);
+  if (q) parts.push(q);
+  return parts;
+}
+
+/** " · a · b" kuyruğu; boşsa hiç parça yok. */
+function tail(parts: string[]): SummarySegment[] {
+  return parts.length > 0 ? [{ text: ` · ${parts.join(" · ")}` }] : [];
+}
+
+/** Eski kayıtta içerik topun bugünkü bilgisinden geldiyse ikincil işaret. */
+const CURRENT_MARK: SummarySegment = { text: " (güncel bilgi)", muted: true };
+
+const CUT_VERB: Record<string, string> = {
+  TAMBUR_CUT_FROM_OPEN_FABRIC: " topu tamburda açık kumaştan kesildi",
+  TAMBUR_CUT_FROM_WAREHOUSE: " topu tamburda depo topundan kesildi",
+  TAMBUR_CUT_RAW: " topu tamburda ham toptan kesildi",
+};
+
+/** Tambur kesimi: parça + içerik + kaynak top + kalan. */
+function cutSentence(input: ActivitySummaryInput, kind: string): SummarySegment[] {
+  const o = input.ozet ?? {};
+  const child = asBrief(o.childRoll);
+  const current = child ? null : (input.guncel ?? null);
+  const src = child ?? current;
+  const parts = briefParts(
+    { itemName: src?.itemName, itemCode: src?.itemCode, colorName: src?.colorName },
+    {
+      meters: o.cutLength ?? o.lengthMeters ?? child?.lengthMeters,
+      quality: child?.qualityGrade ?? o.childQualityGrade ?? o.qualityGrade ?? current?.qualityGrade,
+      kg: null,
+    },
+  );
+  const out: SummarySegment[] = [labelSegment(input, "bir top"), { text: CUT_VERB[kind] ?? " topu tamburda kesildi" }, ...tail(parts)];
+  const parent = str(o.parentBarcode) ?? refName(input, o.parentOpenFabricId);
+  const left = formatMeters(o.parentRemainingQty);
+  if (parent) out.push({ text: " — kaynak " }, { text: parent, strong: true }, ...(left ? [{ text: `, kalan ${left}` }] : []));
+  else if (left) out.push({ text: ` — kaynakta kalan ${left}` });
+  if (current && (current.itemName || current.itemCode || current.colorName)) out.push(CURRENT_MARK);
+  return out;
+}
+
+/** Kesimi bitirme: kalan metre ne oldu. */
+function finalizeSentence(input: ActivitySummaryInput, action: string): SummarySegment[] {
+  const o = input.ozet ?? {};
+  const out: SummarySegment[] = [labelSegment(input, "bir top"), { text: " topunun kesimi bitirildi" }];
+  const qty = toNumber(o.remainingQty);
+  const m = formatMeters(o.remainingQty);
+  if (qty === null || qty <= 0 || !m) return [...out, { text: " — kalan yok" }];
+  if (action === "discard") return [...out, { text: ` — kalan ${m} atıldı (kayıt dışı)` }];
+  const childBc = str(o.remainingChildBarcode) ?? refName(input, o.remainingChildId);
+  const q = str(o.remainingChildQuality);
+  if (childBc) {
+    return [...out, { text: ` — kalan ${m} ` }, { text: childBc, strong: true }, { text: ` olarak ayrıldı${q ? ` (${q})` : ""}` }];
+  }
+  return [...out, { text: ` — kalan ${m} ayrı top olarak ayrıldı${q ? ` (${q})` : ""}` }];
+}
+
+/** Kesim geri alma kuyruğu: iptal edilen parça + geri dönen metre. */
+function undoTail(input: ActivitySummaryInput): SummarySegment[] {
+  const o = input.ozet ?? {};
+  const childBc = str(o.cancelledChildBarcode) ?? refName(input, o.cancelledChildId);
+  const m = formatMeters(o.restoredLen ?? o.restoredQty);
+  const where = o.restoredTo === "VARIANCE" ? "kayıt düzeltmesine yazıldı" : "geri döndü";
+  const out: SummarySegment[] = [];
+  if (childBc) out.push({ text: " — " }, { text: childBc, strong: true }, { text: " parçası iptal edildi" });
+  if (m) out.push({ text: `${childBc ? "," : " —"} ${m} ${where}` });
+  return out;
+}
+
+/** Çuvala okutma / taşıma / çıkarma — hangi çuval + metre. */
+function sackScanSentence(input: ActivitySummaryInput, kind: string): SummarySegment[] {
+  const o = input.ozet ?? {};
+  const to = refName(input, o.sackId);
+  const from = refName(input, o.fromSackId);
+  const out: SummarySegment[] = [labelSegment(input, "bir top"), { text: " topu " }];
+  if (kind === "SACK_SCAN") {
+    out.push(...(to ? [{ text: to, strong: true }, { text: " çuvalına okutuldu" }] : [{ text: "çuvala okutuldu" }]));
+  } else if (kind === "SACK_MOVE") {
+    if (from) out.push({ text: from, strong: true }, { text: " çuvalından " });
+    out.push(...(to ? [{ text: to, strong: true }, { text: " çuvalına taşındı" }] : [{ text: "başka çuvala taşındı" }]));
+  } else {
+    out.push(...(from ? [{ text: from, strong: true }, { text: " çuvalından çıkarıldı" }] : [{ text: "çuvaldan çıkarıldı" }]));
+  }
+  const m = formatMeters(o.lengthMeters);
+  if (m) out.push({ text: ` · ${m}` });
+  return out;
 }
 
 /** Değişiklik değeri — etiket > biçimli değer; çözülmemiş UUID basılmaz (null). */
@@ -181,6 +339,28 @@ export function activitySummary(input: ActivitySummaryInput): SummarySegment[] {
   // 1. Etiket basımı — top ya da çuval.
   if (input.tableName === "LABEL_PRINT_EVENT" || event === "LABEL_PRINTED") {
     const isSack = kind === "SACK" || (str(o.sackNo) !== null && str(o.barcode) === null);
+    const content = asBrief(o.labelContent);
+    // İçerik varsa satır içeriği söyler (şablon/yazıcı ayrıntıdadır): basıldığı
+    // andaki içerik ya da — eski kayıtta — topun bugünkü bilgisi, işaretli.
+    if (isSack && content) {
+      const rc = toNumber(content.rollCount);
+      const parts = [
+        ...(rc !== null ? [`${rc} top`] : []),
+        ...briefParts({ lengthMeters: content.lengthMeters, weightKg: content.weightKg }),
+        ...(str(content.customerName) ? [str(content.customerName)!] : []),
+      ];
+      return [labelSegment(input, "bir çuval"), { text: " çuvalının etiketi basıldı" }, ...tail(parts)];
+    }
+    const rollBrief = isSack ? null : (content ?? input.guncel ?? null);
+    const rollParts = briefParts(rollBrief, { kg: null });
+    if (rollParts.length > 0) {
+      return [
+        labelSegment(input, "bir top"),
+        { text: " barkodlu topun etiketi basıldı" },
+        ...tail(rollParts),
+        ...(content ? [] : [CURRENT_MARK]),
+      ];
+    }
     const out: SummarySegment[] = isSack
       ? [labelSegment(input, "bir çuval"), { text: " çuvalının etiketi basıldı" }]
       : [labelSegment(input, "bir top"), { text: " barkodlu topun etiketi basıldı" }];
@@ -210,6 +390,47 @@ export function activitySummary(input: ActivitySummaryInput): SummarySegment[] {
     if (!newNote) return [sack, { text: " çuvalının notu silindi" }];
     if (hasOld) return [sack, { text: ` çuvalına not eklendi: ${quote(newNote)}` }];
     return [sack, { text: ` çuvalının notu ${quote(newNote)} olarak kaydedildi` }];
+  }
+
+  // 3b. Top içeriği soruları (2026-12-04): kesim, bitirme, geri alma, çuvala
+  //     okutma, top girişi, iş emrine alma, iptal/fire — "hangi top, ne kadar".
+  if (kind && CUT_VERB[kind]) return cutSentence(input, kind);
+  const remainingAction = str(o.remainingAction);
+  if (input.tableName === "ROLL" && remainingAction) return finalizeSentence(input, remainingAction);
+  if (input.tableName === "ROLL" && (kind === "SACK_SCAN" || kind === "SACK_MOVE" || kind === "SACK_UNSCAN")) {
+    return sackScanSentence(input, kind);
+  }
+  const undoKey = kind ?? event;
+  if (undoKey === "TAMBUR_UNDO_SINGLE" || undoKey === "TAMBUR_UNDO_RESTORE") {
+    return [labelSegment(input), { text: " topunun tambur kesimi geri alındı" }, ...undoTail(input)];
+  }
+  if (input.tableName === "ROLL" && !kind && !event) {
+    const mode = str(o.mode);
+    if (mode === "CANCEL" || mode === "SCRAP") {
+      const reason = str(o.reason);
+      return [
+        labelSegment(input, "bir top"),
+        { text: mode === "SCRAP" ? " topu fireye ayrıldı" : " topu iptal edildi" },
+        ...(reason ? [{ text: ` — sebep: ${reason}` }] : []),
+      ];
+    }
+    if (input.action === "CREATE" && o.initialQty !== undefined) {
+      const parts = briefParts(
+        { itemName: refName(input, o.itemId) ?? undefined, colorName: refName(input, o.colorId) ?? undefined },
+        { meters: o.initialQty, kg: o.weightKg, quality: o.qualityGrade },
+      );
+      return [labelSegment(input, "bir top"), { text: " topu girildi" }, ...tail(parts)];
+    }
+    if (o.qtyIn !== undefined && o.workOrderId !== undefined) {
+      const wo = refName(input, o.workOrderId);
+      const m = formatMeters(o.qtyIn);
+      return [
+        labelSegment(input, "bir top"),
+        { text: " topu " },
+        ...(wo ? [{ text: wo, strong: true }, { text: " iş emrine alındı" }] : [{ text: "iş emrine alındı" }]),
+        ...(m ? [{ text: ` · ${m}` }] : []),
+      ];
+    }
   }
 
   // 4. Tartım ve bilinen olaylar.
@@ -264,13 +485,9 @@ export function summaryFromData(
   newData: Record<string, unknown> | null | undefined,
   oldData: Record<string, unknown> | null | undefined,
 ): Record<string, unknown> {
-  const keys = [
-    "event", "kind", "barcode", "sackNo", "templateName", "language", "peripheralName",
-    "delivered", "simulated", "weightKg", "source", "status", "reason", "moved", "rollCount",
-  ];
   const out: Record<string, unknown> = {};
   const n = newData ?? {};
-  for (const k of keys) if (n[k] !== null && n[k] !== undefined) out[k] = n[k];
+  for (const k of SUMMARY_KEYS) if (n[k] !== null && n[k] !== undefined) out[k] = n[k];
   if (Object.prototype.hasOwnProperty.call(n, "notes")) out.notes = n.notes ?? null;
   if (oldData && typeof oldData === "object" && Object.prototype.hasOwnProperty.call(oldData, "notes")) {
     out.oldNotes = oldData.notes ?? null;

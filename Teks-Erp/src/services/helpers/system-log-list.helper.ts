@@ -19,6 +19,7 @@ import {
   recordKey,
   type AuditSearchMatch,
 } from "./audit-value-resolver";
+import { loadRollBriefs, type RollBrief } from "./audit-roll-brief.helper";
 
 export type SystemLogSort = "newest" | "oldest";
 
@@ -165,7 +166,48 @@ export function sortPlan(sort: SystemLogSort | undefined) {
 export const SUMMARY_KEYS = [
   "event", "kind", "barcode", "sackNo", "templateName", "language", "peripheralName",
   "delivered", "simulated", "weightKg", "source", "status", "reason", "moved", "rollCount",
+  // Aktivite ayrıntısı (2026-12-04): etiket içeriği, kesim, top girişi, çuval okutma.
+  // Panel aynası: Electron/src/lib/activity-summary.ts SUMMARY_KEYS (birebir).
+  "labelContent", "childRoll", "parentBarcode", "childBarcode", "cutLength", "lengthMeters",
+  "parentRemainingQty", "remainingQty", "remainingAction", "remainingChildBarcode",
+  "remainingChildQuality", "childQualityGrade", "qualityGrade", "cancelledChildBarcode",
+  "restoredLen", "restoredQty", "restoredTo", "initialQty", "qtyIn", "mode",
+  // Kimlikler — listede ADA çevrilir (`refLabels`), panel UUID basmaz.
+  "itemId", "colorId", "sackId", "fromSackId", "workOrderId", "parentOpenFabricId",
+  "remainingChildId", "cancelledChildId",
 ] as const;
+
+/** Tamburda kesim olayları — içerik `childRoll`da (yeni) ya da topun bugünkü kaydında (eski). */
+export const CUT_KINDS: ReadonlySet<string> = new Set([
+  "TAMBUR_CUT_FROM_OPEN_FABRIC", "TAMBUR_CUT_FROM_WAREHOUSE", "TAMBUR_CUT_RAW",
+]);
+
+/**
+ * Bu satır için topun BUGÜNKÜ özeti gerekir mi? Yalnız içerik sorusu olan ve
+ * yükünde olay anı içeriği OLMAYAN eski satırlar: top etiketi basımı ve kesim.
+ * (Çuval etiketi hariç: çuval içeriği hızla değişir, bugünkü hâli yanıltır.)
+ */
+export function needsCurrentBrief(tableName: string, data: Record<string, unknown> | null | undefined): boolean {
+  const d = data ?? {};
+  if (tableName === "LABEL_PRINT_EVENT") return d.kind !== "SACK" && d.labelContent == null;
+  if (tableName === "ROLL") return typeof d.kind === "string" && CUT_KINDS.has(d.kind) && d.childRoll == null;
+  return false;
+}
+
+/** Sayfa için güncel top özetleri — gereken satırlar için TEK sorgu. */
+async function loadCurrentBriefs(
+  rows: ReadonlyArray<{ tableName: string; recordId: string; data: Record<string, unknown> | null | undefined }>,
+): Promise<Map<string, RollBrief>> {
+  const ids = rows.filter((r) => needsCurrentBrief(r.tableName, r.data)).map((r) => r.recordId);
+  return loadRollBriefs(ids);
+}
+
+/** Bir nesnenin üst seviye kimlik değerlerinin çözülmüş adları (yalnız o satırın). */
+function pickRefs(o: Record<string, unknown>, all: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const v of Object.values(o)) if (typeof v === "string" && all[v]) out[v] = all[v];
+  return out;
+}
 
 /** İkinci PK okumasının projeksiyonu (FROM'u çağıran işlev yazar). */
 export const SUMMARY_SELECT = Prisma.sql`"id"::text AS id,
@@ -222,13 +264,24 @@ export async function enrichRows<T extends ListRowBase>(page: T[], extras: Summa
   const recordLabels = await resolveRecordLabels(page);
   const changeLabels = await resolveChangeValues(extras.map((e) => e.changes as never));
   const devices = await loadDeviceNames(page.map((r) => r.deviceId));
+  const summaries = new Map(page.map((r) => [r.id, buildSummary(extraById.get(r.id))]));
+  // Özetteki kimlikler (ürün, renk, çuval, iş emri, top) → ad; tablo başına tek sorgu.
+  const summaryRefs = await resolveRefLabels([...summaries.values()]);
+  const current = await loadCurrentBriefs(
+    page.map((r) => ({ tableName: r.tableName, recordId: r.recordId, data: summaries.get(r.id) })),
+  );
   return page.map((r) => {
     const ex = extraById.get(r.id);
+    const summary = summaries.get(r.id) ?? {};
+    const currentBrief = needsCurrentBrief(r.tableName, summary) ? (current.get(r.recordId.toLowerCase()) ?? null) : null;
     return {
       ...r,
       recordLabel: recordLabels.get(recordKey(r.tableName, r.recordId)) ?? null,
       deviceName: r.deviceId ? (devices.get(r.deviceId) ?? null) : null,
-      ozet: buildSummary(ex),
+      ozet: summary,
+      refLabels: pickRefs(summary, summaryRefs),
+      // Yükte olay anı içeriği yoksa topun BUGÜNKÜ özeti — panel "güncel bilgi" der.
+      ...(currentBrief ? { guncel: currentBrief } : {}),
       changes: attachLabels(ex?.changes ?? null, changeLabels),
     };
   });
@@ -252,9 +305,14 @@ export async function detailExtras(record: {
   const recordLabels = await resolveRecordLabels([record]);
   const devices = await loadDeviceNames([record.deviceId]);
   const refLabels = await resolveRefLabels([record.oldData, record.newData]);
+  const data = record.newData && typeof record.newData === "object" ? (record.newData as Record<string, unknown>) : null;
+  const currentBrief = needsCurrentBrief(record.tableName, data)
+    ? ((await loadRollBriefs([record.recordId])).get(record.recordId.toLowerCase()) ?? null)
+    : null;
   return {
     recordLabel: recordLabels.get(recordKey(record.tableName, record.recordId)) ?? null,
     deviceName: record.deviceId ? (devices.get(record.deviceId) ?? null) : null,
     refLabels,
+    ...(currentBrief ? { guncel: currentBrief } : {}),
   };
 }

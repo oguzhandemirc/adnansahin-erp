@@ -1,10 +1,18 @@
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
 import { AuditChangeList } from "@/components/AuditChangeList";
-import { ACTION_NAMES, activitySummary, labelChanges, moduleName, summaryFromData, type SummarySegment } from "@/lib/activity-summary";
+import {
+  ACTION_NAMES,
+  activitySummary,
+  formatMeters,
+  labelChanges,
+  moduleName,
+  summaryFromData,
+  type SummarySegment,
+} from "@/lib/activity-summary";
 import { cn } from "@/lib/utils";
 import { lowerTr } from "@/lib/tr-case";
-import type { SystemLogDetail, SystemLogListItem } from "@/types/systemLog";
+import type { AuditRollBrief, SystemLogDetail, SystemLogListItem } from "@/types/systemLog";
 import { activityDeviceName, activityUserName } from "./ActivityFeed";
 import { auditKindLabel } from "./labels";
 
@@ -12,8 +20,75 @@ import { auditKindLabel } from "./labels";
 export function Sentence({ segments, className }: { segments: SummarySegment[]; className?: string }) {
   return (
     <span className={className}>
-      {segments.map((s, i) => (s.strong ? <strong key={i} className="font-semibold">{s.text}</strong> : <span key={i}>{s.text}</span>))}
+      {segments.map((s, i) =>
+        s.strong ? (
+          <strong key={i} className="font-semibold">{s.text}</strong>
+        ) : (
+          <span key={i} className={s.muted ? "text-xs text-muted-foreground" : undefined}>{s.text}</span>
+        ),
+      )}
     </span>
+  );
+}
+
+const CONTENT_ROWS: Array<[keyof AuditRollBrief, string]> = [
+  ["barcode", "Barkod"],
+  ["itemName", "Kumaş"],
+  ["itemCode", "Kumaş kodu"],
+  ["colorName", "Renk"],
+  ["lengthMeters", "Metre"],
+  ["weightKg", "Kg"],
+  ["widthCm", "En (cm)"],
+  ["foldType", "Kat"],
+  ["qualityGrade", "Kalite"],
+  ["workOrderNumber", "İş emri"],
+  ["orderNumber", "Sipariş"],
+  ["customerName", "Müşteri"],
+  ["branchName", "Şube"],
+  ["rollCount", "Top adedi"],
+];
+
+function contentValue(key: keyof AuditRollBrief, v: unknown): string | null {
+  if (v === null || v === undefined || v === "") return null;
+  if (typeof v === "number") {
+    if (key === "lengthMeters") return formatMeters(v);
+    return v.toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+  }
+  return typeof v === "string" ? v : null;
+}
+
+/**
+ * İçerik kartı — etiket basımında "etikette ne vardı", kesimde "kesilen parça".
+ * Olay anı içeriği yükte varsa onu; yoksa (eski kayıt) topun BUGÜNKÜ bilgisini
+ * açıkça "güncel bilgi" diye gösterir.
+ */
+export function ContentCard({ log }: { log: SystemLogDetail }) {
+  const nd = log.newData ?? {};
+  const isLabel = log.tableName === "LABEL_PRINT_EVENT";
+  const atEvent = (isLabel ? nd.labelContent : nd.childRoll) as AuditRollBrief | undefined;
+  const brief = atEvent && typeof atEvent === "object" ? atEvent : (log.guncel ?? null);
+  if (!brief) return null;
+  const rows = CONTENT_ROWS.map(([k, label]) => [label, contentValue(k, brief[k])] as const).filter(([, v]) => v !== null);
+  if (rows.length === 0) return null;
+  const fromNow = brief !== atEvent;
+  return (
+    <div className="rounded-md border bg-card/40 p-3 text-sm" data-testid="activity-content-card">
+      <div className="mb-1 text-xs uppercase tracking-wider text-muted-foreground">
+        {isLabel ? "Etiket içeriği" : "Kesilen parça"}
+      </div>
+      <p className="mb-2 text-xs text-muted-foreground">
+        {fromNow
+          ? "Bu eski kayıtta içerik tutulmamış — topun BUGÜNKÜ bilgisi gösteriliyor (sonradan değişmiş olabilir)."
+          : isLabel
+            ? "Etiket basıldığı andaki bilgi."
+            : "Kesildiği andaki bilgi."}
+      </p>
+      <div className="space-y-1">
+        {rows.map(([label, v]) => (
+          <Row key={label} label={label}>{v}</Row>
+        ))}
+      </div>
+    </div>
   );
 }
 

@@ -5,7 +5,7 @@ import { systemLogService } from "@/services/systemLogService";
 import { labelChanges } from "@/lib/activity-summary";
 import { AuditDataBlock } from "@/components/AuditDataBlock";
 import type { SystemLogDetail } from "@/types/systemLog";
-import { ChangesBlock, DetailSummaryCard, SiblingList, TechnicalBlock, pickReason } from "./ActivityDetailParts";
+import { ChangesBlock, ContentCard, DetailSummaryCard, SiblingList, TechnicalBlock, pickReason } from "./ActivityDetailParts";
 
 interface Props {
   logId: string | null;
@@ -65,6 +65,7 @@ export function ActivityDetailSheet({ logId, onClose, source = "active" }: Props
           ) : log ? (
             <>
               <DetailSummaryCard log={log} />
+              <ContentCard log={log} />
               {requestId && <SiblingList siblings={siblings} />}
               <ChangesBlock log={log} reason={pickReason(log.newData)} />
               <SavedData log={log} />
@@ -88,9 +89,13 @@ export function ActivityDetailSheet({ logId, onClose, source = "active" }: Props
  */
 function SavedData({ log }: { log: SystemLogDetail }) {
   const hasChanges = labelChanges(log.changes, log.refLabels).length > 0;
+  // İçerik kartı (etiket içeriği / kesilen parça) aynı bilgiyi zaten okunur
+  // gösteriyorsa ham yük katlı gelir — tekrar gürültüsü olmasın.
+  const nd = log.newData ?? {};
+  const hasContent = !!(nd.labelContent || nd.childRoll || log.guncel);
   if (!log.oldData && !log.newData) return null;
   return (
-    <details className="rounded-md border bg-card/20 p-2" open={!hasChanges}>
+    <details className="rounded-md border bg-card/20 p-2" open={!hasChanges && !hasContent}>
       <summary className="cursor-pointer text-xs uppercase tracking-wider text-muted-foreground">
         Kaydedilen bilgiler
       </summary>
