@@ -141,9 +141,12 @@ export interface WorkOrder {
   /** Liste response'unda — bağlı sipariş satırlarının toplam talep metrajı (m).
    *  Stok üretiminde / siparişe bağlı değilken 0. Çıkan/giren ile sipariş kıyası için. */
   orderedMeters?: number;
-  /** 2026-11-29 — yalnız METRE birimli bağlı kalemlerin AÇIK (istenen − sevk) toplamı; liste "Sipariş"in ana sayısı.
-   *  Eski backend göndermez → hücre `orderedMeters`e düşer. */
+  /** 2026-11-29 — yalnız METRE birimli bağlı kalemlerin AÇIK (istenen − sevk, kalem başına, aşım 0) toplamı;
+   *  liste "Sipariş" hücresinin baloncuğundaki "Kalan". Eski backend göndermez → hücre `orderedMeters`e düşer. */
   orderedOpenMeters?: number;
+  /** 2026-12-04 — yalnız METRE birimli aktif bağlı kalemlerin GÖNDERİLEN (BRÜT sevk) toplamı; liste "Sipariş"in
+   *  sol sayısı. Fazla sevk kırpılmaz. Eski backend göndermez → istenen − açık'tan türetilir. */
+  orderedShippedMeters?: number;
   /** Yalnız metre birimli bağlı kalemlerin istenen toplamı. */
   orderedMeasuredMeters?: number;
   /** Metre dışı (KG/ADET) bağlı kalem sayısı — iki sayıya girmez, hücrede işaretlenir. */

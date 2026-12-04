@@ -2026,7 +2026,12 @@ export class WorkOrderService {
       orderedMeasuredMeters: number;
       /** Yalnız metre birimli bağlı kalemlerin AÇIK (bakiye) toplamı — `lineOpenQty` (istenen − sevk, iptal 0). */
       orderedOpenMeters: number;
-      /** Metre dışı (KG/ADET) bağlı kalem sayısı — bu kalemler yukarıdaki iki sayıya girmez. */
+      /**
+       * Yalnız metre birimli, aktif bağlı kalemlerin GÖNDERİLEN (BRÜT `shippedQty`) toplamı —
+       * liste "Sipariş" hücresinin sol sayısı (2026-12-04). Aşırı sevk kırpılmaz (açık 0'da durur, bu durmaz).
+       */
+      orderedShippedMeters: number;
+      /** Metre dışı (KG/ADET) bağlı kalem sayısı — bu kalemler yukarıdaki sayılara girmez. */
       orderedUnmeasuredLines: number;
       /** Bağlı siparişlerin DISTINCT müşterileri (ad sırası, ≤5) + toplam — liste "Müşteri" kolonu. */
       customers: { id: string; name: string }[];
@@ -2055,7 +2060,8 @@ export class WorkOrderService {
     // select'inde `orderLinks` üzerinde where/take yok.
     const orderedByWo = new Map<string, number>();
     // 2026-11-29: ana sayı BAKİYE — yalnız metre birimli kalemler; açık tek tanımdan (`lineOpenQty`).
-    type OrderedMt = { measured: Prisma.Decimal; open: Prisma.Decimal; unmeasured: number };
+    // 2026-12-04: hücre "gönderilen / istenen" — gönderilen aynı kalem kümesinin BRÜT sevki.
+    type OrderedMt = { measured: Prisma.Decimal; open: Prisma.Decimal; shipped: Prisma.Decimal; unmeasured: number };
     const orderedMtByWo = new Map<string, OrderedMt>();
     const woIds = wos.map((w) => w.id);
     if (woIds.length > 0) {
@@ -2083,12 +2089,13 @@ export class WorkOrderService {
           );
           const line = lineById.get(l.orderLineId);
           if (!line) continue;
-          const acc = orderedMtByWo.get(l.workOrderId) ?? { measured: new Prisma.Decimal(0), open: new Prisma.Decimal(0), unmeasured: 0 };
+          const acc = orderedMtByWo.get(l.workOrderId) ?? { measured: new Prisma.Decimal(0), open: new Prisma.Decimal(0), shipped: new Prisma.Decimal(0), unmeasured: 0 };
           const open = lineOpenQty(line);
           if (open === null) acc.unmeasured++;
           else if (isActiveLine(line)) {
             acc.measured = acc.measured.plus(line.quantity);
             acc.open = acc.open.plus(open);
+            acc.shipped = acc.shipped.plus(line.shippedQty);
           }
           orderedMtByWo.set(l.workOrderId, acc);
         }
@@ -2101,6 +2108,7 @@ export class WorkOrderService {
         orderedMeters: orderedByWo.get(woId) ?? 0,
         orderedMeasuredMeters: m ? Number(m.measured) : 0,
         orderedOpenMeters: m ? Number(m.open) : 0,
+        orderedShippedMeters: m ? Number(m.shipped) : 0,
         orderedUnmeasuredLines: m?.unmeasured ?? 0,
       };
     };

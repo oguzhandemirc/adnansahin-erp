@@ -130,7 +130,12 @@ function WorkOrderRollupCell({ order }: { order: Order }) {
       ) : (
         badge
       )}
-      {rollup.activeCount > 1 && <Badge variant="muted">{rollup.activeCount}</Badge>}
+      {/* Yalın "2" neyin sayısı olduğunu söylemiyordu (2026-12-04): kısaltma + baloncuk. */}
+      {rollup.activeCount > 1 && (
+        <Badge variant="muted" className="whitespace-nowrap" title={`${rollup.activeCount} iş emri`}>
+          {rollup.activeCount} İE
+        </Badge>
+      )}
       {partial && (
         <Badge
           variant="outline"

@@ -53,23 +53,26 @@ describe("Sipariş Bağla — satırın büyük sayısı açık metre", () => {
 
 const wo = (p: Partial<WorkOrder>): WorkOrder => ({ id: "w1", type: "ORDER_PRODUCTION", ...p }) as WorkOrder;
 
-describe("İş emri listesi 'Sipariş' — bakiye", () => {
-  it("açık / istenen, yalnız metre kalemleri; eski orderMeters (4600) okunmaz", () => {
-    const w = wo({ orderedMeters: 4600, orderedOpenMeters: 3000, orderedMeasuredMeters: 4000, orderedUnmeasuredLines: 1 });
-    expect(woOrderedParts(w)).toEqual({ open: 3000, requested: 4000, unmeasured: 1 });
-    expect(orderedExportText(w)).toBe("3000 / 4000 m (+1 metre dışı kalem)");
+describe("İş emri listesi 'Sipariş' — gönderilen / istenen (2026-12-04)", () => {
+  it("gönderilen / istenen, yalnız metre kalemleri; eski orderMeters (4600) okunmaz", () => {
+    const w = wo({ orderedMeters: 4600, orderedOpenMeters: 3000, orderedShippedMeters: 1000, orderedMeasuredMeters: 4000, orderedUnmeasuredLines: 1 });
+    expect(woOrderedParts(w)).toEqual({ shipped: 1000, requested: 4000, open: 3000, unmeasured: 1 });
+    expect(orderedExportText(w)).toBe("1000 / 4000 m (+1 metre dışı kalem)");
   });
-  it("eski sunucu (yeni alan yok) → bugünkü tek sayı", () => {
-    expect(woOrderedParts(wo({ orderedMeters: 352 }))).toEqual({ open: 352, requested: null, unmeasured: 0 });
+  it("gönderilen gelmeyen sunucu → istenen − açık'tan türer", () => {
+    expect(woOrderedParts(wo({ orderedOpenMeters: 650, orderedMeasuredMeters: 1000, orderedUnmeasuredLines: 0 }))).toEqual({ shipped: 350, requested: 1000, open: 650, unmeasured: 0 });
+  });
+  it("çok eski sunucu (yalnız orderedMeters) → yalnız istenen, baloncuk yok", () => {
+    expect(woOrderedParts(wo({ orderedMeters: 352 }))).toEqual({ shipped: null, requested: 352, open: null, unmeasured: 0 });
+    expect(orderedExportText(wo({ orderedMeters: 352 }))).toBe("352 m");
     expect(woOrderedParts(wo({ orderedMeters: 0 }))).toBeNull();
   });
   it("stok iş emri (bağsız) → '—'", () => {
     expect(woOrderedParts(wo({ orderedMeters: 0, orderedOpenMeters: 0, orderedMeasuredMeters: 0, orderedUnmeasuredLines: 0 }))).toBeNull();
   });
   it("metre dışı kalem işareti klavyeyle odaklanınca baloncuk açar", async () => {
-    render(<OrderedCell wo={wo({ orderedOpenMeters: 650, orderedMeasuredMeters: 1000, orderedUnmeasuredLines: 2 })} />);
-    expect(screen.getByText("650")).toBeInTheDocument();
-    expect(screen.getByText("/ 1000")).toBeInTheDocument();
+    render(<OrderedCell wo={wo({ orderedOpenMeters: 0, orderedShippedMeters: 0, orderedMeasuredMeters: 0, orderedUnmeasuredLines: 2 })} />);
+    expect(screen.getByText("—")).toBeInTheDocument();
     await userEvent.setup().tab();
     expect(await screen.findByRole("tooltip")).toHaveTextContent(unmeasuredNote(2));
   });

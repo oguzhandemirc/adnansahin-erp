@@ -31,6 +31,11 @@ function progressOf(wo: WorkOrder): { input: number; output: number; pct: number
 
 const fmtM = (n: number) => n.toLocaleString("tr-TR", { useGrouping: false, maximumFractionDigits: 0 });
 
+/** "İlerleme" hücresinin baloncuğu — parantezdeki iki sayının ne olduğu. */
+export function progressTitle(p: { input: number; output: number }): string {
+  return `Çıkan ${fmtM(p.output)} m / giren ${fmtM(p.input)} m`;
+}
+
 export const workOrderColumns: ColumnDef<WorkOrder>[] = [
   {
     accessorKey: "workOrderNumber",
@@ -165,7 +170,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
             <div className="h-full bg-foreground/60 transition-all" style={{ width: `${p.pct}%` }} />
           </div>
           {p.hasFlow ? (
-            <span className="text-sm tabular-nums">
+            <span className="text-sm tabular-nums" title={progressTitle(p)}>
               <span className="font-medium">%{p.pct}</span>
               <span className="ml-1 text-muted-foreground">
                 ({fmtM(p.output)} / {fmtM(p.input)} m)
@@ -181,9 +186,10 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
   {
     id: "ordered",
     header: "Sipariş",
-    // 2026-11-29: ana sayı BAKİYE (bağlı metre kalemlerinin açığı) / istenen; KG metreye katılmaz.
-    // Stok üretiminde (siparişe bağlı değil) değer yok → "—".
-    meta: { label: "Sipariş", exportValue: orderedExportText, description: "Bağlı siparişlerde henüz sevk edilmemiş metre; küçük sayı istenen toplamdır. Örnek: 650 / 1000 m = 1000 metre istendi, 650 metresi hâlâ bekliyor." },
+    // 2026-12-04 (kullanıcı kararı): "gönderilen / istenen m" tek satır, kalan baloncukta; eski
+    // gösterimde büyük sayı AÇIK'tı ve "gönderilen" sanılıyordu. KG metreye katılmaz.
+    // Stok üretiminde (siparişe bağlı değil) değer yok → "—". Sıralama/süzme yok.
+    meta: { label: "Sipariş", exportValue: orderedExportText, description: "Bağlı siparişlere gönderilen metre / istenen metre; üstüne gelince kalan görünür. Örnek: 2159 / 3000 m = 3000 metre istendi, 2159 metresi gönderildi." },
     cell: ({ row }) => <OrderedCell wo={row.original} />,
   },
   {
