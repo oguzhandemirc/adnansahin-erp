@@ -95,6 +95,8 @@ interface Props<T> {
   /** Sayfalama çubuğunun sağına (kalıcı görünür) eklenen aksiyonlar — ör. "Tümünü
    *  İndir" + "Envanter Özeti". pagination verilmezse gösterilmez. */
   paginationActions?: ReactNode;
+  /** Sayfalama çubuğunda kayıt sayacının yanına yazılan özet (ör. sunucudan gelen toplam metre). */
+  paginationSummary?: ReactNode;
 }
 
 export function DataTable<T>({
@@ -112,6 +114,7 @@ export function DataTable<T>({
   selectedExportHint,
   rowContextMenu,
   paginationActions,
+  paginationSummary,
 }: Props<T>) {
   const rows = table.getRowModel().rows;
   const selectable = Boolean(table.options.enableRowSelection);
@@ -400,7 +403,7 @@ export function DataTable<T>({
         </div>
       )}
 
-      {pagination ? <DataTablePagination pagination={pagination} actions={paginationActions} /> : null}
+      {pagination ? <DataTablePagination pagination={pagination} actions={paginationActions} summary={paginationSummary} /> : null}
     </div>
   );
 }
