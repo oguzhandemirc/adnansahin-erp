@@ -101,7 +101,7 @@ const ActivityRow = memo(function ActivityRow({
             s.strong ? (
               <span key={i} className="font-semibold">{s.text}</span>
             ) : (
-              <span key={i}>{s.text}</span>
+              <span key={i} className={s.muted ? "text-xs text-muted-foreground" : undefined}>{s.text}</span>
             ),
           )}
         </span>

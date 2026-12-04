@@ -52,14 +52,44 @@ export interface SystemLogListItem {
   deviceName?: string | null;
   /** `newData`'dan sabit anahtar alt kümesi (yalnız dolu anahtarlar; `notes` null olabilir). */
   ozet?: Record<string, unknown> | null;
+  /**
+   * Kimliklerin adları: `{ "<uuid>": "<ad>" }`. Listede özetteki kimlikler
+   * (2026-12-04), ayrıntıda yükün üst seviye kimlikleri.
+   */
+  refLabels?: Record<string, string>;
+  /**
+   * Topun BUGÜNKÜ özeti — yalnız yükünde olay anı içeriği OLMAYAN eski etiket
+   * basımı / kesim satırlarında gelir (2026-12-04); arayüz "güncel bilgi" der.
+   */
+  guncel?: AuditRollBrief | null;
+}
+
+/**
+ * Top/etiket içeriği özeti — audit yükünde `labelContent` (etiket basımı),
+ * `childRoll` (kesilen parça) ve sunucunun `guncel` alanı bu şekildedir.
+ * Kaynak: `Teks-Erp/src/services/helpers/audit-roll-brief.helper.ts`.
+ */
+export interface AuditRollBrief {
+  barcode?: string;
+  itemCode?: string;
+  itemName?: string;
+  colorName?: string;
+  lengthMeters?: number;
+  weightKg?: number;
+  qualityGrade?: string;
+  widthCm?: number;
+  foldType?: string;
+  workOrderNumber?: string;
+  orderNumber?: string;
+  customerName?: string;
+  branchName?: string;
+  rollCount?: number;
 }
 
 export interface SystemLogDetail extends SystemLogListItem {
   oldData: Record<string, unknown> | null;
   newData: Record<string, unknown> | null;
   updatedAt: string;
-  /** Yükteki üst seviye kimliklerin adları: `{ "<uuid>": "<ad>" }`. */
-  refLabels?: Record<string, string>;
 }
 
 export type SystemLogSort = "newest" | "oldest";
