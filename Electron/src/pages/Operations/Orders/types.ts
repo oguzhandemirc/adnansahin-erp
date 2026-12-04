@@ -220,12 +220,25 @@ export interface OrderNeredeProgressWo {
   lastMovementText: string | null;
 }
 
-/** Yalnız bitmemiş iş (backend 2026-12-03 sadeleştirmesi). Depodaki hazır top burada YOK. */
+/** Yalnız bitmemiş iş (backend 2026-12-03 sadeleştirmesi). Depodaki hazır top burada YOK (`ready` alanında). */
 export interface OrderNeredeProgress {
   kind: "RUNNING" | "DONE" | "NOT_STARTED" | "NO_WORK_ORDER" | "SHIPPED_ELSEWHERE" | "CLOSED";
   /** Bitmemiş iş yoksa üst cümle ("Üretim bitti" …); iş sürerken null. */
   text: string | null;
   workOrders: OrderNeredeProgressWo[];
+}
+
+/**
+ * Listedeki "Sevke hazır N top"un karşılığı (backend 2026-12-04): AYNI top kümesi; `parts` toplamı = `rollCount`.
+ * Cümleleri sunucu kurar ("Sevke hazır: 6 top · 1.840 m", "4 depoda", "2 çuvalda").
+ */
+export interface OrderNeredeReady {
+  rollCount: number;
+  openCount: number;
+  qty: number;
+  text: string;
+  parts: Array<{ kind: "WAREHOUSE" | "SACK" | "OTHER_SACK"; rollCount: number; text: string }>;
+  sacks: Array<{ sackNo: string; rollCount: number; otherCustomer: boolean }>;
 }
 
 /** `GET /api/orders/:id/nerede` cevabı. */
@@ -237,4 +250,6 @@ export interface OrderNeredeDetail {
   workOrders: OrderNeredeWorkOrder[];
   /** Yeni kart; eski sunucuda YOK → kart yalnız "Nerede?" rozeti + sevk satırını çizer. */
   progress?: OrderNeredeProgress;
+  /** Sevke hazır özeti; hazır top yoksa null, eski sunucuda YOK (alan gelmez → satır çizilmez). */
+  ready?: OrderNeredeReady | null;
 }
