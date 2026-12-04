@@ -17,6 +17,20 @@
   ],
   "yayinlar": [
     {
+      "id": "2026-12-04b",
+      "baslik": "Ürün Sevk Ekstresi'ndeki Özet de büyük cari penceresini açar",
+      "surumler": {
+        "panel": "1.3.29"
+      },
+      "maddeler": [
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Raporlar → Ürün Sevk Ekstresi'nde müşterinin yanındaki \"Özet\" artık Cariler listesindeki büyük Cari özeti penceresini açar."
+        }
+      ]
+    },
+    {
       "id": "2026-12-04",
       "baslik": "Cari özeti tek büyük pencerede; iş emri bitirirken ölçülmemiş topun metresi sorulur",
       "surumler": {
