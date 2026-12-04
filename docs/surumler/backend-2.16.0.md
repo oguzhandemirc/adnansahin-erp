@@ -1,6 +1,6 @@
 # Backend `2.16.0`
 
-**Paket:** paketlenince yazılır
+**Paket:** `tekserp-backend-20261204_170739-5362a820.zip`
 **İçerik:** 2.15.4 +
 - Sipariş listesi: `hideCompleted` (tamamlananları gizle; durum filtresi seçiliyse uygulanmaz) ve `/orders/stats` metre özeti (yalnız MT kalemi; KG/ADET birim başına ayrı; iptal kalemin kalanı istenen/açık metreye sayılmaz — rakam düzeltmesi).
 - Liste özetleri (ilk sayfada `withTotal=true` → opsiyonel `summary`, listeyle aynı where): İş Emirleri, Çuvallar, Sevk Kapısı, Depo hareketleri; Sevkiyat listesi özetine top + çuval adedi.
