@@ -356,6 +356,9 @@ async function main(): Promise<void> {
     check("geçersiz kimlik 400", m5.status === 400);
     const all = await call("POST", "/api/bildirimler/tumu/okundu", rToken);
     check("tümünü okundu: 3 güncellendi, sonra okunmamış 0", all.status === 200 && (all.json.data as { updated: number }).updated === 3 && (await prisma.notificationDelivery.count({ where: { userId: rAll.id, readAt: null } })) === 0);
+    // 2026-12-04: tümü yalnız İSTEYENİN teslimleridir — başka kişinin okunmamışı yerinde kalır.
+    const foreignAfterAll = await prisma.notificationDelivery.findUnique({ where: { id: foreignId }, select: { readAt: true } });
+    check("⭐ tümünü okundu başkasının teslimine DOKUNMAZ", !!foreign && foreignAfterAll?.readAt === null);
     const unauth = await call("GET", "/api/bildirimler", null);
     check("kimliksiz 401", unauth.status === 401);
   } finally {

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { badgeText, panelRouteFor } from "./inbox-model";
 import { InboxList } from "./InboxList";
 import { NoticeBubbles } from "./NoticeBubbles";
-import { useNoticeBubbles } from "./notice-bubbles";
+import { useNoticeBubbles, withLiveReadState } from "./notice-bubbles";
 import { notificationInboxService } from "./service";
 import type { InboxItem } from "./types";
 import { useDesktopNotices } from "./useDesktopNotices";
@@ -105,10 +105,13 @@ export function NotificationInboxBell() {
     (item: InboxItem) => {
       if (item.readAt === null) markRead(item.id);
       const route = panelRouteFor(item.kind, item.entityId, item.route);
+      // Gidilecek kayıt yoksa (2026-12-04 kullanıcı kararı) yalnız okundu: liste açık kalır, baloncuk
+      // kendi süresiyle/çarpıyla kapanır — tık "hiçbir şey olmadan kapandı" gibi görünmesin.
+      if (!route) return;
       setOpen(false);
       dismissBubble(item.id);
       trimToFirstPage();
-      if (route) openTop(route);
+      openTop(route);
     },
     [markRead, openTop, trimToFirstPage, dismissBubble],
   );
@@ -158,7 +161,7 @@ export function NotificationInboxBell() {
         </PopoverContent>
       </Popover>
       <NoticeBubbles
-        stack={bubbles.stack}
+        stack={withLiveReadState(bubbles.stack, inbox.items)}
         anchorRef={bellRef}
         onOpen={openItem}
         onDismiss={bubbles.dismiss}

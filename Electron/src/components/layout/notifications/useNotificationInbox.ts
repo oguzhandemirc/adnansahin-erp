@@ -63,6 +63,8 @@ export function useNotificationInbox() {
 
   const markAllRead = useMutation({
     mutationFn: () => notificationInboxService.markAllRead(),
+    // Uçuştaki yoklama işaretten ÖNCEKİ sayıyı getirip rozeti bir tur geri yakmasın (yarış): iptal et.
+    onMutate: () => qc.cancelQueries({ queryKey: key }),
     onSuccess: () => {
       const now = new Date().toISOString();
       qc.setQueryData<InboxData>(key, (d) => patchItems(d, (it) => (it.readAt ? it : { ...it, readAt: now }), () => 0));
