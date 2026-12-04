@@ -51,7 +51,7 @@ describe("bildirim listesi — okundu", () => {
     expect(screen.queryByTestId(`bildirim-yeni-${ID1}`)).toBeNull();
   });
 
-  it("⭐ gönderim anında okunmuş satır (ATLANDI · OKUNDU) rozeti 'Okundu', nedeni yazılır; düz atlanan 'Atlandı'", () => {
+  it("⭐ teslim durumu (Gönderildi/Atlandı) ve atlama nedeni satırda GÖSTERİLMEZ — patron için teknik iz (kullanıcı 2026-12-04)", () => {
     mockList.data = {
       kayitlar: [
         { ...item(ID1, "2026-11-18T00:30:00.000Z"), durum: "ATLANDI", atlamaNedeni: "OKUNDU" },
@@ -61,9 +61,10 @@ describe("bildirim listesi — okundu", () => {
       okunmamis: 0,
     };
     render(<NotificationHistory />);
-    expect(screen.getByTestId(`bildirim-durum-${ID1}`).props.accessibilityLabel).toBe("Durum: Okundu");
-    expect(screen.getByText(/önceden okunduğu için telefona gönderilmedi/)).toBeTruthy();
-    expect(screen.getByTestId(`bildirim-durum-${ID2}`).props.accessibilityLabel).toBe("Durum: Atlandı");
+    expect(screen.queryByTestId(`bildirim-durum-${ID1}`)).toBeNull();
+    expect(screen.queryByTestId(`bildirim-durum-${ID2}`)).toBeNull();
+    expect(screen.queryByText(/Atlandı|Gönderildi|kayıtlı cihaz|telefona gönderilmedi/)).toBeNull();
+    expect(screen.getByTestId(`bildirim-${ID2}`)).toBeTruthy();
   });
 
   it("okunmuş satıra dokunmak okundu ucunu çağırmaz", async () => {

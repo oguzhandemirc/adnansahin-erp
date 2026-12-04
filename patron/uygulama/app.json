@@ -16,7 +16,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.etkiliyazilim.adnansahin.yonetim",
-      "buildNumber": "5",
+      "buildNumber": "6",
       "appleTeamId": "Z2348KHLXK",
       "supportsTablet": false,
       "config": {
@@ -93,7 +93,7 @@
     },
     "android": {
       "package": "com.etkiliyazilim.adnansahin.yonetim",
-      "versionCode": 6,
+      "versionCode": 7,
       "allowBackup": false,
       "icon": "./assets/icon.png",
       "adaptiveIcon": {

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Platform, Pressable, Text, View } from "react-native";
 import type { Device, NotificationItem, TestNotificationResult } from "../api/wire";
 import { formatAgo } from "../lib/format";
-import { devicePlatform, NOTIFICATION_SKIP, notificationKind } from "../lib/labels/diger";
+import { devicePlatform, notificationKind } from "../lib/labels/diger";
 import { safeRoute } from "../lib/notification-form";
 import { permissionView, readPermission, type PermissionState } from "../push/permission";
 import { registerThisDevice } from "../push/register";
@@ -18,13 +18,6 @@ import { useSession } from "../state/session";
 import { useRemote } from "../state/useRemote";
 import { GroupNote } from "./diger/parts";
 import { BlokBasligi, BosDurum, IconTile, ListeBlogu, ListeSatiri, Rozet, STATUS_ROZET_TONU } from "./ortak";
-import { statusEntry, type StatusEntry } from "../lib/labels";
-
-/** Liste rozeti: gönderim anında okunmuş satır (`ATLANDI` · `OKUNDU`) "Atlandı" değil "Okundu" görünür (saha 2026-11-18). */
-export function notificationBadge(n: { readonly durum: string; readonly atlamaNedeni: string | null }): StatusEntry {
-  if (n.durum === "ATLANDI" && n.atlamaNedeni === "OKUNDU") return { label: "Okundu", tone: "bilgi" };
-  return statusEntry(n.durum);
-}
 import { DOMAIN_TONE } from "./tokens";
 import { Banner, Button } from "./kit";
 import { makeStyles, useTokens } from "./theme-context";
@@ -212,9 +205,7 @@ export function NotificationHistory() {
           {items.map((n) => {
             const route = safeRoute(n.rota);
             const look = notificationKind(n.tur);
-            const why = n.atlamaNedeni ? NOTIFICATION_SKIP[n.atlamaNedeni] ?? n.atlamaNedeni : null;
             const yeni = unread(n);
-            const badge = notificationBadge(n);
             return (
               <Pressable key={n.id} disabled={!route && !yeni} onPress={() => open(n, route)} accessibilityRole={route ? "link" : "button"}
                 accessibilityLabel={[yeni ? "Okunmadı" : null, n.baslik, n.metin].filter(Boolean).join(", ")} testID={`bildirim-${n.id}`}
@@ -226,9 +217,9 @@ export function NotificationHistory() {
                     <Text style={[s.histTitle, yeni ? s.unreadTitle : null]}>{n.baslik}</Text>
                   </View>
                   <Text style={s.histBody}>{n.metin}</Text>
+                  {/* Teslim durumu (Gönderildi/Atlandı) ve atlama nedeni patrona GÖSTERİLMEZ — teknik iz (kullanıcı 2026-12-04). */}
                   <View style={s.histMeta}>
-                    <Rozet label={badge.label} tone={STATUS_ROZET_TONU[badge.tone]} accessibilityLabel={`Durum: ${badge.label}`} testID={`bildirim-durum-${n.id}`} />
-                    <Text style={s.histTime}>{why ? `${formatAgo(n.olusturulma)} · ${why}` : formatAgo(n.olusturulma)}</Text>
+                    <Text style={s.histTime}>{formatAgo(n.olusturulma)}</Text>
                   </View>
                 </View>
                 {route ? <Ionicons name="chevron-forward" size={18} color={t.color.textMuted} /> : null}
