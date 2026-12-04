@@ -2987,6 +2987,8 @@ export class TamburService {
         remainingAction: action,
         remainingChildId: result.remainingChild?.id ?? null,
         remainingChildBarcode: result.remainingChild?.barcode ?? null,
+        // Kalan parçanın kalitesi (açık kumaş yoluyla aynı anahtar, Aktivite satırı).
+        remainingChildQuality: result.remainingChild?.qualityGrade ?? null,
         remainingQty: result.remainingQty,
         defter: result.defter,
         notes: data.notes ?? null,

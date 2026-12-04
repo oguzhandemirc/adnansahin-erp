@@ -3645,6 +3645,12 @@ export class SubcontractorService {
         manifestNo: result!.manifestNo,
         workOrderId: data.workOrderId,
         stepId: data.stepId,
+        // Aktivite satırı (2026-12-04): fasoncu + dönen top/metre — olay anı.
+        subcontractorId: result!.subcontractorId,
+        rollCount: (data.newRolls ?? []).length,
+        totalQty: (data.newRolls ?? [])
+          .reduce((s, nr) => s.plus(new Prisma.Decimal(nr.qty)), new Prisma.Decimal(0))
+          .toString(),
         consumedRollCount: data.returns.filter((r) => r.receivedQty == null).length,
         // Kısmi teslimat izi — hangi toptan kaç metre kabul edildi, kaç top
         // fasonda kalmaya devam etti, doğanlar hangi partiye yazıldı.

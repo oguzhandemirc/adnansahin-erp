@@ -13700,3 +13700,12 @@ Negatif sondalar (tetik md5(prosrc) ve dosya md5 ile geri alındı):
 **Sınır.** Migration yok; `SystemLog`dan karar türetilmez, yeni audit okuyucusu yok (beyan değişmedi). Sonraya: fason sevk/kabul, sevkiyat, iş emri adımı/refakat kartı satırları.
 
 **Bekçi.** `test_aktivite_ayrinti` (23/0). Sondalar: `labelContent` silindi ❌5 · `needsCurrentBrief` false ❌2 · `childRoll` silindi ❌2.
+
+## 2026-12-04 — Aktivite kalanları: fason, sevkiyat, iş emri adımı, metraj, belge [AUDIT + PANEL]
+
+Tarama tablosunda "sonraya" kalan satırlar aynı turda kapatıldı (kullanıcı: küçük iş sonraya kalmasın).
+- Yeni kayıt (olay anı, yüke): fason kabul `subcontractorId` + `rollCount` (doğan top) + `totalQty` (dönen metre); sevkiyat oluşturma `sackCount`; sevk (DISPATCH) `totalQty` = BRÜT metre `loadShipmentGrossTotals`ten, tx dışında, okunamazsa yazılmaz; depo kesimi bitirme `remainingChildQuality`.
+- Eski kayıt (gösterimde): `audit-record-context.helper` → `baglam`. İş emri adımı ve refakat kartının İE'si ile fason kabulün doğurduğu toplar KİMLİK BAĞIDIR (değişmez, işaretsiz); sevkiyatın çuval/top/metresi bugünkü hâldir → `guncel: true`, panel "(güncel bilgi)".
+- Panel cümleleri: "Fason sevk FS.. fasona gönderildi · Fasoncu · IE.. · 12 top · 600 m", "Fason kabul FK.. kabul edildi · … · 60 m döndü", "Sevkiyat SV.. sevk edildi · 20 top · 1.000 m · plaka …", "IE.. iş emrinin Kurşun adımı tamamlandı · 3 top sonraki adıma geçti", refakat kartı satırına " · IE..", "T.. topunun metrajı düzeltildi: 50 m → 48,5 m (−1,5 m)", "Sevk İrsaliyesi IRS.. yeniden düzenlendi (2. sürüm)".
+- `SUMMARY_SELECT`: anahtar sayısı 40'ı aşınca PostgreSQL 100 argüman tavanı — `jsonb_build_object` 40'lık dilimlerle `||`.
+- Migration yok; SystemLog'dan karar türetilmez; yeni audit okuyucusu yok.

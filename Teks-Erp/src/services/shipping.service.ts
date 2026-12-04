@@ -180,6 +180,7 @@ import { assertOwnerMatchesTx, previewOwnerMismatches } from "./helpers/emanet-o
 import { assertManualNumberAllowed } from "./helpers/manual-number.helper";
 import { assertRollsRevivable, assertSwatchesRevivable } from "./helpers/item-usage.helper";
 import { SWATCH_IN_STOCK_WHERE, transitionSwatchesTx } from "./helpers/swatch-event.helper";
+import { loadShipmentGrossTotals } from "./helpers/shipment-gross-totals.helper";
 
 // Re-export saf primitifler (geriye uyum — eskiden bu dosyada tanımlıydı).
 export {
@@ -2434,7 +2435,7 @@ export class ShippingService {
     // sahadaki asıl yol onu hiç görmüyordu.
     if (kapsamaNotu) warnings.push(kapsamaNotu);
     if (result.yon.warning) warnings.push(result.yon.warning);
-    await AuditService.log({ userId, action: "CREATE", tableName: "SHIPMENT", recordId: result.id, newData: { shipmentNo: result.shipmentNo, customerId: data.customerId, branchId, sackIds, orderIds, orderless: data.orderless === true, destination: result.yon.destination, dispatched } });
+    await AuditService.log({ userId, action: "CREATE", tableName: "SHIPMENT", recordId: result.id, newData: { shipmentNo: result.shipmentNo, customerId: data.customerId, branchId, sackIds, sackCount: sackIds.length, orderIds, orderless: data.orderless === true, destination: result.yon.destination, dispatched } });
     // Otomatik fatura taslağı — YALNIZ gerçekten sevk edildiyse. PLANNED bir
     // sevkiyat "mal çıktı" demez; onay açıkken taslak `dispatchShipment`'te doğar.
     const draftNote = dispatched ? await this.maybeAutoDraftInvoiceAfterDispatch(result.id, userId) : null;
@@ -3821,7 +3822,19 @@ export class ShippingService {
     const shippedRolls = dispatchSonuc.flipped;
     // Tahsis yeniden hesabının izi — tx DIŞINDA (proje kuralı).
     await this.flushAllocationAudit(dispatchSonuc.iz, userId);
-    await AuditService.log({ userId, action: "UPDATE", tableName: "SHIPMENT", recordId: shipmentId, newData: { kind: "DISPATCH", rollCount: shippedRolls, plateNumber: data.plateNumber ?? null, driverName: data.driverName ?? null } });
+    // Aktivite satırı (2026-12-04): sevk anındaki BRÜT metre tek kaynaktan
+    // (`loadShipmentGrossTotals`); okunamazsa alan yazılmaz — sevk etkilenmez.
+    const dispatchedMeters = await loadShipmentGrossTotals([shipmentId])
+      .then((m) => m.get(shipmentId)?.grossMeters.toString() ?? null)
+      .catch(() => null);
+    await AuditService.log({
+      userId, action: "UPDATE", tableName: "SHIPMENT", recordId: shipmentId,
+      newData: {
+        kind: "DISPATCH", rollCount: shippedRolls,
+        ...(dispatchedMeters !== null ? { totalQty: dispatchedMeters } : {}),
+        plateNumber: data.plateNumber ?? null, driverName: data.driverName ?? null,
+      },
+    });
     const draftNote = await this.maybeAutoDraftInvoiceAfterDispatch(shipmentId, userId);
     return {
       success: true,

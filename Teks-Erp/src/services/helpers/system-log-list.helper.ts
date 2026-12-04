@@ -8,6 +8,7 @@
 // çözümünü taşır.
 // =============================================================================
 
+import { loadRecordContexts, pickContext } from "./audit-record-context.helper";
 import prisma from "../../lib/prisma";
 import { Prisma, SystemLogCategory } from "@prisma/client";
 import { cursorWhere, cursorWhereAsc } from "../../utils/cursor";
@@ -175,6 +176,12 @@ export const SUMMARY_KEYS = [
   // Kimlikler — listede ADA çevrilir (`refLabels`), panel UUID basmaz.
   "itemId", "colorId", "sackId", "fromSackId", "workOrderId", "parentOpenFabricId",
   "remainingChildId", "cancelledChildId",
+  // Aktivite kalanları (2026-12-04): fason sevk/kabul, sevkiyat, iş emri adımı,
+  // metraj düzeltme, belge — "ne oldu, hangi belge, ne kadar".
+  "dispatchNo", "receiptNo", "totalQty", "subcontractorId", "customerId", "sackCount",
+  "cancelled", "cancelReason", "rolledBackRollCount", "revertedRollCount", "undoTransfer",
+  "currentQty", "diffQty", "docType", "documentNo", "version", "cardNumber",
+  "movedRollCount", "reopenedRollCount", "isUrgent", "plateNumber",
 ] as const;
 
 /** Tamburda kesim olayları — içerik `childRoll`da (yeni) ya da topun bugünkü kaydında (eski). */
@@ -210,9 +217,18 @@ function pickRefs(o: Record<string, unknown>, all: Record<string, string>): Reco
 }
 
 /** İkinci PK okumasının projeksiyonu (FROM'u çağıran işlev yazar). */
+// PostgreSQL işlev argüman tavanı 100: `jsonb_build_object` anahtar başına 2
+// argüman alır → anahtarlar 40'lık dilimlerle kurulup `||` ile birleştirilir.
+const SUMMARY_KEY_CHUNKS: ReadonlyArray<readonly string[]> = Array.from(
+  { length: Math.ceil(SUMMARY_KEYS.length / 40) },
+  (_, i) => SUMMARY_KEYS.slice(i * 40, i * 40 + 40),
+);
 export const SUMMARY_SELECT = Prisma.sql`"id"::text AS id,
-  jsonb_build_object(${Prisma.join(
-    SUMMARY_KEYS.map((k) => Prisma.sql`${k}::text, "newData"->${k}::text`),
+  (${Prisma.join(
+    SUMMARY_KEY_CHUNKS.map((keys) => Prisma.sql`jsonb_build_object(${Prisma.join(
+      keys.map((k) => Prisma.sql`${k}::text, "newData"->${k}::text`),
+    )})`),
+    " || ",
   )}) AS ozet,
   ("newData" ? 'notes') AS "hasNotes",
   left("newData"->>'notes', 120) AS notes,
@@ -243,6 +259,7 @@ function buildSummary(r: SummaryRow | undefined): Record<string, unknown> {
 
 interface ListRowBase {
   id: string;
+  action: string;
   tableName: string;
   recordId: string;
   deviceId: string | null;
@@ -270,10 +287,14 @@ export async function enrichRows<T extends ListRowBase>(page: T[], extras: Summa
   const current = await loadCurrentBriefs(
     page.map((r) => ({ tableName: r.tableName, recordId: r.recordId, data: summaries.get(r.id) })),
   );
+  // İş emri / fasoncu / sevkiyat bağlamı — sınıf başına tek sorgu.
+  const ctxRows = page.map((r) => ({ tableName: r.tableName, action: r.action, recordId: r.recordId, data: summaries.get(r.id) }));
+  const contexts = await loadRecordContexts(ctxRows);
   return page.map((r) => {
     const ex = extraById.get(r.id);
     const summary = summaries.get(r.id) ?? {};
     const currentBrief = needsCurrentBrief(r.tableName, summary) ? (current.get(r.recordId.toLowerCase()) ?? null) : null;
+    const baglam = pickContext(contexts, { tableName: r.tableName, action: r.action, recordId: r.recordId, data: summary });
     return {
       ...r,
       recordLabel: recordLabels.get(recordKey(r.tableName, r.recordId)) ?? null,
@@ -282,6 +303,7 @@ export async function enrichRows<T extends ListRowBase>(page: T[], extras: Summa
       refLabels: pickRefs(summary, summaryRefs),
       // Yükte olay anı içeriği yoksa topun BUGÜNKÜ özeti — panel "güncel bilgi" der.
       ...(currentBrief ? { guncel: currentBrief } : {}),
+      ...(baglam ? { baglam } : {}),
       changes: attachLabels(ex?.changes ?? null, changeLabels),
     };
   });
@@ -300,7 +322,7 @@ export function searchResponse(q: string | undefined, arama: readonly AuditSearc
 
 /** Detay: kayıt etiketi + cihaz adı + üst seviye kimliklerin adları. */
 export async function detailExtras(record: {
-  tableName: string; recordId: string; deviceId: string | null; oldData: unknown; newData: unknown;
+  action: string; tableName: string; recordId: string; deviceId: string | null; oldData: unknown; newData: unknown;
 }) {
   const recordLabels = await resolveRecordLabels([record]);
   const devices = await loadDeviceNames([record.deviceId]);
@@ -309,10 +331,13 @@ export async function detailExtras(record: {
   const currentBrief = needsCurrentBrief(record.tableName, data)
     ? ((await loadRollBriefs([record.recordId])).get(record.recordId.toLowerCase()) ?? null)
     : null;
+  const ctxRow = { tableName: record.tableName, action: record.action, recordId: record.recordId, data };
+  const baglam = pickContext(await loadRecordContexts([ctxRow]), ctxRow);
   return {
     recordLabel: recordLabels.get(recordKey(record.tableName, record.recordId)) ?? null,
     deviceName: record.deviceId ? (devices.get(record.deviceId) ?? null) : null,
     refLabels,
     ...(currentBrief ? { guncel: currentBrief } : {}),
+    ...(baglam ? { baglam } : {}),
   };
 }
