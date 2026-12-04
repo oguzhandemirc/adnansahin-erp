@@ -49,7 +49,11 @@ vi.mock("@/store/tabs", () => ({ useTabsStore: (sel: (s: { openTab: typeof openT
 vi.mock("@/pages/Items/ItemCustomerItemAliasesPanel", () => ({ ItemCustomerItemAliasesPanel: () => null }));
 vi.mock("@/pages/Items/ItemCustomerColorAliasesPanel", () => ({ ItemCustomerColorAliasesPanel: () => null }));
 // Cari özeti kendi uçlarına gider; burada yalnız hangi cariyle açıldığı sınanır.
-vi.mock("@/pages/Customers/summary/CustomerSummaryTab", () => ({ CustomerSummaryTab: ({ customerId }: { customerId: string }) => <div data-testid="cari-ozet">özet:{customerId}</div> }));
+// Ekstredeki "Özet" Cariler listesinin büyük penceresini açar (2026-12-04); pencerenin içi kendi testinde.
+vi.mock("@/pages/Customers/summary/CustomerOverviewDialog", () => ({
+  CustomerOverviewDialog: ({ customer }: { customer: { id: string; name: string } | null }) =>
+    customer ? <div role="dialog" data-testid="cari-ozet">özet:{customer.id} {customer.name}</div> : null,
+}));
 import { ProductShipmentStatementPage } from "./ProductShipmentStatementPage";
 import { ItemShipmentsPanel } from "@/pages/Items/ItemShipmentsPanel";
 import { ITEM_SHIPMENTS_TAB, ItemCardTabs } from "@/pages/Items/ItemCardTabs";
