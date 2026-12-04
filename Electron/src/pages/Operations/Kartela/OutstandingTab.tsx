@@ -11,7 +11,8 @@ import { PermissionGate } from "@/components/PermissionGate";
 import { useRoleAccess } from "@/hooks/useRoleAccess";
 import { safeFormat } from "@/lib/format";
 import { kartelaService } from "./service";
-import { filterJobs, groupOutstanding, type KartelaJob } from "./kartelaActions";
+import { filterJobs, groupOutstanding, outstandingTotals, OUTSTANDING_CAP, type KartelaJob } from "./kartelaActions";
+import { ListTotals } from "@/components/data-table/ListTotals";
 import { KartelaReceiveDialog } from "./KartelaReceiveDialog";
 
 const fmtM = (n: number) => n.toLocaleString("tr-TR", { maximumFractionDigits: 1, useGrouping: false });
@@ -28,6 +29,8 @@ export function OutstandingTab() {
   });
   const jobs = useMemo(() => groupOutstanding(q.data?.data ?? []), [q.data]);
   const shown = useMemo(() => filterJobs(jobs, search), [jobs, search]);
+  const totals = useMemo(() => outstandingTotals(shown), [shown]);
+  const capped = (q.data?.data?.length ?? 0) >= OUTSTANDING_CAP;
 
   return (
     <>
@@ -49,7 +52,24 @@ export function OutstandingTab() {
           <JobsTable jobs={shown} onOpen={canWrite ? setJob : undefined} />
         )}
       </ListBody>
-      <ListFooter loaded={shown.length} label={`${shown.length} sevk · ${shown.reduce((s, j) => s + j.rolls.length, 0)} top bekliyor`} />
+      <ListFooter
+        loaded={shown.length}
+        label={
+          <span className="inline-flex flex-wrap items-baseline gap-x-2">
+            <ListTotals
+              label="Bekleyen"
+              parts={[
+                { value: totals.jobCount, unit: "sevk" },
+                { value: totals.rollCount, unit: "top" },
+                { value: totals.qty, unit: "m", digits: 1 },
+              ]}
+            />
+            {capped ? (
+              <span className="text-warning">İlk {OUTSTANDING_CAP} top gösteriliyor; toplam eksik olabilir.</span>
+            ) : null}
+          </span>
+        }
+      />
       <KartelaReceiveDialog job={job} onClose={() => setJob(null)} />
     </>
   );

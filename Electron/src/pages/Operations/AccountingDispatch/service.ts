@@ -17,8 +17,8 @@ export const accountingDispatchService = {
   /**
    * Muhasebe listesi — jenerik `listCursor` + `withSummary=true`.
    * Dönem bandı (kaç sevk / kaç metre / kaç kg) filtreli KÜMENİN TAMAMI için gelir.
-   * Bayrak yalnız BU ekrandan gönderilir: operasyon Sevkiyatlar ekranı ek aggregate
-   * maliyeti ödemesin (backend bayrak yoksa özet sorgusunu hiç koşmaz).
+   * Operasyon Sevkiyatlar ekranı da bayrağı gönderir ama YALNIZ ilk sayfada (alt şerit,
+   * `shipmentListSummary.ts`); backend bayrak yoksa özet sorgusunu hiç koşmaz.
    */
   listCursor: (params: CursorParams): Promise<DispatchCursorResponse> =>
     apiClient

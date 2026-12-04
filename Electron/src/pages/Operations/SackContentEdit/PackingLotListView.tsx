@@ -14,7 +14,16 @@ import { LotRowMenu } from "./PackingLotHeader";
 import { LotActionDialogs, type LotAction } from "./PackingLotActions";
 import { PackingLotSummaryCards } from "./PackingLotSummaryCards";
 import { lotSackLabel } from "./packingLotUi";
-import { DEFAULT_LOT_SORT, filterLots, nextLotSort, sortLots, type LotSort, type LotSortKey } from "./packingLotList";
+import {
+  DEFAULT_LOT_SORT,
+  filterLots,
+  nextLotSort,
+  sortLots,
+  summarizeLots,
+  type LotSort,
+  type LotSortKey,
+  type LotTotals,
+} from "./packingLotList";
 import { UNGROUPED_FILTER_VALUE, type PackingGroup, type PackingLotCustomerSummary } from "./types";
 
 const fmtQty = (n: number): string => n.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
@@ -105,6 +114,7 @@ export function PackingLotListView({
             </tr>
           )}
         </tbody>
+        {rows.length > 0 && <LotTotalsRow t={summarizeLots(rows)} filtered={Boolean(query)} />}
       </table>
       </div>
       <LotActionDialogs action={action} onClose={() => setAction(null)} onDone={refresh} />
@@ -215,6 +225,32 @@ function UngroupedRow({ s, onOpen }: { s: PackingLotCustomerSummary | undefined;
       <td className="px-3 py-2" />
       <td className="py-2" />
     </tr>
+  );
+}
+
+/**
+ * Alt toplam satırı — ekrandaki (aramaya uyan) partiler; havuz satırı dahil DEĞİL.
+ * Üstteki kartlar carinin tamamını söyler, bu satır listenin kendisini.
+ */
+function LotTotalsRow({ t, filtered }: { t: LotTotals; filtered: boolean }) {
+  return (
+    <tfoot>
+      <tr data-testid="lot-totals" className="border-t-2 bg-muted/40 font-semibold">
+        <td className="px-3 py-2" colSpan={2}>
+          {filtered ? "Aramaya uyan" : "Açık partiler"}: {t.lotCount} parti · {t.rollCount} top
+        </td>
+        <td className="px-3 py-2 text-right tabular-nums">{t.sackCount} çuval</td>
+        <td className="px-3 py-2 text-right tabular-nums">{fmtQty(t.totalQty)} m</td>
+        <td
+          className="px-3 py-2 text-right tabular-nums"
+          title={t.unweighedLots > 0 ? `${t.unweighedLots} parti tartısız — kg toplamına girmedi.` : undefined}
+        >
+          {fmtKg(t.weightKg)}
+          {t.weightKg != null && t.unweighedLots > 0 ? <span className="text-muted-foreground">*</span> : null}
+        </td>
+        <td colSpan={3} />
+      </tr>
+    </tfoot>
   );
 }
 

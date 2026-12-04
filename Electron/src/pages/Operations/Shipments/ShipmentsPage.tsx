@@ -29,11 +29,13 @@ import { customerService } from "@/pages/Customers/service";
 import { itemService } from "@/pages/Items/service";
 import { colorService } from "@/pages/Colors/service";
 import { shipmentColumns } from "./columns";
-import { shipmentService, branchLookupService } from "./service";
+import { branchLookupService } from "./service";
 import { shipmentStatusLabels, type ShipmentListItem, type BranchLookupItem } from "./types";
 import { ShipmentDetailSheet } from "./ShipmentDetailSheet";
 import { DirectShipmentDetailSheet } from "./DirectShipmentDetailSheet";
 import { loadAllForPicker } from "@/lib/picker-loader";
+import { ListTotals } from "@/components/data-table/ListTotals";
+import { listShipmentsWithSummary, shipmentTotalsParts, type ShipmentCursorResponse } from "./shipmentListSummary";
 
 const QUERY_KEY = "shipments";
 
@@ -165,13 +167,15 @@ export function ShipmentsPage() {
 
   const { table, query, search, setSearch, pagination, fetchAll } = useDataTable<ShipmentListItem>({
     queryKey: QUERY_KEY,
-    fetchFn: shipmentService.listCursor,
+    // Liste + filtre toplamı aynı istekte (özet yalnız ilk sayfada; listeyle AYNI where).
+    fetchFn: listShipmentsWithSummary,
     columns: shipmentColumns,
     defaultPageSize: 50,
     enableSelection: true,
     forceFilters,
     persistFilters: PERSIST,
   });
+  const listSummary = (query.data?.pages?.[0] as ShipmentCursorResponse | undefined)?.summary;
 
   // Belge (irsaliye/fiş) YALNIZ sevk edilmiş (DISPATCHED) sevkiyatta var — donmuş.
   const docTargets = (rows: ShipmentListItem[]): DocTarget[] =>
@@ -219,6 +223,14 @@ export function ShipmentsPage() {
         table={table}
         isLoading={query.isLoading}
         pagination={pagination}
+        paginationActions={
+          listSummary ? (
+            <ListTotals
+              parts={shipmentTotalsParts(listSummary)}
+              title="Filtreye uyan TÜM sevkiyatlar (yalnız yüklenenler değil). Metre ve top brüttür — iade düşülmez."
+            />
+          ) : null
+        }
         emptyText="Sevkiyat bulunamadı."
         onRowClick={setSelected}
         exportName="Sevkiyatlar"

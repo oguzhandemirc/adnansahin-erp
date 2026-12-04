@@ -10,6 +10,8 @@ import { makeRollColumns } from "@/pages/Operations/Rolls/columns";
 import { rollService } from "@/pages/Operations/Rolls/service";
 import type { Roll } from "@/pages/Operations/Rolls/types";
 import { KARTELA_MARKED_FILTERS, rollToPicked, type KartelaPickedRoll } from "./kartelaActions";
+import { useScopedRollStats } from "@/pages/Operations/Rolls/useRollStats";
+import { ListTotals, rollStatsParts } from "@/components/data-table/ListTotals";
 
 /** Sütunlar bu sırayla: barkod · kumaş · renk · en · metre · tarih (Son İşlem). */
 export const KARTELA_STOCK_COLUMN_IDS = ["barcode", "item", "color", "width", "currentQty", "updatedAt"] as const;
@@ -23,7 +25,7 @@ export function KartelaStockTab({ onAddToDispatch }: { onAddToDispatch: (rolls: 
     const all = makeRollColumns([]);
     return KARTELA_STOCK_COLUMN_IDS.flatMap((id) => all.filter((c) => columnId(c) === id));
   }, []);
-  const { table, query, pagination } = useDataTable<Roll>({
+  const { table, query, pagination, filtersReady } = useDataTable<Roll>({
     queryKey: "rolls:KARTELA_STOCK",
     queryKeyParts: ["rolls", "KARTELA_STOCK"],
     fetchFn: rollService.listCursor,
@@ -34,6 +36,8 @@ export function KartelaStockTab({ onAddToDispatch }: { onAddToDispatch: (rolls: 
     // Süzgeç yok; yalnız son sıralama hatırlanır (anahtar `rolls:KARTELA_STOCK`).
     persistFilters: SORT_ONLY,
   });
+  // Alt şerit: listeyle AYNI forceFilters → `/rolls/stats` aynı where (top · metre).
+  const stats = useScopedRollStats(KARTELA_MARKED_FILTERS, "KARTELA_STOCK", filtersReady);
   return (
     <DataTable<Roll>
       table={table}
@@ -41,6 +45,7 @@ export function KartelaStockTab({ onAddToDispatch }: { onAddToDispatch: (rolls: 
       isError={query.isError}
       onRetry={() => void query.refetch()}
       pagination={pagination}
+      paginationActions={<ListTotals parts={rollStatsParts(stats.data?.data)} title="Kartelalık işaretli TÜM serbest depo topları (yalnız yüklenenler değil)." />}
       emptyText="Kartelalık top yok."
       bulkActions={(rows) => (
         <PermissionGate permission="kartela:write">

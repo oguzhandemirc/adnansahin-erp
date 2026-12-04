@@ -12,19 +12,34 @@ import { rollService, buildRollForceFilters, type RollStatusTabKey } from "./ser
  */
 /** `ready=false` → kayıtlı süzgeç henüz URL'de değil, sorgu bekler. */
 export function useRollStats(tab: RollStatusTabKey | null, ready = true) {
+  const force = useMemo(() => (tab ? buildRollForceFilters(tab) : null), [tab]);
+  return useScopedRollStats(force, tab, ready);
+}
+
+/**
+ * `useRollStats`in genel biçimi: sekme kataloğu dışındaki bir top listesi (ör. Kartelalık
+ * Stok, `KARTELA_MARKED_FILTERS`) kendi `forceFilters`ını verir. Kural aynı: listeyi
+ * süren `useDataTable`a verilen `forceFilters` BİREBİR buraya da verilir → `/rolls/stats`
+ * listeyle aynı where'i kurar. `force=null` → sorgu kapalı.
+ */
+export function useScopedRollStats(
+  force: Record<string, string | string[]> | null,
+  scopeKey: string | null,
+  ready = true,
+) {
   const [searchParams] = useSearchParams();
   const urlParams = useMemo(
     () => parseUrlToQueryParams(searchParams.toString(), { pageSize: 100 }),
     [searchParams],
   );
   const statsFilters = useMemo(
-    () => ({ ...urlParams.filters, ...(tab ? buildRollForceFilters(tab) : {}) }),
-    [urlParams.filters, tab],
+    () => ({ ...urlParams.filters, ...(force ?? {}) }),
+    [urlParams.filters, force],
   );
   return useQuery({
     queryKey: [
       "rolls",
-      tab,
+      scopeKey,
       "stats",
       statsFilters,
       urlParams.search,
@@ -44,7 +59,7 @@ export function useRollStats(tab: RollStatusTabKey | null, ready = true) {
         dateFrom: urlParams.dateFrom,
         dateTo: urlParams.dateTo,
       }),
-    enabled: tab !== null && ready,
+    enabled: force !== null && ready,
     staleTime: 0,
   });
 }

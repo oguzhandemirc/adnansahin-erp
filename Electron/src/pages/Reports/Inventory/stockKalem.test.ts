@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toSheets } from "../_components/reportExport";
-import { buildStockKalemExport, buildStockKalemRollsExport, KALEM_SERVER_OUTDATED, kalemErrorText, kalemLabel, matchesSearch, sortRollsByAge, type StockKalem } from "./stockKalem";
+import { buildStockKalemExport, buildStockKalemRollsExport, KALEM_SERVER_OUTDATED, kalemErrorText, kalemLabel, matchesSearch, sortRollsByAge, sumKg, type StockKalem } from "./stockKalem";
 
 // Excel iki sayfa (Ham, Bitmiş); toplam satırı sunucunun toplamı — ekrandaki alt satırla aynı rakam.
 const k: StockKalem = {
@@ -107,5 +107,34 @@ describe("Kalem yardımcıları", () => {
   it("sortRollsByAge: en eski üstte, yaşı bilinmeyen sonda", () => {
     const r = (id: string, days: number | null) => ({ rollId: id, barcode: id, kalemKey: "x", qty: 1, weightKg: null, batchNumber: null, warehouseName: null, days, shelfDay: null });
     expect(sortRollsByAge([r("a", 2), r("b", null), r("c", 9)]).map((x) => x.rollId)).toEqual(["c", "a", "b"]);
+  });
+});
+
+// Kg sütunu varken alt satırda kg boş kalmasın (2026-12-04): ekran ve Excel aynı `sumKg`ten okur.
+describe("kg toplamı", () => {
+  it("sumKg: yalnız tartılı değerler toplanır (1 ondalık); hiç tartılı yoksa null", () => {
+    expect(sumKg([41.2, null, 3.55, undefined])).toBe(44.8);
+    expect(sumKg([null, undefined])).toBeNull();
+    expect(sumKg([])).toBeNull();
+  });
+
+  it("Excel: Bitmiş toplam satırında kg dolu; kg sütunu olmayan Ham'da kg anahtarı yok", () => {
+    const [ham, bitmis] = toSheets(buildStockKalemExport(k));
+    expect(bitmis!.totalRow).toMatchObject({ count: 4, qty: 147.5, kg: 41.2 });
+    expect(ham!.totalRow).not.toHaveProperty("kg");
+  });
+
+  it("Excel top bazında: tartılı topların kg toplamı alt satırda", () => {
+    const s = toSheets(
+      buildStockKalemRollsExport(k, {
+        ham: [],
+        bitmis: [
+          { rollId: "1", barcode: "T1", kalemKey: "a|280|r|2-KAT", qty: 10, weightKg: 4.25, batchNumber: null, warehouseName: null, days: 1, shelfDay: null },
+          { rollId: "2", barcode: "T2", kalemKey: "a|280|r|2-KAT", qty: 12, weightKg: null, batchNumber: null, warehouseName: null, days: 2, shelfDay: null },
+          { rollId: "3", barcode: "T3", kalemKey: "a|280|r|2-KAT", qty: 8, weightKg: 3, batchNumber: null, warehouseName: null, days: 3, shelfDay: null },
+        ],
+      }),
+    );
+    expect(s[1]!.totalRow).toMatchObject({ kalem: "3 top", qty: 30, kg: 7.3 });
   });
 });
