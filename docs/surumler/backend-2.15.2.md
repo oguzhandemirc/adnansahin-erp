@@ -1,6 +1,6 @@
 # Backend `2.15.2`
 
-**Paket:** paketlenince yazılır (paketleme turu bu belgeye ad + SHA256 + commit ekler)
+**Paket:** `tekserp-backend-20261204_031857-9b8c60eb.zip`
 **İçerik:** 2.15.1 paketinin bütün içeriği + patron bulutu gelen kutusunun hata sonrası bekleme tavanı 10 dk → 1 dk.
 **Önceki saha sürümü:** 2.15.1 bekleniyor — kuran kurulumdan önce `/health` ve `app\PAKET.json` ile YENİDEN ÖLÇER; farklıysa DUR.
 **Ek:** sipariş listesi tarih süzgecine `orderDate` alanı (route `dateFields`), panel 1.3.30 "Sipariş tarihi" bunu kullanır.
