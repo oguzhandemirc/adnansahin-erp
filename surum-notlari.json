@@ -17,6 +17,20 @@
   ],
   "yayinlar": [
     {
+      "id": "2026-12-04f",
+      "baslik": "Sipariş yan panelinde sevke hazır toplar görünür",
+      "surumler": {
+        "panel": "1.3.33"
+      },
+      "maddeler": [
+        {
+          "kapsam": "panel",
+          "tip": "iyilestirme",
+          "metin": "Sipariş yan panelinde listedeki \"Sevke hazır\" sayısının karşılığı görünür: toplam top ve metre, kaçı depoda, kaçı çuvalda; başka müşterinin çuvalına girmiş toplar ayrıca yazılır, çuval numaraları ⓘ'de."
+        }
+      ]
+    },
+    {
       "id": "2026-12-04e",
       "baslik": "İş emri listesinde Sipariş sütunu gönderilen / istenen gösterir",
       "surumler": {
