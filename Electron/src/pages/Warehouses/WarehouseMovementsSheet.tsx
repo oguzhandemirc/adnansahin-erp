@@ -9,8 +9,8 @@
 // ⚠️ "YÜRÜYEN BAKİYE" / "TOPLAM" SÜTUNU BİLİNÇLİ OLARAK YOKTUR. Döküm en yeniden
 // eskiye sıralı ve SAYFALIDIR (cursor); elimizdeki kısmi sayfadan toplam
 // hesaplamak, ilk satırın üstünde görünmeyen hareketleri yok saymak olurdu ve
-// ekranda defterle UYUŞMAYAN bir rakam belirirdi. Gerçekten gerekirse çözüm
-// istemcide toplamak değil, backend'in filtre bazlı aggregate döndürmesidir.
+// ekranda defterle UYUŞMAYAN bir rakam belirirdi. Giren/çıkan TOPLAMI bu yüzden
+// backend'in filtre bazlı aggregate'idir (ilk sayfanın `summary`si, 2026-12-04).
 //
 // ⚠️ "HATA" ile "KAYIT YOK" AYRI EKRANLARDIR. İstek düşerse elimizde boş bir
 // dizi kalır; onu "hiç hareket yok" diye basmak DÜPEDÜZ YALANDIR — kullanıcı
@@ -52,6 +52,13 @@ import {
 } from "./movements";
 import type { Warehouse } from "./types";
 import { DateRangeInput } from "@/components/forms/DateRangeInput";
+import { ListSummaryBar } from "@/components/data-table/ListSummaryBar";
+import {
+  MOVEMENT_SUMMARY_HINT,
+  firstPageSummary,
+  movementSummaryItems,
+  type WarehouseMovementSummary,
+} from "@/components/data-table/list-summary-items";
 
 const PAGE_SIZE = 50;
 
@@ -94,6 +101,8 @@ export function WarehouseMovementsSheet({ warehouse, onClose }: Props) {
         // değerde parametre hiç gitmez.
         dateFrom: dayStartIso(filter.dateFrom),
         dateTo: dayEndIso(filter.dateTo),
+        // İlk sayfa giren/çıkan toplamını da getirir (sunucu aggregate, aynı süzgeç).
+        withTotal: pageParam === undefined,
       }),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled: Boolean(warehouseId),
@@ -101,6 +110,7 @@ export function WarehouseMovementsSheet({ warehouse, onClose }: Props) {
 
   const rows = q.data?.pages.flatMap((p) => p.data) ?? [];
   const filtered = isFiltered(filter);
+  const summary = firstPageSummary<WarehouseMovementSummary>(q.data);
 
   return (
     <Sheet open={Boolean(warehouse)} onOpenChange={(o) => !o && onClose()}>
@@ -239,6 +249,14 @@ export function WarehouseMovementsSheet({ warehouse, onClose }: Props) {
                 </table>
               )}
             </div>
+
+            {summary && rows.length > 0 && (
+              <ListSummaryBar
+                className="mt-2 rounded-md border"
+                items={movementSummaryItems(summary)}
+                hint={MOVEMENT_SUMMARY_HINT}
+              />
+            )}
 
             {rows.length > 0 && (
               <div className="mt-2 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">

@@ -17,6 +17,7 @@
 // her zaman metin olarak da basılır ("+" / "−") ve yön sütunu kelimeyle yazılır.
 // =============================================================================
 import { formatNumber } from "@/lib/format";
+import type { WarehouseMovementSummary } from "@/components/data-table/list-summary-items";
 
 /**
  * Backend `WarehouseEventType` enum'unun aynası (Electron backend'i import edemez).
@@ -75,6 +76,8 @@ export interface WarehouseMovementListResponse {
   data: WarehouseMovementRow[];
   /** Cursor'lu döküm: defter append-only ve yıllarca büyür (offset yok). */
   nextCursor: string | null;
+  /** İlk sayfada (`withTotal`) giren/çıkan toplamı — sunucu, aynı süzgeç; eski backend göndermez. */
+  summary?: WarehouseMovementSummary;
 }
 
 // -----------------------------------------------------------------------------

@@ -17,6 +17,13 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useScanSeed } from "@/hooks/useScanSeed";
 import { useShipmentConfirmationEnabled } from "@/hooks/usePricingEnabled";
 import { cn } from "@/lib/utils";
+import { ListSummaryBar } from "@/components/data-table/ListSummaryBar";
+import {
+  SACK_STORE_SUMMARY_HINT,
+  firstPageSummary,
+  sackStoreSummaryItems,
+  type SackStoreBoardSummary,
+} from "@/components/data-table/list-summary-items";
 import { sackStoreService } from "./service";
 import { SackStoreCard } from "./SackStoreCard";
 import { ShipmentContentsSheet } from "./ShipmentContentsSheet";
@@ -104,6 +111,8 @@ export function SackStorePage() {
         search: debouncedSearch || undefined,
         cursor: pageParam,
         limit: PAGE_SIZE,
+        // İlk sayfa liste altı toplamını da getirir (sunucu, aynı where).
+        withTotal: pageParam === null,
       }),
     getNextPageParam: (last) => (last.pagination.hasMore ? last.pagination.nextCursor : undefined),
     staleTime: 30_000,
@@ -123,6 +132,8 @@ export function SackStorePage() {
   }, [query.data, scanned]);
 
   const scannedCount = Object.keys(scanned).length;
+  // Liste altı toplamı — ilk sayfanın `summary`si (sunucu; okutulup eklenen filtre dışı kart sayılmaz).
+  const summary = firstPageSummary<SackStoreBoardSummary>(query.data);
 
   const { rootRef, sentinelRef } = useInfiniteScroll({
     hasMore: query.hasNextPage,
@@ -256,6 +267,7 @@ export function SackStorePage() {
           </>
         )}
       </PageBody>
+      {summary && <ListSummaryBar items={sackStoreSummaryItems(summary)} hint={SACK_STORE_SUMMARY_HINT} />}
 
       <ShipmentContentsSheet
         shipment={openShipment}

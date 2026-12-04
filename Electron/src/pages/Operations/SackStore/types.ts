@@ -1,3 +1,5 @@
+import type { SackStoreBoardSummary } from "@/components/data-table/list-summary-items";
+
 /**
  * Sevk Kapısı (Sack Store board) tipleri — backend GET /api/shipping/sack-store
  * (HAFİF, sayfalı liste) + /api/shipping/shipments/:id/sack-contents (slide-over).
@@ -46,6 +48,8 @@ export interface SackStoreListParams {
   destination?: ShipmentDestination;
   cursor?: string | null;
   limit?: number;
+  /** İlk sayfada liste altı `summary` iste (sunucu, aynı where). */
+  withTotal?: boolean;
 }
 
 export interface SackStoreListResponse {
@@ -55,7 +59,10 @@ export interface SackStoreListResponse {
     nextCursor: string | null;
     hasMore: boolean;
     limit: number;
+    totalEstimate?: number;
   };
+  /** Yalnız `withTotal` ile ilk sayfada (yeni backend); yoksa şerit çizilmez. */
+  summary?: SackStoreBoardSummary;
 }
 
 // ===========================================================================
