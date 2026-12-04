@@ -45,9 +45,9 @@ describe("eksen süzgeci — saf yarı", () => {
     expect(labelsOf([], [uuid])).toEqual(["—"]);
     expect(labelsOf(undefined, ["152.5"])).toEqual(["152.5"]);
     const sel = { customerId: [], itemId: [uuid], colorId: [], width: [], subcontractorId: [], reasonCode: [], cariId: [], destination: "" as const };
-    expect(axisNotes({ eksenler: ["itemId"], secenekler: undefined, sel })).toEqual(["SÜZGEÇ — Kumaş: —."]);
-    expect(axisNotes({ eksenler: ["itemId"], secenekler: undefined, sel, bilinen: { itemId: [{ id: uuid, ad: "Poplin" }] } })).toEqual(["SÜZGEÇ — Kumaş: Poplin."]);
-    expect(axisNotes({ eksenler: ["itemId"], secenekler: { itemId: [{ id: uuid, ad: "Poplin (sunucu)" }] }, sel, bilinen: { itemId: [{ id: uuid, ad: "Poplin" }] } })).toEqual(["SÜZGEÇ — Kumaş: Poplin (sunucu)."]);
+    expect(axisNotes({ eksenler: ["itemId"], secenekler: undefined, sel })).toEqual(["FİLTRE — Kumaş: —."]);
+    expect(axisNotes({ eksenler: ["itemId"], secenekler: undefined, sel, bilinen: { itemId: [{ id: uuid, ad: "Poplin" }] } })).toEqual(["FİLTRE — Kumaş: Poplin."]);
+    expect(axisNotes({ eksenler: ["itemId"], secenekler: { itemId: [{ id: uuid, ad: "Poplin (sunucu)" }] }, sel, bilinen: { itemId: [{ id: uuid, ad: "Poplin" }] } })).toEqual(["FİLTRE — Kumaş: Poplin (sunucu)."]);
   });
 
   it("⭐ süzgeç satırı NİTELEYİCİYİ taşır; seçim yoksa satır YOK", () => {
@@ -57,14 +57,14 @@ describe("eksen süzgeci — saf yarı", () => {
       { eksen: "Kumaş", degerler: [] },
     ]);
     expect(n).toHaveLength(2);
-    expect(n[0]).toBe("SÜZGEÇ — Müşteri: Acme.");
+    expect(n[0]).toBe("FİLTRE — Müşteri: Acme.");
     expect(n[1]).toContain("AÇILIŞTA donmuş yönü");
   });
 
   it("⭐ 'süzgeç kesti' cümlesi boş tabloyu süzülmüş tablodan ayırır", () => {
     expect(droppedNote(0)).toBeNull();
     expect(droppedNote(undefined)).toBeNull();
-    expect(droppedNote(12)).toBe("Süzgeç 12 satırı kapsam dışında bıraktı.");
+    expect(droppedNote(12)).toBe("Filtre 12 satırı kapsam dışında bıraktı.");
   });
 });
 
@@ -84,7 +84,7 @@ describe("axisNotes — sayfanın süzgeç satırları (ekran = çıktı)", () =
 
   it("etiket SÖZLÜKTEN gelir; her sayfa kendi adını uydurmaz", () => {
     const n = axisNotes({ eksenler: ["itemId"], secenekler, sel: { ...bos, itemId: ["i1"] } });
-    expect(n).toEqual(["SÜZGEÇ — Kumaş: Poplin."]);
+    expect(n).toEqual(["FİLTRE — Kumaş: Poplin."]);
   });
 
   it("⭐ eksenin KENDİ şerhi taşınır: reasonCode 'yalnız PAY' · destination 'açılışta donmuş sipariş yönü'", () => {
@@ -94,7 +94,7 @@ describe("axisNotes — sayfanın süzgeç satırları (ekran = çıktı)", () =
       secenekler,
       sel: { ...bos, reasonCode: ["STOK_YOK"], destination: "EXPORT" },
     });
-    expect(n[0]).toContain("Yalnız PAYI süzer");
+    expect(n[0]).toContain("Yalnız PAYI filtreler");
     expect(n[1]).toContain("İhracat");
     expect(n[1]).toContain("AÇILIŞTA donmuş yönü");
   });
@@ -112,9 +112,9 @@ describe("axisNotes — sayfanın süzgeç satırları (ekran = çıktı)", () =
       secenekler,
       sel: { ...bos, customerId: ["c1"] },
       dusenSatir: 3,
-      ek: ["ABC süzülmüş evrende"],
+      ek: ["ABC filtrelenmiş evrende"],
     });
-    expect(n).toEqual(["SÜZGEÇ — Müşteri: Acme.", "ABC süzülmüş evrende", "Süzgeç 3 satırı kapsam dışında bıraktı."]);
+    expect(n).toEqual(["FİLTRE — Müşteri: Acme.", "ABC filtrelenmiş evrende", "Filtre 3 satırı kapsam dışında bıraktı."]);
   });
 });
 
@@ -127,7 +127,7 @@ describe("beamLotNotes — levent/lot şerhleri", () => {
   it("⭐ lot ekseninin LEVENT üzerinden süzdüğü yazılı ('bu lotun topları' değil)", () => {
     const n = beamLotNotes({ lotNo: "LOT-9" });
     expect(n[0]).toContain("İplik lotu: LOT-9");
-    expect(n[0]).toContain("LEVENT üzerinden süzer");
+    expect(n[0]).toContain("LEVENT üzerinden filtreler");
   });
 
   it("⭐ eşleşen levent SIFIRSA boşluğun sebebi yazılır (hata değil, sonuç)", () => {
@@ -138,8 +138,8 @@ describe("beamLotNotes — levent/lot şerhleri", () => {
 
   it("levent sayısı ve düşen satır sunucunun YANKISINDAN gelir, sayfadan değil", () => {
     const n = beamLotNotes({ beamLabel: "L-77", suzgec: { warpBeamId: "b1", levent: 3, dusenSatir: 0 } });
-    expect(n[0]).toBe("SÜZGEÇ — Levent: L-77.");
-    expect(n[1]).toBe("Süzgeç 3 leventle eşleşti.");
+    expect(n[0]).toBe("FİLTRE — Levent: L-77.");
+    expect(n[1]).toBe("Filtre 3 leventle eşleşti.");
     expect(n).toHaveLength(2);
   });
 });
@@ -156,7 +156,7 @@ describe("sunucu yankısı — seçili eksen uygulanmadıysa şerh söyler (d9 L
     const secenekler = { customerId: [{ id: "c1", ad: "Müşteri A" }] };
     const sel = { customerId: ["c1"], itemId: [], colorId: [], width: [], subcontractorId: [], reasonCode: [], cariId: [], destination: "" as const };
     const eski = axisNotes({ eksenler: ["customerId"], secenekler, sel });
-    expect(eski).toEqual(["SÜZGEÇ — Müşteri: Müşteri A."]);
+    expect(eski).toEqual(["FİLTRE — Müşteri: Müşteri A."]);
     expect(axisNotes({ eksenler: ["customerId"], secenekler, sel, uygulanan: { customerId: ["c1"] } })).toEqual(eski);
     expect(axisNotes({ eksenler: ["customerId"], secenekler, sel, uygulanan: null })).toEqual([...eski, unappliedNote(["Müşteri"])]);
     expect(axisNotes({ eksenler: ["customerId"], secenekler, sel, uygulanan: undefined })).toEqual(eski);

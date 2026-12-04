@@ -165,7 +165,7 @@ function Toolbar({
       <InfoHint text="Toplar bir siparişin iş emrinde üretildiği hâlde sevkte başka bir siparişe sayılmış kayıtlar. Düzeltme metreyi asıl siparişe taşır; eski kayıt silinmez, ters kayıtla kapatılır." />
       {customerId && (
         <Button variant="ghost" size="sm" className="gap-1" onClick={() => onCustomer(null)}>
-          <X className="h-4 w-4" /> Süzgeci kaldır
+          <X className="h-4 w-4" /> Filtreyi kaldır
         </Button>
       )}
       <div className="ml-auto flex items-center gap-2">

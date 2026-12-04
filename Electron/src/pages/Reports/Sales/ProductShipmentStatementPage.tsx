@@ -77,7 +77,7 @@ export function ProductShipmentStatementBody({ query, notes, onCustomerClick, hi
       </div>
       <DetailTable
         title="Müşteri bazında"
-        description="Metreye göre azalan. Satıra tıklayınca o müşteriye süzülür; “Özet” cari özetini açar."
+        description="Metreye göre azalan. Satıra tıklayınca o müşteriye göre filtrelenir; “Özet” cari özetini açar."
         data={st?.byCustomer ?? []}
         columns={custColumns}
         isLoading={loading}
@@ -121,7 +121,7 @@ export function ProductShipmentStatementPage() {
     <ReportPageLayout
       reportKey="sales/product-shipment-statement"
       title="Ürün Sevk Ekstresi"
-      description="Kumaş · renk · en süzgeciyle müşteriye giden mal — müşteri kırılımı ve belge belge ekstre."
+      description="Kumaş · renk · en filtresiyle müşteriye giden mal — müşteri kırılımı ve belge belge ekstre."
       filters={<ReportAxisBar reportKey="sales/product-shipment-statement" axes={axes} secenekler={secenekler} eksenler={AXIS_KEYS} />}
       actions={<ReportExportBar disabled={!st} buildSpec={spec} />}
     >

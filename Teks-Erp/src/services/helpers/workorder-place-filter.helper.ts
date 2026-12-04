@@ -31,11 +31,11 @@ function takeIdList(filters: Record<string, unknown>, key: string, what: string)
   const raw = filters[key];
   delete filters[key];
   if (raw !== undefined && typeof raw !== "string" && !Array.isArray(raw)) {
-    throw badFilter(`Geçersiz '${key}' süzgeç değeri.`);
+    throw badFilter(`Geçersiz '${key}' filtre değeri.`);
   }
   const ids = [...new Set(readFilterList(raw as string | string[] | undefined))];
   if (ids.some((id) => typeof id !== "string" || !isUuidString(id))) {
-    throw badFilter(`Geçersiz '${key}' süzgeç değeri; ${what} kimlikleri virgülle ayrılmış UUID olmalıdır.`);
+    throw badFilter(`Geçersiz '${key}' filtre değeri; ${what} kimlikleri virgülle ayrılmış UUID olmalıdır.`);
   }
   return ids;
 }

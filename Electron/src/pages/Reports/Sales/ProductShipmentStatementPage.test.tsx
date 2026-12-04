@@ -140,7 +140,7 @@ describe("Kumaş kartı — Sevkler sekmesi", () => {
     const id = "3f2a1b4c-0000-4000-8000-00000000abcd";
     renderAt(<ItemShipmentsPanel item={{ id, name: "GENİŞ ALP" }} />, "/items");
     await screen.findByText("SVK-0001");
-    expect(screen.getByText(/SÜZGEÇ — Kumaş: GENİŞ ALP\./)).toBeInTheDocument();
+    expect(screen.getByText(/FİLTRE — Kumaş: GENİŞ ALP\./)).toBeInTheDocument();
     expect(document.body.textContent).not.toContain(id);
   });
 

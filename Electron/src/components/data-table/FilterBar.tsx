@@ -475,7 +475,7 @@ function LookupErrorRow({ onRetry }: { onRetry: () => void }) {
         <p className="font-medium text-destructive">Seçenekler yüklenemedi</p>
         <p className="mt-0.5 text-muted-foreground">
           Bu <strong>“seçenek yok”</strong> anlamına GELMEZ — liste sunucudan alınamadı, filtre
-          eksik süzer.
+          eksik çalışır.
         </p>
         <Button
           type="button"

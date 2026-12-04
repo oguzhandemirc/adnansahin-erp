@@ -430,7 +430,7 @@ export class CashPeriodCloseService {
     // İKİSİ BİRDEN verilirse ihlaldir (kesişim tanım gereği boştur, sessiz boş
     // liste yerine 400).
     if (params.cashBoxId && params.bankAccountId) {
-      throw AppError.badRequest("Kasa VE banka süzgeci birlikte verilemez — birini seçin.");
+      throw AppError.badRequest("Kasa VE banka filtresi birlikte verilemez — birini seçin.");
     }
     const where: Prisma.CashPeriodCloseWhereInput = {};
     if (params.cashBoxId) where.cashBoxId = params.cashBoxId;

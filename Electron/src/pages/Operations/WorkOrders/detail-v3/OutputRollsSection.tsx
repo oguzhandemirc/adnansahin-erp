@@ -145,7 +145,7 @@ export function OutputRollsSection({ workOrderId, focus }: { workOrderId: string
           {q.isError && <div className="text-xs text-destructive">Liste yüklenemedi — sayfayı yenileyin.</div>}
           {q.isLoading && <div className="py-4 text-center text-xs text-muted-foreground">Yükleniyor…</div>}
           {first && items.length === 0 && (
-            <div className="py-4 text-center text-xs text-muted-foreground">Bu süzgeçlerle çıkan top yok.</div>
+            <div className="py-4 text-center text-xs text-muted-foreground">Bu filtrelerle çıkan top yok.</div>
           )}
           {items.length > 0 && (
             <OutputRollsTable

@@ -49,9 +49,9 @@ describe("dokuma rapor süzgeci — saf yarı", () => {
       meta: { ufuk: "2026-09-14", ufukOncesiSatir: 0, total: 0, truncated: false, live: 0, sealed: 0 },
     };
     const suzgecli = buildRandimanExport({ rapor, periodLabel: "x", filterLabel: "T-01 · Tezgah T-01" });
-    expect(suzgecli.meta?.[0]).toContain("SÜZGEÇ — Tezgah: T-01");
+    expect(suzgecli.meta?.[0]).toContain("FİLTRE — Tezgah: T-01");
     const suzgecsiz = buildRandimanExport({ rapor, periodLabel: "x", filterLabel: null });
-    expect(suzgecsiz.meta?.join(" ")).not.toContain("SÜZGEÇ");
+    expect(suzgecsiz.meta?.join(" ")).not.toContain("FİLTRE");
   });
 
   it("⭐ Pareto süzgeci ÇIKTIYA da geçer — kaynağı BAŞKA rapor olsa da", () => {
@@ -65,7 +65,7 @@ describe("dokuma rapor süzgeci — saf yarı", () => {
       meta: { ufuk: "2026-09-14", ufukOncesiSatir: 0, total: 0, truncated: false, live: 0, sealed: 0 },
     };
     const spec = buildParetoExport({ rapor, periodLabel: "x", filterLabel: "T-02 · Tezgah T-02" });
-    expect(spec.meta?.[0]).toContain("SÜZGEÇ — Tezgah: T-02");
+    expect(spec.meta?.[0]).toContain("FİLTRE — Tezgah: T-02");
   });
 
   it("etiket çözümü: bilinmeyen id ham basılır, boş seçim etiketsizdir", () => {

@@ -198,7 +198,7 @@ export const PackingGroupService = {
     // Parti modunda `status` süzgeci: AÇIK (varsayılan) · KAPALI · TÜMÜ. Grup
     // modunda süzgeç YOK — canlılık türetilmiş, bayat parametre sessizce yutulmaz.
     if (lot.mode !== "sevk-partisi" && opts.status && opts.status !== "OPEN") {
-      throw AppError.badRequest("Durum süzgeci yalnız sevk partisi modunda var", { code: "PACKING_LOT_MODE_OFF" });
+      throw AppError.badRequest("Durum filtresi yalnız sevk partisi modunda var", { code: "PACKING_LOT_MODE_OFF" });
     }
     const status = opts.status ?? "OPEN";
     // Toplamlar DB'de (`loadPackingGroupDtos`, GROUP BY); canlılık `liveGroupSql` ikizinden.

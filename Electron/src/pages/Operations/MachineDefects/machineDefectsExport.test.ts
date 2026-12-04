@@ -15,7 +15,7 @@ const report: SourceMachineReport = {
 };
 
 describe("buildMachineDefectsExport", () => {
-  const spec = buildMachineDefectsExport({ report, periodLabel: "P", sort: { key: "kk1SorunOrani", dir: "desc" }, filterNotes: ["SÜZGEÇ — X."] });
+  const spec = buildMachineDefectsExport({ report, periodLabel: "P", sort: { key: "kk1SorunOrani", dir: "desc" }, filterNotes: ["FİLTRE — X."] });
   const table = spec.tables[0]!;
 
   it("ekrandaki her sayı/metin sütunu Excel'de aynı başlıkla var (hata top/adet iki sütuna açılır)", () => {
@@ -26,7 +26,7 @@ describe("buildMachineDefectsExport", () => {
 
   it("satır sırası ekrandaki sıralama; süzgeç notu başlıkta; boş değer '—'", () => {
     expect(table.rows.map((r) => r.ad)).toEqual(["Tezgâh 2", "Tezgâh 10", "Belirtilmemiş"]);
-    expect(spec.meta?.[0]).toBe("SÜZGEÇ — X.");
+    expect(spec.meta?.[0]).toBe("FİLTRE — X.");
     expect(table.rows[0]!.top).toBe("Delik (3)");
     expect(table.rows[0]!.sonSorunAt).toBe("—");
   });

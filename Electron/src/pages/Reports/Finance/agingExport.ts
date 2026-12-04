@@ -46,7 +46,7 @@ export function buildAgingExport(opts: {
     // TOPLAM satırı backend'in TÜM carilerden hesapladığı rakamdır; ekranda
     // süzülmüş satırlarla toplanmaz. Bunu yazmazsak dosyayı açan kişi
     // "satırlar toplamı tutmuyor" der ve rapora güveni biter.
-    meta.push(`${filterNote} — TOPLAM satırı süzgeçten ETKİLENMEZ, kesitteki TÜM carileri kapsar.`);
+    meta.push(`${filterNote} — TOPLAM satırı filtreden ETKİLENMEZ, kesitteki TÜM carileri kapsar.`);
   }
   if (report.reconciliation.mismatchedRows > 0) {
     meta.push(

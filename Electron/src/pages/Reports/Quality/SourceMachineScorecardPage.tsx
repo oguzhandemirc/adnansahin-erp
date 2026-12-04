@@ -94,7 +94,7 @@ export function SourceMachineScorecardPage() {
       }
       actions={<ReportExportBar disabled={!report} buildSpec={spec} />}
     >
-      <ReportFilterNotes notes={machineLabel ? [`SÜZGEÇ — Makine: ${machineLabel}.`] : []} />
+      <ReportFilterNotes notes={machineLabel ? [`FİLTRE — Makine: ${machineLabel}.`] : []} />
       <SourceMachineSummaryStrip o={report?.ozet} isLoading={query.isLoading} />
       <DetailTable
         title="Makine bazında"

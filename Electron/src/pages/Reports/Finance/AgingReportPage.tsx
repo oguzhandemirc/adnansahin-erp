@@ -197,7 +197,7 @@ export function AgingReportPage() {
 
       {filterNote ? (
         <p className="text-xs text-muted-foreground">
-          {filterNote} — <strong>TOPLAM satırları süzgeçten etkilenmez</strong>, kesitteki tüm carileri
+          {filterNote} — <strong>TOPLAM satırları filtreden etkilenmez</strong>, kesitteki tüm carileri
           kapsar.
         </p>
       ) : null}

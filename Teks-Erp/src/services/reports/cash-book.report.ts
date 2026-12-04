@@ -695,9 +695,9 @@ export async function getCashBookReport(params: CashBookParams): Promise<CashBoo
 
   if (suzgecVar) {
     notes.push(
-      "SÜZGEÇ AÇIK: aşağıdaki DÖKÜM daraltıldı, ÖZET ve KATEGORİ kırılımı dönemin TAMAMIDIR — " +
+      "FİLTRE AÇIK: aşağıdaki DÖKÜM daraltıldı, ÖZET ve KATEGORİ kırılımı dönemin TAMAMIDIR — " +
         "kasadaki para ekranda neyi seçtiğinize göre değişmez. Yürüyen bakiye bütün hareketlerden " +
-        "yürütülür, bu yüzden süzgeçli listede ATLAYARAK ilerler (doğrudur).",
+        "yürütülür, bu yüzden filtreli listede ATLAYARAK ilerler (doğrudur).",
     );
   }
   // SEÇİCİ KAYNAĞI — İKİNCİ SORGU GEREKMİYOR ve bu yapısaldır: süzgeç zaten

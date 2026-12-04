@@ -78,7 +78,7 @@ describe("Makine Karnesi — etiket ve null biçimi", () => {
     });
     const r = spec.tables[0]!.rows[0]!;
     expect(r).toMatchObject({ hamTop: "—", girisMetre: "—", kk1SorunluTop: "—", kk1SorunOrani: "—", kk1: "—", hataliTop: 3, hataOrani: "—" });
-    expect(spec.meta?.some((m) => m.startsWith("SÜZGEÇ"))).toBe(false);
+    expect(spec.meta?.some((m) => m.startsWith("FİLTRE"))).toBe(false);
   });
 });
 

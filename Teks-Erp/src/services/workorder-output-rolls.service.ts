@@ -192,7 +192,7 @@ export class WorkOrderOutputRollsService {
     const where = buildWhere(ctx, q);
     const total = await prisma.roll.count({ where });
     if (total > MAX_ROWS) {
-      throw AppError.badRequest(`Liste ${total} top içeriyor (en fazla ${MAX_ROWS}) — parti ya da durum süzgeciyle daraltın.`);
+      throw AppError.badRequest(`Liste ${total} top içeriyor (en fazla ${MAX_ROWS}) — parti ya da durum filtresiyle daraltın.`);
     }
     const rows = await prisma.roll.findMany({ where, select: ROW_SELECT, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
     const ledger = await loadExitLedgerRows(prisma, rows.map((r) => r.id));

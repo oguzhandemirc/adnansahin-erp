@@ -219,10 +219,10 @@ export function pickerSummary(ids: readonly string[], options: readonly PickerOp
 /** Çıktı başlığına düşen süzgeç notları (ekrandaki seçimle aynı cümleler); süzgeç yoksa boş. */
 export function filterNotes(f: MachineDefectFilters, o: { machines: readonly PickerOption[]; types: readonly PickerOption[] }): string[] {
   const out: string[] = [];
-  if (f.machineIds.length) out.push(`SÜZGEÇ — Tezgâh: ${f.machineIds.map((id) => o.machines.find((m) => m.id === id)?.label ?? id).join(", ")}.`);
-  if (f.defectTypeId) out.push(`SÜZGEÇ — Tür: ${o.types.find((t) => t.id === f.defectTypeId)?.label ?? f.defectTypeId}.`);
-  if (f.onlyProblem) out.push("SÜZGEÇ — Yalnız sorunlu tezgâhlar.");
-  if (f.q.trim()) out.push(`SÜZGEÇ — Arama: "${f.q.trim()}".`);
+  if (f.machineIds.length) out.push(`FİLTRE — Tezgâh: ${f.machineIds.map((id) => o.machines.find((m) => m.id === id)?.label ?? id).join(", ")}.`);
+  if (f.defectTypeId) out.push(`FİLTRE — Tür: ${o.types.find((t) => t.id === f.defectTypeId)?.label ?? f.defectTypeId}.`);
+  if (f.onlyProblem) out.push("FİLTRE — Yalnız sorunlu tezgâhlar.");
+  if (f.q.trim()) out.push(`FİLTRE — Arama: "${f.q.trim()}".`);
   return out;
 }
 

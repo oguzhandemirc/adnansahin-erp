@@ -88,7 +88,7 @@ export function CariPage() {
         <LabeledSelect label="Durum" value={activity} options={CARI_ACTIVITY_OPTIONS} onChange={(v) => setActivity(v as CariActivityFilter)} title="Hareketli: en az bir cari hareketi olan hesaplar" />
         {isRoleFilterDirty(filters) && (
           <Button variant="ghost" size="sm" onClick={() => setFilters(ROLE_FILTER_DEFAULTS)}>
-            Süzgeci temizle
+            Filtreyi temizle
           </Button>
         )}
         <Button
@@ -203,7 +203,7 @@ export function CariPage() {
             {total > rows.length && (
               <p className="text-xs text-amber-700 dark:text-amber-500">
                 {total} carinin ilk {rows.length} tanesi gösteriliyor. Aradığınızı bulmak için
-                arama kutusunu ya da tür/bakiye süzgecini kullanın.
+                arama kutusunu ya da tür/bakiye filtresini kullanın.
               </p>
             )}
           </div>

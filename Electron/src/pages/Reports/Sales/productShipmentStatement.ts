@@ -85,7 +85,7 @@ export const GROSS_NOTE =
 
 export function omittedNote(n: number): string | null {
   return n > 0
-    ? `Ekstrede en yeni ${PRODUCT_SHIPMENT_MAX_ROWS} satır gösteriliyor; ${n} eski satır daha var — tarihi ya da süzgeci daraltın.`
+    ? `Ekstrede en yeni ${PRODUCT_SHIPMENT_MAX_ROWS} satır gösteriliyor; ${n} eski satır daha var — tarihi ya da filtreyi daraltın.`
     : null;
 }
 

@@ -50,7 +50,7 @@ function HiddenSelectedChips({
     <div className="mb-2 flex flex-wrap items-center gap-1.5" aria-label="Görünmeyen seçili siparişler">
       <span className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-500">
         <EyeOff className="h-3.5 w-3.5 shrink-0" /> Listede görünmeyen seçim
-        <InfoHint text="Süzgeç, arama ya da şube yüzünden tabloda görünmüyor; seçim duruyor ve sevkiyata yazılacak. Kaldırmak için ×." />
+        <InfoHint text="Filtre, arama ya da şube yüzünden tabloda görünmüyor; seçim duruyor ve sevkiyata yazılacak. Kaldırmak için ×." />
       </span>
       {ids.map((id) => {
         const no = labelOf(id);
@@ -251,7 +251,7 @@ export function ShipmentOrderSelect({ customerId, branchId, selectedIds, onToggl
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={7} className="py-3 text-center text-muted-foreground">
-                  Süzgece uyan sipariş yok.
+                  Filtreye uyan sipariş yok.
                 </td>
               </tr>
             ) : (
