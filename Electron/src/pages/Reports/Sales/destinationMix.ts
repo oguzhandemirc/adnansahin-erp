@@ -2,6 +2,7 @@
 // Her sayının kaynağı ve kapsamı metinde durur: fiyatsız satır 0 değil "fiyat girilmemiş",
 // tartısız çuval "ölçülmedi", kur yoksa TL karşılığı verilmez.
 
+import { DESTINATION_LABELS } from "@/lib/destination-label";
 import { reportsClient } from "../_services/reportsClient";
 import type { ReportExportSpec, ReportTableSpec } from "../_components/reportExport";
 import type { ReportCompareParams } from "../_services/types";
@@ -60,11 +61,16 @@ export const destinationMixApi = {
 };
 
 export const BUCKET_LABELS: Record<MixBucket | OrderBucket, string> = {
-  DOMESTIC: "Yurtiçi",
-  EXPORT: "Yurtdışı",
+  ...DESTINATION_LABELS,
   NONE: "Yön kaydı yok (doğrudan sevk)",
   UNSET: "Yön belirsiz (kartta yön yok)",
 };
+
+/**
+ * Kova etiketi PANELDEN (lib/destination-label.ts): sunucunun `label`ı eski sürümde
+ * "Yurtdışı" der; panel tek terim ("İhracat") basar. Tanınmayan kova sunucu metnine düşer.
+ */
+export const bucketLabel = (b: { bucket: MixBucket | OrderBucket; label: string }): string => BUCKET_LABELS[b.bucket] ?? b.label;
 
 const money = (n: number) => n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -127,7 +133,7 @@ export function buildDestinationMixExport(opts: { r: DestinationMix; periodLabel
   ];
   if (compareLabel) meta.push(`Karşılaştırma dönemi: ${compareLabel}`);
   const kova = (b: MixBucketSummary) => ({
-    yon: b.label, meters: b.meters, rollCount: b.rollCount, shipmentCount: b.shipmentCount, kg: kgText(b), iade: b.returnQty,
+    yon: bucketLabel(b), meters: b.meters, rollCount: b.rollCount, shipmentCount: b.shipmentCount, kg: kgText(b), iade: b.returnQty,
     tutar: amountText(b.money), tl: tlText(b.money), kapsam: pricedCoverageText(b.money),
   });
   return {
@@ -149,7 +155,7 @@ export function buildDestinationMixExport(opts: { r: DestinationMix; periodLabel
           { header: "TL karşılığı", key: "tl", width: 28 },
           { header: "Fiyat kapsamı", key: "kapsam", width: 20 },
         ],
-        rows: [...r.buckets.map(kova), ...(r.prevBuckets ?? []).map((b) => ({ ...kova(b), yon: `Önceki dönem · ${b.label}` }))],
+        rows: [...r.buckets.map(kova), ...(r.prevBuckets ?? []).map((b) => ({ ...kova(b), yon: `Önceki dönem · ${bucketLabel(b)}` }))],
       },
       breakdownTable("Müşteri", "Müşteri", r.byCustomer, "country"),
       breakdownTable("Ülke", "Ülke", r.byCountry, "customerCount"),
@@ -169,7 +175,7 @@ export function buildDestinationMixExport(opts: { r: DestinationMix; periodLabel
         rows: r.backlog.map((b) => {
           const f = r.fulfillment.find((x) => x.bucket === b.bucket);
           return {
-            yon: b.label, openQty: b.openQty, overdueQty: b.overdueQty,
+            yon: bucketLabel(b), openQty: b.openQty, overdueQty: b.overdueQty,
             tutar: b.amounts.length ? b.amounts.map((a) => `${a.currency} ${money(a.amount)}`).join(" · ") : "fiyat girilmemiş",
             orderCount: f?.orderCount ?? 0, onTime: f?.onTime ?? 0, late: f?.lateCompleted ?? 0,
             pct: f?.shippedPct == null ? "—" : `%${fmtNum(f.shippedPct)}`,

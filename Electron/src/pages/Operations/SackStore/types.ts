@@ -1,3 +1,4 @@
+import { DESTINATION_LABELS, type ShipmentDestination } from "@/lib/destination-label";
 import type { SackStoreBoardSummary } from "@/components/data-table/list-summary-items";
 
 /**
@@ -17,12 +18,10 @@ export const sackStoreStatusLabels: Record<SackStoreStatus, string> = {
 // ===========================================================================
 // LİSTE (board kartı) — rulo İÇERMEZ, yalnız ucuz sayaçlar
 // ===========================================================================
-export type ShipmentDestination = "DOMESTIC" | "EXPORT";
+export type { ShipmentDestination };
 
-export const destinationLabels: Record<ShipmentDestination, string> = {
-  DOMESTIC: "Yurtiçi",
-  EXPORT: "Yurtdışı",
-};
+/** Görüntü etiketi tek kaynaktan (lib/destination-label.ts). */
+export const destinationLabels = DESTINATION_LABELS;
 
 export interface SackStoreShipment {
   id: string;

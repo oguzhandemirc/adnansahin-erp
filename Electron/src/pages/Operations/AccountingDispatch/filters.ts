@@ -1,3 +1,4 @@
+import { DESTINATION_LABELS } from "@/lib/destination-label";
 import type { FilterDef } from "@/components/data-table/FilterBar";
 import { persistConfigOf } from "@/components/data-table/filter-row/def-row-filters";
 import { customerService } from "@/pages/Customers/service";
@@ -45,8 +46,8 @@ export const ACCOUNTING_FILTERS: FilterDef[] = [
     key: "destination",
     label: "Yön",
     options: [
-      { value: "DOMESTIC", label: "Yurt İçi" },
-      { value: "EXPORT", label: "İhracat" },
+      { value: "DOMESTIC", label: DESTINATION_LABELS.DOMESTIC },
+      { value: "EXPORT", label: DESTINATION_LABELS.EXPORT },
     ],
   },
   // "Hangi sevkin faturası kesilmedi" — muhasebecinin dönem kapanış listesi.

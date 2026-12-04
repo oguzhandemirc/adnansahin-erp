@@ -55,6 +55,11 @@ describe("DestinationMixPage", () => {
     expect(k).toHaveTextContent("SEVK GÜNÜ");
     expect(k).toHaveTextContent("1 / 29 müşteride dolu");
   });
+  it("§4 kart etiketi paneldendir: sunucu 'Yurtdışı' gönderse de 'İhracat' basılır (tek terim)", async () => {
+    renderPage();
+    expect(await screen.findByText("İhracat")).toBeInTheDocument();
+    expect(screen.queryByText("Yurtdışı")).toBeNull();
+  });
 });
 
 describe("destinationMix metinleri", () => {

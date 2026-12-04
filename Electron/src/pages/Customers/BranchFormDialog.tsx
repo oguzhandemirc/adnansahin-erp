@@ -1,3 +1,4 @@
+import { DESTINATION_LABELS } from "@/lib/destination-label";
 import { EntityFormDialog } from "@/components/forms/EntityFormDialog";
 import { FormField } from "@/components/forms/FormField";
 import { Input } from "@/components/ui/input";
@@ -78,8 +79,8 @@ export function BranchFormDialog({ open, onOpenChange, initial, onSubmit, isSubm
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="NONE">Carinin yönü geçerli</SelectItem>
-                    <SelectItem value="DOMESTIC">Yurtiçi</SelectItem>
-                    <SelectItem value="EXPORT">Yurtdışı</SelectItem>
+                    <SelectItem value="DOMESTIC">{DESTINATION_LABELS.DOMESTIC}</SelectItem>
+                    <SelectItem value="EXPORT">{DESTINATION_LABELS.EXPORT}</SelectItem>
                   </SelectContent>
                 </Select>
               )}

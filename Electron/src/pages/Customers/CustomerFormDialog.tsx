@@ -1,3 +1,4 @@
+import { DESTINATION_LABELS } from "@/lib/destination-label";
 import { useEffect, useState } from "react";
 import { Controller, useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -233,8 +234,8 @@ export function CustomerFormDialog({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="NONE">Seçilmedi (ilk sevkte sorulur)</SelectItem>
-                  <SelectItem value="DOMESTIC">Yurtiçi</SelectItem>
-                  <SelectItem value="EXPORT">Yurtdışı</SelectItem>
+                  <SelectItem value="DOMESTIC">{DESTINATION_LABELS.DOMESTIC}</SelectItem>
+                  <SelectItem value="EXPORT">{DESTINATION_LABELS.EXPORT}</SelectItem>
                 </SelectContent>
               </Select>
             )}

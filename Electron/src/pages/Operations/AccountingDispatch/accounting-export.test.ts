@@ -231,7 +231,7 @@ describe("buildAccountingWorkbookSheets — dönem dökümü (5 sayfa)", () => {
   it("⭐ Sevk Listesi: doğrudan sevkin yönü 'Yön kaydı yok' — yurtiçi uydurulmaz", () => {
     const d = buildAccountingWorkbookSheets({ ...data, shipments: [{ ...data.shipments[0]!, destination: null }] });
     expect((d[0]!.rows[0] as { yon: string }).yon).toBe("Yön kaydı yok (doğrudan sevk)");
-    expect((sheets[0]!.rows[0] as { yon: string }).yon).toBe("Yurtdışı");
+    expect((sheets[0]!.rows[0] as { yon: string }).yon).toBe("İhracat");
   });
 
   it("Sevk Listesi: beyan yoksa fiili sütunu BOŞ kalır (0 değil)", () => {
@@ -252,10 +252,10 @@ describe("buildAccountingWorkbookSheets — dönem dökümü (5 sayfa)", () => {
     expect((sevk.rows[0] as { dispatchNote: string }).dispatchNote).toBe("Kapıda sayıldı");
   });
 
-  it("Sevk Listesi: EXPORT→Yurtdışı + tarih gerçek Date + TOPLAM", () => {
+  it("Sevk Listesi: EXPORT→İhracat + tarih gerçek Date + TOPLAM", () => {
     const sevk = sheets[0]!;
     const row = sevk.rows[0] as { yon: string; dispatchedAt: unknown };
-    expect(row.yon).toBe("Yurtdışı");
+    expect(row.yon).toBe("İhracat");
     expect(row.dispatchedAt).toBeInstanceOf(Date);
     expect(sevk.totalRow).toMatchObject({ totalMeters: 100, totalKg: 50 });
   });

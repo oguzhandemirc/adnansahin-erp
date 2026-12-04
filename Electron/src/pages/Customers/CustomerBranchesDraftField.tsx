@@ -1,3 +1,4 @@
+import { DESTINATION_LABELS } from "@/lib/destination-label";
 import { useState } from "react";
 import { Controller, useFieldArray, type UseFormReturn } from "react-hook-form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -95,8 +96,8 @@ export function CustomerBranchesDraftField({ form }: Props) {
                               <SelectTrigger><SelectValue /></SelectTrigger>
                               <SelectContent>
                                 <SelectItem value="NONE">Carinin yönü geçerli</SelectItem>
-                                <SelectItem value="DOMESTIC">Yurtiçi</SelectItem>
-                                <SelectItem value="EXPORT">Yurtdışı</SelectItem>
+                                <SelectItem value="DOMESTIC">{DESTINATION_LABELS.DOMESTIC}</SelectItem>
+                                <SelectItem value="EXPORT">{DESTINATION_LABELS.EXPORT}</SelectItem>
                               </SelectContent>
                             </Select>
                           )}

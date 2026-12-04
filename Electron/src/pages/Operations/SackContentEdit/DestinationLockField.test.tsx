@@ -9,7 +9,7 @@ const kilit = { destination: "EXPORT" as const, source: "BRANCH" as const, expor
 describe("DestinationLockField", () => {
   it("⭐ kilitli → rozet, kaynak ve ihracat kodu; seçici çizilmez", () => {
     render(<DestinationLockField lock={kilit} isLoading={false} picked={null} onPick={() => {}} hasBranch />);
-    expect(screen.getByTestId("destination-lock-badge")).toHaveTextContent("Yurtdışı");
+    expect(screen.getByTestId("destination-lock-badge")).toHaveTextContent("İhracat");
     expect(screen.getByText("Şubeden")).toBeInTheDocument();
     expect(screen.getByText("İhracat Kodu: EXP-B")).toBeInTheDocument();
     expect(screen.queryByTestId("destination-first-pick")).toBeNull();
@@ -18,7 +18,7 @@ describe("DestinationLockField", () => {
     const onPick = vi.fn();
     render(<DestinationLockField lock={{ destination: null, source: null, exportCode: null, quickShipBlockedReason: null }} isLoading={false} picked={null} onPick={onPick} hasBranch={false} />);
     expect(screen.getByRole("button", { name: /carinin kartına yazılır/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Yurtdışı" }));
+    fireEvent.click(screen.getByRole("button", { name: "İhracat" }));
     expect(onPick).toHaveBeenCalledWith("EXPORT");
   });
   it("şubeli ilk sevk → 'şubenin kartına'", () => {
