@@ -85,6 +85,8 @@ export interface OrderStats {
   totalOrderedQty: number;
   totalShippedQty: number;
   totalOpenQty: number;
+  /** Metreye katılmayan aktif kalemlerin istenen miktarı, birim kodu → toplam (ör. `{ KG: 120 }`). Eski backend göndermez. */
+  unmeasuredOrderedByUnit?: Record<string, number>;
   overdueCount: number;
   dueThisWeekCount: number;
   noWorkOrderCount: number;

@@ -13,7 +13,9 @@ import { CopyMenuItem } from "@/components/data-table/row-menu-items";
 import { RefreshButton } from "@/components/RefreshButton";
 import { PermissionGate } from "@/components/PermissionGate";
 import { useDataTable } from "@/hooks/useDataTable";
-import { SHOW_CANCELLED_PARAM, useHideCancelledInUrl } from "@/hooks/useHideCancelled";
+import { SHOW_CANCELLED_PARAM } from "@/hooks/useHideCancelled";
+import { SHOW_COMPLETED_PARAM, useOrderListToggles } from "./useOrderListToggles";
+import { ORDER_FOOTER_SUMMARY_HINT, orderFooterSummary } from "./order-footer-summary";
 import { usePricingEnabled, useFeatureFlags, useOrderOneLinePerOrder } from "@/hooks/usePricingEnabled";
 import { useSplitOrderCreate } from "./useSplitOrderCreate";
 import { OrdersFilterRow } from "./OrdersFilterRow";
@@ -243,7 +245,9 @@ export function OrdersPage() {
     [productionEnabled],
   );
 
-  const { showCancelled, setShowCancelled, forceFilters } = useHideCancelledInUrl();
+  // İptal + tamamlanan varsayılan GİZLİ; açılınca kullanıcının filtre kaydında kalır (useOrderListToggles).
+  const { showCancelled, setShowCancelled, setShowCompleted, forceFilters } = useOrderListToggles();
+  const completedToggle = useMemo(() => ({ urlKey: SHOW_COMPLETED_PARAM, set: setShowCompleted }), [setShowCompleted]);
   const persistFilters = useMemo(() => orderPersistConfig(filters, productionEnabled), [filters, productionEnabled]);
 
   const { table, query, search, setSearch, pagination, fetchAll, listScope, filtersReady } = useDataTable<Order>({
@@ -259,6 +263,8 @@ export function OrdersPage() {
 
   // ── Özet şeridi ── (kayıtlı süzgeç geri yüklenene dek beklenir: çift istek yok)
   const statsQuery = useOrderStats(forceFilters, filtersReady);
+  // Liste altı toplam: şeritle AYNI istek (listeyle aynı where) — sayfadaki satırlar toplanmaz.
+  const footerSummary = orderFooterSummary(statsQuery.data?.data);
   const { prefs, setPreference, ready: prefsReady } = usePreferences();
   const statsView: OrderStatsView = prefs.orders?.statsView ?? "onerilen";
   const setStatsView = (v: OrderStatsView) =>
@@ -408,6 +414,7 @@ export function OrdersPage() {
         setShowCancelled={setShowCancelled}
         forceFilters={forceFilters}
         cancelledUrlKey={SHOW_CANCELLED_PARAM}
+        completedToggle={completedToggle}
         trailing={
           <>
             <SavedViewsMenu compact />
@@ -433,6 +440,13 @@ export function OrdersPage() {
         table={table}
         isLoading={query.isLoading}
         pagination={pagination}
+        paginationSummary={
+          footerSummary ? (
+            <span data-testid="orders-footer-summary" title={ORDER_FOOTER_SUMMARY_HINT}>
+              {footerSummary}
+            </span>
+          ) : null
+        }
         emptyText="Sipariş bulunamadı."
         onRowClick={setSelected}
         rowContextMenu={(order) => (

@@ -12,6 +12,7 @@ import { FASON_FIRMA_KEY, FASON_GUN_KEY, NEREDE_FILTER_KEY } from "./order-nered
 import { persistConfigOf } from "@/components/data-table/filter-row/def-row-filters";
 import type { TableFilterPersistConfig } from "@/components/data-table/filter-row/filter-persist";
 import { SHOW_CANCELLED_PARAM } from "@/hooks/useHideCancelled";
+import { SHOW_COMPLETED_PARAM } from "./useOrderListToggles";
 
 export const ORDER_FILTERS: FilterDef[] = [
   {
@@ -74,5 +75,5 @@ export const ORDER_FILTERS: FilterDef[] = [
 /** Filtre kaydı: yalnız bugün tanımlı kutuların anahtarları geri yüklenir (kaldırılmış süzgeç yok sayılır). */
 export function orderPersistConfig(filters: readonly FilterDef[], productionEnabled: boolean): TableFilterPersistConfig {
   const fason = productionEnabled ? [FASON_FIRMA_KEY, FASON_GUN_KEY] : [];
-  return persistConfigOf(filters, { extraFilterKeys: [NEREDE_FILTER_KEY, ...fason], extraKeys: [SHOW_CANCELLED_PARAM] });
+  return persistConfigOf(filters, { extraFilterKeys: [NEREDE_FILTER_KEY, ...fason], extraKeys: [SHOW_CANCELLED_PARAM, SHOW_COMPLETED_PARAM] });
 }

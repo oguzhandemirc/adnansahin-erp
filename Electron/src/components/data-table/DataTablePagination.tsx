@@ -7,6 +7,8 @@ interface Props {
   /** Sağ tarafa (sayfa-boyutu seçicinin soluna) eklenen aksiyonlar — ör. "Tümünü
    *  İndir" + "Envanter Özeti". Sayfa bunları buraya koyabilir (kalıcı görünür). */
   actions?: ReactNode;
+  /** Sayacın yanına "·" ile eklenen özet (ör. filtrelenmiş kümenin toplam metresi). Verilmezse çubuk aynen kalır. */
+  summary?: ReactNode;
 }
 
 const PAGE_SIZE_OPTIONS = [50, 100];
@@ -16,7 +18,7 @@ const PAGE_SIZE_OPTIONS = [50, 100];
  * dibine gelince otomatik yüklenir (DataTable içindeki useInfiniteScroll sentinel'i).
  * Bu çubuk yalnız durum gösterir: yüklü/toplam sayaç + yükleniyor / tümü yüklendi.
  */
-export function DataTablePagination({ pagination, actions }: Props) {
+export function DataTablePagination({ pagination, actions, summary }: Props) {
   const { loaded, total, hasMore, isFetchingMore, pageSize, setPageSize } = pagination;
 
   return (
@@ -25,6 +27,7 @@ export function DataTablePagination({ pagination, actions }: Props) {
         {total != null
           ? `Yüklü ${loaded.toLocaleString("tr-TR", { useGrouping: false })} / ${total.toLocaleString("tr-TR", { useGrouping: false })} kayıt`
           : `Yüklü ${loaded.toLocaleString("tr-TR", { useGrouping: false })} kayıt`}
+        {summary ? <> · {summary}</> : null}
       </div>
       <div className="flex items-center gap-3">
         {isFetchingMore ? (

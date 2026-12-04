@@ -21,6 +21,8 @@ export interface OrdersFilterRowProps {
   forceFilters: Record<string, string>;
   /** "İptaller dahil" URL'de duruyorsa anahtarı — ✕/Temizle onu da TEK URL yazımıyla siler. */
   cancelledUrlKey?: string;
+  /** "Tamamlananlar dahil" (URL anahtarı + yazıcı) — verilmezse kutu çizilmez. */
+  completedToggle?: { urlKey: string; set: (v: boolean) => void };
   trailing?: ReactNode;
 }
 
@@ -30,7 +32,7 @@ export interface OrdersFilterRowProps {
  * Süzme SUNUCUDA; çubuk yalnız URL yazar (liste · cursor · özet şeridi tek where).
  */
 export function OrdersFilterRow(p: OrdersFilterRowProps) {
-  const { filters, productionEnabled, showCancelled, setShowCancelled, forceFilters, cancelledUrlKey } = p;
+  const { filters, productionEnabled, showCancelled, setShowCancelled, forceFilters, cancelledUrlKey, completedToggle } = p;
   const { primary, more } = useMemo(() => {
     const date = filters.find((f): f is Extract<FilterDef, { kind: "dateRange" }> => f.kind === "dateRange");
     const keyed = filters.filter((f): f is Exclude<FilterDef, { kind: "dateRange" }> => f.kind !== "dateRange");
@@ -46,10 +48,11 @@ export function OrdersFilterRow(p: OrdersFilterRowProps) {
         { id: "fasonGun", label: "Fasonda gün", keys: [FASON_GUN_KEY], render: ({ autoOpen }) => <FasonGunFilter autoOpen={autoOpen} /> },
       );
     }
-    // Etkinken "İptaller dahil" kutusu, ✕ varsayılana (gizli) döndürür. URL'deyse ✕/Temizle anahtarı siler.
+    // Etkinken "Tamamlananlar dahil" / "İptaller dahil" kutusu, ✕ varsayılana (gizli) döndürür. URL'deyse ✕/Temizle anahtarı siler.
+    if (completedToggle) tail.push(urlToggleRowFilter("tamamlanan", "Tamamlananlar dahil", completedToggle.urlKey, completedToggle.set));
     tail.push(cancelledUrlKey ? urlToggleRowFilter("iptal", "İptaller dahil", cancelledUrlKey, setShowCancelled) : localToggleRowFilter("iptal", "İptaller dahil", showCancelled, setShowCancelled));
     return { primary: head, more: tail };
-  }, [filters, productionEnabled, forceFilters, showCancelled, setShowCancelled, cancelledUrlKey]);
+  }, [filters, productionEnabled, forceFilters, showCancelled, setShowCancelled, cancelledUrlKey, completedToggle]);
 
   return <FilterRow search={p.search} onSearchChange={p.onSearchChange} placeholder={p.placeholder} primary={primary} more={more} trailing={p.trailing} />;
 }
