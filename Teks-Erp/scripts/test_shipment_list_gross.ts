@@ -55,7 +55,7 @@ interface ListRow {
 }
 interface ListResult {
   data: ListRow[];
-  summary?: { shipmentCount: number; totalMeters: number; totalKg: number };
+  summary?: { shipmentCount: number; totalMeters: number; totalKg: number; rollCount?: number; sackCount?: number };
 }
 
 const fakeReq = (query: Record<string, string>) => ({ query }) as unknown as Request;
@@ -201,6 +201,15 @@ async function main() {
     check("özet metrajı 501 (brüt)", sumRes.summary?.totalMeters === 501, `${sumRes.summary?.totalMeters}`);
     check("özet kg 50", sumRes.summary?.totalKg === 50, `${sumRes.summary?.totalKg}`);
     check("özet sevk adedi 1", sumRes.summary?.shipmentCount === 1, `${sumRes.summary?.shipmentCount}`);
+    // Operasyon Sevkiyatlar listesinin alt şeridi (2026-12-04): top adedi de BRÜT —
+    // iade sonrası canlı 1 top kaldı, özet satırla aynı 2'yi söylemeli.
+    check("özet top adedi 2 (brüt, iade düşmez)", sumRes.summary?.rollCount === 2, `${sumRes.summary?.rollCount}`);
+    check(
+      "özet top adedi = satır top adedi",
+      sumRes.summary?.rollCount === after._count.rolls,
+      `${sumRes.summary?.rollCount} / ${after._count.rolls}`,
+    );
+    check("özet çuval adedi 1", sumRes.summary?.sackCount === 1, `${sumRes.summary?.sackCount}`);
 
     // Bayrak yoksa özet HİÇ gelmemeli (operasyon ekranı aggregate maliyeti ödemesin).
     const noSum = (await shippingService.listShipments(

@@ -210,6 +210,10 @@ export interface ShipmentListSummary {
   shipmentCount: number;
   totalMeters: number;
   totalKg: number;
+  /** Brüt top adedi — satırdaki `_count.rolls` ile aynı sözleşme (canlı + iptal edilmemiş iade + doğrudan sevk). */
+  rollCount: number;
+  /** Çuval adedi — satırdaki `_count.sacks` toplamı (doğrudan sevkte çuval yok). */
+  sackCount: number;
 }
 
 /**
@@ -4829,14 +4833,20 @@ export class ShippingService {
   ): Promise<ShipmentListSummary> {
     const [shipCount, rollAgg, sackAgg, returnAgg, directAgg] = await Promise.all([
       prisma.shipment.count({ where }),
-      prisma.roll.aggregate({ where: { shipment: where }, _sum: { currentQty: true } }),
-      prisma.sack.aggregate({ where: { shipment: where }, _sum: { weightKg: true } }),
+      // Adetler AYNI aggregate'lerden gelir (`_count`) — ek sorgu yok.
+      prisma.roll.aggregate({ where: { shipment: where }, _sum: { currentQty: true }, _count: { _all: true } }),
+      prisma.sack.aggregate({ where: { shipment: where }, _sum: { weightKg: true }, _count: { _all: true } }),
       prisma.rollReturn.aggregate({
         where: { cancelledAt: null, fromShipment: where },
         _sum: { qty: true },
+        _count: { _all: true },
       }),
       directWhere
-        ? prisma.directShipment.aggregate({ where: directWhere, _sum: { totalQty: true }, _count: { _all: true } })
+        ? prisma.directShipment.aggregate({
+            where: directWhere,
+            _sum: { totalQty: true, rollCount: true },
+            _count: { _all: true },
+          })
         : Promise.resolve(null),
     ]);
     const meters = (rollAgg._sum.currentQty ?? D0())
@@ -4846,6 +4856,8 @@ export class ShippingService {
       shipmentCount: shipCount + (directAgg?._count._all ?? 0),
       totalMeters: Number(meters),
       totalKg: Number(sackAgg._sum.weightKg ?? D0()),
+      rollCount: rollAgg._count._all + returnAgg._count._all + (directAgg?._sum.rollCount ?? 0),
+      sackCount: sackAgg._count._all,
     };
   }
 
