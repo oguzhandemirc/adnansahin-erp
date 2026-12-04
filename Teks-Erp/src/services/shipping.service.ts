@@ -488,6 +488,15 @@ function sackReplay(gelen: { customerId?: string | null; branchId?: string | nul
   });
 }
 
+/** Sevk Kapısı ALTI özeti (ilk sayfa, `withTotal=true`) — opsiyonel alan, eski istemci okumaz. */
+export interface SackStoreBoardSummary {
+  shipmentCount: number;
+  sackCount: number;
+  rollCount: number;
+  totalQty: number;
+  totalKg: number;
+}
+
 export class ShippingService {
   // =========================================================================
   // ÇUVAL DEPO HAVUZU — çuval aç / okut / tart (sevkiyattan bağımsız)
@@ -5249,7 +5258,7 @@ export class ShippingService {
   // =========================================================================
 
   /** Sevk Kapısı board LİSTESİ — onay bekleyen PLANNED sevkiyatlar; hafif + cursor. */
-  async listSackStoreBoard(params: { status?: string; search?: string; destination?: string; cursor?: string; limit?: number }): Promise<CursorPaginatedResponse<unknown>> {
+  async listSackStoreBoard(params: { status?: string; search?: string; destination?: string; cursor?: string; limit?: number; withTotal?: boolean }): Promise<CursorPaginatedResponse<unknown> & { summary?: SackStoreBoardSummary }> {
     const limit = Math.min(Math.max(1, params.limit ?? 30), 100);
     const where: Prisma.ShipmentWhereInput = { status: ShipmentStatus.PLANNED };
     if (params.destination === "DOMESTIC" || params.destination === "EXPORT") {
@@ -5294,7 +5303,35 @@ export class ShippingService {
       const ra = rollByShip.get(s.id);
       return { id: s.id, shipmentNo: s.shipmentNo, status: s.status, destination: s.destination, procedureCode: s.procedureCode, createdAt: s.createdAt, customer: s.customer, branch: s.branch, sackCount: sa?._count._all ?? 0, rollCount: ra?._count._all ?? 0, totalKg: Number(sa?._sum.weightKg ?? 0), totalQty: Number(ra?._sum.currentQty ?? 0) };
     });
-    return { success: true, data, pagination: { nextCursor, hasMore, limit } };
+    // İlk sayfada (withTotal, cursor yok) liste ALTI özeti — AYNI where; kart sayaçlarıyla aynı yüklem.
+    const summary = params.withTotal && !cursor ? await this.summarizeSackStoreBoard(where) : undefined;
+    return {
+      success: true,
+      data,
+      pagination: { nextCursor, hasMore, limit, ...(summary ? { totalEstimate: summary.shipmentCount } : {}) },
+      ...(summary ? { summary } : {}),
+    };
+  }
+
+  /**
+   * Sevk Kapısı ALTI özeti — `where` board listesininkiyle AYNI nesne. Çuval/kg
+   * `Sack.shipmentId`, top/metre `Roll.shipmentId` üzerinden (kartın `sackCount` ·
+   * `totalKg` · `rollCount` · `totalQty` sayaçlarıyla aynı küme). PLANNED sevkiyat
+   * henüz çıkmadığı için içerik canlıdır; brüt/iade sorusu burada doğmaz.
+   */
+  async summarizeSackStoreBoard(where: Prisma.ShipmentWhereInput): Promise<SackStoreBoardSummary> {
+    const [shipmentCount, sacks, rolls] = await Promise.all([
+      prisma.shipment.count({ where }),
+      prisma.sack.aggregate({ where: { shipment: { is: where } }, _count: { _all: true }, _sum: { weightKg: true } }),
+      prisma.roll.aggregate({ where: { shipment: { is: where } }, _count: { _all: true }, _sum: { currentQty: true } }),
+    ]);
+    return {
+      shipmentCount,
+      sackCount: sacks._count._all,
+      rollCount: rolls._count._all,
+      totalQty: Number(rolls._sum.currentQty ?? 0),
+      totalKg: Number(sacks._sum.weightKg ?? 0),
+    };
   }
 
   /** Bir sevkiyatın tam çuval+rulo dökümü — board kartına tıklayınca lazy. */

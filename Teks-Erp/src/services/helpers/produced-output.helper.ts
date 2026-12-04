@@ -37,15 +37,24 @@ export const PRODUCED_FINAL_STATUSES: readonly RollStatus[] = [
  *      (TAMBUR_CONSUMED/SUBCONTRACTOR_CONSUMED) ve canlı üretim bu dala giremez.
  */
 export function producedOutputWhere(stepIds: string[]): Prisma.RollWhereInput {
+  return producedOutputWhereIn({ producedInStepId: { in: stepIds } });
+}
+
+/**
+ * Kümenin GÖVDESİ — "hangi adımlarda doğmuş" kapsamı (`inScope`) dışarıdan gelir:
+ * kimlik listesi (`producedOutputWhere`) ya da iş emri where'i üzerinden ilişki süzgeci
+ * (`summarizeProducedOutput`). İki çağıran aynı dalları paylaşır; ikinci kopya yazma.
+ */
+function producedOutputWhereIn(inScope: Prisma.RollWhereInput): Prisma.RollWhereInput {
   return {
-    producedInStepId: { in: stepIds },
+    ...inScope,
     OR: [
       {
         entrySource: RollEntrySource.TAMBUR_SPLIT,
         NOT: {
           parent: {
             entrySource: RollEntrySource.TAMBUR_SPLIT,
-            producedInStepId: { in: stepIds },
+            ...inScope,
           },
         },
       },
@@ -55,4 +64,66 @@ export function producedOutputWhere(stepIds: string[]): Prisma.RollWhereInput {
       },
     ],
   };
+}
+
+/**
+ * "Fire DEĞİL" süzgeci — liste ÇIKAN metriği ve özet aynı yüklemi kullanır.
+ * Postgres `NOT IN` NULL-hostile: null kalite (kaliteye bakılmadı) sağlam üretim
+ * sayılır; katalogda fire kodu yoksa süzgeç HİÇ yazılmaz (`notIn: []` üretme).
+ */
+export function notFireGradeWhere(fireCodes: readonly string[]): Prisma.RollWhereInput[] {
+  return fireCodes.length
+    ? [{ OR: [{ qualityGrade: null }, { qualityGrade: { notIn: [...fireCodes] } }] }]
+    : [];
+}
+
+type SummaryClient = Pick<Prisma.TransactionClient, "roll">;
+
+/**
+ * Süzülmüş iş emri KÜMESİNİN fire hariç çıkan metresi + top adedi — liste altı özeti.
+ *
+ * Tanım iş emri BAŞINA kümenin (detay `producedRolls`) toplamıdır: re-cut torunu
+ * yalnız ebeveyniyle AYNI iş emrinde doğduysa düşer. Küme geneline tek
+ * `producedOutputWhereIn` uygulamak, başka (ama yine süzgecin içindeki) bir iş
+ * emrinin deposundan kesilen meşru çıktıyı da düşürürdü; o satırlar ikinci geçişte
+ * (yalnız TAMBUR_SPLIT ebeveynli çocuklar, küçük küme) iş emri karşılaştırmasıyla
+ * geri eklenir. Kimlik listesi taşınmaz: kapsam iş emri where'inin İLİŞKİ süzgecidir
+ * (binlerce adım kimliği parametre sınırına takılmaz).
+ */
+export async function summarizeProducedOutput(
+  db: SummaryClient,
+  woWhere: Prisma.WorkOrderWhereInput,
+  fireCodes: readonly string[],
+): Promise<{ meters: Prisma.Decimal; rolls: number }> {
+  const inScope: Prisma.RollWhereInput = { producedInStep: { is: { workOrder: { is: woWhere } } } };
+  const sound = notFireGradeWhere(fireCodes);
+  const [base, recut] = await Promise.all([
+    db.roll.aggregate({
+      where: { AND: [producedOutputWhereIn(inScope), ...sound] },
+      _sum: { initialQty: true },
+      _count: { _all: true },
+    }),
+    db.roll.findMany({
+      where: {
+        AND: [
+          inScope,
+          { entrySource: RollEntrySource.TAMBUR_SPLIT, parent: { is: { entrySource: RollEntrySource.TAMBUR_SPLIT, ...inScope } } },
+          ...sound,
+        ],
+      },
+      select: {
+        initialQty: true,
+        producedInStep: { select: { workOrderId: true } },
+        parent: { select: { producedInStep: { select: { workOrderId: true } } } },
+      },
+    }),
+  ]);
+  let meters = base._sum.initialQty ?? new Prisma.Decimal(0);
+  let rolls = base._count._all;
+  for (const r of recut) {
+    if (r.producedInStep?.workOrderId === r.parent?.producedInStep?.workOrderId) continue;
+    meters = meters.plus(r.initialQty);
+    rolls += 1;
+  }
+  return { meters, rolls };
 }

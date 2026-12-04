@@ -242,10 +242,25 @@ export interface SackSearchParams {
   /** Sıralama alanı — yalnız Sack skaler kolonu (createdAt | sackNo); aksi createdAt. */
   sortBy?: string;
   sortOrder?: "asc" | "desc";
-  /** İlk sayfada toplam tahmini (DataTable). */
+  /** İlk sayfada toplam tahmini (DataTable) + liste altı `summary`. */
   withTotal?: boolean;
   cursor?: string;
   limit?: number;
+}
+
+/** Çuval listesi ALTI özeti (ilk sayfa, `withTotal`) — opsiyonel alan, eski istemci okumaz. */
+export interface SackListSummary {
+  sackCount: number;
+  /** Çuvalda ŞU AN duran top (satır `rollCount` toplamı; hayalet hariç). */
+  rollCount: number;
+  /** Σ `currentQty` (satır `totalQty` toplamı). */
+  totalQty: number;
+  /** Σ `Sack.weightKg` (tartılmamış çuval katkısız). */
+  totalKg: number;
+  unweighedCount: number;
+  /** İçerik filtresi (kumaş/renk/en/kalite) varken eşleşen kısım; yoksa null. */
+  matchRollCount: number | null;
+  matchQty: number | null;
 }
 
 /** Kapsam → Sack where OR parçaları (POOL=havuz, PLANNED/DISPATCHED=sevkiyat statüsü). */
@@ -722,7 +737,7 @@ export class SackSearchService {
    * filtreli. İçerik filtresi aktifken her satırda eşleşen top adedi+metresi
    * ayrıca döner ("bu çuvalda aradığından ne kadar var").
    */
-  async searchSacks(params: SackSearchParams): Promise<CursorPaginatedResponse<unknown>> {
+  async searchSacks(params: SackSearchParams): Promise<CursorPaginatedResponse<unknown> & { summary?: SackListSummary }> {
     const limit = Math.min(Math.max(1, params.limit ?? 50), 100);
     const { sortField, sortOrder, sortNullable, orderByPrimary } = resolveSackSort(params);
 
@@ -778,7 +793,9 @@ export class SackSearchService {
         },
       },
     });
-    const totalEstimate = params.withTotal ? await prisma.sack.count({ where }) : undefined;
+    // İlk sayfada (withTotal) liste ALTI özeti — AYNI where; sayaçlar satırla aynı yüklemden.
+    const summary = params.withTotal ? await this.summarizeSacks(where, hasContentFilter ? rollFilter : null) : undefined;
+    const totalEstimate = summary?.sackCount;
 
     const hasMore = rows.length > limit;
     const pageRows = hasMore ? rows.slice(0, limit) : rows;
@@ -857,6 +874,33 @@ export class SackSearchService {
       success: true,
       data,
       pagination: { nextCursor, hasMore, limit, ...(totalEstimate !== undefined ? { totalEstimate } : {}) },
+      ...(summary !== undefined ? { summary } : {}),
+    };
+  }
+
+  /**
+   * Çuval listesi ALTI özeti — `where` listeninkiyle AYNI nesne (`buildSackSearchWhere`).
+   * Top/metre satırın `rollCount`/`totalQty`siyle aynı yüklem (`PRESENT_ROLL_WHERE`,
+   * Σ `currentQty`): çuvalda ŞU AN duran içerik; içerik filtresinde eşleşen kısım ayrıca.
+   * Üç aggregate, N+1 yok.
+   */
+  async summarizeSacks(where: Prisma.SackWhereInput, rollFilter: Prisma.RollWhereInput | null): Promise<SackListSummary> {
+    const inSacks: Prisma.RollWhereInput = { sack: { is: where }, ...PRESENT_ROLL_WHERE };
+    const [sacks, rolls, match] = await Promise.all([
+      prisma.sack.aggregate({ where, _count: { _all: true, weightKg: true }, _sum: { weightKg: true } }),
+      prisma.roll.aggregate({ where: inSacks, _count: { _all: true }, _sum: { currentQty: true } }),
+      rollFilter
+        ? prisma.roll.aggregate({ where: { ...inSacks, ...rollFilter }, _count: { _all: true }, _sum: { currentQty: true } })
+        : Promise.resolve(null),
+    ]);
+    return {
+      sackCount: sacks._count._all,
+      rollCount: rolls._count._all,
+      totalQty: Number(rolls._sum.currentQty ?? 0),
+      totalKg: Number(sacks._sum.weightKg ?? 0),
+      unweighedCount: sacks._count._all - sacks._count.weightKg,
+      matchRollCount: match ? match._count._all : null,
+      matchQty: match ? Number(match._sum.currentQty ?? 0) : null,
     };
   }
 
